@@ -65,11 +65,14 @@ func TestResume_LostConnectionIsRecordedAfterTheResume(t *testing.T) {
 	go func() { done <- server.handleConnectComplete(conn, resumed, OpIDConnect) }()
 	returned := false
 	select {
-	case <-done:
+	case err := <-done:
+		t.Logf("handleConnectComplete returned before the gate opened: %v", err)
 		returned = true
 	case <-time.After(shutdownSettleDelay):
 		close(rows.resumeGate)
-		<-done
+		if err := <-done; err != nil {
+			t.Logf("handleConnectComplete after the gate opened: %v", err)
+		}
 	}
 	server.registry.release(testutil.TestContext(), conn, SessionPersistTimeout)
 	if returned {

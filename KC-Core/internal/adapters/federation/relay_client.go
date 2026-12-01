@@ -410,7 +410,9 @@ func (c *RelayClient) runStream(ctx context.Context, inst *models.CEInstallation
 
 	firstErr := <-done
 	cancelStream()
-	<-done
+	if err := <-done; firstErr == nil && err != nil && !errors.Is(err, context.Canceled) {
+		firstErr = err
+	}
 
 	return true, firstErr
 }

@@ -86,7 +86,9 @@ func TestSessionRegistry_DisconnectRacingAResumeNeverLeavesTheSessionActive(t *t
 	case <-time.After(asyncSettleDelay):
 	}
 	close(rows.gate)
-	<-slowDone
+	if err := <-slowDone; err != nil {
+		t.Logf("slow persist: %v", err)
+	}
 	<-nextDone
 
 	assert.Equal(t, models.SCACISessionStatusDisconnected, rows.status(),
