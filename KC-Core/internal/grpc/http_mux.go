@@ -28,7 +28,7 @@ func createHTTPServer(grpcServer *grpc.Server, cfg Config, log logger.Logger) *h
 	// For non-TLS, wrap with h2c to support HTTP/2 cleartext
 	var finalHandler http.Handler
 	if !cfg.EnableTLS {
-		h2s := &http2.Server{}
+		h2s := &http2.Server{}                      //nolint:staticcheck // h2c deprecation acknowledged; migration deferred
 		finalHandler = h2c.NewHandler(handler, h2s) //nolint:staticcheck // h2c deprecation acknowledged; migration deferred
 	} else {
 		finalHandler = handler
