@@ -410,11 +410,15 @@ func (c *RelayClient) runStream(ctx context.Context, inst *models.CEInstallation
 
 	firstErr := <-done
 	cancelStream()
-	if err := <-done; firstErr == nil && err != nil && !errors.Is(err, context.Canceled) {
-		firstErr = err
-	}
+	return true, streamEndError(firstErr, <-done)
+}
 
-	return true, firstErr
+// streamEndError keeps the first side's error, or the sibling's when the first side ended cleanly.
+func streamEndError(first, sibling error) error {
+	if first == nil && sibling != nil && !errors.Is(sibling, context.Canceled) {
+		return sibling
+	}
+	return first
 }
 
 // receiveLoop processes incoming messages (receipts, heartbeat acks, revoke
