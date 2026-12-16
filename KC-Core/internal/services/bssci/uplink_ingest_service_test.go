@@ -98,10 +98,6 @@ func (r *uplinkIngestEndpointRepo) GetByID(context.Context, int64, int64) (*mode
 	return nil, nil
 }
 
-func (r *uplinkIngestEndpointRepo) GetByTenant(context.Context, int64) ([]*models.EndPoint, error) {
-	return nil, nil
-}
-
 func (r *uplinkIngestEndpointRepo) CountByTenant(context.Context, int64) (int64, error) {
 	return 0, nil
 }
@@ -118,7 +114,15 @@ func (r *uplinkIngestEndpointRepo) EndpointAttachmentStateUpdate(context.Context
 	return nil
 }
 
-func (r *uplinkIngestEndpointRepo) EndpointAttachSessionUpdate(context.Context, int64, int64, models.EndpointAttachSessionParams) error {
+func (r *uplinkIngestEndpointRepo) AttachmentStands(context.Context, int64, int64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (r *uplinkIngestEndpointRepo) DetachmentStands(context.Context, uint64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (r *uplinkIngestEndpointRepo) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }
 

@@ -2,7 +2,6 @@ package interfaces
 
 import (
 	"context"
-	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
@@ -47,8 +46,8 @@ type BaseStationSessionRepository interface {
 	// MarkDisconnected marks a session disconnected and resumable, but only
 	// while it is still active and the stored connection ID matches - a newer
 	// connection that replaced this one, or a session already terminated, is
-	// left untouched (zero rows is not an error)
-	MarkDisconnected(ctx context.Context, tenantID, sessionID int64, connectionID string, endedAt time.Time) error
+	// left untouched (zero rows is not an error); the end time is the database clock
+	MarkDisconnected(ctx context.Context, tenantID, sessionID int64, connectionID string) error
 
 	// ActivateSessionIfResumable applies the resume activation while the row is
 	// still disconnected and resumable, reporting whether it was claimed: a

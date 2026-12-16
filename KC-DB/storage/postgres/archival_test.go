@@ -2,6 +2,8 @@ package postgres
 
 import (
 	"encoding/binary"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -173,4 +175,60 @@ func TestArchivalServiceMessages(t *testing.T) {
 		require.NoError(t, sqlxDB.QueryRow("SELECT COUNT(*) FROM messages_archive").Scan(&archiveCount))
 		assert.Equal(t, 5, archiveCount, "purge must not touch the archive table")
 	})
+}
+
+// errorRecordingLogger keeps the message of every Error the code under test
+// logs and discards everything else.
+type errorRecordingLogger struct {
+	logger.Logger
+	mu     sync.Mutex
+	errors []string
+}
+
+func newErrorRecordingLogger() *errorRecordingLogger {
+	return &errorRecordingLogger{Logger: logger.NewNop()}
+}
+
+func (l *errorRecordingLogger) Error(msg string, fields ...interface{}) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.errors = append(l.errors, fmt.Sprint(append([]interface{}{msg}, fields...)...))
+}
+
+func (l *errorRecordingLogger) recorded() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]string(nil), l.errors...)
+}
+
+// TestArchivalScheduler_NightlyRunSucceedsOnTheMigratedSchema runs one
+// scheduled archival against the migrated schema: every step it takes must
+// succeed on the real messages table.
+func TestArchivalScheduler_NightlyRunSucceedsOnTheMigratedSchema(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test in short mode")
+	}
+	db, cleanup := SetupPostgresContainer(t)
+	defer cleanup()
+	createTestTenant(t, db, 101, "TestTenantArchivalSchedule")
+	insertArchivalMessage(t, db, archivalMessageParams{
+		TenantID: 101, EpEUI: 0x70B3D56770111599, BsEUI: 0x70B3D59CD00009E6,
+		ReceivedAt: time.Now().Add(-100 * 24 * time.Hour),
+	})
+
+	log := newErrorRecordingLogger()
+	clk := fixedClock{now: time.Date(2026, time.December, 16, schedulerTestHour, 30, 0, 0, time.UTC)}
+	scheduler := NewArchivalScheduler(NewArchivalService(db.DB, log, clk), log, ArchivalConfig{
+		MessageRetentionDays: defaultMessageRetentionDays,
+		MessageArchivalHour:  schedulerTestHour,
+		ArchivalEnabled:      defaultArchivalEnabled,
+		CheckInterval:        time.Hour,
+	}, clk)
+
+	scheduler.runMessageArchival(testutil.TestContext())
+
+	assert.Empty(t, log.recorded(), "a scheduled archival run must not fail on the migrated schema")
+	var archived int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM messages_archive`).Scan(&archived))
+	assert.Equal(t, 1, archived)
 }

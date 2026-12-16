@@ -90,10 +90,9 @@ func TestEndpointCreateWithStatusRecordsTheDecision(t *testing.T) {
 	stored, err := repo.GetByEUI(ctx, updateStatusTestTenant, eui[:])
 	require.NoError(t, err)
 	assert.Equal(t, updateStatusTestAttached, stored.EpStatus)
-	decided, err := repo.GetByAttachmentChangedSince(ctx, updateStatusTestTenant, updateStatusTestAttached, nil)
+	decided, err := repo.ListAttachmentChangedSince(ctx, updateStatusTestAttached, nil, 0, listingPageSize)
 	require.NoError(t, err)
-	require.Len(t, decided, 1, "the attachment is recorded as a decision")
-	assert.Equal(t, created.ID, decided[0].ID)
+	assert.Contains(t, endpointIDs(decided.Endpoints), created.ID, "the attachment is recorded as a decision")
 
 	err = repo.CreateWithStatus(ctx, newEndpoint(), updateStatusTestAttached)
 	require.ErrorIs(t, err, kcerrors.ErrDuplicate)

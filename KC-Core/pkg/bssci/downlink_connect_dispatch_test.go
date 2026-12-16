@@ -75,6 +75,10 @@ func (p onePendingDownlink) ListPendingDownlinks(context.Context) ([]storage.Pen
 	return []storage.PendingDownlink{{QueID: connectDispatchQueueID, TenantID: 1, OrganizationID: uuid.New(), EpEUI: TestEpEui01}}, nil
 }
 
+func (onePendingDownlink) ListHeldElsewhere(context.Context, int64, uint64, uint64) ([]storage.HeldDownlink, error) {
+	return nil, nil
+}
+
 // servedBy names the one station serving every endpoint.
 type servedBy uint64
 

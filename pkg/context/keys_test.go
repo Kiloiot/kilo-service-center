@@ -267,3 +267,14 @@ func TestRequireOrganizationID(t *testing.T) {
 		t.Fatalf("RequireOrganizationID() with the zero organization = %v; want %v", err, errNoOrganizationInContext)
 	}
 }
+
+func TestClientAddress_RoundTripsAndIsAbsentByDefault(t *testing.T) {
+	_, err := GetClientAddress(context.Background())
+	if err == nil {
+		t.Fatal("expected no client address in an empty context")
+	}
+	got, err := GetClientAddress(WithClientAddress(context.Background(), "2001:db8::/64"))
+	if err != nil || got != "2001:db8::/64" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}

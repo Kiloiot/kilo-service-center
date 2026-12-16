@@ -28,6 +28,7 @@ type mockULTransmitScheduler struct {
 }
 
 func (m *mockULTransmitScheduler) ScheduleULDataTransmit(
+	_ context.Context,
 	tenantID int64,
 	req *mioty.ULDataTransmit,
 	targetBsEui *uint64,
@@ -365,11 +366,6 @@ func TestULService_SchedulerError_MapsToToken(t *testing.T) {
 			expectedToken: scaci.ErrBaseStationUnavailable,
 		},
 		{
-			name:          "TenantMismatch",
-			schedulerErr:  bssci.ErrBaseStationTenantMismatch,
-			expectedToken: scaci.ErrBaseStationNotFound,
-		},
-		{
 			name:          "SessionNotReady",
 			schedulerErr:  bssci.ErrSessionNotReady,
 			expectedToken: scaci.ErrBaseStationUnavailable,
@@ -378,6 +374,16 @@ func TestULService_SchedulerError_MapsToToken(t *testing.T) {
 			name:          "SessionNotBidirectional",
 			schedulerErr:  bssci.ErrSessionNotBidirectional,
 			expectedToken: scaci.ErrBaseStationUnavailable,
+		},
+		{
+			name:          "BaseStationOfAnotherTenant",
+			schedulerErr:  bssci.ErrBaseStationTenantMismatch,
+			expectedToken: scaci.ErrBaseStationNotFound,
+		},
+		{
+			name:          "EndpointNotOwned",
+			schedulerErr:  bssci.ErrEndpointNotOwned,
+			expectedToken: scaci.ErrEndpointNotFound,
 		},
 	}
 
@@ -393,7 +399,7 @@ func TestULService_SchedulerError_MapsToToken(t *testing.T) {
 			}
 
 			// Scheduler returns error
-			mockScheduler.On("ScheduleULDataTransmit", mock.Anything, req, mock.Anything).
+			mockScheduler.On("ScheduleULDataTransmit", int64(1), req, mock.Anything).
 				Return(int64(0), uint64(0), tc.schedulerErr)
 
 			svc := NewULService(mockScheduler, nil, log)

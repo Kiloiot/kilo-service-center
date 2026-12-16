@@ -124,10 +124,11 @@ func decodedPayloadColumns(log logger.Logger, msg *mioty.ULDataMessage) decodedC
 	return columns
 }
 
-// updateEndpointFromULData refreshes the endpoint's last-seen radio state;
-// a missing endpoint row is an error because a message must never outlive
-// the registration it belongs to. Only an over-the-air attach resets the
-// counter (radio protocol §3.6.5.3), so a late telegram never rewinds it.
+// updateEndpointFromULData refreshes the endpoint's last-seen radio state and
+// the station that delivered the stored uplink; a missing endpoint row is an
+// error because a message must never outlive the registration it belongs to.
+// Only an over-the-air attach resets the counter (radio protocol §3.6.5.3),
+// so a late telegram never rewinds it.
 func updateEndpointFromULData(ctx context.Context, exec uplinkExecutor, msg *mioty.ULDataMessage) error {
 	query := `
 		UPDATE endpoints
@@ -147,6 +148,7 @@ func updateEndpointFromULData(ctx context.Context, exec uplinkExecutor, msg *mio
 			last_dl_open = $11,
 			last_response_exp = $12,
 			last_dl_ack = $13,
+			last_attached_bs_eui = COALESCE($16, last_attached_bs_eui),
 			updated_at = NOW()
 		WHERE ep_eui = $14 AND owner_tenant_id = $15`
 
@@ -156,7 +158,7 @@ func updateEndpointFromULData(ctx context.Context, exec uplinkExecutor, msg *mio
 		msg.SNR, msg.RSSI, msg.EqSnr,
 		msg.Profile, msg.Mode, msg.UserData, msg.Format,
 		msg.DlOpen, msg.ResponseExp, msg.DlAck,
-		mioty.EUI64Bytes(msg.EpEui), msg.TenantID,
+		mioty.EUI64Bytes(msg.EpEui), msg.TenantID, deliveringStation(msg.BsEui),
 	)
 	if err != nil {
 		return fmt.Errorf("%s: %w", errWrapUpdateEndpointFromULData, err)
@@ -172,4 +174,13 @@ func updateEndpointFromULData(ctx context.Context, exec uplinkExecutor, msg *mio
 	}
 
 	return nil
+}
+
+// deliveringStation is the stored form of the EUI of the station that
+// delivered an uplink, or nil when the uplink names none.
+func deliveringStation(bsEUI uint64) []byte {
+	if bsEUI == 0 {
+		return nil
+	}
+	return mioty.EUI64Bytes(bsEUI)
 }

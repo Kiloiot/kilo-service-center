@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"runtime/debug"
 	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -27,13 +28,15 @@ import (
 //  4. Process subsequent messages via routing
 //  5. Clean up session on disconnect
 //
-// Note: Tenant resolution happens in HandshakeService, NOT at transport layer
-func (s *Server) handleConnection(conn net.Conn) {
+// Note: Tenant resolution happens in HandshakeService, NOT at transport layer.
+// established frees the connection's admission slot once the connect completes.
+func (s *Server) handleConnection(conn net.Conn, established func()) {
 	defer s.wg.Done()
 	defer s.closeConnection(nil, conn)
 	defer s.endConnection(conn)
 	closeOnShutdown := context.AfterFunc(s.safeCtx(), func() { s.closeConnection(nil, conn) })
 	defer closeOnShutdown()
+	defer s.recoverConnection(conn)
 
 	// Extract client certificate from TLS connection
 	tlsConn, ok := conn.(*tls.Conn)
@@ -42,10 +45,10 @@ func (s *Server) handleConnection(conn net.Conn) {
 		return
 	}
 
-	// A peer that stays silent cannot hold the handler: the whole connect,
-	// from the TLS handshake to conCmp, must finish in time.
+	// A peer that stays silent cannot hold the handler: the connect, from the
+	// handed-over TLS connection to conCmp, must finish in time.
 	establishBy := s.clock.Now().Add(s.config.ConnectionEstablishmentTimeout)
-	clientCert, ok := s.handshakeTLS(tlsConn, establishBy)
+	clientCert, ok := s.clientCertificate(tlsConn)
 	if !ok {
 		return
 	}
@@ -61,10 +64,25 @@ func (s *Server) handleConnection(conn net.Conn) {
 			return
 		default:
 		}
+		if session != nil && session.connected() {
+			established()
+		}
 		if !s.serveFrame(conn, &session, clientCert, establishBy) {
 			return
 		}
 	}
+}
+
+// recoverConnection confines a handler panic to its own connection.
+func (s *Server) recoverConnection(conn net.Conn) {
+	recovered := recover()
+	if recovered == nil {
+		return
+	}
+	s.logger.ErrorContext(s.safeCtx(), LogSCACIConnectionPanicked,
+		logger.FieldRemote, conn.RemoteAddr().String(),
+		logger.FieldError, recovered,
+		logger.FieldStack, string(debug.Stack()))
 }
 
 // endConnection releases the connection's session; a session that was live
@@ -78,18 +96,9 @@ func (s *Server) endConnection(conn net.Conn) {
 	}
 }
 
-// handshakeTLS completes the TLS handshake by establishBy and returns the
-// client certificate the handshake service resolves the tenant from.
-func (s *Server) handshakeTLS(tlsConn *tls.Conn, establishBy time.Time) (*x509.Certificate, bool) {
-	handshakeCtx, cancelHandshake := context.WithDeadline(s.safeCtx(), establishBy)
-	err := tlsConn.HandshakeContext(handshakeCtx)
-	cancelHandshake()
-	if err != nil {
-		s.logger.WarnContext(s.safeCtx(), LogSCACITLSHandshakeFailed,
-			logger.FieldRemote, tlsConn.RemoteAddr().String(), logger.FieldError, err)
-		return nil, false
-	}
-
+// clientCertificate returns the certificate the listener's TLS handshake
+// verified, which the handshake service resolves the tenant from.
+func (s *Server) clientCertificate(tlsConn *tls.Conn) (*x509.Certificate, bool) {
 	state := tlsConn.ConnectionState()
 	if len(state.PeerCertificates) == 0 {
 		s.logger.ErrorContext(s.safeCtx(), LogSCACINoClientCertificate)
@@ -106,7 +115,7 @@ func (s *Server) handshakeTLS(tlsConn *tls.Conn, establishBy time.Time) (*x509.C
 // serveFrame reads one frame and routes it; it reports false when the
 // connection's read loop ends.
 func (s *Server) serveFrame(conn net.Conn, session **Session, clientCert *x509.Certificate, establishBy time.Time) bool {
-	if err := conn.SetReadDeadline(connectReadDeadline(*session, establishBy)); err != nil {
+	if err := conn.SetReadDeadline(s.readDeadline(*session, establishBy)); err != nil {
 		s.logger.ErrorContext(s.sessionContext(*session), LogSCACIReadFrameFailed, logger.FieldError, err)
 		return false
 	}
@@ -169,12 +178,12 @@ func (s *Server) frameHeader(conn net.Conn, session *Session, payload []byte) (s
 	return command, opId, true
 }
 
-// connectReadDeadline bounds reads until the connect operation completes
-// (SCACI §3.3); an established session reads without a deadline, liveness is
-// the ping operation's job (§3.4).
-func connectReadDeadline(session *Session, establishBy time.Time) time.Time {
+// readDeadline bounds the next read: until the connect completes, by the
+// establishment deadline (§3.3); afterwards, by the silence a live Application
+// Center never reaches because it answers every ping (§3.4).
+func (s *Server) readDeadline(session *Session, establishBy time.Time) time.Time {
 	if session != nil && session.connected() {
-		return time.Time{}
+		return s.clock.Now().Add(establishedIdleReadTimeout)
 	}
 	return establishBy
 }

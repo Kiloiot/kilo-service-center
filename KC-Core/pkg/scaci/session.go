@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -84,6 +85,10 @@ type Session struct {
 	// issueMu serializes the SC operations the session issues, so a resume
 	// reissues what it holds before any later operation goes out (SCACI §3.2).
 	issueMu sync.Mutex
+
+	// pingPending is set while a keepalive the idle monitor started waits for
+	// the issue gate or its write, so a session has one at a time.
+	pingPending atomic.Bool
 }
 
 // NewSession creates a new SCACI session stamped at now. It fails when the

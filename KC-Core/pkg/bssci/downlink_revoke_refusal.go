@@ -16,6 +16,7 @@ type revokeOperation struct {
 	endpointEUI uint64
 	queueID     int64
 	tenant      string
+	relocation  bool
 }
 
 // revokeOperationOf reads the downlink the dlDataRev opID names from its
@@ -39,6 +40,7 @@ func (s *Server) revokeOperationOf(session *Session, opID int64) revokeOperation
 		return target
 	}
 	target.queueID = s.recordedQueueID(session, opID, pendingOp.Metadata[models.EventDetailKeyQueID])
+	target.relocation, _ = pendingOp.Metadata[metadataKeyRelocation].(bool)
 	switch recorded, ok := pendingOp.Metadata[models.EventDetailKeyTenantID].(string); {
 	case ok:
 		target.tenant = recorded
@@ -91,6 +93,10 @@ func (s *Server) recordRevocation(ctx context.Context, session *Session, target 
 func (s *Server) recordRevokeRefusal(ctx context.Context, session *Session, opID int64, code int, _ string) {
 	target := s.revokeOperationOf(session, opID)
 	if target.queueID <= 0 {
+		return
+	}
+	if target.relocation {
+		s.abandonRelocation(ctx, session, target, code)
 		return
 	}
 	revoked, err := s.downlinkSvc.ProcessRevokeRefusal(ctx, session, RevokeRefusal{

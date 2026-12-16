@@ -46,20 +46,14 @@ func TestSendULTransmit_RejectsMalformedEndpointEUI(t *testing.T) {
 			continue // the empty EUI has its own required-field token
 		}
 		t.Run(name, func(t *testing.T) {
-			called := false
-			svc := testCoreService(coreFields{
-				ulTransmit: &mockULTransmit{sendFunc: func(string, uint64, []byte, uint16, uint32, []byte, string, uint8) (int64, error) {
-					called = true
-					return 0, nil
-				}},
-				log: &mockLogger{},
-			})
+			ulScheduler := &fakeULScheduler{}
+			svc := testCoreService(coreFields{ulScheduler: ulScheduler, log: &mockLogger{}})
 			_, err := svc.SendULTransmit(testutil.TestContextWithTenant(1), &pb.SendULTransmitRequest{
 				EpEui: eui, BsEui: "70B3D59CD00009E6", NwkSnKey: testNetworkKey(), PacketCnt: 1, UserData: []byte{0x01},
 			})
 			require.Error(t, err)
 			assert.Equal(t, grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidEndpointEUIFormat), status.Code(err), "EUI %q", eui)
-			assert.False(t, called, "transmit must not be attempted for %q", eui)
+			assert.Nil(t, ulScheduler.req, "transmit must not be attempted for %q", eui)
 		})
 	}
 }

@@ -1,7 +1,7 @@
 # Multi-stage Dockerfile for KiloCenter (KC-Core)
 # Build context: kilocenter-modules/ root
 # Stage 1: Builder
-FROM golang:1.27.4-alpine3.23 AS builder
+FROM golang:1.27-alpine AS builder
 
 RUN apk add --no-cache git make gcc musl-dev
 

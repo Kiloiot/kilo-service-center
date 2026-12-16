@@ -9,6 +9,7 @@ package scaciservices
 import (
 	"context"
 	"testing"
+	"time"
 
 	bssciservices "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -69,7 +70,15 @@ func (m *mockEndpointRepo) EndpointAttachmentStateUpdate(_ context.Context, _ in
 	return m.updateErr
 }
 
-func (m *mockEndpointRepo) EndpointAttachSessionUpdate(_ context.Context, _ int64, _ int64, _ models.EndpointAttachSessionParams) error {
+func (m *mockEndpointRepo) AttachmentStands(_ context.Context, _, _ int64, _ *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (m *mockEndpointRepo) DetachmentStands(context.Context, uint64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (m *mockEndpointRepo) MarkAttachmentPropagated(_ context.Context, _, _ int64, _ *time.Time, _ *uint64) error {
 	return m.updateErr
 }
 
@@ -87,10 +96,6 @@ func (m *mockEndpointRepo) RestateEndpointStatus(ctx context.Context, tenantID, 
 
 func (m *mockEndpointRepo) Get(_ context.Context, _ models.EUI) (*models.EndPoint, error) {
 	return nil, storage.ErrNotFound
-}
-
-func (m *mockEndpointRepo) GetByTenant(_ context.Context, _ int64) ([]*models.EndPoint, error) {
-	return nil, nil
 }
 
 func (m *mockEndpointRepo) CountByTenant(_ context.Context, _ int64) (int64, error) {

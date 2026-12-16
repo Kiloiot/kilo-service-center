@@ -369,7 +369,8 @@ func (es *endpointService) PropagateDetachToAll(ctx context.Context, tenantID in
 	dbCtx, cancel := context.WithTimeout(ctx, dbconfig.DefaultQueryTimeout)
 	defer cancel()
 
-	if _, err := es.endpointRepo.GetByEUI(dbCtx, tenantID, eui[:]); err != nil {
+	endpoint, err := es.endpointRepo.GetByEUI(dbCtx, tenantID, eui[:])
+	if err != nil {
 		es.logger.WarnContext(ctx, LogDetachPropagationRefused,
 			logger.FieldEpEui, mioty.FormatEUI64(epEui),
 			logger.FieldTenantIDCamel, tenantID,
@@ -377,5 +378,5 @@ func (es *endpointService) PropagateDetachToAll(ctx context.Context, tenantID in
 		return []error{fmt.Errorf("%w: %w", errDetachPropagationEndpointLookup, err)}
 	}
 
-	return es.detachPropagator.SendDetachPropagateToAll(epEui)
+	return es.detachPropagator.SendDetachPropagateToAll(bssci.PropagatedEndpointOf(endpoint))
 }

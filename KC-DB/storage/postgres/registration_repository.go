@@ -39,17 +39,17 @@ func (r *RegistrationRepository) RegisterAccount(ctx context.Context, params *mo
 	// Insert user
 	userQuery := `
 		INSERT INTO users (
-			id, external_id, email, email_verified, password_hash,
+			id, external_id, external_provider_type, email, email_verified, password_hash,
 			is_admin, is_active, is_tenant_manager, is_base_station_manager,
 			is_endpoint_manager, note, first_name, last_name, company_name,
 			created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
 		) RETURNING id, created_at, updated_at`
 
 	err = tx.QueryRowContext(
 		ctx, userQuery,
-		params.User.ID, params.User.ExternalID, params.User.Email, params.User.EmailVerified, params.User.PasswordHash,
+		params.User.ID, params.User.ExternalID, params.User.ExternalProviderType, params.User.Email, params.User.EmailVerified, params.User.PasswordHash,
 		params.User.IsAdmin, params.User.IsActive, params.User.IsTenantManager, params.User.IsBaseStationManager,
 		params.User.IsEndpointManager, params.User.Note, params.User.FirstName, params.User.LastName, params.User.CompanyName,
 		params.User.CreatedAt, params.User.UpdatedAt,
@@ -127,17 +127,17 @@ func (r *RegistrationRepository) RegisterCEAccount(ctx context.Context, params *
 	// Insert user
 	userQuery := `
 		INSERT INTO users (
-			id, external_id, email, email_verified, password_hash,
+			id, external_id, external_provider_type, email, email_verified, password_hash,
 			is_admin, is_active, is_tenant_manager, is_base_station_manager,
 			is_endpoint_manager, note, first_name, last_name, company_name,
 			created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
 		) RETURNING id, created_at, updated_at`
 
 	err = tx.QueryRowContext(
 		ctx, userQuery,
-		params.User.ID, params.User.ExternalID, params.User.Email, params.User.EmailVerified, params.User.PasswordHash,
+		params.User.ID, params.User.ExternalID, params.User.ExternalProviderType, params.User.Email, params.User.EmailVerified, params.User.PasswordHash,
 		params.User.IsAdmin, params.User.IsActive, params.User.IsTenantManager, params.User.IsBaseStationManager,
 		params.User.IsEndpointManager, params.User.Note, params.User.FirstName, params.User.LastName, params.User.CompanyName,
 		params.User.CreatedAt, params.User.UpdatedAt,

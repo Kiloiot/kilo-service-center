@@ -1,12 +1,22 @@
 package management
 
 import (
+	"bytes"
+	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // Expected connected-session counts for the listing endpoint table tests.
@@ -20,21 +30,44 @@ const (
 // satisfy SessionPropagator.
 type fakeSessionPropagator struct {
 	sessions []map[string]interface{}
+	attaches []bssci.AttachPropagate
+	detaches []bssci.PropagatedEndpoint
 }
 
-func (f *fakeSessionPropagator) SendAttachPropagate(_ string, _ uint64, _ []byte,
-	_ uint16, _ bool, _ uint32, _ bool, _ uint8, _ bool, _ bool) error {
+func (f *fakeSessionPropagator) SendAttachPropagate(_ string, p bssci.AttachPropagate) error {
+	f.attaches = append(f.attaches, p)
 	return nil
 }
 
-func (f *fakeSessionPropagator) SendAttachPropagateToAll(_ uint64, _ []byte,
-	_ uint16, _ bool, _ uint32, _ bool, _ uint8, _ bool, _ bool) []error {
+func (f *fakeSessionPropagator) SendAttachPropagateToAll(p bssci.AttachPropagate) []error {
+	f.attaches = append(f.attaches, p)
 	return nil
 }
 
-func (f *fakeSessionPropagator) SendDetachPropagate(_ string, _ uint64) error { return nil }
+func (f *fakeSessionPropagator) SendDetachPropagate(_ string, endpoint bssci.PropagatedEndpoint) error {
+	f.detaches = append(f.detaches, endpoint)
+	return nil
+}
 
-func (f *fakeSessionPropagator) SendDetachPropagateToAll(_ uint64) []error { return nil }
+func (f *fakeSessionPropagator) SendDetachPropagateToAll(endpoint bssci.PropagatedEndpoint) []error {
+	f.detaches = append(f.detaches, endpoint)
+	return nil
+}
+
+// ownerTable resolves the owner of the endpoints it holds by EUI.
+type ownerTable map[models.EUI]bssci.EndpointOwner
+
+func (t ownerTable) ResolveOwner(_ context.Context, eui models.EUI) (bssci.EndpointOwner, error) {
+	owner, ok := t[eui]
+	if !ok {
+		return bssci.EndpointOwner{}, storage.ErrNotFound
+	}
+	return owner, nil
+}
+
+func newTestManager(server SessionPropagator) *BSSCIManager {
+	return NewBSSCIManager(server, ownerTable{}, logger.NewNop())
+}
 
 func (f *fakeSessionPropagator) GetConnectedSessions() []map[string]interface{} {
 	return f.sessions
@@ -120,7 +153,7 @@ func TestHandleGetConnectedSessions(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			mgr := NewBSSCIManager(&fakeSessionPropagator{sessions: tt.sessions}, logger.NewNop())
+			mgr := newTestManager(&fakeSessionPropagator{sessions: tt.sessions})
 
 			req := httptest.NewRequest(http.MethodGet, "/api/internal/connected-sessions", nil)
 			w := httptest.NewRecorder()
@@ -164,7 +197,7 @@ func TestHandleGetConnectedSessions(t *testing.T) {
 
 // TestHandleGetConnectedSessionsRejectsNonGET keeps the method guard covered.
 func TestHandleGetConnectedSessionsRejectsNonGET(t *testing.T) {
-	mgr := NewBSSCIManager(&fakeSessionPropagator{}, logger.NewNop())
+	mgr := newTestManager(&fakeSessionPropagator{})
 
 	req := httptest.NewRequest(http.MethodPost, "/api/internal/connected-sessions", nil)
 	w := httptest.NewRecorder()
@@ -174,4 +207,33 @@ func TestHandleGetConnectedSessionsRejectsNonGET(t *testing.T) {
 	if w.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("expected 405, got %d", w.Code)
 	}
+}
+
+// A propagate the management API sends names the endpoint's owner, and a
+// detach of an endpoint no tenant owns is still sent, by its EUI alone.
+func TestManagementPropagatesNameTheEndpointOwner(t *testing.T) {
+	const ownedEUI, unknownEUI = uint64(0x70B3D56770111505), uint64(0x70B3D56770111506)
+	decided := time.Date(2027, time.March, 1, 9, 0, 0, 0, time.UTC)
+	owners := ownerTable{
+		models.EUI{0x70, 0xB3, 0xD5, 0x67, 0x70, 0x11, 0x15, 0x05}: {TenantID: 4, Endpoint: &models.EndPoint{ID: 17, TenantID: 4, AttachmentChangedAt: &decided}},
+	}
+	server := &fakeSessionPropagator{}
+	mgr := NewBSSCIManager(server, owners, logger.NewNop())
+	post := func(handler http.HandlerFunc, body interface{}) int {
+		payload, err := json.Marshal(body)
+		require.NoError(t, err)
+		w := httptest.NewRecorder()
+		handler(w, httptest.NewRequest(http.MethodPost, "/?session_id=s1", bytes.NewReader(payload)))
+		return w.Code
+	}
+	key := base64.StdEncoding.EncodeToString(make([]byte, 16))
+
+	assert.Equal(t, http.StatusOK, post(mgr.handleAttachPropagateAll, AttachPropagateRequest{EndpointEUI: ownedEUI, NwkSnKey: key}))
+	assert.Equal(t, http.StatusOK, post(mgr.handleDetachPropagate, DetachPropagateRequest{EndpointEUI: unknownEUI}))
+
+	require.Len(t, server.attaches, 1)
+	assert.Equal(t, bssci.PropagatedEndpoint{EUI: ownedEUI, TenantID: 4, ID: 17, DecidedAt: &decided}, server.attaches[0].Endpoint,
+		"the propagate carries the attachment decision it was read under")
+	require.Len(t, server.detaches, 1)
+	assert.Equal(t, bssci.PropagatedEndpoint{EUI: unknownEUI}, server.detaches[0])
 }

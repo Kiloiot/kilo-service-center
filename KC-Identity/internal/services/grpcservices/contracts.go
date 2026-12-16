@@ -79,8 +79,6 @@ type MembershipService interface {
 // APIKeyService handles API key management operations
 type APIKeyService interface {
 	Create(ctx context.Context, req *APIKeyCreateRequest) (*APIKeyCreateResponse, error)
-	GetByID(ctx context.Context, id uuid.UUID) (*models.APIKey, error)
-	Delete(ctx context.Context, id uuid.UUID) error
 	List(ctx context.Context, tenantID int64, orgID uuid.UUID, userID *uuid.UUID, limit, offset int) ([]*models.APIKey, int64, error)
 	GetByIDAndOrg(ctx context.Context, id, orgID uuid.UUID) (*models.APIKey, error)
 	DeleteByIDAndOrg(ctx context.Context, id, orgID uuid.UUID) error

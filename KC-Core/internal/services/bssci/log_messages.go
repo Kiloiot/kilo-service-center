@@ -7,6 +7,8 @@ const (
 	LogInvalidNetworkKeyBypassedValidation = "invalid network key bypassed synchronous validation"
 	LogFailedToLogFailureEvent             = "failed to log failure event"
 	LogFailedToLogStartEvent               = "failed to log start event"
+	// LogAttachmentPropagationFailed is logged with the cause when a propagation fails at one or more base stations.
+	LogAttachmentPropagationFailed = "attachment propagation failed"
 	// LogDownlinkResultOwnerUnparsable is logged when a downlink row names an owner tenant that is not a tenant id.
 	LogDownlinkResultOwnerUnparsable    = "downlink result not delivered: the owner tenant of the downlink is not a tenant id"
 	LogEndpointStatusEPStatNotDelivered = "epStat for an attachment decision was not delivered to every application center"
@@ -30,9 +32,8 @@ const (
 
 // Target base-station descriptions used in attachment operation events.
 const (
-	descNoBaseStations       = "no base stations available"
-	descFmtSingleBaseStation = "base station %s"
-	descFmtBaseStationCount  = "%d base stations"
+	descNoBaseStations      = "no base stations available"
+	descFmtBaseStationCount = "base stations: %d"
 )
 
 // Downlink lifecycle event descriptions recorded by the audit logger; each

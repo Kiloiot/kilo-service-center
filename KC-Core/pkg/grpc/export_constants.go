@@ -133,6 +133,9 @@ const (
 	// Required by fail-closed interceptor for audit logging.
 	MetadataKeyUserID = "x-user-id"
 
+	// MetadataKeyForwardedFor carries the client hops a reverse proxy records (X-Forwarded-For).
+	MetadataKeyForwardedFor = "x-forwarded-for"
+
 	// BearerPrefix is the standard Bearer token prefix.
 	BearerPrefix = "Bearer "
 
@@ -151,6 +154,10 @@ const (
 	// MetadataKeyInternalServiceAccountID carries the gateway-validated API key
 	// UUID of a caller that authenticated with a service-account key.
 	MetadataKeyInternalServiceAccountID = "x-kc-internal-service-account-id"
+
+	// MetadataKeyInternalClientAddress carries the client key (clientaddr.Key) the gateway resolved
+	// through its trusted proxies, so services keep per-client limits for the browser, not the gateway.
+	MetadataKeyInternalClientAddress = "x-kc-internal-client-address"
 
 	// MetadataKeyInternalPeerSecret carries the shared secret for peer-to-peer internal gRPC auth.
 	MetadataKeyInternalPeerSecret = "x-kc-internal-peer-secret" //nolint:gosec // metadata key name, not a credential

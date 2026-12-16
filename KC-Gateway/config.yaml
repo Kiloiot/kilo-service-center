@@ -6,9 +6,22 @@ gateway:
   health_port: 8087
   rate_limit:
     enabled: true
-    requests_per_min: 5
-    burst: 3
     cleanup_interval: 10m
+    max_clients: 100000  # budgets kept at once; the least recently used client is dropped first
+    trusted_proxies: []  # CIDRs of reverse proxies in front of the gateway; their X-Forwarded-For names the client
+    classes:
+      registration:      # RegisterAccount, CompleteCEOnboarding
+        requests_per_min: 5
+        burst: 3
+      credential:        # Login, ChangePassword, ExchangeOIDC, ExchangeOAuth2
+        requests_per_min: 20
+        burst: 10
+      refresh:           # RefreshTokens
+        requests_per_min: 300
+        burst: 60
+      certificate:       # GenerateCertificate
+        requests_per_min: 5
+        burst: 3
 
 internal_auth:
   peer_secret: ""  # Required (32+ characters) when an upstream is not a loopback address

@@ -333,7 +333,6 @@ var certSentinelTokens = []struct {
 	{certificates.ErrCACertRead, grpcerrors.ErrTokenCACertReadFailed},
 	{certificates.ErrCACertCopy, grpcerrors.ErrTokenCACertCopyFailed},
 	{certificates.ErrCAKeyRead, grpcerrors.ErrTokenCAKeyReadFailed},
-	{certificates.ErrCAKeyCopy, grpcerrors.ErrTokenCAKeyCopyFailed},
 	{certificates.ErrGenerationFailed, grpcerrors.ErrTokenCertGenerationFailed},
 	{certificates.ErrTypeRequired, grpcerrors.ErrTokenCertTypeRequired},
 	{certificates.ErrKeyUnreadable, grpcerrors.ErrTokenInternalError},

@@ -22,6 +22,7 @@ func (s *Server) Start() error {
 		},
 		CertPollInterval: certPollRetryInterval,
 		OnListening:      s.startIdleMonitor,
+		Admission:        s.config.Admission,
 	}, s.logger, s.serveConnection)
 	if err := s.listener.Start(s.ctx); err != nil {
 		return fmt.Errorf(errFmtStartListener, err)
@@ -36,9 +37,9 @@ func (s *Server) Listening() bool {
 
 // serveConnection is the listener's connection handler; the server's wait
 // group tracks the connection alongside its other background work.
-func (s *Server) serveConnection(conn net.Conn) {
+func (s *Server) serveConnection(conn net.Conn, established func()) {
 	s.wg.Add(1)
-	s.handleConnection(conn)
+	s.handleConnection(conn, established)
 }
 
 // Stop gracefully shuts down the SCACI server

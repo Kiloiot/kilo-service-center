@@ -24,10 +24,12 @@ const (
 
 // Base station ping event titles and descriptions (BSSCI §5.4).
 const (
-	titleBSPingSent              = "Ping sent"
-	descriptionFmtBSPingSent     = `The Service Center sent ping opId %v to Base Station "%s" (EUI: %s)`
-	titleBSPingAnswered          = "Ping answered"
-	descriptionFmtBSPingAnswered = `Base Station "%s" (EUI: %s) answered ping opId %v`
+	titleBSPingSent                    = "Ping sent"
+	descriptionFmtBSPingSent           = `The Service Center sent ping opId %v to Base Station "%s" (EUI: %s)`
+	titleBSPingAnswered                = "Ping answered"
+	descriptionFmtBSPingAnswered       = `Base Station "%s" (EUI: %s) answered ping opId %v`
+	titleBSUplinkUnregistered          = "Uplinks from an unregistered endpoint dropped"
+	descriptionFmtBSUplinkUnregistered = `Base Station "%s" (EUI: %s) received %v uplinks from endpoint %v, which is not registered; register the endpoint to receive its data`
 )
 
 // Base station status answer event title and description (BSSCI §5.5).

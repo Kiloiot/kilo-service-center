@@ -11,6 +11,7 @@ import (
 	"github.com/vmihailenco/msgpack/v5"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger" // Shared MIOTY helpers (FormatEUI64, EPStatus)
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
@@ -174,23 +175,17 @@ func encodeMessage(msg interface{}, encoding string) ([]byte, error) {
 // decodeMessage decodes a raw frame using the specified encoding
 // Per BSSCI Section 1, supports both JSON and MessagePack encoding
 func decodeMessage(rawFrame []byte, encoding string) (map[string]interface{}, error) {
-	var data map[string]interface{}
-
-	switch encoding {
-	case EncodingJSON:
+	if encoding == EncodingJSON {
 		return decodeJSONFrame(rawFrame)
-	case EncodingMessagePack:
-		if err := msgpack.Unmarshal(rawFrame, &data); err != nil {
-			return nil, err
-		}
-		return data, nil
-	default:
-		// Default to msgpack per BSSCI spec
-		if err := msgpack.Unmarshal(rawFrame, &data); err != nil {
-			return nil, err
-		}
-		return data, nil
 	}
+	if err := nettransport.ValidateMessagePack(rawFrame); err != nil {
+		return nil, err
+	}
+	var data map[string]interface{}
+	if err := msgpack.Unmarshal(rawFrame, &data); err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 // decodeJSONFrame decodes a JSON-encoded BSSCI frame strictly: numbers are
@@ -199,6 +194,9 @@ func decodeMessage(rawFrame []byte, encoding string) (map[string]interface{}, er
 func decodeJSONFrame(rawFrame []byte) (map[string]interface{}, error) {
 	// Trim BOM and leading whitespace per RFC 8259
 	trimmed := trimJSONWhitespace(rawFrame)
+	if err := nettransport.ValidateJSON(trimmed); err != nil {
+		return nil, err
+	}
 
 	dec := json.NewDecoder(bytes.NewReader(trimmed))
 	dec.UseNumber()

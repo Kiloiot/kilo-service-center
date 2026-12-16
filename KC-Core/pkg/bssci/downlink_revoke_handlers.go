@@ -18,6 +18,13 @@ import (
 // roaming base station's session tenant is not: the revoke is recorded under
 // the endpoint owner.
 func (s *Server) SendDLDataRevoke(sessionID string, epEui uint64, queId uint64, ownerTenantID int64) error {
+	return s.sendDLDataRevoke(sessionID, epEui, queId, ownerTenantID, false)
+}
+
+// sendDLDataRevoke sends dlDataRev (BSSCI §3.13.1); a relocation revoke is
+// recorded as one and files no revoke event, since the downlink is moved,
+// not ended.
+func (s *Server) sendDLDataRevoke(sessionID string, epEui uint64, queId uint64, ownerTenantID int64, relocation bool) error {
 	session, exists := s.sessions.get(sessionID)
 
 	if !exists {
@@ -68,6 +75,9 @@ func (s *Server) SendDLDataRevoke(sessionID string, epEui uint64, queId uint64, 
 		models.EventDetailKeyQueID:    queId,                  // Store as uint64 for consistency
 		models.EventDetailKeyTenantID: ownerTenantStr,
 	}
+	if relocation {
+		metadata[metadataKeyRelocation] = true
+	}
 
 	// The recovery record must be durable before the frame is written; a
 	// persistence failure aborts the send, leaving only a consumed-ID gap.
@@ -79,7 +89,9 @@ func (s *Server) SendDLDataRevoke(sessionID string, epEui uint64, queId uint64, 
 		return err
 	}
 
-	s.recordRevokeInitiated(session, ownerTenantID, epEui, queId, opId)
+	if !relocation {
+		s.recordRevokeInitiated(session, ownerTenantID, epEui, queId, opId)
+	}
 
 	if err := s.sendMessage(session, msg); err != nil {
 		if errors.Is(err, ErrAmbiguousWrite) {
@@ -131,6 +143,10 @@ func (s *Server) handleDLDataRevokeResponse(session *Session, msg *Message, _ ma
 			return sendErr
 		}
 		return nil
+	}
+
+	if target.relocation {
+		return s.completeRelocation(session, msg.OpId, target)
 	}
 
 	// Delegate orchestration to DownlinkService (BSSCI §5.13)
@@ -206,16 +222,13 @@ func (s *Server) recordRevokeInitiated(session *Session, ownerTenantID int64, ep
 	ctx := s.sessionContext(session)
 	station := IdentifyStation(ctx, s.basestationRepo, ownerTenantID, session.BaseStationEUI)
 	eventData := map[string]interface{}{
-		models.EventDetailKeyBsEui:     station.EUI,
 		models.EventDetailKeyEpEui:     mioty.FormatEUI64(epEui),
 		models.EventDetailKeyQueID:     queId,
 		models.EventDetailKeyOpID:      opId,
 		models.EventDetailKeyOperation: OperationDLDataRevoke,
 		models.EventDetailKeyTimestamp: s.clock.Now().Format(time.RFC3339),
 	}
-	if station.Name != "" {
-		eventData[models.EventDetailKeyBaseStationName] = station.Name
-	}
+	station.AddDetails(eventData)
 	details, err := json.Marshal(eventData)
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogBSSCIFailedToRecordDLDataRevokeInitiatedEvent, logger.FieldError, err)

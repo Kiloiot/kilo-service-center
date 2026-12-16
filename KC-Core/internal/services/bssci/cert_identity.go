@@ -54,7 +54,7 @@ func (r *certificateIdentityResolver) ResolveCertificateIdentity(ctx context.Con
 		euiBytes := binary.BigEndian.AppendUint64(nil, eui)
 		bs, err := r.bsRepo.GetByEUIGlobal(ctx, euiBytes)
 		if err != nil || bs == nil {
-			return bssci.CertificateIdentity{}, fmt.Errorf(errFmtCertEUINoRegisteredBS, cn, err)
+			return bssci.CertificateIdentity{}, fmt.Errorf(errFmtCertEUINoRegisteredBS, bssci.ErrCertificateStationUnconfirmed, cn, err)
 		}
 
 		identity := bssci.CertificateIdentity{TenantID: bs.TenantID, SubjectEUI: &eui}

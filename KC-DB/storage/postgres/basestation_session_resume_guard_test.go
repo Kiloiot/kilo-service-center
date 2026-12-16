@@ -3,7 +3,6 @@ package postgres
 import (
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/Kiloiot/kilo-service-center/pkg/logger"
 
@@ -69,7 +68,7 @@ func TestMarkDisconnected_RetiredSessionStaysRetired(t *testing.T) {
 	require.NoError(t, repo.TerminateSession(ctx, tenantID, stale.ID))
 
 	// The stale connection's own cleanup runs afterwards with its original connection ID
-	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, stale.ID, "TestResumeGuard-Conn-Stale", time.Now()))
+	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, stale.ID, "TestResumeGuard-Conn-Stale"))
 
 	retired, err := repo.GetSessionByID(ctx, tenantID, stale.ID)
 	require.NoError(t, err)
@@ -99,7 +98,7 @@ func TestMarkDisconnected_RetiredSessionStaysRetired(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, fresh.ID, "TestResumeGuard-Conn-Fresh", time.Now()))
+	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, fresh.ID, "TestResumeGuard-Conn-Fresh"))
 
 	resumable, err := repo.FindResumableSession(ctx, tenantID, bsEUIToBytes(baseStationEUI), freshBsBytes)
 	require.NoError(t, err)
@@ -144,7 +143,7 @@ func TestActivateSessionIfResumable_ClaimsOnlyDisconnectedResumableRow(t *testin
 		{
 			name: "disconnected and resumable",
 			prepare: func(t *testing.T, sessionID int64, connectionID string) {
-				require.NoError(t, repo.MarkDisconnected(ctx, tenantID, sessionID, connectionID, time.Now()))
+				require.NoError(t, repo.MarkDisconnected(ctx, tenantID, sessionID, connectionID))
 			},
 			wantClaimed: true,
 			wantStatus:  models.SessionStatusActive,
@@ -158,7 +157,7 @@ func TestActivateSessionIfResumable_ClaimsOnlyDisconnectedResumableRow(t *testin
 		{
 			name: "retired",
 			prepare: func(t *testing.T, sessionID int64, connectionID string) {
-				require.NoError(t, repo.MarkDisconnected(ctx, tenantID, sessionID, connectionID, time.Now()))
+				require.NoError(t, repo.MarkDisconnected(ctx, tenantID, sessionID, connectionID))
 				require.NoError(t, repo.TerminateSession(ctx, tenantID, sessionID))
 			},
 			wantClaimed: false,
@@ -167,7 +166,7 @@ func TestActivateSessionIfResumable_ClaimsOnlyDisconnectedResumableRow(t *testin
 		{
 			name: "disconnected but not resumable",
 			prepare: func(t *testing.T, sessionID int64, connectionID string) {
-				require.NoError(t, repo.MarkDisconnected(ctx, tenantID, sessionID, connectionID, time.Now()))
+				require.NoError(t, repo.MarkDisconnected(ctx, tenantID, sessionID, connectionID))
 				notResumable := false
 				require.NoError(t, repo.UpdateSession(ctx, tenantID, sessionID, &models.BaseStationSessionUpdateRequest{
 					CanResume: &notResumable,

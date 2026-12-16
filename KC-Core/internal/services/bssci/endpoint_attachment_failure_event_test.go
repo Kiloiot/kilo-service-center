@@ -3,9 +3,11 @@ package bssciservices
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
@@ -39,12 +41,12 @@ type gatedPropagateSender struct {
 	release chan struct{}
 }
 
-func (g *gatedPropagateSender) SendAttachPropagateToAll(uint64, []byte, uint16, bool, uint32, bool, uint8, bool, bool) []error {
+func (g *gatedPropagateSender) SendAttachPropagateToAll(bssci.AttachPropagate) []error {
 	<-g.release
 	return []error{errFailureEventTestPropagate}
 }
 
-func (g *gatedPropagateSender) SendDetachPropagateToAll(uint64) []error {
+func (g *gatedPropagateSender) SendDetachPropagateToAll(bssci.PropagatedEndpoint) []error {
 	<-g.release
 	return []error{errFailureEventTestPropagate}
 }
@@ -74,6 +76,11 @@ func (failureEventEndpointLookup) GetByEUI(_ context.Context, tenantID int64, eu
 		EUI:      modelEUI,
 		NwkSnKey: []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10},
 	}, nil
+}
+
+func (f failureEventEndpointLookup) GetByID(ctx context.Context, _ int64, tenantID int64) (*models.EndPoint, error) {
+	eui := models.EUIFromString(failureEventTestEUI)
+	return f.GetByEUI(ctx, tenantID, eui[:])
 }
 
 // A propagation failure is recorded even though the request that started the
@@ -107,5 +114,55 @@ func TestEndpointAttachmentFailureEventOutlivesRequestContext(t *testing.T) {
 				t.Fatalf("no %s failure event was recorded", name)
 			}
 		})
+	}
+}
+
+const (
+	failureEventForeignSession = "session-of-another-tenant"
+	failureEventForeignStation = "70B3D59CD00009BB"
+)
+
+// revealingPropagateSender fails as a station of another tenant does: the
+// cause names its session and EUI.
+type revealingPropagateSender struct{ gatedPropagateSender }
+
+func (r *revealingPropagateSender) SendAttachPropagateToAll(bssci.AttachPropagate) []error {
+	<-r.release
+	return []error{fmt.Errorf("session %s, base station %s: %w", failureEventForeignSession, failureEventForeignStation, errFailureEventTestPropagate)}
+}
+
+// capturedFailureEvents hands over each failure event recorded.
+type capturedFailureEvents struct{ recorded chan *models.SystemEvent }
+
+func (c *capturedFailureEvents) CreateEvent(_ context.Context, event *models.SystemEvent) error {
+	if event.EventType == bssci.EventTypeAttachPropagateFailed {
+		c.recorded <- event
+	}
+	return nil
+}
+
+// The owner's failure event of a propagate names the failure by its catalog
+// reason only: a cause naming another tenant's session or station never
+// reaches the event.
+func TestEndpointAttachmentFailureEventNamesNoSessionOrStation(t *testing.T) {
+	events := &capturedFailureEvents{recorded: make(chan *models.SystemEvent, 1)}
+	sender := &revealingPropagateSender{gatedPropagateSender{release: make(chan struct{})}}
+	svc := newAttachmentFixture(t, failureEventEndpointLookup{}, noEndpointCreation{}, sender, fixedSessionKeys{}, events).svc
+
+	_, err := svc.AttachEndPoint(testutil.TestContext(), failureEventTestEUI, failureEventTestTenant)
+	require.NoError(t, err)
+	close(sender.release)
+
+	var event *models.SystemEvent
+	select {
+	case event = <-events.recorded:
+	case <-time.After(failureEventWaitBound):
+		t.Fatal("no attach propagate failure event was recorded")
+	}
+	reason := bssci.ResolveErrorMessage(bssci.ErrPropagationBroadcastFailure)
+	assert.Contains(t, event.Description, reason)
+	for _, leaked := range []string{failureEventForeignSession, failureEventForeignStation} {
+		assert.NotContains(t, event.Description, leaked)
+		assert.NotContains(t, string(event.Details), leaked)
 	}
 }

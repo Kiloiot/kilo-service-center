@@ -27,6 +27,7 @@ func NewRefreshTokenRepository(db *sqlx.DB, clk clock.Clock) *RefreshTokenReposi
 	return &RefreshTokenRepository{clock: clk, db: db}
 }
 
+// #nosec G101 -- SQL statement, not a credential
 const insertRefreshTokenQuery = `
 	INSERT INTO refresh_tokens (
 		id, user_id, token_hash, issued_at, expires_at,

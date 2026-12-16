@@ -11,8 +11,8 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/crypto"
 )
 
-// handshakeOverLoopback returns the server's handshake error and whether the session was resumed.
-func handshakeOverLoopback(t *testing.T, serverCfg *tls.Config, pki *testPKI, cache tls.ClientSessionCache, version uint16) (error, bool) {
+// handshakeOverLoopback returns whether the session was resumed and the server's handshake error.
+func handshakeOverLoopback(t *testing.T, serverCfg *tls.Config, pki *testPKI, cache tls.ClientSessionCache, version uint16) (bool, error) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -51,7 +51,7 @@ func handshakeOverLoopback(t *testing.T, serverCfg *tls.Config, pki *testPKI, ca
 	}
 	<-clientDone
 	_ = server.Close()
-	return err, resumed
+	return resumed, err
 }
 
 func TestBuildServerTLSConfig_DeniedCertificateCannotResumeAnEarlierSession(t *testing.T) {
@@ -68,14 +68,14 @@ func TestBuildServerTLSConfig_DeniedCertificateCannotResumeAnEarlierSession(t *t
 			before.VerifyPeerCertificate = nil
 			cache := tls.NewLRUClientSessionCache(4)
 
-			err, _ = handshakeOverLoopback(t, before, pki, cache, version)
+			_, err = handshakeOverLoopback(t, before, pki, cache, version)
 			require.NoError(t, err)
 
-			err, resumed := handshakeOverLoopback(t, before, pki, cache, version)
+			resumed, err := handshakeOverLoopback(t, before, pki, cache, version)
 			require.NoError(t, err)
 			require.True(t, resumed, "the client must hold a resumable session for the check to mean anything")
 
-			err, _ = handshakeOverLoopback(t, denying, pki, cache, version)
+			_, err = handshakeOverLoopback(t, denying, pki, cache, version)
 			require.ErrorIs(t, err, ErrDeniedClientCertificate)
 		})
 	}

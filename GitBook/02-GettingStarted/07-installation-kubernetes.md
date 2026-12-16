@@ -165,14 +165,22 @@ ingress:
         - kilocenter.example.com
 ```
 
-When using ingress, add your domain to the CORS allowed origins:
+When using ingress, add your domain to the CORS allowed origins and trust the cluster's pod network, which holds both
+the ingress controller and kc-web (kc-web forwards the API to the gateway). Then the gateway limits, and KC-Identity
+locks, sign-in attempts per browser instead of treating everyone behind the ingress as one client:
 
 ```yaml
 kcGateway:
   config:
     corsOrigins:
       - "https://kilocenter.example.com"
+    rateLimit:
+      trustedProxies:
+        - "10.42.0.0/16"   # cluster pod CIDR (k3s default shown)
 ```
+
+The chart refuses to render an enabled ingress without `trustedProxies`; the chart README section
+"Client addresses behind the ingress" explains how to find the value for your cluster.
 
 ## BSSCI/SCACI Protocol Access
 
@@ -185,6 +193,7 @@ metadata:
   name: kilocenter-bssci
 spec:
   type: LoadBalancer
+  externalTrafficPolicy: Local   # keep the stations' own addresses visible to KC-Core
   selector:
     app.kubernetes.io/name: kc-core
     app.kubernetes.io/instance: kilocenter

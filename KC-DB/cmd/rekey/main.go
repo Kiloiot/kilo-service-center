@@ -48,6 +48,7 @@ import (
 
 	_ "github.com/lib/pq"
 
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/postgres"
 	"github.com/Kiloiot/kilo-service-center/pkg/keycrypto"
 )
 
@@ -65,7 +66,6 @@ const (
 	publishedDevPassphrase = "development-key-do-not-use-in-production-2024"
 
 	// Connection defaults mirror the development docker-compose stack.
-	dsnFormat         = "host=%s port=%d dbname=%s user=%s password=%s sslmode=%s"
 	defaultDBPort     = "5432"
 	defaultDBHost     = "localhost"
 	defaultDBName     = "kilocenter"
@@ -171,12 +171,14 @@ func dsnFromEnv() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf(errFmtInvalidDBPort, err)
 	}
-	return fmt.Sprintf(dsnFormat,
-		getEnv("DB_HOST", defaultDBHost), port,
-		getEnv("DB_NAME", defaultDBName),
-		getEnv("DB_USER", defaultDBUser),
-		getEnv("DB_PASSWORD", defaultDBPassword),
-		getEnv("DB_SSLMODE", defaultDBSSLMode)), nil
+	return postgres.Options{
+		Host:     getEnv("DB_HOST", defaultDBHost),
+		Port:     port,
+		Database: getEnv("DB_NAME", defaultDBName),
+		Username: getEnv("DB_USER", defaultDBUser),
+		Password: getEnv("DB_PASSWORD", defaultDBPassword),
+		SSLMode:  getEnv("DB_SSLMODE", defaultDBSSLMode),
+	}.DSN(), nil
 }
 
 func getEnv(key, defaultValue string) string {

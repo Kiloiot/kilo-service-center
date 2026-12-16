@@ -76,3 +76,15 @@ func TestPasswords_WrongCurrentPasswordIsNamed(t *testing.T) {
 	assertRefusal(t, err, grpcerrors.ErrTokenCurrentPasswordIncorrect)
 	assert.NotEqual(t, codes.Unauthenticated, status.Code(err))
 }
+
+// A client that spent its attempts on the current password is told to wait,
+// as a locked sign-in is.
+func TestPasswords_LockedCurrentPasswordCheckIsResourceExhausted(t *testing.T) {
+	actorID := uuid.New()
+	svc := refusingPasswords(actorID, auth.ErrTooManyLoginAttempts)
+	ctx := pkgcontext.WithUserID(contextForTenant(testAuditCallerTenant), actorID.String())
+
+	_, err := svc.ChangePassword(ctx, &pb.ChangePasswordRequest{CurrentPassword: testWeakPassword, NewPassword: testNewPassword})
+	assertRefusal(t, err, grpcerrors.ErrTokenRateLimitExceeded)
+	assert.Equal(t, codes.ResourceExhausted, status.Code(err))
+}

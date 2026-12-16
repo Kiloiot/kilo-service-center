@@ -65,9 +65,7 @@ func TestAttachResponseCarriesTheServiceCenterAssignedShortAddress(t *testing.T)
 }
 
 // staleCounterPersistence reports that a concurrent attach consumed the counter.
-type staleCounterPersistence struct {
-	recordingAttachPersistence
-}
+type staleCounterPersistence struct{}
 
 func (*staleCounterPersistence) PersistAttachSession(context.Context, AttachSessionRecord) error {
 	return fmt.Errorf("%w: stored 5", ErrAttachCounterStale)

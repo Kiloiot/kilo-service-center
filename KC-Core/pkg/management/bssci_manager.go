@@ -2,8 +2,10 @@
 package management
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -11,7 +13,9 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	pkggrpc "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/grpc"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // JSON response field keys for management endpoints.
@@ -24,20 +28,17 @@ const (
 // attach/detach propagation to one session or to every connected session, plus
 // the connected-session listing.
 type SessionPropagator interface {
-	SendAttachPropagate(sessionID string, endpointEUI uint64, nwkSnKey []byte,
-		shortAddr uint16, bidirectional bool, lastPacketCnt uint32, dualChannel bool,
-		repetition uint8, wideCarrOff bool, longBlkDist bool) error
-	SendAttachPropagateToAll(endpointEUI uint64, nwkSnKey []byte,
-		shortAddr uint16, bidirectional bool, lastPacketCnt uint32, dualChannel bool,
-		repetition uint8, wideCarrOff bool, longBlkDist bool) []error
-	SendDetachPropagate(sessionID string, endpointEUI uint64) error
-	SendDetachPropagateToAll(endpointEUI uint64) []error
+	SendAttachPropagate(sessionID string, p bssci.AttachPropagate) error
+	SendAttachPropagateToAll(p bssci.AttachPropagate) []error
+	SendDetachPropagate(sessionID string, endpoint bssci.PropagatedEndpoint) error
+	SendDetachPropagateToAll(endpoint bssci.PropagatedEndpoint) []error
 	GetConnectedSessions() []map[string]interface{}
 }
 
 // BSSCIManager manages BSSCI operations for API access
 type BSSCIManager struct {
 	server SessionPropagator
+	owners bssci.EndpointOwnerResolver
 	logger logger.Logger
 }
 
@@ -51,11 +52,49 @@ const (
 
 // NewBSSCIManager creates a new BSSCI manager
 // Internal management HTTP routes (loopback only).
-func NewBSSCIManager(server SessionPropagator, log logger.Logger) *BSSCIManager {
+func NewBSSCIManager(server SessionPropagator, owners bssci.EndpointOwnerResolver, log logger.Logger) *BSSCIManager {
 	return &BSSCIManager{
 		server: server,
+		owners: owners,
 		logger: log,
 	}
+}
+
+// propagatedEndpoint names the endpoint a request propagates, its owner and
+// the attachment decision it holds; an endpoint no tenant owns is named by its
+// EUI alone.
+func (m *BSSCIManager) propagatedEndpoint(ctx context.Context, endpointEUI uint64) (bssci.PropagatedEndpoint, error) {
+	owner, err := m.owners.ResolveOwner(ctx, models.EUI(mioty.EUI64(endpointEUI).ToBytes()))
+	if errors.Is(err, storage.ErrNotFound) {
+		return bssci.PropagatedEndpoint{EUI: endpointEUI}, nil
+	}
+	if err != nil {
+		return bssci.PropagatedEndpoint{}, err
+	}
+	return bssci.PropagatedEndpoint{
+		EUI: endpointEUI, TenantID: owner.TenantID, ID: owner.Endpoint.ID,
+		DecidedAt: owner.Endpoint.AttachmentChangedAt,
+	}, nil
+}
+
+// attachPropagate is the attachment an attach-propagate request carries; a
+// station is sent it only while the decision the endpoint holds now stands.
+func (m *BSSCIManager) attachPropagate(ctx context.Context, req AttachPropagateRequest, nwkSnKey []byte) (bssci.AttachPropagate, error) {
+	endpoint, err := m.propagatedEndpoint(ctx, req.EndpointEUI)
+	if err != nil {
+		return bssci.AttachPropagate{}, err
+	}
+	return bssci.AttachPropagate{
+		Endpoint:      endpoint,
+		NwkSnKey:      nwkSnKey,
+		ShAddr:        req.ShortAddr,
+		Bidi:          req.Bidirectional,
+		LastPacketCnt: req.LastPacketCnt,
+		DualChan:      req.DualChannel,
+		Repetition:    req.Repetition,
+		WideCarrOff:   req.WideCarrOff,
+		LongBlkDist:   req.LongBlkDist,
+	}, nil
 }
 
 // AttachPropagateRequest represents a request to propagate endpoint attachment
@@ -158,24 +197,10 @@ func (m *BSSCIManager) handleAttachPropagate(w http.ResponseWriter, r *http.Requ
 		logger.FieldRepetition, req.Repetition,
 		logger.FieldEpEui, req.EndpointEUI)
 
-	// Convert boolean repetition to uint8 (0 or 1)
-	var repetitionValue uint8
-	if req.Repetition {
-		repetitionValue = 1
+	propagate, err := m.attachPropagate(r.Context(), req, nwkSnKey)
+	if err == nil {
+		err = m.server.SendAttachPropagate(sessionID, propagate)
 	}
-
-	err = m.server.SendAttachPropagate(
-		sessionID,
-		req.EndpointEUI,
-		nwkSnKey,
-		req.ShortAddr,
-		req.Bidirectional,
-		req.LastPacketCnt,
-		req.DualChannel,
-		repetitionValue,
-		req.WideCarrOff,
-		req.LongBlkDist,
-	)
 	if err != nil {
 		m.logger.ErrorContext(r.Context(), bssci.ResolveErrorMessage(bssci.ErrMgmtAttachPropagateFailed),
 			logger.FieldSessionID, sessionID,
@@ -233,25 +258,18 @@ func (m *BSSCIManager) handleAttachPropagateAll(w http.ResponseWriter, r *http.R
 		m.logger.WarnContext(r.Context(), logMgmtRepetitionEnabled, logger.FieldEndpointEUI, req.EndpointEUI)
 	}
 
-	// Convert boolean repetition to uint8 (0 or 1)
-	var repetitionValue uint8
-	if req.Repetition {
-		repetitionValue = 1
+	propagate, err := m.attachPropagate(r.Context(), req, nwkSnKey)
+	if err != nil {
+		m.logger.ErrorContext(r.Context(), logMgmtAttachPropagateFailed,
+			logger.FieldEndpointEUI, req.EndpointEUI,
+			logger.FieldError, err)
+		http.Error(w, bssci.ResolveErrorMessage(bssci.ErrMgmtAttachPropagateFailed), http.StatusInternalServerError)
+		return
 	}
 
 	// Run the attach propagate synchronously to return accurate result
 	m.logger.InfoContext(r.Context(), logMgmtAttachPropagateAllStarting, logger.FieldEndpointEUI, req.EndpointEUI)
-	errors := m.server.SendAttachPropagateToAll(
-		req.EndpointEUI,
-		nwkSnKey,
-		req.ShortAddr,
-		req.Bidirectional,
-		req.LastPacketCnt,
-		req.DualChannel,
-		repetitionValue,
-		req.WideCarrOff,
-		req.LongBlkDist,
-	)
+	errors := m.server.SendAttachPropagateToAll(propagate)
 
 	var response map[string]interface{}
 	if len(errors) > 0 {
@@ -365,7 +383,10 @@ func (m *BSSCIManager) handleDetachPropagate(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	err := m.server.SendDetachPropagate(sessionID, req.EndpointEUI)
+	endpoint, err := m.propagatedEndpoint(r.Context(), req.EndpointEUI)
+	if err == nil {
+		err = m.server.SendDetachPropagate(sessionID, endpoint)
+	}
 	if err != nil {
 		http.Error(w, bssci.ResolveErrorMessage(bssci.ErrMgmtDetachPropagateFailed), http.StatusInternalServerError)
 		return
@@ -392,9 +413,15 @@ func (m *BSSCIManager) handleDetachPropagateAll(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	endpoint, err := m.propagatedEndpoint(r.Context(), req.EndpointEUI)
+	if err != nil {
+		http.Error(w, bssci.ResolveErrorMessage(bssci.ErrMgmtDetachPropagateFailed), http.StatusInternalServerError)
+		return
+	}
+
 	// Run the detach propagate synchronously to return accurate result
 	m.logger.InfoContext(r.Context(), logMgmtDetachPropagateAllStarting, logger.FieldEndpointEUI, req.EndpointEUI)
-	errors := m.server.SendDetachPropagateToAll(req.EndpointEUI)
+	errors := m.server.SendDetachPropagateToAll(endpoint)
 
 	var response map[string]interface{}
 	if len(errors) > 0 {

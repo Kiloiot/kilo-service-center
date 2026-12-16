@@ -82,12 +82,19 @@ func main() {
 	if err != nil {
 		os.Exit(1)
 	}
-	rateLimiter := newRateLimiter(cfg, l)
+	clients, err := newClientResolver(cfg, l)
+	if err != nil {
+		os.Exit(1)
+	}
+	rateLimiter, err := newRateLimiter(cfg, l, clients)
+	if err != nil {
+		os.Exit(1)
+	}
 	if rateLimiter != nil {
 		defer rateLimiter.Close()
 	}
 
-	proxyServer := newProxyServer(cfg, l, ups,
+	proxyServer := newProxyServer(cfg, l, ups, clients,
 		buildUnaryChain(authInterceptor.UnaryInterceptor(), orgUnaryInterceptor),
 		buildStreamChain(rateLimiter, authInterceptor.StreamInterceptor(), orgStreamInterceptor,
 			breakerStreamInterceptor(coreBreaker, identityBreaker, resCfg.RPCTimeout)))

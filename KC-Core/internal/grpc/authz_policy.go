@@ -108,6 +108,7 @@ var coreMethodRequirements = map[string]authz.Requirement{
 	pb.CoreService_GetDiagnosticsBundle_FullMethodName:        authz.AdminOnly,
 	pb.CoreService_ListAlerts_FullMethodName:                  authz.AdminOnly,
 	pb.CoreService_GetAlertSummary_FullMethodName:             authz.AdminOnly,
+	pb.CoreService_CompleteCEOnboarding_FullMethodName:        authz.AdminOnly,
 	pb.CoreService_GenerateServerCertificates_FullMethodName:  authz.AdminOnly,
 	pb.CoreService_RenewServerCertificates_FullMethodName:     authz.AdminOnly,
 	pb.CoreService_ListAllBaseStationLocations_FullMethodName: authz.AdminOnly,

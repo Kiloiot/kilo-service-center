@@ -122,6 +122,9 @@ type EndPoint struct {
 	PropagationCount int32      `db:"propagation_count" json:"propagationCount"`   // Number of propagations (default 0)
 	// When an edit last changed the attach propagate parameters (BSSCI §3.8.1); nil when none has
 	ProfileChangedAt *time.Time `db:"profile_changed_at" json:"profileChangedAt,omitempty"`
+	// When the attachment status was last decided, on the database clock; an attach or detach
+	// propagate carries it and is sent only while that decision stands. Nil before any decision.
+	AttachmentChangedAt *time.Time `db:"attachment_changed_at" json:"attachmentChangedAt,omitempty"`
 
 	// MIOTY Configuration fields per BSSCI v1.0.0 (Attach and Attach Propagate operations)
 	DualChan    bool `db:"dual_chan" json:"dualChan"`        // True if End Point uses dual channel mode

@@ -12,37 +12,28 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	grpcerrors "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/grpc"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
-	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/scheduler"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
 // ULTransmitHandlers serves SendULTransmit, the uplink transmission a
 // service center asks a base station for (BSSCI §3.11).
 type ULTransmitHandlers struct {
-	sessions     BidirectionalSessionSelector
-	transmitter  bssci.ULTransmitter
-	baseStations BaseStationLookup
-	log          logger.Logger
+	scheduler scheduler.ULTransmitScheduler
+	log       logger.Logger
 }
 
 // ULTransmitHandlerDeps wires ULTransmitHandlers; every entry is required.
 type ULTransmitHandlerDeps struct {
-	Sessions     BidirectionalSessionSelector
-	Transmitter  bssci.ULTransmitter
-	BaseStations BaseStationLookup
+	Scheduler scheduler.ULTransmitScheduler
 }
 
 // NewULTransmitHandlers validates the group and builds it.
 func NewULTransmitHandlers(d ULTransmitHandlerDeps, log logger.Logger) (*ULTransmitHandlers, error) {
-	switch {
-	case d.Sessions == nil:
-		return nil, errors.New(errMsgSessionDirCannotBeNil)
-	case d.Transmitter == nil:
+	if d.Scheduler == nil {
 		return nil, errors.New(errMsgUlTransmitCannotBeNil)
-	case d.BaseStations == nil:
-		return nil, errors.New(errMsgBasestationSvcCannotBeNil)
 	}
-	return &ULTransmitHandlers{sessions: d.Sessions, transmitter: d.Transmitter, baseStations: d.BaseStations, log: log}, nil
+	return &ULTransmitHandlers{scheduler: d.Scheduler, log: log}, nil
 }
 
 // ulTransmitTarget is the endpoint a SendULTransmit request names and the
@@ -52,7 +43,8 @@ type ulTransmitTarget struct {
 	bsEUI *uint64
 }
 
-// SendULTransmit initiates a Service Center to Base Station uplink data transmission
+// SendULTransmit sends a ulDataTx for an endpoint the caller owns through one
+// of the caller's own base stations, by the same check SCACI ulDataTx uses.
 func (s *ULTransmitHandlers) SendULTransmit(ctx context.Context, req *pb.SendULTransmitRequest) (*pb.SendULTransmitResponse, error) {
 	tenantID, err := GetTenantFromContext(ctx)
 	if err != nil {
@@ -64,29 +56,43 @@ func (s *ULTransmitHandlers) SendULTransmit(ctx context.Context, req *pb.SendULT
 	if err != nil {
 		return nil, err
 	}
-	if err := s.requireBaseStation(ctx, tenantID, target.bsEUI); err != nil {
-		return nil, err
-	}
 	if err := checkULTransmitIdentity(req); err != nil {
 		return nil, err
-	}
-	sessionID, bsEui, err := s.sessions.SelectBidirectionalSession(tenantID, target.bsEUI)
-	if err != nil {
-		return nil, sessionSelectionStatus(err)
 	}
 	shAddr, format, err := ulTransmitWidths(req)
 	if err != nil {
 		return nil, err
 	}
-	opID, err := s.transmitter.SendULDataTransmit(sessionID, target.epEUI, req.NwkSnKey, shAddr, req.PacketCnt, req.UserData, req.Profile, format)
+	transmit := &mioty.ULDataTransmit{
+		BsEui: target.bsEUI, EpEui: target.epEUI, ShAddr: shAddr, PacketCnt: req.PacketCnt,
+		UserData: mioty.UplinkUserData(req.UserData), Profile: &req.Profile, Format: &format,
+	}
+	copy(transmit.NwkSnKey[:], req.NwkSnKey)
+	opID, bsEui, err := s.scheduler.ScheduleULDataTransmit(ctx, tenantID, transmit, target.bsEUI)
 	if err != nil {
-		s.log.ErrorContext(ctx, LogFailedToSendULTransmit, logger.FieldError, err)
-		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenULTransmitFailed),
-			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenULTransmitFailed))
+		return nil, s.scheduleStatus(ctx, err)
 	}
 	s.log.InfoContext(ctx, LogULTransmitQueuedSuccessfully, logger.FieldTenantIDSnake, tenantID, logger.FieldEpEuiSnake, req.EpEui,
 		logger.FieldBsEuiSnake, mioty.FormatEUI64(bsEui), logger.FieldPacketCntSnake, req.PacketCnt, logger.FieldOperationIDSnake, opID)
 	return &pb.SendULTransmitResponse{Id: strconv.FormatInt(opID, 10), Status: grpcerrors.StatusQueued, Message: grpcerrors.MsgULTransmitQueued}, nil
+}
+
+// scheduleStatus maps a failed ulDataTx to the status the client receives;
+// another tenant's endpoint or station is answered as an unknown one.
+func (s *ULTransmitHandlers) scheduleStatus(ctx context.Context, err error) error {
+	var token string
+	switch {
+	case errors.Is(err, bssci.ErrEndpointNotOwned):
+		token = grpcerrors.ErrTokenEndpointNotFound
+	case errors.Is(err, bssci.ErrBaseStationTenantMismatch), errors.Is(err, scheduler.ErrSchedulerResourceMissing):
+		token = grpcerrors.ErrTokenBaseStationNotFound
+	case errors.Is(err, scheduler.ErrSchedulerNoResources):
+		token = grpcerrors.ErrTokenNoBaseStationsConnected
+	default:
+		s.log.ErrorContext(ctx, LogFailedToSendULTransmit, logger.FieldError, err)
+		token = grpcerrors.ErrTokenULTransmitFailed
+	}
+	return status.Error(grpcerrors.GetGRPCCode(token), grpcerrors.ResolveErrorMessage(token))
 }
 
 // parseULTransmitTarget reads the endpoint and the base station a request
@@ -138,39 +144,4 @@ func ulTransmitWidths(req *pb.SendULTransmitRequest) (uint16, uint8, error) {
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenFormatOverflow))
 	}
 	return uint16(req.ShAddr), uint8(req.Format), nil
-}
-
-// requireBaseStation refuses a requested base station the tenant does not
-// own before any session is chosen, so an offline station of another tenant
-// discloses nothing.
-func (s *ULTransmitHandlers) requireBaseStation(ctx context.Context, tenantID int64, bsEUI *uint64) error {
-	if bsEUI == nil {
-		return nil
-	}
-	_, err := s.baseStations.GetByEUI(ctx, mioty.EUI64Bytes(*bsEUI), tenantID)
-	if errors.Is(err, storage.ErrNotFound) {
-		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBaseStationNotFound),
-			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBaseStationNotFound))
-	}
-	if err != nil {
-		s.log.ErrorContext(ctx, LogFailedToVerifyBaseStationOwnership, logger.FieldError, err)
-		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBaseStationOwnershipFailed),
-			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBaseStationOwnershipFailed))
-	}
-	return nil
-}
-
-// sessionSelectionStatus maps a failed bidirectional session selection to
-// the status the client receives.
-func sessionSelectionStatus(err error) error {
-	token := grpcerrors.ErrTokenHandshakeIncomplete
-	switch {
-	case errors.Is(err, bssci.ErrNoBidirectionalBaseStations):
-		token = grpcerrors.ErrTokenNoBaseStationsConnected
-	case errors.Is(err, bssci.ErrBaseStationUnavailable):
-		token = grpcerrors.ErrTokenBaseStationNotFound
-	case errors.Is(err, bssci.ErrBaseStationTenantMismatch):
-		token = grpcerrors.ErrTokenTenantAccessDenied
-	}
-	return status.Error(grpcerrors.GetGRPCCode(token), grpcerrors.ResolveErrorMessage(token))
 }

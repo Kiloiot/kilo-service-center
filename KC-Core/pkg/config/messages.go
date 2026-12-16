@@ -103,14 +103,29 @@ const (
 	// ErrRegistrationRequiresLocalLogin indicates registration_enabled requires local_login_enabled.
 	ErrRegistrationRequiresLocalLogin = "registration_enabled requires local_login_enabled=true"
 
-	// ErrRateLimitRequestsPerMinPositive indicates requests_per_min must be positive.
-	ErrRateLimitRequestsPerMinPositive = "gateway.rate_limit.requests_per_min must be positive when rate limiting enabled"
+	// ErrFmtRateLimitRequestsPerMinPositive indicates a class's requests_per_min must be positive.
+	ErrFmtRateLimitRequestsPerMinPositive = "gateway.rate_limit.classes.%s.requests_per_min must be positive when rate limiting enabled"
 
-	// ErrRateLimitBurstPositive indicates burst must be positive.
-	ErrRateLimitBurstPositive = "gateway.rate_limit.burst must be positive when rate limiting enabled"
+	// ErrFmtRateLimitBurstPositive indicates a class's burst must be positive.
+	ErrFmtRateLimitBurstPositive = "gateway.rate_limit.classes.%s.burst must be positive when rate limiting enabled"
+
+	// ErrLoginLockoutMaxFailuresPositive indicates auth.login_lockout.max_failures must be positive.
+	ErrLoginLockoutMaxFailuresPositive = "auth.login_lockout.max_failures must be positive when local login is enabled"
+
+	// ErrLoginLockoutAccountMaxFailuresTooLow indicates the account-wide limit is below the per-client one.
+	ErrLoginLockoutAccountMaxFailuresTooLow = "auth.login_lockout.account_max_failures must be at least auth.login_lockout.max_failures when local login is enabled"
+
+	// ErrLoginLockoutWindowPositive indicates auth.login_lockout.window must be positive.
+	ErrLoginLockoutWindowPositive = "auth.login_lockout.window must be positive when local login is enabled"
+
+	// ErrLoginLockoutKnownClientTTLPositive indicates auth.login_lockout.known_client_ttl must be positive.
+	ErrLoginLockoutKnownClientTTLPositive = "auth.login_lockout.known_client_ttl must be positive when local login is enabled"
 
 	// ErrRateLimitCleanupIntervalPositive indicates cleanup_interval must be positive.
 	ErrRateLimitCleanupIntervalPositive = "gateway.rate_limit.cleanup_interval must be positive when rate limiting enabled"
+
+	// ErrRateLimitMaxClientsPositive indicates max_clients must be positive.
+	ErrRateLimitMaxClientsPositive = "gateway.rate_limit.max_clients must be positive when rate limiting enabled"
 
 	// CE edition incompatibility errors (fatal — abort startup).
 

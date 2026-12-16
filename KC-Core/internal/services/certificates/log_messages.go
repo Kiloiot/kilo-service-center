@@ -8,8 +8,6 @@ const (
 	LogCertCACertCopied           = "Copied existing CA certificate"
 	LogCertCACertCopyFailed       = "Failed to copy CA certificate"
 	LogCertCACertReadFailed       = "Failed to read existing CA certificate"
-	LogCertCAKeyCopyFailed        = "Failed to copy CA key"
-	LogCertCAKeyRemoveFailed      = "Failed to remove the CA key copy from the certificate bundle"
 	LogCertCAKeyReadFailed        = "Failed to read existing CA key"
 	LogCertCertsPathInfo          = "KC-Core certificates path"
 	LogCertConfigMissingPath      = "Certificate generator path not configured and default not found"

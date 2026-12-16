@@ -13,7 +13,6 @@ import (
 // messageArchiver is the archival work the scheduler runs.
 type messageArchiver interface {
 	ArchiveOldMessages(ctx context.Context, olderThan time.Duration) (int64, error)
-	CreateMonthlyPartitions(ctx context.Context, monthsAhead int) error
 	PurgeArchivedMessages(ctx context.Context, archivedBefore time.Time) (int64, error)
 }
 
@@ -60,9 +59,6 @@ const (
 	defaultMessageRetentionDays = 90
 	defaultMessageArchivalHour  = 2
 )
-
-// monthlyPartitionsAhead creates message partitions this many months ahead.
-const monthlyPartitionsAhead = 3
 
 // purgeRetentionFactor keeps archived messages this multiple of the live
 // retention before purging.
@@ -206,11 +202,6 @@ func (s *ArchivalScheduler) runMessageArchival(ctx context.Context) {
 	if err != nil {
 		s.logger.Error(logMsgMessageArchival, logger.FieldError, err)
 		return
-	}
-
-	// Create monthly partitions
-	if err := s.archiver.CreateMonthlyPartitions(ctx, monthlyPartitionsAhead); err != nil {
-		s.logger.Error(logMsgCreateMessagePartitions, logger.FieldError, err)
 	}
 
 	// Purge very old archived messages (optional, could be configurable)

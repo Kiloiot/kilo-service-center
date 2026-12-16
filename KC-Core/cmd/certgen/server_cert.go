@@ -6,7 +6,6 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"fmt"
-	"math/big"
 	"net"
 	"strings"
 	"time"
@@ -21,9 +20,14 @@ func generateServerCert(caCert *x509.Certificate, caKey *rsa.PrivateKey, serverN
 		return nil, nil, fmt.Errorf("%s: %w", errMsgFailedToGenerateServerPrivateKey, err)
 	}
 
+	serial, err := newSerial()
+	if err != nil {
+		return nil, nil, err
+	}
+
 	// Create server certificate template
 	template := x509.Certificate{
-		SerialNumber: big.NewInt(serialLeaf),
+		SerialNumber: serial,
 		Subject: pkix.Name{
 			Organization:       []string{certSubjectOrganization},
 			OrganizationalUnit: []string{certSubjectOUSC},

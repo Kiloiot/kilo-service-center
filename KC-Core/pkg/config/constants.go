@@ -89,6 +89,15 @@ const (
 	// S256 (SHA-256) is recommended over "plain" for security.
 	AuthDefaultPKCEMethod = "S256"
 
+	// AuthClaimTokenType names the JWT claim telling access and refresh tokens apart.
+	AuthClaimTokenType = "typ"
+
+	// AuthTokenTypeAccess marks a token that authorizes API calls.
+	AuthTokenTypeAccess = "access"
+
+	// AuthTokenTypeRefresh marks a token that only renews a session.
+	AuthTokenTypeRefresh = "refresh"
+
 	// AuthDefaultUserIDClaim is the default JWT claim for user identifier.
 	// "sub" (subject) is the standard OIDC/JWT claim for user ID.
 	AuthDefaultUserIDClaim = "sub"
@@ -108,6 +117,24 @@ const (
 	// AuthRedisKeyPrefixOAuth2 is the Redis key prefix for OAuth2 state/verifier storage.
 	AuthRedisKeyPrefixOAuth2 = "auth:oauth2:"
 
+	// AuthRedisKeyPrefixLoginAttempts is the Redis key prefix for per-account sign-in attempts; the version changes with the value format.
+	AuthRedisKeyPrefixLoginAttempts = "auth:login_attempts:v1:"
+
+	// DefaultAuthLoginLockoutMaxFailures is the number of wrong passwords one client may try on an account within the window.
+	DefaultAuthLoginLockoutMaxFailures = 5
+
+	// DefaultAuthLoginLockoutAccountMaxFailures is the number of wrong passwords all clients together may try on an account within the window before only known clients may sign in.
+	DefaultAuthLoginLockoutAccountMaxFailures = 50
+
+	// DefaultAuthLoginLockoutWindowStr is how long wrong passwords are counted per account.
+	DefaultAuthLoginLockoutWindowStr = "15m"
+
+	// DefaultAuthLoginLockoutKnownClientTTLStr is how long a client that signed in to an account stays known to it.
+	DefaultAuthLoginLockoutKnownClientTTLStr = "720h"
+
+	// AuthLoginAttemptMemoryMaxAccounts bounds the accounts whose attempts are kept in memory without Redis.
+	AuthLoginAttemptMemoryMaxAccounts = 10000
+
 	// AuthScopeOpenID is the OIDC required scope for ID token.
 	AuthScopeOpenID = "openid"
 
@@ -121,14 +148,49 @@ const (
 	// explicit local_login_enabled=true do not accidentally expose registration.
 	DefaultAuthRegistrationEnabled = false
 
-	// DefaultGatewayRateLimitEnabled enables registration rate limiting by default.
+	// DefaultGatewayRateLimitEnabled enables per-client rate limiting of sensitive RPCs by default.
 	DefaultGatewayRateLimitEnabled = true
 
-	// DefaultGatewayRateLimitRequestsPerMin is the per-IP requests per minute for rate-limited endpoints.
-	DefaultGatewayRateLimitRequestsPerMin = 5
+	// RateLimitClassRegistration limits RPCs that create accounts or onboard an installation.
+	RateLimitClassRegistration = "registration"
 
-	// DefaultGatewayRateLimitBurst is the per-IP burst allowance for rate-limited endpoints.
-	DefaultGatewayRateLimitBurst = 3
+	// RateLimitClassCredential limits RPCs that accept a password or an SSO code.
+	RateLimitClassCredential = "credential"
+
+	// RateLimitClassRefresh limits token refreshes, which carry an unguessable refresh token.
+	RateLimitClassRefresh = "refresh"
+
+	// RateLimitClassCertificate limits RPCs that sign a new base station certificate.
+	RateLimitClassCertificate = "certificate"
+
+	// DefaultGatewayRateLimitRegistrationRequestsPerMin is the per-client registration budget per minute.
+	DefaultGatewayRateLimitRegistrationRequestsPerMin = 5
+
+	// DefaultGatewayRateLimitRegistrationBurst is the per-client registration burst allowance.
+	DefaultGatewayRateLimitRegistrationBurst = 3
+
+	// DefaultGatewayRateLimitCredentialRequestsPerMin is the per-client credential budget per minute.
+	DefaultGatewayRateLimitCredentialRequestsPerMin = 20
+
+	// DefaultGatewayRateLimitCredentialBurst is the per-client credential burst allowance.
+	DefaultGatewayRateLimitCredentialBurst = 10
+
+	// DefaultGatewayRateLimitRefreshRequestsPerMin is the per-client refresh budget per minute: every
+	// browser session refreshes once per access-token lifetime, so a shared NAT address carries many.
+	DefaultGatewayRateLimitRefreshRequestsPerMin = 300
+
+	// DefaultGatewayRateLimitRefreshBurst is the per-client refresh burst allowance.
+	DefaultGatewayRateLimitRefreshBurst = 60
+
+	// DefaultGatewayRateLimitCertificateRequestsPerMin is the per-client certificate issuance budget per
+	// minute: an operator issues a certificate once per base station it installs.
+	DefaultGatewayRateLimitCertificateRequestsPerMin = 5
+
+	// DefaultGatewayRateLimitCertificateBurst is the per-client certificate issuance burst allowance.
+	DefaultGatewayRateLimitCertificateBurst = 3
+
+	// DefaultGatewayRateLimitMaxClients bounds the gateway's rate-limit memory to a few tens of MB.
+	DefaultGatewayRateLimitMaxClients = 100000
 
 	// DefaultGatewayRateLimitCleanupStr is the stale entry cleanup interval.
 	DefaultGatewayRateLimitCleanupStr = "10m"
@@ -442,6 +504,12 @@ const (
 
 	// DefaultProtocolConnectionEstablishmentTimeout bounds a fresh connection before its con arrives, in milliseconds.
 	DefaultProtocolConnectionEstablishmentTimeout = 30000
+
+	// DefaultProtocolMaxPendingConnections is above every base station and Application Center of a deployment reconnecting at once after a restart.
+	DefaultProtocolMaxPendingConnections = 512
+
+	// DefaultProtocolTLSHandshakeTimeout bounds a TLS handshake, in milliseconds: a few round trips over a slow cellular link.
+	DefaultProtocolTLSHandshakeTimeout = 10000
 
 	// DefaultProtocolSocketWriteTimeout bounds every BSSCI and SCACI frame write, in milliseconds.
 	DefaultProtocolSocketWriteTimeout = 10000

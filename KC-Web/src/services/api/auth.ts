@@ -8,10 +8,9 @@ import type {
   LoginRequest,
   LoginResponseAPI,
   RegisterAccountRequest,
-  UserProfileAPI,
   UserRolesAPI,
 } from "@api-types/api";
-import { mapLoginResponse, mapUserProfile } from "@mappers";
+import { mapLoginResponse } from "@mappers";
 
 import * as authRpc from "@services/grpc/rpc/auth";
 import * as authSettingsRpc from "@services/grpc/rpc/auth-settings";
@@ -90,28 +89,6 @@ export const authApi = {
           }
         : undefined,
     };
-  },
-
-  async getAuthProfile(): Promise<UserProfileAPI> {
-    const response = await authRpc.getProfile();
-    return mapUserProfile({
-      id: response.id,
-      email: response.email,
-      is_admin: response.isAdmin,
-      has_password: response.hasPassword,
-      memberships: response.memberships.map((m) => ({
-        org_id: m.orgId,
-        org_name: m.orgName,
-        role: m.role,
-        status: m.status,
-        is_org_admin: m.isOrgAdmin,
-        is_base_station_admin: m.isBaseStationAdmin,
-        is_endpoint_admin: m.isEndpointAdmin,
-      })),
-      default_org_id: response.defaultOrgId,
-      first_name: response.firstName,
-      last_name: response.lastName,
-    });
   },
 
   /** Roles of the signed-in user in the organization the request acts in. */

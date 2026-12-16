@@ -24,6 +24,7 @@ const (
 	mqttCommandTopicFmt = "%s/%s/device/%016x/command/down"
 	mqttEventTopicFmt   = "%s/%s/device/%016x/event/#"
 	mqttResultSuffix    = "/event/downlink_result"
+	mqttUpSuffix        = "/event/up"
 	mqttKeyData         = "data"
 	mqttKeyConfirmed    = "confirmed"
 	mqttKeyQueID        = "queId"
@@ -279,4 +280,47 @@ func mqttResults(tap *mqttTap, queID int64) int {
 		}
 	}
 	return count
+}
+
+// I12 a station's demo endpoint (fixed payload, RSSI and SNR 0.0, unidirectional,
+// a ping between every uplink) is stored once per counter and every uplink
+// reaches the organization's up topic, with no error frame.
+func TestConformanceI12_DemoEndpointCycleReachesMQTT(t *testing.T) {
+	const uplinks = 6
+	payload := []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08}
+	ep := newEndpoint(t, tenantPrimary, unidirectional, preAttached)
+	tap := newMQTTTap(t, ep.eui)
+	bs := connectServing(t, stationA, ep)
+	from := bs.mark()
+	for cnt := uint32(1); cnt <= uplinks; cnt++ {
+		ping := bs.send(t, map[string]interface{}{keyCommand: cmdPing})
+		msg := ulDataMsg(ep, cnt, payload)
+		msg[keySnr], msg[keyRssi] = 0.0, 0.0
+		requireRsp(t, bs.request(t, msg), cmdULData)
+		bs.awaitCommand(t, from, cmdPing+suffixRsp, func(f wireFrame) bool { return f.opID == ping })
+	}
+	require.True(t, eventually(func() bool { return upEvents(tap) >= uplinks }),
+		"%d of %d uplinks reached the up topic", upEvents(tap), uplinks)
+	require.Empty(t, bs.framesFrom(from, func(f wireFrame) bool { return f.command == cmdError }), "the SC sent an error frame")
+	stored := storedMessages(t, tenantPrimary, ep.eui)
+	require.Len(t, stored, uplinks, "one stored message per counter")
+	for cnt := uint32(1); cnt <= uplinks; cnt++ {
+		require.NotNil(t, messageWithCounter(stored, cnt), "counter %d stored", cnt)
+	}
+	for _, m := range tap.messages() {
+		if strings.HasSuffix(m.topic, mqttUpSuffix) {
+			require.Equal(t, base64.StdEncoding.EncodeToString(payload), m.payload[mqttKeyData])
+		}
+	}
+	require.Equal(t, uplinks, upEvents(tap), "each uplink is published once")
+}
+
+func upEvents(tap *mqttTap) int {
+	n := 0
+	for _, m := range tap.messages() {
+		if strings.HasSuffix(m.topic, mqttUpSuffix) {
+			n++
+		}
+	}
+	return n
 }

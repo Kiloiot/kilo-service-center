@@ -21,6 +21,16 @@ const (
 	EncodingJSON = mioty.EncodingJSON
 )
 
+// Propagation fan-out bounds: a propagate is sent to many stations at once,
+// and one slow station must not hold up the others.
+const (
+	// propagateFanoutWorkers bounds the stations one fan-out writes to at once.
+	propagateFanoutWorkers = 16
+	// propagateStationTimeout bounds the wait for one station's propagate turn
+	// and the stand check before its frame is written.
+	propagateStationTimeout = 10 * time.Second
+)
+
 // Base station location columns a statusRsp geoLocation writes.
 const (
 	locationColumnLatitude  = "latitude"
@@ -43,6 +53,24 @@ const (
 
 	// defaultStatusRequestInterval is how often the SC polls a base station for status
 	defaultStatusRequestInterval = 30 * time.Second
+	// missedStatusPollsBeforeIdle is how many status polls an established
+	// session may leave unanswered before its connection counts as dead
+	missedStatusPollsBeforeIdle = 3
+	// droppedUplinkReportWindow is how often a station reports the uplinks it
+	// keeps receiving from one unregistered endpoint
+	droppedUplinkReportWindow = time.Hour
+	// maxDroppedUplinkPairs bounds the station/endpoint pairs whose dropped
+	// uplinks are counted between reports
+	maxDroppedUplinkPairs = 4096
+	// maxDroppedUplinkPairsPerStation is one station's share of the counted
+	// pairs, so a station flooding new endpoints cannot fill the table
+	maxDroppedUplinkPairsPerStation = 256
+	// maxDroppedUplinkEventsPerStation bounds the dropped-uplink events one
+	// station records per droppedUplinkReportWindow
+	maxDroppedUplinkEventsPerStation = 64
+	// maxOpenSessionOperations bounds the operations and awaited errorAcks a
+	// base station may hold open on one connection
+	maxOpenSessionOperations = 4096
 	// defaultStatusRequestInitialDelay delays the first status poll after connect
 	defaultStatusRequestInitialDelay = 5 * time.Second
 	// defaultDLRXQueryTimeout expires an unanswered dlRxStatQry
@@ -50,6 +78,9 @@ const (
 	// defaultDLRXCleanupInterval is the dlRxStatQry expiry sweep cadence
 	defaultDLRXCleanupInterval = 60 * time.Second
 )
+
+// fmtGoType logs a peer value by its decoded Go type only, never its content.
+const fmtGoType = "%T"
 
 // sessionTeardownTimeout bounds the persistence a lost connection runs; it is
 // detached from the server context so it also completes during Stop.
@@ -76,9 +107,6 @@ const (
 
 	// PropagateStatusAttached indicates attach propagate completed successfully
 	PropagateStatusAttached = endpoint.PropagateStatusAttached
-
-	// PropagateStatusDetaching indicates detach propagate is in-flight (awaiting BS response)
-	PropagateStatusDetaching = endpoint.PropagateStatusDetaching
 
 	// EndpointStatusAttached is the ep_status value for attached endpoints
 	EndpointStatusAttached = endpoint.EndpointStatusAttached
@@ -128,17 +156,15 @@ const (
 // Event detail keys; the canonical definitions live with the persisted event
 // model in KC-DB/storage/models.
 const (
-	EventKeyOperationID    = models.EventDetailKeyOperationID
-	EventKeyOperationType  = models.EventDetailKeyOperationType
-	EventKeyEndpointID     = models.EventDetailKeyEndpointID
-	EventKeyEpEui          = models.EventDetailKeyEpEui
-	EventKeyQueID          = models.EventDetailKeyQueID
-	EventKeyTargetBS       = models.EventDetailKeyTargetBS
-	EventKeyTargetBSList   = models.EventDetailKeyTargetBSList
-	EventKeyTargetBSCount  = models.EventDetailKeyTargetBSCount
-	EventKeyError          = models.EventDetailKeyError
-	EventKeyBsEui          = models.EventDetailKeyBsEui
-	EventKeyBaseStationEui = models.EventDetailKeyBaseStationEui
+	EventKeyOperationID   = models.EventDetailKeyOperationID
+	EventKeyOperationType = models.EventDetailKeyOperationType
+	EventKeyEndpointID    = models.EventDetailKeyEndpointID
+	EventKeyEpEui         = models.EventDetailKeyEpEui
+	EventKeyQueID         = models.EventDetailKeyQueID
+	EventKeyTargetBS      = models.EventDetailKeyTargetBS
+	EventKeyTargetBSCount = models.EventDetailKeyTargetBSCount
+	EventKeyError         = models.EventDetailKeyError
+	EventKeyBsEui         = models.EventDetailKeyBsEui
 )
 
 // Event Field Values
@@ -215,9 +241,6 @@ const (
 	// TitleAttachPropagateInitiated is the title for attach propagate initiated events
 	TitleAttachPropagateInitiated = "Attach Propagate Initiated"
 
-	// TitleAttachPropagateCompleted is the title for attach propagate completion events
-	TitleAttachPropagateCompleted = "Attach Propagate Completed"
-
 	// TitleDetachPropagateInitiated is the title for detach propagate initiated events
 	TitleDetachPropagateInitiated = "Detach Propagate Initiated"
 
@@ -232,6 +255,15 @@ const (
 	// TitleDetachPropagateFailedForEndpointOnBS is the symmetric detach-side
 	// title format. Format args: endpoint EUI (string), base station EUI (string).
 	TitleDetachPropagateFailedForEndpointOnBS = "Detach propagate failed for endpoint %s on BS %s"
+
+	// TitleAttachPropagateFailedOnForeignStation titles an attach-propagate
+	// failure at a station of another tenant, which the endpoint owner is not
+	// shown. Format arg: endpoint EUI (string).
+	TitleAttachPropagateFailedOnForeignStation = "Attach propagate failed for endpoint %s on a base station of another tenant"
+
+	// TitleDetachPropagateFailedOnForeignStation is the symmetric detach-side
+	// title. Format arg: endpoint EUI (string).
+	TitleDetachPropagateFailedOnForeignStation = "Detach propagate failed for endpoint %s on a base station of another tenant"
 
 	// PropagateFailureReasonFormat is the short reason recorded in failure-event
 	// details JSON when a base station rejects a propagate. Format args: result code.
@@ -303,8 +335,6 @@ const (
 	expectedEnvelopeFields = "command,opId"
 	// specSectionNormalization is the BSSCI section governing unknown-field handling.
 	specSectionNormalization = "§2.4"
-	// contextAttachPropagateFallback tags org-lookup fallbacks during attachPrpCmp handling.
-	contextAttachPropagateFallback = "attach_propagate_complete_fallback"
 )
 
 // geoLocationComponents is the length of a geoLocation Numeric[3] (rev1 §5.3.1).
@@ -314,36 +344,25 @@ const geoLocationComponents = 3
 const (
 	// eventDataKeyStatus is the event-details key carrying an operation outcome.
 	eventDataKeyStatus = models.EventDetailKeyStatus
-	// metadataKeyFailed marks a pending operation as failed.
-	metadataKeyFailed = "failed"
-	// metadataKeyFailedAt records the failure timestamp (Unix ns) of a pending operation.
-	metadataKeyFailedAt = "failedAt"
 	// metadataKeyTenantID carries a propagate operation's endpoint owner tenant.
 	metadataKeyTenantID = "tenantId"
+	// metadataKeyRelocation marks a dlDataRev that moves a downlink to the
+	// endpoint's serving station rather than ending it.
+	metadataKeyRelocation = "relocation"
 	// metadataKeyEndpointID carries the database ID of the endpoint an attach
 	// or detach names.
 	metadataKeyEndpointID = "endpointID"
 	// metadataKeyEndpointTenantID carries an attach's endpoint owner tenant.
 	metadataKeyEndpointTenantID = "endpointTenantID"
-	// metadataKeyOrganizationID carries a propagate operation's endpoint owner organization.
-	metadataKeyOrganizationID = "organizationId"
 	// metadataKeyOperatorRequested marks a status request an operator sent,
 	// whose answer is announced even when it answers a resume reissue.
 	metadataKeyOperatorRequested = "operatorRequested"
-	// metadataKeyShortAddr carries the short address an attach propagate sent.
-	metadataKeyShortAddr = "shortAddr"
-	// metadataKeyBidirectional carries the bidi flag an attach propagate sent.
-	metadataKeyBidirectional = "bidirectional"
-	// metadataKeyLastPacketCnt carries the packet counter an attach propagate sent.
-	metadataKeyLastPacketCnt = "lastPacketCnt"
-	// metadataKeyDualChannel carries the dualChan flag an attach propagate sent.
-	metadataKeyDualChannel = "dualChannel"
-	// metadataKeyRepetition carries the repetition flag an attach propagate sent.
-	metadataKeyRepetition = "repetition"
-	// metadataKeyWideCarrOff carries the wideCarrOff flag an attach propagate sent.
-	metadataKeyWideCarrOff = "wideCarrOff"
-	// metadataKeyLongBlkDist carries the longBlkDist flag an attach propagate sent.
-	metadataKeyLongBlkDist = "longBlkDist"
+	// metadataKeyAttachmentDecidedAt carries the decision time (Unix ns) of the
+	// attachment a propagate distributes.
+	metadataKeyAttachmentDecidedAt = "attachmentDecidedAt"
+	// metadataKeyEncryptedKey carries the text envelope of the network session
+	// key a recovery record's frame sent.
+	metadataKeyEncryptedKey = "encryptedKey"
 )
 
 // fallbackErrorMessage substitutes for a base-station error message when the
@@ -410,21 +429,13 @@ const (
 // Event titles, descriptions and reasons recorded in system events by the
 // protocol handlers.
 const (
-	eventDescPendingOpRebuildSkipped  = "Persisted pending operation could not be rebuilt for session resume and was skipped"
-	eventDescResumeRefused            = "The base station refused the offered session resume; the session was retired and its next connect starts a new session"
-	eventDescEndpointAttached         = "Endpoint successfully attached to network"
-	eventDescEndpointDetached         = "Endpoint successfully detached from network"
-	eventReasonBSNotBidirectional     = "Base station does not support bidirectional operation"
-	eventDescTargetBSNotBidirectional = "Target base station is not bidirectional"
-	eventReasonNoConnectedBS          = "No connected base stations available"
-	eventDescNoBSForAttachPropagate   = "No connected base stations available to propagate attach"
-	eventDescNoBSForDetachPropagate   = "No connected base stations available to propagate detach"
-	eventDescFmtAttachPropagateDone   = "Attach propagate to base station %s completed (opId %d)"
-	// eventDescFmtEndpointPropagateDone names the endpoint of a completed attach propagate.
-	eventDescFmtEndpointPropagateDone = "Attach propagate of endpoint %s to base station %s completed (opId %d)"
-	eventTitleFmtAttachPropagate      = "Attach Propagate: EP %s to BS %s"
-	eventDescFmtKeysPropagated        = "Endpoint %s keys propagated to base station %s with short address %04X"
-	eventDescDetachPropagateDone      = "Detach propagate completed successfully"
+	eventDescPendingOpRebuildSkipped = "Persisted pending operation could not be rebuilt for session resume and was skipped"
+	eventDescResumeRefused           = "The base station refused the offered session resume; the session was retired and its next connect starts a new session"
+	eventDescEndpointAttached        = "Endpoint successfully attached to network"
+	eventDescEndpointDetached        = "Endpoint successfully detached from network"
+	eventReasonNoConnectedBS         = "No connected base stations available"
+	eventDescNoBSForAttachPropagate  = "No connected base stations available to propagate attach"
+	eventDescNoBSForDetachPropagate  = "No connected base stations available to propagate detach"
 
 	eventTitleFmtVMActivateSuccess   = "VM Activate Success - MAC Type %d"
 	eventDescFmtVMActivateSuccess    = "Successfully activated VM MAC type %d for endpoint %s on base station %s"
@@ -442,6 +453,9 @@ const (
 	eventDescFmtDLReceptionReported    = "Endpoint %s reported the reception of a downlink through base station %s: SNR=%.1f dB, RSSI=%.1f dBm"
 	// stationLabelFmt renders a named base station as "name (EUI)".
 	stationLabelFmt = "%s (%s)"
+	// foreignStationLabel stands for a base station of another tenant than the
+	// one an event is filed under, in descriptions that read "base station %s".
+	foreignStationLabel = "of another tenant"
 )
 
 // Event title formats for propagate failures.
@@ -483,6 +497,7 @@ const (
 	depNameSessionService              = "session service"
 	depNameSessionReconciler           = "session reconciler"
 	depNameSessionKeySource            = "network session key source"
+	depNamePropagatedAttachmentStore   = "propagated attachment store"
 	depNameStatusService               = "status service"
 	depNameStationEventRecorder        = "station event recorder"
 	depNameTenantResolver              = "tenant resolver"

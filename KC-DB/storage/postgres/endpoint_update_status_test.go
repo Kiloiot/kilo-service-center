@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -110,7 +111,7 @@ func TestEndpointDeleteByTenant_ReturnsTheRemovedID(t *testing.T) {
 	assert.ErrorIs(t, err, storage.ErrNotFound)
 }
 
-// The status change time is the repository clock's time of a transition that
+// The status change time is the database clock's time of a transition that
 // changed the status; a transition that changed nothing leaves it. The tenant's
 // endpoints detached after a moment are the ones whose change came later, and
 // without a moment every recorded detachment.
@@ -123,8 +124,7 @@ func TestEndpointStatusChangeIsRecordedOnlyWhenTheStatusChanges(t *testing.T) {
 	createTestTenant(t, db, updateStatusTestTenant, "TestTenant720")
 	cleanupEndpointTestData(t, db, "StatusUpd%")
 	defer cleanupEndpointTestData(t, db, "StatusUpd%")
-	decided := time.Date(2027, time.January, 15, 9, 0, 0, 0, time.UTC)
-	clk := testutil.NewFakeClock(decided)
+	clk := testutil.NewFakeClock(time.Date(2027, time.January, 15, 9, 0, 0, 0, time.UTC))
 	repo := NewEndPointRepository(db, testsupport.TestCipher(), clk, logger.Get())
 	ctx := testutil.TestContext()
 	create := func(eui models.EUI, name string) int64 {
@@ -136,35 +136,36 @@ func TestEndpointStatusChangeIsRecordedOnlyWhenTheStatusChanges(t *testing.T) {
 		return endpoint.ID
 	}
 	detachedID := create(models.EUI{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x22}, "StatusUpd-detached")
-	create(models.EUI{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x23}, "StatusUpd-never-attached")
+	neverAttachedID := create(models.EUI{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x23}, "StatusUpd-never-attached")
 
 	for _, epStatus := range []string{updateStatusTestAttached, updateStatusTestDetached} {
 		changed, err := repo.TransitionEndpointStatus(ctx, updateStatusTestTenant, detachedID, epStatus)
 		require.NoError(t, err)
 		require.True(t, changed)
 	}
+	decided := attachmentChangedAt(t, db, detachedID)
 	clk.Advance(time.Hour)
 	changed, err := repo.TransitionEndpointStatus(ctx, updateStatusTestTenant, detachedID, updateStatusTestDetached)
 	require.NoError(t, err)
 	require.False(t, changed, "the endpoint is already detached")
+	assert.True(t, attachmentChangedAt(t, db, detachedID).Equal(decided), "the transition that changed nothing did not move the decision time")
 
-	all, err := repo.GetByAttachmentChangedSince(ctx, updateStatusTestTenant, updateStatusTestDetached, nil)
+	all, err := repo.ListAttachmentChangedSince(ctx, updateStatusTestDetached, nil, 0, listingPageSize)
 	require.NoError(t, err)
-	require.Len(t, all, 1, "every recorded detachment, never an endpoint with no recorded change")
-	assert.Equal(t, detachedID, all[0].ID)
+	assert.Contains(t, endpointIDs(all.Endpoints), detachedID, "every recorded detachment")
+	assert.NotContains(t, endpointIDs(all.Endpoints), neverAttachedID, "never an endpoint with no recorded change")
 
-	before := decided.Add(-time.Minute)
-	later, err := repo.GetByAttachmentChangedSince(ctx, updateStatusTestTenant, updateStatusTestDetached, &before)
+	before := decided.Add(-time.Microsecond)
+	later, err := repo.ListAttachmentChangedSince(ctx, updateStatusTestDetached, &before, 0, listingPageSize)
 	require.NoError(t, err)
-	assert.Len(t, later, 1, "detached after a moment before the decision")
+	assert.Contains(t, endpointIDs(later.Endpoints), detachedID, "detached after a moment before the decision")
 
-	after := decided.Add(time.Minute)
-	later, err = repo.GetByAttachmentChangedSince(ctx, updateStatusTestTenant, updateStatusTestDetached, &after)
+	later, err = repo.ListAttachmentChangedSince(ctx, updateStatusTestDetached, &decided, 0, listingPageSize)
 	require.NoError(t, err)
-	assert.Empty(t, later, "the transition that changed nothing did not move the decision time")
+	assert.NotContains(t, endpointIDs(later.Endpoints), detachedID, "no detachment after the decision")
 }
 
-// A restated status records the repository clock's time even when the status
+// A restated status records the database clock's time even when the status
 // stays, and reports a change only when it moved: of concurrent identical
 // restates exactly one reports it.
 func TestEndpointRestateRecordsTheTimeEvenWhenTheStatusStays(t *testing.T) {
@@ -176,8 +177,7 @@ func TestEndpointRestateRecordsTheTimeEvenWhenTheStatusStays(t *testing.T) {
 	createTestTenant(t, db, updateStatusTestTenant, "TestTenant720")
 	cleanupEndpointTestData(t, db, "StatusUpd%")
 	defer cleanupEndpointTestData(t, db, "StatusUpd%")
-	decided := time.Date(2027, time.February, 1, 9, 0, 0, 0, time.UTC)
-	clk := testutil.NewFakeClock(decided)
+	clk := testutil.NewFakeClock(time.Date(2027, time.February, 1, 9, 0, 0, 0, time.UTC))
 	repo := NewEndPointRepository(db, testsupport.TestCipher(), clk, logger.Get())
 	ctx := testutil.TestContext()
 	endpoint := &models.EndPoint{
@@ -209,18 +209,26 @@ func TestEndpointRestateRecordsTheTimeEvenWhenTheStatusStays(t *testing.T) {
 	}
 	assert.Equal(t, 1, reported, "one of the identical restates changed the status")
 
+	afterFirst := attachmentChangedAt(t, db, endpoint.ID)
 	clk.Advance(time.Hour)
 	changed, err := repo.RestateEndpointStatus(ctx, updateStatusTestTenant, endpoint.ID, updateStatusTestAttached)
 	require.NoError(t, err)
 	assert.False(t, changed, "the endpoint is attached already")
 
-	afterFirst := decided.Add(time.Minute)
-	restated, err := repo.GetByAttachmentChangedSince(ctx, updateStatusTestTenant, updateStatusTestAttached, &afterFirst)
+	assert.True(t, attachmentChangedAt(t, db, endpoint.ID).After(afterFirst), "the restate recorded a later time")
+	restated, err := repo.ListAttachmentChangedSince(ctx, updateStatusTestAttached, &afterFirst, 0, listingPageSize)
 	require.NoError(t, err)
-	require.Len(t, restated, 1, "the restate that kept the status recorded its time")
-	assert.Equal(t, endpoint.ID, restated[0].ID)
+	assert.Contains(t, endpointIDs(restated.Endpoints), endpoint.ID, "the restate that kept the status recorded its time")
 
 	missing, err := repo.RestateEndpointStatus(ctx, updateStatusTestTenant, endpoint.ID+1_000_000, updateStatusTestAttached)
 	require.NoError(t, err)
 	assert.False(t, missing, "no endpoint, no change")
+}
+
+// attachmentChangedAt reads the decision time the database recorded for an endpoint.
+func attachmentChangedAt(t *testing.T, db *sqlx.DB, endpointID int64) time.Time {
+	t.Helper()
+	var decided time.Time
+	require.NoError(t, db.Get(&decided, `SELECT attachment_changed_at FROM endpoints WHERE id = $1`, endpointID))
+	return decided
 }

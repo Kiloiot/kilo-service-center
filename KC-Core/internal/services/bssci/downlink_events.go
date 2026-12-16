@@ -154,10 +154,7 @@ func downlinkDetails(f downlinkFacts, station *bssci.StationIdentity, payload st
 		details[models.EventDetailKeyTxTime] = *f.txTime
 	}
 	if station != nil {
-		details[models.EventDetailKeyBsEui] = station.EUI
-		if station.Name != "" {
-			details[models.EventDetailKeyBaseStationName] = station.Name
-		}
+		station.AddDetails(details)
 	}
 	return details
 }

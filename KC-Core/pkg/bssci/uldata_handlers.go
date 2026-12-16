@@ -34,26 +34,17 @@ func (s *Server) handleULData(session *Session, msg *Message, data map[string]in
 		}
 		switch disposition {
 		case DispositionDrop:
-			// Endpoint unknown, no relay configured; accept silently to prevent BS retry storms
-			s.logger.DebugContext(ctx, LogBSSCIEndpointNotFound,
-				logger.FieldEpEuiSnake, epEUI)
-			return s.sendMessage(session, map[string]interface{}{
-				"command": mioty.CmdULDataResponse,
-				"opId":    msg.OpId,
-			})
+			return s.dropUplink(ctx, session, msg.OpId, epEUI)
 		case DispositionRelay:
-			if s.relayOutbox != nil {
-				// Enqueue the raw BSSCI frame for CE→ECE relay.
-				// Send ulDataRsp only if the insert succeeds; on failure send a BSSCI error
-				// so the base station retries rather than silently losing the packet.
-				if enqErr := s.enqueueRelayUplink(ctx, session, epEUI, data); enqErr != nil {
-					s.logger.ErrorContext(ctx, LogBSSCIFailedToEnqueueRelayUplink,
-						logger.FieldEpEuiSnake, epEUI, logger.FieldError, enqErr)
-					return s.sendError(session, msg.OpId, POSIX_EIO, ResolveErrorMessage(errFailedToPersistULData))
-				}
-			} else {
-				// No relay configured yet; treat as drop
-				s.logger.DebugContext(ctx, LogBSSCIEndpointNotFound, logger.FieldEpEuiSnake, epEUI)
+			if s.relayOutbox == nil {
+				return s.dropUplink(ctx, session, msg.OpId, epEUI)
+			}
+			// Send ulDataRsp only if the relay insert succeeds; on failure the
+			// BSSCI error makes the base station retry rather than lose the packet.
+			if enqErr := s.enqueueRelayUplink(ctx, session, epEUI, data); enqErr != nil {
+				s.logger.ErrorContext(ctx, LogBSSCIFailedToEnqueueRelayUplink,
+					logger.FieldEpEuiSnake, epEUI, logger.FieldError, enqErr)
+				return s.sendError(session, msg.OpId, POSIX_EIO, ResolveErrorMessage(errFailedToPersistULData))
 			}
 			return s.sendMessage(session, map[string]interface{}{
 				"command": mioty.CmdULDataResponse,
@@ -206,6 +197,15 @@ func (s *Server) handleULData(session *Session, msg *Message, data map[string]in
 			}
 			return s.sendError(session, msg.OpId, POSIX_EIO, ResolveErrorMessage(errFailedToPersistULData))
 		}
+		if result.OwnerTenantID > 0 {
+			ownerTenantID := result.OwnerTenantID
+			relocateCtx := pkgcontext.WithTenantID(s.safeCtx(), ownerTenantID)
+			s.wg.Add(1)
+			go func() {
+				defer s.wg.Done()
+				s.relocateHeldDownlinks(relocateCtx, ownerTenantID, epEuiVal)
+			}()
+		}
 		// Every reception offers the telegram's window; the dispatcher's claim fills it once.
 		if dlOpen && s.downlinkDispatcher != nil {
 			ownerCtx := pkgcontext.WithTenantID(ctx, result.OwnerTenantID)
@@ -258,7 +258,7 @@ func (s *Server) normalizeUserDataField(userDataRaw interface{}) []byte {
 			if err != nil {
 				s.logger.WarnContext(s.safeCtx(), LogBSSCIUnsupportedUserDataElementType,
 					logger.FieldIndex, i,
-					logger.FieldType, fmt.Sprintf("%T", elem))
+					logger.FieldType, fmt.Sprintf(fmtGoType, elem))
 				userData[i] = 0
 				continue
 			}
@@ -273,7 +273,7 @@ func (s *Server) normalizeUserDataField(userDataRaw interface{}) []byte {
 	default:
 		// Log unknown type
 		s.logger.WarnContext(s.safeCtx(), LogBSSCIUnknownUserDataType,
-			logger.FieldType, fmt.Sprintf("%T", v))
+			logger.FieldType, fmt.Sprintf(fmtGoType, v))
 		return []byte{}
 	}
 }

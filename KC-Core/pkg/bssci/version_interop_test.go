@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
@@ -59,6 +60,8 @@ type interopHarness struct {
 	encoding string
 	server   *Server
 	done     chan struct{}
+	// established closes when the server frees the connection's admission slot.
+	established chan struct{}
 }
 
 func startInteropServer(t *testing.T, encoding string) *interopHarness {
@@ -115,17 +118,19 @@ func startInteropServerWithSetup(t *testing.T, encoding string, setup func(*Serv
 
 	client, srvSide := net.Pipe()
 	done := make(chan struct{})
+	established := make(chan struct{})
+	var establishedOnce sync.Once
 	server.wg.Add(1)
 	go func() {
 		defer close(done)
-		server.handleConnection(srvSide)
+		server.handleConnection(srvSide, func() { establishedOnce.Do(func() { close(established) }) })
 	}()
 	t.Cleanup(func() {
 		_ = client.Close()
 		<-done
 	})
 
-	return &interopHarness{t: t, conn: client, encoding: encoding, server: server, done: done}
+	return &interopHarness{t: t, conn: client, encoding: encoding, server: server, done: done, established: established}
 }
 
 func (h *interopHarness) writeFrame(payload map[string]interface{}) {
@@ -241,6 +246,27 @@ func TestBSSCIVersionInterop_NegotiationMatrix(t *testing.T) {
 				assert.Equal(t, mioty.CmdPingResponse, frameCommand(pingRsp))
 			})
 		}
+	}
+}
+
+// A connection holds its admission slot until conCmp completes the connect.
+func TestBSSCIConnectionLeavesAdmissionOnConnectComplete(t *testing.T) {
+	h := startInteropServer(t, EncodingMessagePack)
+	h.writeFrame(connectPayload(mioty.MIOTYProtocolVersion, uint64(0x70B3D59CD00009E6)))
+	require.Equal(t, mioty.CmdConnectResponse, frameCommand(h.readFrame()))
+	select {
+	case <-h.established:
+		t.Fatal("the admission slot was freed before conCmp")
+	default:
+	}
+
+	h.writeFrame(map[string]interface{}{"command": mioty.CmdConnectComplete, "opId": int64(0)})
+	h.writeFrame(map[string]interface{}{"command": mioty.CmdPing, "opId": int64(1)})
+	require.Equal(t, mioty.CmdPingResponse, frameCommand(h.readFrame()))
+	select {
+	case <-h.established:
+	case <-time.After(interopIODeadline):
+		t.Fatal("the admission slot was not freed after conCmp")
 	}
 }
 

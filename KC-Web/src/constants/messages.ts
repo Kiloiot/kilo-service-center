@@ -63,8 +63,6 @@ export const ERR_AUTH_CALLBACK_MISSING_CODE =
   "Authentication failed: missing authorization code.";
 export const ERR_AUTH_CALLBACK_EXCHANGE_FAILED =
   "Authentication failed: could not complete login.";
-export const ERR_AUTH_PROFILE_LOAD_FAILED =
-  "Authentication failed: could not load user profile.";
 
 // Validation messages
 export const VAL_EMAIL_REQUIRED = "Email is required.";

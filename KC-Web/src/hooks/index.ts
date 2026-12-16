@@ -80,7 +80,6 @@ export { useVersionInfo } from "./useVersionInfo";
 export {
   useChangeOwnPassword,
   useExchangeAuthCode,
-  useLoadAuthProfile,
   useLogin,
   useLogout,
   useRegisterAccount,

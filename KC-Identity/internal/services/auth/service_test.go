@@ -164,11 +164,18 @@ func (m *tokenMemory) count() int {
 	return len(m.byHash)
 }
 
-type oneMembership struct{}
+// allowAllAttempts admits every sign-in attempt, so these tests exercise the
+// session rules without the sign-in limits.
+type allowAllAttempts struct{}
 
-func (oneMembership) ListUserMemberships(context.Context, uuid.UUID) ([]*models.OrganizationMembershipWithOrg, error) {
-	return []*models.OrganizationMembershipWithOrg{{OrgID: uuid.New(), Role: models.OrganizationRoleMember}}, nil
+func (allowAllAttempts) ReserveAttempt(context.Context, string, string, LoginLimits) (bool, error) {
+	return true, nil
 }
+func (allowAllAttempts) ReleaseAttempt(context.Context, string, string) error { return nil }
+func (allowAllAttempts) RecordSuccess(context.Context, string, string) error  { return nil }
+func (allowAllAttempts) ResetAccount(context.Context, string) error           { return nil }
+
+var unlimitedLogins = LoginLockout{Attempts: allowAllAttempts{}}
 
 // authFixture wires a real token issuer to in-memory stores holding one user.
 type authFixture struct {
@@ -189,7 +196,7 @@ func newAuthFixture(t *testing.T, active bool) authFixture {
 	users := &userMemory{users: map[uuid.UUID]*models.User{user.ID: user}}
 	tokens := &tokenMemory{byHash: map[string]*models.RefreshToken{}, owners: users}
 	issuer := NewJWTTokenIssuer([]byte(svcTestSecret), svcTestTenantClaim, "", "", svcTestAccessTTL, svcTestRefreshTTL)
-	svc := NewService(users, oneMembership{}, tokens, issuer, svcTestLocalLogin, svcTestRefresh, logger.NewNop())
+	svc := NewService(users, oneMembership{}, tokens, issuer, svcTestLocalLogin, svcTestRefresh, unlimitedLogins, logger.NewNop())
 	return authFixture{svc: svc, issuer: issuer, users: users, tokens: tokens, user: user}
 }
 
@@ -278,7 +285,7 @@ func TestLogin_RefusesWhenTheAccountChangesBeforeTheSessionOpens(t *testing.T) {
 			stale := staleByEmail{userMemory: f.users, snapshot: *f.user}
 			tt.change(f.user)
 			f.tokens.createErr = tt.createErr
-			svc := NewService(stale, oneMembership{}, f.tokens, f.issuer, svcTestLocalLogin, svcTestRefresh, logger.NewNop())
+			svc := NewService(stale, oneMembership{}, f.tokens, f.issuer, svcTestLocalLogin, svcTestRefresh, unlimitedLogins, logger.NewNop())
 
 			result, err := svc.Login(testutil.TestContext(), svcTestEmail, svcTestPassword)
 
@@ -300,7 +307,7 @@ func (failingAccessIssuer) IssueAccessToken(uuid.UUID, *uuid.UUID) (string, erro
 
 func TestLogin_OpensNoSessionWhenTheAccessTokenCannotBeSigned(t *testing.T) {
 	f := newAuthFixture(t, true)
-	svc := NewService(f.users, oneMembership{}, f.tokens, failingAccessIssuer{f.issuer}, svcTestLocalLogin, svcTestRefresh, logger.NewNop())
+	svc := NewService(f.users, oneMembership{}, f.tokens, failingAccessIssuer{f.issuer}, svcTestLocalLogin, svcTestRefresh, unlimitedLogins, logger.NewNop())
 
 	result, err := svc.Login(testutil.TestContext(), svcTestEmail, svcTestPassword)
 

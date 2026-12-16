@@ -1,26 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
-import { useExchangeAuthCode, useLoadAuthProfile } from "@hooks";
+import { useExchangeAuthCode } from "@hooks";
 import { Alert, Box, CircularProgress, Link, Typography } from "@mui/material";
 
 import { useOrganization } from "@contexts/OrganizationContext";
 import { useSession } from "@contexts/SessionContext";
 import { persistAuthSession } from "@utils/auth-session";
-import { storageService } from "@utils/storage";
-import {
-  AUTH_LAYOUT,
-  DEFAULT_ORG_NAME,
-  OAUTH_CALLBACK_PARAMS,
-  ROUTES,
-  STORAGE_KEYS,
-} from "@constants/app";
+import { AUTH_LAYOUT, OAUTH_CALLBACK_PARAMS, ROUTES } from "@constants/app";
 import {
   ACTION_RETURN_TO_LOGIN,
   ERR_AUTH_CALLBACK_EXCHANGE_FAILED,
   ERR_AUTH_CALLBACK_MISSING_CODE,
   ERR_AUTH_ORG_REQUIRED,
-  ERR_AUTH_PROFILE_LOAD_FAILED,
   MSG_AUTH_COMPLETING,
 } from "@constants/messages";
 
@@ -31,7 +23,6 @@ const AuthCallback: React.FC = () => {
   const { setUser } = useSession();
   const [error, setError] = useState<string | null>(null);
   const { mutateAsync: exchangeAuthCode } = useExchangeAuthCode();
-  const { mutateAsync: loadAuthProfile } = useLoadAuthProfile();
 
   useEffect(() => {
     const handleCallback = async () => {
@@ -43,48 +34,6 @@ const AuthCallback: React.FC = () => {
       if (errorParam) {
         setError(ERR_AUTH_CALLBACK_EXCHANGE_FAILED);
         return;
-      }
-
-      const hashParams = new URLSearchParams(
-        window.location.hash.replace(/^#/, ""),
-      );
-      const accessToken = hashParams.get(OAUTH_CALLBACK_PARAMS.ACCESS_TOKEN);
-      if (accessToken) {
-        storageService.setItem(STORAGE_KEYS.AUTH_TOKEN, accessToken);
-
-        try {
-          const profile = await loadAuthProfile();
-
-          const defaultOrg = profile.memberships.find(
-            (m) => m.orgId === profile.defaultOrgId,
-          );
-          const firstOrg = profile.memberships[0];
-          const org = defaultOrg || firstOrg;
-
-          if (!org) {
-            storageService.removeItem(STORAGE_KEYS.AUTH_TOKEN);
-            setError(ERR_AUTH_ORG_REQUIRED);
-            return;
-          }
-
-          setUser(profile);
-          setOrganization(
-            org.orgId,
-            org.orgName || DEFAULT_ORG_NAME,
-            profile.id,
-          );
-          window.history.replaceState(
-            null,
-            document.title,
-            ROUTES.AUTH_CALLBACK,
-          );
-          navigate(ROUTES.HOME);
-          return;
-        } catch {
-          storageService.removeItem(STORAGE_KEYS.AUTH_TOKEN);
-          setError(ERR_AUTH_PROFILE_LOAD_FAILED);
-          return;
-        }
       }
 
       // Validate required parameters
@@ -110,14 +59,7 @@ const AuthCallback: React.FC = () => {
     };
 
     handleCallback();
-  }, [
-    searchParams,
-    navigate,
-    setOrganization,
-    setUser,
-    exchangeAuthCode,
-    loadAuthProfile,
-  ]);
+  }, [searchParams, navigate, setOrganization, setUser, exchangeAuthCode]);
 
   if (error) {
     return (

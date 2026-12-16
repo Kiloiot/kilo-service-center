@@ -3,6 +3,7 @@ package bssciservices
 import (
 	"context"
 	"errors"
+	"sort"
 	"testing"
 	"time"
 
@@ -12,7 +13,6 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
-	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -25,50 +25,6 @@ var (
 	errTestBroadcastInvalidEndpoint = errors.New("session B: invalid endpoint")
 	errTestBroadcastDatabaseError   = errors.New("session C: database error")
 )
-
-// TestTenantFilteringInTriggerEndpointPropagate verifies ATT-02: endpoint propagation
-// filters sessions by tenant and only sends to same-tenant sessions.
-func TestTenantFilteringInTriggerEndpointPropagate(t *testing.T) {
-	t.Parallel()
-
-	const (
-		endpointTenant = int64(100)
-		sessionTenant1 = int64(100) // Same tenant
-		sessionTenant2 = int64(200) // Different tenant (should be filtered)
-	)
-
-	endpoint := &models.EndPoint{
-		ID:       1001,
-		TenantID: endpointTenant,
-		Bidi:     true,
-	}
-
-	env := newPropagationTestEnv(t, endpoint)
-
-	// ATT-02: Sessions from different tenants
-	sessions := []propagation.BaseStationSession{
-		{
-			ID:             "session-1",
-			BaseStationEUI: 0x0011223344556677,
-			TenantID:       sessionTenant1, // Same tenant - should receive
-		},
-		{
-			ID:             "session-2",
-			BaseStationEUI: 0x8899AABBCCDDEEFF,
-			TenantID:       sessionTenant2, // Different tenant - should be filtered
-		},
-	}
-
-	// ATT-02: Add tenant context (required by propagation service)
-	ctx := pkgcontext.WithTenantID(testutil.TestContext(), endpointTenant)
-	err := env.service.TriggerEndpointPropagate(ctx, endpoint.ID, sessions)
-
-	require.NoError(t, err, "propagation should succeed")
-
-	// ATT-02: Verify only same-tenant session received propagate
-	require.Len(t, env.sender.calls, 1, "only one session should receive propagate")
-	assert.Equal(t, "session-1", env.sender.calls[0].sessionID, "same-tenant session should receive")
-}
 
 // A reconnecting base station is sent attPrp for the endpoints the service
 // center holds attached only, unidirectional ones included (BSSCI §3.8); one
@@ -93,42 +49,6 @@ func TestReconcileResendsOnlyAttachedEndpoints(t *testing.T) {
 		resent = append(resent, call.endpoint.ID)
 	}
 	assert.ElementsMatch(t, []int64{1001, 1002}, resent, "only the attached endpoints are propagated again")
-}
-
-// TestRoamingPolicyEnforcement verifies ATT-03: shouldPropagate blocks cross-tenant
-// propagation pending roaming agreement implementation.
-func TestRoamingPolicyEnforcement(t *testing.T) {
-	t.Parallel()
-
-	const (
-		endpointTenant = int64(100)
-		sessionTenant  = int64(200) // Different tenant
-	)
-
-	endpoint := &models.EndPoint{
-		ID:       1001,
-		TenantID: endpointTenant,
-		Bidi:     true,
-	}
-
-	env := newPropagationTestEnv(t, endpoint)
-
-	// ATT-03: Session from different tenant (roaming scenario)
-	sessions := []propagation.BaseStationSession{
-		{
-			ID:             "session-roaming",
-			BaseStationEUI: 0x8899AABBCCDDEEFF,
-			TenantID:       sessionTenant, // Cross-tenant
-		},
-	}
-
-	// ATT-03: Add endpoint tenant context
-	ctx := pkgcontext.WithTenantID(testutil.TestContext(), endpointTenant)
-	err := env.service.TriggerEndpointPropagate(ctx, endpoint.ID, sessions)
-
-	// ATT-03: Should succeed but not send any propagates (blocked by roaming policy)
-	require.NoError(t, err, "propagation should succeed without errors")
-	assert.Empty(t, env.sender.calls, "cross-tenant propagation should be blocked")
 }
 
 // TestUnidirectionalEndpointPropagated verifies BSSCI §3.8: unidirectional (Class Z)
@@ -210,6 +130,9 @@ type propagationTestEnv struct {
 	sender  *mockAttachPropagateSender
 }
 
+// attachmentDecidedAt is when the test attachments were decided.
+var attachmentDecidedAt = time.Date(2027, time.March, 1, 9, 0, 0, 0, time.UTC)
+
 func newPropagationTestEnv(t *testing.T, endpoints ...*models.EndPoint) *propagationTestEnv {
 	t.Helper()
 
@@ -235,6 +158,7 @@ type mockAttachPropagateSender struct {
 type detachCall struct {
 	sessionID   string
 	endpointEUI uint64
+	owner       int64
 }
 
 type propagateCall struct {
@@ -242,28 +166,32 @@ type propagateCall struct {
 	endpoint  *models.EndPoint
 }
 
-func (m *mockAttachPropagateSender) SendAttachPropagateBySessionID(
-	_ context.Context,
-	sessionID string,
-	endpoint *models.EndPoint,
-) error {
-	m.calls = append(m.calls, propagateCall{
-		sessionID: sessionID,
-		endpoint:  endpoint,
-	})
+func (m *mockAttachPropagateSender) SendAttachPropagateBySessionID(_ context.Context, sessionID string, endpoint *models.EndPoint) error {
+	m.calls = append(m.calls, propagateCall{sessionID: sessionID, endpoint: endpoint})
 	return nil
 }
 
-func (m *mockAttachPropagateSender) SendDetachPropagate(sessionID string, endpointEUI uint64) error {
-	m.detaches = append(m.detaches, detachCall{sessionID: sessionID, endpointEUI: endpointEUI})
+func (m *mockAttachPropagateSender) SendAttachPropagateToSessions(ctx context.Context, sessionIDs []string, endpoint *models.EndPoint) []error {
+	var errs []error
+	for _, sessionID := range sessionIDs {
+		if err := m.SendAttachPropagateBySessionID(ctx, sessionID, endpoint); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errs
+}
+
+func (m *mockAttachPropagateSender) SendDetachPropagate(sessionID string, endpoint pkgbssci.PropagatedEndpoint) error {
+	m.detaches = append(m.detaches, detachCall{sessionID: sessionID, endpointEUI: endpoint.EUI, owner: endpoint.TenantID})
 	return nil
 }
 
-// fakeEndpointRepo provides endpoints for testing without database.
+// fakeEndpointRepo provides the endpoints of every tenant without a database,
+// a page at a time in ascending id like the repository.
 type fakeEndpointRepo struct {
-	endpointsByID       map[int64]*models.EndPoint
-	endpointsByTenant   map[int64][]*models.EndPoint
+	endpoints           []*models.EndPoint
 	attachmentChangedAt map[int64]time.Time
+	pageSizes           []int
 }
 
 // attachmentChanged records when the service center last changed an endpoint's attachment.
@@ -271,52 +199,50 @@ func (f *fakeEndpointRepo) attachmentChanged(endpointID int64, at time.Time) {
 	f.attachmentChangedAt[endpointID] = at
 }
 
-func (f *fakeEndpointRepo) GetByAttachmentChangedSince(_ context.Context, tenantID int64, status string, since *time.Time) ([]*models.EndPoint, error) {
-	var changed []*models.EndPoint
-	for _, ep := range f.endpointsByTenant[tenantID] {
-		at, recorded := f.attachmentChangedAt[ep.ID]
-		if ep.EpStatus != status || !recorded || (since != nil && !at.After(*since)) {
+func newFakeEndpointRepo(endpoints ...*models.EndPoint) *fakeEndpointRepo {
+	return &fakeEndpointRepo{endpoints: endpoints, attachmentChangedAt: make(map[int64]time.Time)}
+}
+
+// listed returns a page of clones of the endpoints keep selects, so tests
+// cannot mutate the store.
+func (f *fakeEndpointRepo) listed(afterID int64, limit int, keep func(*models.EndPoint) bool) models.EndpointPage {
+	sorted := append([]*models.EndPoint(nil), f.endpoints...)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
+	var page models.EndpointPage
+	for _, ep := range sorted {
+		if ep.ID <= afterID || !keep(ep) {
 			continue
 		}
 		clone := *ep
-		changed = append(changed, &clone)
+		page.Endpoints = append(page.Endpoints, &clone)
+		if len(page.Endpoints) == limit {
+			page.NextAfterID = ep.ID
+			break
+		}
 	}
-	return changed, nil
+	f.pageSizes = append(f.pageSizes, len(page.Endpoints))
+	return page
 }
 
-func newFakeEndpointRepo(endpoints ...*models.EndPoint) *fakeEndpointRepo {
-	byID := make(map[int64]*models.EndPoint)
-	byTenant := make(map[int64][]*models.EndPoint)
+func (f *fakeEndpointRepo) ListByStatus(_ context.Context, status string, afterID int64, limit int) (models.EndpointPage, error) {
+	return f.listed(afterID, limit, func(ep *models.EndPoint) bool { return ep.EpStatus == status }), nil
+}
 
-	for _, ep := range endpoints {
-		byID[ep.ID] = ep
-		byTenant[ep.TenantID] = append(byTenant[ep.TenantID], ep)
-	}
-
-	return &fakeEndpointRepo{
-		endpointsByID:       byID,
-		endpointsByTenant:   byTenant,
-		attachmentChangedAt: make(map[int64]time.Time),
-	}
+func (f *fakeEndpointRepo) ListAttachmentChangedSince(_ context.Context, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error) {
+	return f.listed(afterID, limit, func(ep *models.EndPoint) bool {
+		at, recorded := f.attachmentChangedAt[ep.ID]
+		return ep.EpStatus == status && recorded && (since == nil || at.After(*since))
+	}), nil
 }
 
 func (f *fakeEndpointRepo) GetByID(_ context.Context, id int64, tenantID int64) (*models.EndPoint, error) {
-	if ep, ok := f.endpointsByID[id]; ok && ep.TenantID == tenantID {
-		clone := *ep
-		return &clone, nil
+	for _, ep := range f.endpoints {
+		if ep.ID == id && ep.TenantID == tenantID {
+			clone := *ep
+			return &clone, nil
+		}
 	}
 	return nil, nil
-}
-
-func (f *fakeEndpointRepo) GetByTenant(_ context.Context, tenantID int64) ([]*models.EndPoint, error) {
-	endpoints := f.endpointsByTenant[tenantID]
-	// Return clones to prevent test mutations
-	result := make([]*models.EndPoint, len(endpoints))
-	for i, ep := range endpoints {
-		clone := *ep
-		result[i] = &clone
-	}
-	return result, nil
 }
 
 // Remaining interface methods not used in these tests
@@ -350,7 +276,15 @@ func (f *fakeEndpointRepo) EndpointAttachmentStateUpdate(context.Context, int64,
 	return nil
 }
 
-func (f *fakeEndpointRepo) EndpointAttachSessionUpdate(context.Context, int64, int64, models.EndpointAttachSessionParams) error {
+func (f *fakeEndpointRepo) AttachmentStands(context.Context, int64, int64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (f *fakeEndpointRepo) DetachmentStands(context.Context, uint64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (f *fakeEndpointRepo) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }
 
@@ -402,4 +336,28 @@ func TestAggregateErrors_BroadcastErrorAggregation(t *testing.T) {
 func TestAggregateErrors_NoErrors(t *testing.T) {
 	assert.NoError(t, aggregateErrors(nil))
 	assert.NoError(t, aggregateErrors([]error{}))
+}
+
+// A reconciliation reads the attachments a page at a time and sends every
+// one with the attachment decision it was read under.
+func TestReconcileSendsEveryAttachmentAPageAtATime(t *testing.T) {
+	const endpoints = 5_000
+	stored := make([]*models.EndPoint, 0, endpoints)
+	for id := int64(1); id <= endpoints; id++ {
+		stored = append(stored, &models.EndPoint{ID: id, TenantID: 1 + id%3, EpStatus: pkgbssci.EndpointStatusAttached, AttachmentChangedAt: &attachmentDecidedAt})
+	}
+	env := newPropagationTestEnv(t, stored...)
+
+	require.NoError(t, env.service.ReconcileBaseStation(testutil.TestContext(), propagation.BaseStationSession{ID: "station"}, nil))
+
+	require.Len(t, env.sender.calls, endpoints)
+	for _, call := range env.sender.calls {
+		require.Equal(t, &attachmentDecidedAt, call.endpoint.AttachmentChangedAt)
+	}
+	maxPage := 0
+	for _, size := range env.repo.pageSizes {
+		maxPage = max(maxPage, size)
+	}
+	assert.Equal(t, reconcilePageSize, maxPage, "no page holds more than the page size")
+	assert.Len(t, env.repo.pageSizes, endpoints/reconcilePageSize+1, "the last full page is followed by one empty read")
 }

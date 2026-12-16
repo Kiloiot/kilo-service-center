@@ -6,6 +6,9 @@ import "time"
 // provides none.
 const defaultHealthPort = 8087
 
+// ingressTLSEnabled is false: TLS terminates in front of the gateway.
+const ingressTLSEnabled = false
+
 // Gateway lifecycle timing policy.
 const (
 	// breakerGaugeInterval is how often circuit breaker state is exported to

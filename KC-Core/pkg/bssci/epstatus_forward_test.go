@@ -232,11 +232,12 @@ func TestHandleAttachComplete_BroadcastsEPStatus(t *testing.T) {
 		OperationID:   opID,
 		OperationType: mioty.CmdAttach,
 		Metadata: map[string]interface{}{
-			"epEui":      int64(epEUI), // Must be int64 to match handleAttachComplete's type assertion
-			"attachCnt":  attachCnt,
-			"snr":        snr,
-			"rssi":       rssi,
-			"endpointID": int64(1001),
+			"epEui":                     int64(epEUI), // Must be int64 to match handleAttachComplete's type assertion
+			"attachCnt":                 attachCnt,
+			"snr":                       snr,
+			"rssi":                      rssi,
+			"endpointID":                int64(1001),
+			metadataKeyEndpointTenantID: tenantID,
 		},
 	}
 	err := statusSvc.RecordPendingOperation(testutil.TestContext(), session, opID, pendingOp, tenantID)
@@ -321,6 +322,7 @@ func TestHandleDetachComplete_BroadcastsEPStatus(t *testing.T) {
 			"rssi":       rssi,                   // Required by mapToDetachMetadata
 			"signature":  []byte{1, 2, 3, 4},     // Required: 4-byte signature
 			"endpointID": float64(2001),          // Optional but useful
+			"tenantId":   float64(tenantID),
 		},
 	}
 	err := statusSvc.RecordPendingOperation(testutil.TestContext(), session, opID, pendingOp, tenantID)
@@ -407,7 +409,8 @@ func TestHandleAttachComplete_BroadcastsEPStatus_FullTelemetry(t *testing.T) {
 				"rssi":      []interface{}{-70.0, -72.0},
 				"frequency": []interface{}{float64(868100000), float64(868300000)},
 			},
-			"endpointID": int64(5001),
+			"endpointID":                int64(5001),
+			metadataKeyEndpointTenantID: tenantID,
 		},
 	}
 	err := statusSvc.RecordPendingOperation(testutil.TestContext(), session, opID, pendingOp, tenantID)
@@ -510,6 +513,7 @@ func TestHandleDetachComplete_BroadcastsEPStatus_SignEqSnrFallback(t *testing.T)
 			// For raw-map fallback path testing, also include "sign" key
 			"sign":       []byte{0xDD, 0xCC, 0xBB, 0xAA},
 			"endpointID": float64(6001),
+			"tenantId":   float64(tenantID),
 		},
 	}
 	err := statusSvc.RecordPendingOperation(testutil.TestContext(), session, opID, pendingOp, tenantID)

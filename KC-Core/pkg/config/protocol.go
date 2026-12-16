@@ -33,15 +33,20 @@ type ProtocolConfig struct {
 	SCACIResumeMaxPendingOperations int `mapstructure:"scaci_resume_max_pending_operations"`
 
 	// Protocol Parameters
-	AckTimeout                     int    `mapstructure:"ack_timeout"`                      // milliseconds
-	ConnectionEstablishmentTimeout int    `mapstructure:"connection_establishment_timeout"` // milliseconds
-	SocketWriteTimeout             int    `mapstructure:"socket_write_timeout"`             // milliseconds; bounds every BSSCI and SCACI frame write
-	DuplicateWindow                int    `mapstructure:"duplicate_window"`                 // seconds
-	MessageEncoding                string `mapstructure:"message_encoding"`                 // json, msgpack
-	StatusRequestInterval          int    `mapstructure:"status_request_interval"`          // seconds
-	StatusRequestInitialDelay      int    `mapstructure:"status_request_initial_delay"`     // seconds
-	DLRXQueryTimeout               int    `mapstructure:"dlrx_query_timeout"`               // seconds
-	DLRXCleanupInterval            int    `mapstructure:"dlrx_cleanup_interval"`            // seconds
+	AckTimeout                     int `mapstructure:"ack_timeout"`                      // milliseconds
+	ConnectionEstablishmentTimeout int `mapstructure:"connection_establishment_timeout"` // milliseconds
+	SocketWriteTimeout             int `mapstructure:"socket_write_timeout"`             // milliseconds; bounds every BSSCI and SCACI frame write
+	// MaxPendingConnections bounds, per listener, the connections that have not
+	// completed their connect; when it is reached the oldest of them gives way.
+	MaxPendingConnections int `mapstructure:"max_pending_connections"`
+	// TLSHandshakeTimeout bounds the TLS handshake of an accepted connection, in milliseconds.
+	TLSHandshakeTimeout       int    `mapstructure:"tls_handshake_timeout"`
+	DuplicateWindow           int    `mapstructure:"duplicate_window"`             // seconds
+	MessageEncoding           string `mapstructure:"message_encoding"`             // json, msgpack
+	StatusRequestInterval     int    `mapstructure:"status_request_interval"`      // seconds
+	StatusRequestInitialDelay int    `mapstructure:"status_request_initial_delay"` // seconds
+	DLRXQueryTimeout          int    `mapstructure:"dlrx_query_timeout"`           // seconds
+	DLRXCleanupInterval       int    `mapstructure:"dlrx_cleanup_interval"`        // seconds
 
 	// BSCICertificatePollInterval is the base station certificate change poll interval
 	BSCICertificatePollInterval time.Duration `mapstructure:"bsci_certificate_poll_interval"`

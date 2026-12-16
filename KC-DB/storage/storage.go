@@ -22,8 +22,8 @@ var (
 
 	ErrAlreadyExists = errors.New("already exists")
 	ErrInvalidInput  = errors.New("invalid input")
-	// ErrPacketCounterCollision reports a second uplink inside the duplicate
-	// window with the same packet counter but different content.
+	// ErrPacketCounterCollision reports another base station's uplink inside
+	// the duplicate window with the same packet counter but different content.
 	ErrPacketCounterCollision = errors.New("packet counter collision")
 	ErrDownlinkNotFound       = errors.New("downlink message not found")
 	ErrDownlinkNotPending     = errors.New("downlink is no longer pending")
@@ -44,6 +44,9 @@ var (
 	// before its downlink could be queued.
 	ErrDownlinkDeadlineElapsed = errors.New("downlink command deadline elapsed")
 	ErrInvalidTenantID         = errors.New("tenant_id must be positive")
+	// ErrUnknownUpdateColumn reports a field-map update naming a column its
+	// table does not let callers set.
+	ErrUnknownUpdateColumn = errors.New("unknown update column")
 	// ErrInstallationOnboarded reports an onboarding of a CE installation
 	// that has already completed onboarding.
 	ErrInstallationOnboarded = errors.New("installation already onboarded")
@@ -169,6 +172,13 @@ type PendingDownlink struct {
 	TenantID       int64
 	OrganizationID uuid.UUID
 	EpEUI          uint64
+}
+
+// HeldDownlink is a downlink queued at a base station: its service center
+// queue id and the station holding it.
+type HeldDownlink struct {
+	QueID uint64
+	BsEUI uint64
 }
 
 // DownlinkRevocation revokes the tenant's downlink named by its service center

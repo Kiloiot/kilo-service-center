@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -75,8 +74,11 @@ func TestDisconnectAbandonedSessions(t *testing.T) {
 	_, err := db.ExecContext(ctx, `UPDATE basestation_sessions SET sc_eui = NULL WHERE id = $1`, legacy.ID)
 	require.NoError(t, err)
 	ended := f.create(t, 43, "TestAbandoned-Ended", thisSC)
-	endedAt := time.Now().Add(-time.Hour)
-	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, ended.ID, "TestAbandoned-Ended", endedAt))
+	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, ended.ID, "TestAbandoned-Ended"))
+	endedBefore, err := repo.GetSessionByID(ctx, tenantID, ended.ID)
+	require.NoError(t, err)
+	require.NotNil(t, endedBefore.EndedAt)
+	endedAt := *endedBefore.EndedAt
 
 	reconciled, err := repo.DisconnectAbandonedSessions(ctx, thisSC)
 	require.NoError(t, err)
@@ -99,7 +101,7 @@ func TestDisconnectAbandonedSessions(t *testing.T) {
 	endedRow, err := repo.GetSessionByID(ctx, tenantID, ended.ID)
 	require.NoError(t, err)
 	if assert.NotNil(t, endedRow.EndedAt) {
-		assert.WithinDuration(t, endedAt, *endedRow.EndedAt, time.Second, "an ended session keeps its end time")
+		assert.True(t, endedAt.Equal(*endedRow.EndedAt), "an ended session keeps its end time")
 	}
 
 	again, err := repo.DisconnectAbandonedSessions(ctx, thisSC)

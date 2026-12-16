@@ -207,7 +207,7 @@ func TestUserRepository_Update_Success(t *testing.T) {
 	assert.Equal(t, "test-update-new@example.com", retrieved.Email)
 }
 
-func TestUserRepository_LinkExternalID_WritesOnlyTheIdentityOfAnActiveUser(t *testing.T) {
+func TestUserRepository_LinkExternalIdentity_WritesOnlyTheIdentityOfAnActiveUser(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test")
 	}
@@ -241,7 +241,7 @@ func TestUserRepository_LinkExternalID_WritesOnlyTheIdentityOfAnActiveUser(t *te
 				require.NoError(t, repo.Create(ctx, &models.User{ID: userID, Email: "link-" + userID.String() + "@example.com", IsActive: tt.active, Note: &note}))
 			}
 
-			err := repo.LinkExternalID(ctx, userID, subject)
+			err := repo.LinkExternalIdentity(ctx, userID, models.ExternalProviderOIDC, subject)
 
 			require.ErrorIs(t, err, tt.wantErr)
 			if tt.missing {
@@ -254,10 +254,13 @@ func TestUserRepository_LinkExternalID_WritesOnlyTheIdentityOfAnActiveUser(t *te
 			assert.Equal(t, note, *got.Note)
 			if tt.wantErr != nil {
 				assert.Nil(t, got.ExternalID)
+				assert.Nil(t, got.ExternalProviderType)
 				return
 			}
 			require.NotNil(t, got.ExternalID)
 			assert.Equal(t, subject, *got.ExternalID)
+			require.NotNil(t, got.ExternalProviderType)
+			assert.Equal(t, models.ExternalProviderOIDC, *got.ExternalProviderType)
 		})
 	}
 }

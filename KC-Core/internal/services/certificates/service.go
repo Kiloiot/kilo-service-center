@@ -28,6 +28,8 @@ const (
 	certGenFlagServer     = "-server"
 	certGenFlagServerOnly = "-server-only"
 	certGenFlagAltNames   = "-san"
+	certGenFlagCACert     = "-ca-cert"
+	certGenFlagCAKey      = "-ca-key"
 	// altNameSeparator joins the names of the -san flag.
 	altNameSeparator = ","
 
@@ -171,6 +173,21 @@ func (s *Service) reportStartupPaths(ctx context.Context) {
 // certificates are issued with.
 func (s *Service) caCertPath() string {
 	return filepath.Join(s.settings.certsDir, caCertFileName)
+}
+
+// caKeyPath locates the service center CA private key; certgen reads it in
+// place and it is never copied.
+func (s *Service) caKeyPath() string {
+	return filepath.Join(s.settings.certsDir, caKeyFileName)
+}
+
+// requireCAKey reports ErrCAKeyRead when the CA private key certgen signs
+// with is absent.
+func (s *Service) requireCAKey() error {
+	if _, err := os.Stat(s.caKeyPath()); err != nil {
+		return fmt.Errorf("%w: %w", ErrCAKeyRead, err)
+	}
+	return nil
 }
 
 // Ensure Service implements grpcservices.CertificateService

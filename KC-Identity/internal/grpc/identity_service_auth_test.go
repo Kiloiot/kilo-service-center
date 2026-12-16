@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/grpc/interceptors"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
+	"github.com/Kiloiot/kilo-service-center/KC-Identity/internal/services/auth"
 	"github.com/Kiloiot/kilo-service-center/KC-Identity/internal/services/grpcservices"
 	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
 )
@@ -286,6 +288,22 @@ func TestLogin_InvalidCredentials(t *testing.T) {
 	st, ok := status.FromError(err)
 	require.True(t, ok)
 	assert.Equal(t, codes.Unauthenticated, st.Code())
+}
+
+func TestLogin_LockedAccountIsResourceExhausted(t *testing.T) {
+	svc := &IdentityService{
+		audit: discardAudit{},
+		authSvc: &mockAuthService{
+			loginFunc: func(_ context.Context, _, _ string) (*grpcservices.AuthLoginResult, error) {
+				return nil, fmt.Errorf("login: %w", auth.ErrTooManyLoginAttempts)
+			},
+		},
+		log: &mockLogger{},
+	}
+
+	_, err := svc.Login(testutil.TestContext(), &pb.LoginRequest{Email: "test@example.com", Password: "wrongpassword"})
+
+	assert.Equal(t, codes.ResourceExhausted, status.Code(err))
 }
 
 func TestLogin_ServiceNotConfigured(t *testing.T) {
@@ -1013,6 +1031,30 @@ func TestExchangeOIDC_NilProfileReturnsInternalError(t *testing.T) {
 // ExchangeOAuth2 Tests
 // ============================================================================
 
+func TestExchangeOAuth2_LinkRefusalsKeepTheirTokens(t *testing.T) {
+	for refusal, token := range map[error]string{
+		auth.ErrExternalIdentityConflict:    grpcerrors.ErrTokenAuthIdentityConflict,
+		auth.ErrExternalIdentityLinkRefused: grpcerrors.ErrTokenAuthLinkRefused,
+	} {
+		svc := &IdentityService{
+			audit: discardAudit{},
+			externalAuthSvc: &mockExternalAuthService{
+				completeOAuth2LoginFunc: func(_ context.Context, _, _ string) (*grpcservices.AuthLoginResult, error) {
+					return nil, refusal
+				},
+			},
+			log: &mockLogger{},
+		}
+
+		_, err := svc.ExchangeOAuth2(testutil.TestContext(), &pb.ExchangeOAuth2Request{Code: "valid-code", State: "valid-state"})
+
+		st, ok := status.FromError(err)
+		require.True(t, ok)
+		assert.Equal(t, codes.PermissionDenied, st.Code(), token)
+		assert.Equal(t, grpcerrors.ResolveErrorMessage(token), st.Message())
+	}
+}
+
 func TestExchangeOAuth2_MissingCode(t *testing.T) {
 	svc := &IdentityService{
 		audit:           discardAudit{},
@@ -1182,6 +1224,7 @@ func TestAuthInterceptor_UserClaimExtracted(t *testing.T) {
 	token := jwt.New()
 	require.NoError(t, token.Set("tenant_id", int64(42)))
 	require.NoError(t, token.Set("sub", userID.String()))
+	require.NoError(t, token.Set(config.AuthClaimTokenType, config.AuthTokenTypeAccess))
 
 	signed, err := jwt.Sign(token, jwt.WithKey(jwa.HS256(), secret))
 	require.NoError(t, err)
@@ -1208,6 +1251,34 @@ func TestAuthInterceptor_UserClaimExtracted(t *testing.T) {
 	gotUserID, err := pkgcontext.GetUserID(capturedCtx)
 	require.NoError(t, err)
 	assert.Equal(t, userID.String(), gotUserID)
+}
+
+type fixedTenant int64
+
+func (f fixedTenant) LookupTenant(context.Context, uuid.UUID) (int64, error) { return int64(f), nil }
+
+func TestAuthInterceptor_AdmitsIssuedAccessTokensAndRefusesRefreshTokens(t *testing.T) {
+	secret := "issued-token-interceptor-secret-32b!"
+	issuer := auth.NewJWTTokenIssuer([]byte(secret), "tenant_id", "", "", time.Minute, time.Hour)
+	ai, err := interceptors.NewAuthInterceptor(interceptors.AuthConfig{
+		Enabled: testAuthInterceptorEnabled, TenantClaim: "tenant_id", HMACSecret: secret,
+	})
+	require.NoError(t, err)
+	ai.WithTenantResolver(fixedTenant(42))
+	userID, orgID := uuid.New(), uuid.New()
+	access, err := issuer.IssueAccessToken(userID, &orgID)
+	require.NoError(t, err)
+	refresh, err := issuer.IssueRefreshToken(userID)
+	require.NoError(t, err)
+	info := &grpc.UnaryServerInfo{FullMethod: testFullMethodListEndPoints}
+	call := func(token string) error {
+		ctx := metadata.NewIncomingContext(testutil.TestContext(), metadata.Pairs("authorization", "Bearer "+token))
+		_, err := ai.UnaryInterceptor()(ctx, nil, info, func(context.Context, interface{}) (interface{}, error) { return "ok", nil })
+		return err
+	}
+
+	require.NoError(t, call(access))
+	assert.Equal(t, codes.Unauthenticated, status.Code(call(refresh)))
 }
 
 func TestUpdateUser_EmptyEmailInMask_Rejected(t *testing.T) {

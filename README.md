@@ -76,7 +76,6 @@ For supported production deployments, use Kilo Cloud or the on-premise Kilo IoT 
 - **SCACI Interface** - service center to application center protocol support with TLS, session persistence, monitoring, and queue/status flows
 - **Event System** - centralized event persistence and alerting
 - **Certificate Management** - CA-based trust model with rotation and monitoring support
-- **Database Partitioning** - monthly partitioned message storage
 - **Archival System** - data lifecycle and retention support
 - **MQTT Integration** - Mosquitto-backed application integration path
 - **gRPC API** - gRPC and gRPC-web management APIs through KC-Gateway

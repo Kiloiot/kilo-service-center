@@ -86,6 +86,8 @@ KC-Core/certgen -dir KC-Core/certificates -client-only -client 70-B3-D5-9C-D0-00
 | `-server-only` | `false` | Generate only the server certificate (CA must already exist) |
 | `-client-only` | `false` | Generate only a client certificate (CA must already exist) |
 | `-client` | (empty) | Client name for client certificate (e.g., base station EUI) |
+| `-ca-cert` | `<dir>/ca.crt` | CA certificate file, written with the CA and read by `-server-only` and `-client-only` |
+| `-ca-key` | `<dir>/ca.key` | CA private key file, read in place; it is never copied into the output directory |
 
 ### Certificate Rotation
 
@@ -148,6 +150,73 @@ Limit which ports are accessible from outside your local network:
 | 6379 | Redis | Loopback only |
 | 1883 | MQTT | Only MQTT consumer networks |
 
+### Connections before their connect completes
+
+The BSSCI and SCACI ports must accept any TCP connection, because a base station or
+Application Center proves who it is only during the TLS handshake. Someone who can reach the
+port can therefore open connections that never finish TLS. KiloCenter bounds what such
+connections cost:
+
+- `protocol.tls_handshake_timeout` (default 10000 ms) closes a connection that has not
+  completed its TLS handshake in time.
+- `protocol.connection_establishment_timeout` (default 30000 ms) then closes a connection that
+  has completed TLS but not its connect operation (BSSCI and SCACI §3.3: the peer sends `con`
+  immediately after the connection is established).
+- `protocol.max_pending_connections` (default 512 per listener) bounds the connections in either
+  stage. When it is reached, a new connection is still accepted, and the connection accepted
+  longest ago is closed to make room, whether it is still in its TLS handshake or already awaiting
+  its connect.
+- A connection that completes TLS closes the connections of the same client certificate that have
+  awaited their connect for longer than `protocol.tls_handshake_timeout`: a live peer sends `con`
+  at once, so a station that reconnects does not leave its abandoned attempt holding a slot.
+  Stations that share one certificate and connect within that time keep their connections. A
+  certificate is identified by the SHA-256 fingerprint of its leaf, the same fingerprint the base
+  station registry stores.
+- Before it reads `con`, KC-Core closes a base station connection whose client certificate names a
+  station that is not registered, or names a station whose current certificate is a different one
+  (it was replaced or regenerated). This holds in every edition. Certificates on the denied
+  fingerprint list are refused during the TLS handshake already.
+- Closed and timed-out connections are logged once when they start and then once a minute with a
+  count, so a flood does not flood the log.
+
+A closed connection loses no message: both specifications have the peer reestablish a lost
+connection.
+
+**Why the oldest goes.** A base station completes TLS and its connect in well under a second:
+about 16 ms on a local network and about half a second over a link with 100 ms of delay each
+way. A station that is connecting is therefore always among the youngest connections, and closing
+the oldest one never picks it while fewer than `max_pending_connections` connections arrive during
+its handshake. A connection that completed TLS gets no precedence: every tenant can register a base
+station and download its certificate, so a completed handshake proves little.
+
+**Limits.**
+
+- A station can be kept out only by opening more than `max_pending_connections` connections
+  during its handshake: about 1000 connections per second at the defaults (512 slots, half a
+  second per station). In tests, 20 stations with half-second handshakes all connected while 512
+  certificate holders kept the table full of idle connections and reopened every closed one at
+  about 470 per second, and 30 stations sharing one certificate all connected during a flood of
+  300 stalled handshakes per second. Above about 1000 per second a station's connection can be
+  closed before it completes, whether the flood completes TLS or not. KiloCenter cannot tell such
+  connections from stations before TLS; limit the connection rate per source before KiloCenter
+  (firewall, load balancer or cloud network rate limit).
+- Every connection an attacker opens costs a TLS handshake of CPU time (about 15 ms with RSA-4096
+  keys), so the same per-source rate limit also bounds that cost.
+- KC-Gateway limits how often one client address can have a new base station certificate signed
+  (`gateway.rate_limit.classes.certificate`, default 5 per minute, burst 3), which slows a tenant
+  that collects certificates to hold connections. The limit is per address: an attacker with many
+  addresses multiplies it.
+- An attacker who holds a station's own certificate can displace that station's pending
+  connection; keep station private keys as secret as any other credential. Replacing or
+  regenerating a station's certificate makes the old one useless at once.
+- A certificate that names no base station, such as an organization certificate, is checked
+  when the connect names the station, not before.
+- `protocol.connection_establishment_timeout` (default 30 s) stays as it is: the specifications
+  say the peer sends `con` immediately after the connection is established (BSSCI and SCACI §3.3)
+  but give no time limit, and the timeout also covers the rest of the connect up to `conCmp`.
+- On Kubernetes, give the LoadBalancer Service exposing BSSCI and SCACI
+  `externalTrafficPolicy: Local` so the logs show the real source addresses.
+
 ## Hardening Checklist
 
 - [ ] Rotate all default credentials listed above
@@ -166,3 +235,37 @@ The Enterprise Edition has additional organisation and commercial features. Thei
 not mean that Community Edition has no authentication, or prove that every Community Edition route
 has been independently checked. The existing bootstrap, signing-key and deployment-default issues
 remain subject to the installation safety notice.
+
+## Sign-in protection
+
+Password guessing is limited in two places:
+
+- **KC-Gateway** limits how often one client address calls the sign-in, password and SSO methods
+  (`gateway.rate_limit.classes.credential`, default 20 per minute, burst 10).
+- **KC-Identity** counts wrong passwords per account:
+  - `auth.login_lockout.max_failures` (default 5) wrong passwords from one client address within
+    `auth.login_lockout.window` (default 15 minutes) lock that address out of that account. Other
+    addresses, the owner's included, are not locked.
+  - `auth.login_lockout.account_max_failures` (default 50) wrong passwords from all addresses
+    together within the window stop every address the account does not know. An address is known
+    for `auth.login_lockout.known_client_ttl` (default 30 days) after a successful sign-in from it,
+    and a known address keeps signing in during an attack spread over many addresses.
+  - A successful sign-in clears only the attempts of the address it came from.
+  - A user who changes their own password must enter the current one, and a wrong current password
+    counts as a failed sign-in from that address under the same limits.
+  - A password change, by the user or by an administrator who sets a new password, clears every
+    attempt and every known address of the account: whoever signed in with the old password is an
+    unknown address afterwards.
+
+An IPv6 client counts by its /64 network. With Redis configured the counters are shared by every
+KC-Identity instance; without it each instance keeps them in memory and a restart forgets them.
+While Redis does not answer, sign-in is refused rather than allowed without counting.
+
+**Limits.** An attacker behind the same address as the owner (one office NAT) locks the owner too.
+During an attack spread over many addresses, an owner on an address they never signed in from
+(or not within `known_client_ttl`) cannot sign in until the window ends, or until an
+administrator sets a new password; that reset also clears the account's known addresses, so the
+owner's other devices count as unknown until they sign in again. The limits hold only
+if the gateway sees the real client address: behind a reverse proxy or ingress, set
+`gateway.rate_limit.trusted_proxies` to the proxies' addresses (on Kubernetes, the cluster pod
+CIDR), or every browser counts as the proxy's single address.

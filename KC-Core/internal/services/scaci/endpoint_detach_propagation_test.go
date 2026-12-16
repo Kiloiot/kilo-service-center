@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	bssciservices "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
@@ -36,11 +37,11 @@ func (r *tenantScopedEndpointRepo) GetByEUI(ctx context.Context, tenantID int64,
 
 // recordingDetachPropagator records the endpoints it sent detPrp for.
 type recordingDetachPropagator struct {
-	sent []uint64
+	sent []bssci.PropagatedEndpoint
 }
 
-func (p *recordingDetachPropagator) SendDetachPropagateToAll(epEUI uint64) []error {
-	p.sent = append(p.sent, epEUI)
+func (p *recordingDetachPropagator) SendDetachPropagateToAll(endpoint bssci.PropagatedEndpoint) []error {
+	p.sent = append(p.sent, endpoint)
 	return nil
 }
 
@@ -77,5 +78,6 @@ func TestPropagateDetachToAllSendsTheOwnersEndpoint(t *testing.T) {
 	stations, propagate := detachPropagationService(t)
 
 	assert.Empty(t, propagate(detachOwnerTenant))
-	assert.Equal(t, []uint64{detachEndpointEUI}, stations.sent)
+	assert.Equal(t, []bssci.PropagatedEndpoint{{EUI: detachEndpointEUI, TenantID: detachOwnerTenant, ID: 1}}, stations.sent,
+		"the detPrp names the endpoint's owner")
 }

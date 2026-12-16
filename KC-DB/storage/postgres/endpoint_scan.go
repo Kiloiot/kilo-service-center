@@ -186,7 +186,7 @@ const endpointBaseSelectColumns = `
 	last_attached_bs_eui, last_propagate_time, last_detach_time,
 	last_detach_sign, last_detach_packet_cnt, propagate_status,
 	ep_status, device_model_id,
-	blueprint_snapshot`
+	blueprint_snapshot, attachment_changed_at`
 
 // endpointListSelectColumns defines columns for paginated list queries (no key material).
 // Column order MUST match scanEndpointListRow field order.
@@ -277,6 +277,7 @@ func scanEndpointBaseRow(scanner interface {
 		&endpoint.EpStatus,
 		&endpoint.DeviceModelID,
 		&endpoint.BlueprintSnapshot,
+		&endpoint.AttachmentChangedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -406,7 +407,7 @@ const endpointTenantLookupColumns = `
 	last_snr, last_rssi, last_eq_snr, last_profile, last_attach_subpackets,
 	ep_status, device_model_id,
 	propagated_at, profile_changed_at,
-	blueprint_snapshot`
+	blueprint_snapshot, attachment_changed_at`
 
 // scanEndpointTenantLookupRow scans a row produced by endpointTenantLookupColumns
 // into *models.EndPoint with full nullable resolution. Returns the raw scan
@@ -461,7 +462,7 @@ func scanEndpointTenantLookupRow(scanner interface {
 		&endpoint.EpStatus,
 		&endpoint.DeviceModelID,
 		&detach.PropagatedAt, &endpoint.ProfileChangedAt,
-		&endpoint.BlueprintSnapshot,
+		&endpoint.BlueprintSnapshot, &endpoint.AttachmentChangedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -476,6 +477,33 @@ func scanEndpointTenantLookupRow(scanner interface {
 	assignDetachFields(endpoint, detach)
 	assignRadioMetrics(endpoint, radio)
 
+	return endpoint, nil
+}
+
+// scanEndpointPropagationRow scans a row produced by
+// endpointPropagationColumns. Returns the raw scan error.
+func scanEndpointPropagationRow(scanner interface {
+	Scan(dest ...interface{}) error
+},
+) (*models.EndPoint, error) {
+	endpoint := &models.EndPoint{}
+	if err := scanner.Scan(
+		&endpoint.ID,
+		&endpoint.EUI,
+		&endpoint.TenantID,
+		&endpoint.OwnerTenantID,
+		&endpoint.NwkSnKey,
+		&endpoint.ShAddr,
+		&endpoint.Bidi,
+		&endpoint.LastPacketCnt,
+		&endpoint.DualChan,
+		&endpoint.Repetition,
+		&endpoint.WideCarrOff,
+		&endpoint.LongBlkDist,
+		&endpoint.AttachmentChangedAt,
+	); err != nil {
+		return nil, err
+	}
 	return endpoint, nil
 }
 
@@ -504,7 +532,7 @@ const endpointDetailColumns = `
 	last_dl_open, last_response_exp, last_dl_ack,
 	endpoint_class,
 	device_model_id,
-	blueprint_snapshot`
+	blueprint_snapshot, attachment_changed_at`
 
 // scanEndpointDetailRow scans a row produced by endpointDetailColumns into
 // *models.EndPoint with full nullable resolution. Returns the raw scan error.
@@ -573,6 +601,7 @@ func scanEndpointDetailRow(scanner interface {
 		// Blueprint device model.
 		&endpoint.DeviceModelID,
 		&endpoint.BlueprintSnapshot,
+		&endpoint.AttachmentChangedAt,
 	)
 	if err != nil {
 		return nil, err

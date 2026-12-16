@@ -27,8 +27,6 @@ var (
 	errRecordAttachment = errors.New("endpoint attachment service: record attachment")
 	// errRecordDetachment reports a failed write of the endpoint's detach decision.
 	errRecordDetachment = errors.New("endpoint attachment service: record detachment")
-	// errUpdateEndpoint reports a failed endpoint field update inside the propagate transaction.
-	errUpdateEndpoint = errors.New("failed to update endpoint")
 	// errLoadEndpointSession reports a failed active endpoint-session load.
 	errLoadEndpointSession = errors.New("failed to load endpoint session")
 	// errLoadEndpointProvisioning reports a failed endpoint provisioning load for its session key.
@@ -80,6 +78,8 @@ var (
 	errReclaimDiscardedQueue = errors.New("reclaim downlinks a base station discarded")
 	// errReclaimEndpointQueue wraps a failed release of the endpoint downlinks an attach propagate discarded.
 	errReclaimEndpointQueue = errors.New("reclaim endpoint downlinks a base station discarded on attach propagate")
+	// errReclaimRelocated wraps a failed release of a downlink its holding station revoked for relocation.
+	errReclaimRelocated = errors.New("reclaim a downlink revoked for relocation")
 	// ErrNilDownlinkSendFunc rejects a downlink dispatcher built without a send function.
 	ErrNilDownlinkSendFunc = errors.New("downlink dispatcher: send function is nil")
 	// ErrNilDispatcherClock rejects a downlink dispatcher built without a clock.
@@ -160,6 +160,8 @@ var (
 	errNilAttachmentEvents = errors.New("attachment propagation: event recorder is nil")
 	// errNilAttachmentClock rejects an attachment propagation built without a clock.
 	errNilAttachmentClock = errors.New("attachment propagation: clock is nil")
+	// errNilAttachmentEndpointReader rejects an attachment propagation built without an endpoint reader.
+	errNilAttachmentEndpointReader = errors.New("attachment propagation: endpoint reader is nil")
 	// errNilAttachmentLogger rejects an attachment propagation built without a logger.
 	errNilAttachmentLogger = errors.New("attachment propagation: logger is nil")
 	// errAttachEndPoint reports an attach the attachment service could not take.
@@ -188,10 +190,6 @@ var (
 	errNilEndpointStatusLogger = errors.New("endpoint status notifier: logger is nil")
 	// errNilEndpointOwnerLookup rejects an endpoint owner resolver built without its endpoint lookup.
 	errNilEndpointOwnerLookup = errors.New("endpoint owner resolver: endpoint lookup is nil")
-	// errUpdateEndpointSession reports a failed session update inside the propagate transaction.
-	errUpdateEndpointSession = errors.New("failed to update endpoint session")
-	// errCreateEndpointSession reports a failed session insert inside the propagate transaction.
-	errCreateEndpointSession = errors.New("failed to create endpoint session")
 	// errMarshalUplinkPayload reports an uplink event body that could not be serialized.
 	errMarshalUplinkPayload = errors.New("mqtt adapter: failed to marshal uplink payload")
 	// errMarshalAttachPayload reports an attach event body that could not be serialized.
@@ -250,7 +248,7 @@ var (
 // message text. Each is used with fmt.Errorf and preserves the exact wire text.
 const (
 	errFmtCertEUIRepoUnavailable       = "certificate EUI CN %q: base station repository unavailable"
-	errFmtCertEUINoRegisteredBS        = "certificate EUI CN %q: no registered base station: %w"
+	errFmtCertEUINoRegisteredBS        = "%w: certificate EUI CN %q: %v"
 	errFmtCertCNNoOrgResolver          = "certificate CN %q: no organization resolver configured"
 	errFmtBaseStationNotRegistered     = "base station %s not registered"
 	errFmtCannotResolveTenantForQueue  = "cannot resolve tenant for queue %d: %w"
@@ -260,9 +258,8 @@ const (
 	errFmtFetchEndpoint                = "failed to fetch endpoint %d: %w"
 	errFmtPropagationTenant            = "no tenant to propagate endpoint %d under: %w"
 	errFmtEncodeEventDetails           = "encode event details: %w"
-	errFmtFetchEndpointsForTenant      = "failed to fetch endpoints for tenant %d: %w"
-	errFmtFetchDetachedEndpoints       = "failed to fetch the endpoints detached for tenant %d: %w"
-	errFmtFetchAttachedEndpoints       = "failed to fetch the endpoints attached for tenant %d: %w"
+	errFmtFetchDetachedEndpoints       = "failed to fetch the detached endpoints for station session %s: %w"
+	errFmtFetchAttachedEndpoints       = "failed to fetch the attached endpoints for station session %s: %w"
 	errFmtResolveEndpointOwner         = "failed to resolve the owner of endpoint %s: %w"
 	errFmtUnknownAttachmentDecision    = "unknown attachment decision %q"
 	errFmtAggregateFailures            = "%s: %d failures, first: %w"

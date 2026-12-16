@@ -53,6 +53,7 @@ const (
 	detailInvalidOrgHeaderFormat              = "invalid x-organization-id format"
 	detailInvalidTokenIssuer                  = "invalid token issuer"
 	detailJWTValidationFailed                 = "JWT validation failed"
+	detailNotAnAccessToken                    = "token is not an access token"
 	detailUnrecognizedTokenFormat             = "unrecognized token format"
 	detailAPIKeyNotFound                      = "API key not found" //nolint:gosec // G101: rejection detail, not a credential
 	detailAPIKeyInactive                      = "API key inactive"  //nolint:gosec // G101: rejection detail, not a credential

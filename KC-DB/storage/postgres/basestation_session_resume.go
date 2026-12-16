@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/Kiloiot/kilo-service-center/pkg/logger"
 
@@ -139,17 +138,19 @@ func (r *BaseStationSessionRepository) CheckSessionResumable(ctx context.Context
 // MarkDisconnected marks an active session disconnected and resumable, guarded
 // by the stored connection ID and by the active status: a reconnect that
 // already replaced this connection, or a session already retired, matches zero
-// rows and stays untouched (not an error).
-func (r *BaseStationSessionRepository) MarkDisconnected(ctx context.Context, tenantID, sessionID int64, connectionID string, endedAt time.Time) error {
+// rows and stays untouched (not an error). The end time is taken from the
+// database clock, which a resumed station's reconcile compares with the
+// attachment decision times.
+func (r *BaseStationSessionRepository) MarkDisconnected(ctx context.Context, tenantID, sessionID int64, connectionID string) error {
 	query := `
 		UPDATE basestation_sessions
 		SET status = $1,
 		    can_resume = true,
-		    ended_at = $2,
-		    updated_at = $2
-		WHERE id = $3 AND tenant_id = $4 AND connection_id = $5 AND status = $6`
+		    ended_at = clock_timestamp(),
+		    updated_at = clock_timestamp()
+		WHERE id = $2 AND tenant_id = $3 AND connection_id = $4 AND status = $5`
 
-	if _, err := r.db.ExecContext(ctx, query, models.SessionStatusDisconnected, endedAt, sessionID, tenantID, connectionID, models.SessionStatusActive); err != nil {
+	if _, err := r.db.ExecContext(ctx, query, models.SessionStatusDisconnected, sessionID, tenantID, connectionID, models.SessionStatusActive); err != nil {
 		return fmt.Errorf("%s: %w", errWrapMarkSessionDisconnected, err)
 	}
 	return nil

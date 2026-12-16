@@ -62,9 +62,6 @@ const (
 const (
 	opGetDownlinkResults          = "GetDownlinkResults"
 	opGetDownlinksByPacketCnt     = "GetDownlinksByPacketCnt"
-	opGetByTenant                 = "GetByTenant"
-	opListByTenantPaginated       = "ListByTenantPaginated"
-	opStreamAllForPropagation     = "StreamAllForPropagation"
 	opGetActiveSessionsByEndpoint = "GetActiveSessionsByEndpoint"
 	opListActiveSessions          = "ListActiveSessions"
 	opList                        = "List"

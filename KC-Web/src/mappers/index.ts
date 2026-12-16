@@ -35,7 +35,7 @@ export {
 } from "./organization.mapper";
 
 // Auth mappers (snake_case → camelCase for login response)
-export { mapLoginResponse, mapUserProfile } from "./auth.mapper";
+export { mapLoginResponse } from "./auth.mapper";
 
 // Pagination
 export { mapListPage } from "./pagination.mapper";

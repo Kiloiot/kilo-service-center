@@ -90,3 +90,17 @@ func TestSanitizeAndInject_ServiceAccountHeaderComesOnlyFromTheValidatedKey(t *t
 		t.Fatalf("a service account carries no user, got %v", v)
 	}
 }
+
+func TestSanitizeAndInject_ClientAddressComesOnlyFromTheResolver(t *testing.T) {
+	spoofed := metadata.Pairs(grpcconst.MetadataKeyInternalClientAddress, "203.0.113.200")
+	ctx := metadata.NewIncomingContext(testutil.TestContext(), spoofed)
+
+	if v := SanitizeAndInject(ctx, testNoPeerSecret).Get(grpcconst.MetadataKeyInternalClientAddress); len(v) != 0 {
+		t.Fatalf("a client-supplied address must never be forwarded, got %v", v)
+	}
+
+	outMD := SanitizeAndInject(pkgcontext.WithClientAddress(ctx, "198.51.100.7"), testNoPeerSecret)
+	if v := outMD.Get(grpcconst.MetadataKeyInternalClientAddress); len(v) != 1 || v[0] != "198.51.100.7" {
+		t.Fatalf("expected the resolved client, got %v", v)
+	}
+}

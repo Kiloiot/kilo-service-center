@@ -195,11 +195,35 @@ type Session struct {
 	certSubjectEUI *uint64
 	// resume is the resume the conRsp offered, held on the provisional
 	// connection until conCmp activates it or the base station refuses it.
-	resume *resumeOffer
-	// counterFlush coalesces the counter writes the session's frames request.
-	counterFlush counterFlush
+	resume        *resumeOffer
+	counterFlush  coalescedWrite
+	lastSeenFlush coalescedWrite
 	// revokeClaims keeps two senders from asking the station twice to drop one downlink.
 	revokeClaims revokeClaims
+	// propagateTurn orders the attach and detach propagates of this station, so
+	// one checked against a superseded decision never follows the newer one;
+	// a sender waits for its turn only until its deadline.
+	propagateTurnOnce sync.Once
+	propagateTurn     chan struct{}
+}
+
+// takePropagateTurn waits for the station's propagate turn and returns its
+// release; it fails when ctx ends first, so a stuck station holds up no
+// fan-out beyond the sender's deadline.
+func (s *Session) takePropagateTurn(ctx context.Context) (func(), error) {
+	s.propagateTurnOnce.Do(func() { s.propagateTurn = make(chan struct{}, 1) })
+	select {
+	case s.propagateTurn <- struct{}{}:
+		return func() { <-s.propagateTurn }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// ownedBy reports whether the station is registered to tenantID; a station
+// whose tenant is not resolved belongs to no tenant.
+func (s *Session) ownedBy(tenantID int64) bool {
+	return tenantID > 0 && s.ResolvedTenantID == tenantID
 }
 
 // resumeOffer is the previous session a resuming conRsp offered and its
@@ -245,6 +269,14 @@ func (s *Session) consumePendingErrorAck(opId int64) (errorAckDisposition, bool)
 		delete(s.pendingErrorAcks, opId)
 	}
 	return disposition, ok
+}
+
+// openOperationCount is the number of base-station operations and awaited
+// errorAcks the peer still holds open on this connection.
+func (s *Session) openOperationCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.openBsOps) + len(s.pendingErrorAcks)
 }
 
 // BaseStationEUIBytes converts the BaseStationEUI uint64 to a byte slice.

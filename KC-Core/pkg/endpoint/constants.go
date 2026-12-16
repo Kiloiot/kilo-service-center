@@ -1,5 +1,7 @@
 package endpoint
 
+import "github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
+
 // PropagateStatus constants for BSSCI attach/detach propagate lifecycle.
 // These constants are defined in a shared location to avoid import cycles
 // between the bssci and endpoint packages.
@@ -8,10 +10,7 @@ const (
 	PropagateStatusDetachReceived = "detach_received"
 
 	// PropagateStatusAttached indicates attach propagate completed successfully
-	PropagateStatusAttached = "attached"
-
-	// PropagateStatusDetaching indicates detach propagate is in-flight (awaiting BS response)
-	PropagateStatusDetaching = "detaching"
+	PropagateStatusAttached = models.EndpointStatusAttached
 
 	// PropagateStatusDetached indicates detach propagate completed successfully
 	PropagateStatusDetached = "detached"

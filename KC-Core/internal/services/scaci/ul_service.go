@@ -142,8 +142,7 @@ func (uls *ulService) ScheduleULTransmit(
 	}
 
 	// Delegate to BSSCI scheduler with resolved target
-	bssciOpID, actualBsEui, err := uls.ulScheduler.ScheduleULDataTransmit(
-		tenantID, req, targetBsEui)
+	bssciOpID, actualBsEui, err := uls.ulScheduler.ScheduleULDataTransmit(ctx, tenantID, req, targetBsEui)
 
 	if err != nil {
 		uls.logger.ErrorContext(ctx, scaci.LogSCACIScheduleULTxFailed,
@@ -153,15 +152,18 @@ func (uls *ulService) ScheduleULTransmit(
 		// Map scheduler errors to SCACI error tokens per §3.9
 		var errorToken string
 		switch {
+		case errors.Is(err, bssci.ErrEndpointNotOwned):
+			// Another tenant's endpoint is answered as an unknown one
+			errorToken = scaci.ErrEndpointNotFound
+		case errors.Is(err, bssci.ErrBaseStationTenantMismatch):
+			// Another tenant's base station is answered as an unknown one
+			errorToken = scaci.ErrBaseStationNotFound
 		case errors.Is(err, scheduler.ErrSchedulerNoResources):
 			// No bidirectional BS available - temporary condition, AC should retry
 			errorToken = scaci.ErrBaseStationUnavailable
 		case errors.Is(err, scheduler.ErrSchedulerResourceMissing):
 			// Specific BS not available - resource missing
 			errorToken = scaci.ErrBaseStationUnavailable
-		case errors.Is(err, bssci.ErrBaseStationTenantMismatch):
-			// Security boundary: requested BS belongs to another tenant
-			errorToken = scaci.ErrBaseStationNotFound
 		case errors.Is(err, bssci.ErrSessionNotReady), errors.Is(err, bssci.ErrSessionNotBidirectional):
 			// Session exists but not ready or not bidirectional yet
 			errorToken = scaci.ErrBaseStationUnavailable

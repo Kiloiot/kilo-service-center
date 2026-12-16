@@ -693,7 +693,6 @@ func fakeCertGen(t *testing.T) CertGenRunner {
 		keyPEM := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
 
 		for name, data := range map[string][]byte{
-			"ca.crt":     certPEM,
 			"client.crt": certPEM,
 			"client.key": keyPEM,
 		} {
@@ -706,11 +705,10 @@ func fakeCertGen(t *testing.T) CertGenRunner {
 }
 
 // newIssuanceTestService builds a fully wired service whose generator emits
-// real PEM, with CA material staged in certsDir for the copy step.
+// real PEM, with CA material staged in certsDir.
 func newIssuanceTestService(t *testing.T, repo *mockBaseStationRepo) *Service {
 	t.Helper()
 	tmpDir := t.TempDir()
-	// Stage CA files the issuance path copies into the working dir
 	for _, name := range []string{"ca.crt", "ca.key"} {
 		if err := os.WriteFile(filepath.Join(tmpDir, name), []byte("staged"), 0o600); err != nil {
 			t.Fatalf("stage %s: %v", name, err)

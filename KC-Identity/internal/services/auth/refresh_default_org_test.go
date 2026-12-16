@@ -76,7 +76,7 @@ func TestRefreshTokens_ScopesTheRenewedAccessTokenToTheDefaultOrg(t *testing.T) 
 		t.Run(tt.name, func(t *testing.T) {
 			f := newAuthFixture(t, true)
 			raw := f.seedRefreshToken(t, keepToken)
-			svc := NewService(f.users, tt.memberships, f.tokens, f.issuer, svcTestLocalLogin, svcTestRefresh, logger.NewNop())
+			svc := NewService(f.users, tt.memberships, f.tokens, f.issuer, svcTestLocalLogin, svcTestRefresh, unlimitedLogins, logger.NewNop())
 			var synthesized int
 			if tt.withCE {
 				svc.WithCEProvider(fixedSynthesizer{orgID: ceOrg, err: tt.synthesisErr, calls: &synthesized})

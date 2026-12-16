@@ -80,16 +80,18 @@ const (
 	ErrInternalError = errInternalError // Exported for service layer
 
 	// TLS certificate / tenant mapping errors
-	errNilCertificate        = "scaci.error.nil_certificate"
-	ErrNilCertificate        = errNilCertificate // Exported for service layer
-	errCertNotYetValid       = "scaci.error.cert_not_yet_valid"
-	ErrCertNotYetValid       = errCertNotYetValid // Exported for service layer
-	errCertExpired           = "scaci.error.cert_expired"
-	ErrCertExpired           = errCertExpired // Exported for service layer
-	errCertMissingClientAuth = "scaci.error.cert_missing_client_auth"
-	ErrCertMissingClientAuth = errCertMissingClientAuth // Exported for service layer
-	errCertInvalidSubject    = "scaci.error.cert_invalid_subject"
-	ErrCertInvalidSubject    = errCertInvalidSubject // Exported for service layer
+	errNilCertificate          = "scaci.error.nil_certificate"
+	ErrNilCertificate          = errNilCertificate // Exported for service layer
+	errCertNotYetValid         = "scaci.error.cert_not_yet_valid"
+	ErrCertNotYetValid         = errCertNotYetValid // Exported for service layer
+	errCertExpired             = "scaci.error.cert_expired"
+	ErrCertExpired             = errCertExpired // Exported for service layer
+	errCertMissingClientAuth   = "scaci.error.cert_missing_client_auth"
+	ErrCertMissingClientAuth   = errCertMissingClientAuth // Exported for service layer
+	errCertInvalidSubject      = "scaci.error.cert_invalid_subject"
+	ErrCertInvalidSubject      = errCertInvalidSubject // Exported for service layer
+	errCertBaseStationIdentity = "scaci.error.cert_base_station_identity"
+	ErrCertBaseStationIdentity = errCertBaseStationIdentity // Exported for service layer
 
 	// Organization resolution from certificate
 	errCertificateTenantResolutionFailed = "scaci.error.cert_tenant_resolution_failed"
@@ -535,6 +537,12 @@ var errorDefinitions = map[string]ErrorDefinition{
 	errCertInvalidSubject: {
 		Token:       "scaci.error.cert_invalid_subject",
 		Message:     "Certificate has invalid subject (missing CN and Organization)",
+		SpecSection: "§3.3",
+		Severity:    "error",
+	},
+	errCertBaseStationIdentity: {
+		Token:       "scaci.error.cert_base_station_identity",
+		Message:     "Certificate names a base station EUI; a base station certificate cannot open an Application Center session",
 		SpecSection: "§3.3",
 		Severity:    "error",
 	},

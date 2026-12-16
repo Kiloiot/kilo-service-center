@@ -69,6 +69,14 @@ func (f *trafficFixture) persistUplink(t *testing.T, packetCnt uint32, bsEui uin
 	require.NoError(t, err)
 }
 
+// sqlInsertStoredPropagate stores a propagate record the way earlier releases
+// wrote them; databases still hold such rows, and traffic counts only uplinks.
+const sqlInsertStoredPropagate = `
+	INSERT INTO messages (
+		id, tenant_id, command_type, op_id, ep_eui, bs_eui, subpackets,
+		rx_time, packet_cnt, snr, rssi, dl_open, response_exp, dl_ack, received_at
+	) VALUES (gen_random_uuid(), $1, $2, 0, $3, $4, '{}', 0, 0, 0, 0, false, false, false, $5)`
+
 // storeControlPlane stores an endpoint detach and the attach and detach
 // propagations with their completions, all at station one within the hour.
 func (f *trafficFixture) storeControlPlane(t *testing.T) {
@@ -80,17 +88,14 @@ func (f *trafficFixture) storeControlPlane(t *testing.T) {
 		SNR: trafficDetachSnr, RSSI: trafficDetachRssi, Signature: []byte{1, 2, 3, 4},
 		BasestationEui: station, TenantID: uplinkStoreTenantA, ReceivedAt: f.detach,
 	}, nil))
-	for _, command := range []string{mioty.CmdAttachPropagate, mioty.CmdAttachPropagateComplete} {
-		require.NoError(t, f.repo.CreateAttachPropagateMessage(ctx, &mioty.AttachPropagateMessage{
-			CommandType: command, EpEui: uplinkStoreEpEui, NwkSnKey: make([]byte, 16),
-			BasestationEui: station, TenantID: uplinkStoreTenantA, ReceivedAt: f.today,
-		}))
+	stored := map[string]time.Time{
+		mioty.CmdAttachPropagate: f.today, mioty.CmdAttachPropagateComplete: f.today,
+		mioty.CmdDetachPropagate: f.detach, mioty.CmdDetachPropagateComplete: f.detach,
 	}
-	for _, command := range []string{mioty.CmdDetachPropagate, mioty.CmdDetachPropagateComplete} {
-		require.NoError(t, f.repo.CreateDetachPropagateMessage(ctx, &mioty.DetachPropagateMessage{
-			CommandType: command, EpEui: uplinkStoreEpEui,
-			BasestationEui: station, TenantID: uplinkStoreTenantA, ReceivedAt: f.detach,
-		}))
+	for command, receivedAt := range stored {
+		_, err := f.db.ExecContext(ctx, sqlInsertStoredPropagate,
+			uplinkStoreTenantA, command, mioty.EUI64Bytes(uplinkStoreEpEui), station, receivedAt)
+		require.NoError(t, err)
 	}
 }
 

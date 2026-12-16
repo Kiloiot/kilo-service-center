@@ -177,7 +177,15 @@ func (r *attachTestEndpointRepo) EndpointAttachmentStateUpdate(_ context.Context
 	return nil
 }
 
-func (r *attachTestEndpointRepo) EndpointAttachSessionUpdate(_ context.Context, _ int64, _ int64, _ models.EndpointAttachSessionParams) error {
+func (r *attachTestEndpointRepo) AttachmentStands(context.Context, int64, int64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (r *attachTestEndpointRepo) DetachmentStands(context.Context, uint64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (r *attachTestEndpointRepo) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }
 
@@ -208,10 +216,6 @@ func (r *attachTestEndpointRepo) Get(context.Context, models.EUI) (*models.EndPo
 	return nil, storage.ErrNotFound
 }
 
-func (r *attachTestEndpointRepo) GetByTenant(context.Context, int64) ([]*models.EndPoint, error) {
-	return nil, nil
-}
-
 func (r *attachTestEndpointRepo) CountByTenant(context.Context, int64) (int64, error) { return 0, nil }
 
 func (r *attachTestEndpointRepo) ListByTenantPaginated(context.Context, int64, int, int) ([]*models.EndPoint, error) {
@@ -238,8 +242,12 @@ func (r *attachTestEndpointRepo) LockAttachCounter(context.Context, int64, int64
 	return nil, nil
 }
 
-func (*attachTestEndpointRepo) GetByAttachmentChangedSince(context.Context, int64, string, *time.Time) ([]*models.EndPoint, error) {
-	return nil, nil
+func (*attachTestEndpointRepo) ListByStatus(context.Context, string, int64, int) (models.EndpointPage, error) {
+	return models.EndpointPage{}, nil
+}
+
+func (*attachTestEndpointRepo) ListAttachmentChangedSince(context.Context, string, *time.Time, int64, int) (models.EndpointPage, error) {
+	return models.EndpointPage{}, nil
 }
 
 func (r *attachTestEndpointRepo) CreateWithStatus(ctx context.Context, ep *models.EndPoint, status string) error {

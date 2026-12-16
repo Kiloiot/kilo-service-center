@@ -10,7 +10,6 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/scaci"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
-	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // DownlinkCommands queues, edits and revokes an organization's downlinks.
@@ -48,17 +47,4 @@ type ServingStationLocator interface {
 // is reached through.
 type EndpointSessionFinder interface {
 	FindSessionForEndpointAttachment(bsEui uint64) (sessionID string, err error)
-}
-
-// BidirectionalSessionSelector picks the connected bidirectional base
-// station session a transmission goes through: the requested station's, or
-// any of the tenant's when none is requested.
-type BidirectionalSessionSelector interface {
-	SelectBidirectionalSession(tenantID int64, targetBsEui *uint64) (sessionID string, actualBsEui uint64, err error)
-}
-
-// BaseStationLookup finds a tenant's base station; storage.ErrNotFound when
-// the tenant has none with the EUI.
-type BaseStationLookup interface {
-	GetByEUI(ctx context.Context, eui []byte, tenantID int64) (*models.BaseStation, error)
 }
