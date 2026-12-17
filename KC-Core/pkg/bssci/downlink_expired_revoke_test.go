@@ -205,8 +205,8 @@ func TestRevokeHeldDownlink_ConcurrentAsksSendOneRevoke(t *testing.T) {
 	second := make(chan error, 1)
 	go func() { second <- server.RevokeHeldDownlink(testutil.TestContext(), expiredHeldDownlink()) }()
 	select {
-	case <-second:
-		t.Error("the second sender decided while the first was sending")
+	case err := <-second:
+		t.Fatalf("the second sender decided while the first was sending: %v", err)
 	case <-paused.arrived:
 		t.Error("the second sender reached the in-flight check while the first was sending")
 	case <-time.After(revokeRaceWait):
