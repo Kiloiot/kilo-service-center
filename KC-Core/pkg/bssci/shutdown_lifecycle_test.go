@@ -2,8 +2,6 @@ package bssci
 
 import (
 	"context"
-	"crypto/tls"
-	"net"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -12,7 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -150,35 +147,5 @@ func TestServerCancelClosesQuietConnection(t *testing.T) {
 	case <-h.done:
 	case <-time.After(interopIODeadline):
 		t.Fatal("a quiet connection held its handler after the server stopped")
-	}
-}
-
-// A peer that opens TCP and never starts TLS is bounded by the connection
-// establishment timeout instead of holding its handler forever.
-func TestTLSHandshakeBoundedByEstablishmentTimeout(t *testing.T) {
-	log := logger.NewNop()
-	sessionSvc, downlinkSvc, statusSvc, _, broadcaster, queueSerializer, auditLogger, tenantResolver, storage := CreateTestServices(log, nil)
-	server := NewTestServer(log, storage, nil, 1,
-		sessionSvc, downlinkSvc, statusSvc, interopConnectionService{}, broadcaster,
-		queueSerializer, auditLogger, tenantResolver)
-	server.config = &Config{ConnectionEstablishmentTimeout: interopShortTimeout}
-
-	silentPeer, serverSide := net.Pipe()
-	t.Cleanup(func() {
-		_ = silentPeer.Close()
-		_ = serverSide.Close()
-	})
-
-	done := make(chan struct{})
-	server.wg.Add(1)
-	go func() {
-		defer close(done)
-		server.handleConnection(tls.Server(serverSide, &tls.Config{MinVersion: tls.VersionTLS12}))
-	}()
-
-	select {
-	case <-done:
-	case <-time.After(interopIODeadline):
-		t.Fatal("the TLS handshake of a silent peer outlived the establishment timeout")
 	}
 }

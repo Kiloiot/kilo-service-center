@@ -38,11 +38,20 @@ func (a *UserStoreAdapter) GetByID(ctx context.Context, id uuid.UUID) (*models.U
 	return user, nil
 }
 
-// GetByExternalID retrieves a user by external provider ID (OIDC)
-func (a *UserStoreAdapter) GetByExternalID(ctx context.Context, externalID string) (*models.User, error) {
-	user, err := a.repo.GetByExternalID(ctx, externalID)
+// GetByExternalIdentity retrieves the user linked to subject at provider.
+func (a *UserStoreAdapter) GetByExternalIdentity(ctx context.Context, provider, subject string) (*models.User, error) {
+	user, err := a.repo.GetByExternalIdentity(ctx, provider, subject)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", errWrapUserAdapterGetByExternalID, err)
+		return nil, fmt.Errorf("%s: %w", errWrapUserAdapterGetByExternalIdentity, err)
+	}
+	return user, nil
+}
+
+// GetByUnrecordedExternalLink retrieves the user linked to subject without a recorded provider.
+func (a *UserStoreAdapter) GetByUnrecordedExternalLink(ctx context.Context, subject string) (*models.User, error) {
+	user, err := a.repo.GetByUnrecordedExternalLink(ctx, subject)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errWrapUserAdapterGetByUnrecordedLink, err)
 	}
 	return user, nil
 }
@@ -63,10 +72,10 @@ func (a *UserStoreAdapter) Update(ctx context.Context, user *models.User) error 
 	return nil
 }
 
-// LinkExternalID records the external identity of an active user
-func (a *UserStoreAdapter) LinkExternalID(ctx context.Context, id uuid.UUID, externalID string) error {
-	if err := a.repo.LinkExternalID(ctx, id, externalID); err != nil {
-		return fmt.Errorf("%s: %w", errWrapUserAdapterLinkExternalID, err)
+// LinkExternalIdentity records the external identity of an active user
+func (a *UserStoreAdapter) LinkExternalIdentity(ctx context.Context, id uuid.UUID, provider, subject string) error {
+	if err := a.repo.LinkExternalIdentity(ctx, id, provider, subject); err != nil {
+		return fmt.Errorf("%s: %w", errWrapUserAdapterLinkExternalIdentity, err)
 	}
 	return nil
 }

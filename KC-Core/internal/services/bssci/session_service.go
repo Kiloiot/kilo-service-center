@@ -545,7 +545,7 @@ func (s *sessionService) MarkDisconnected(ctx context.Context, session *bssci.Se
 	if session.DbSessionID == 0 {
 		return errSessionNotPersistedDisconnect
 	}
-	err := s.bsSessionRepo.MarkDisconnected(ctx, s.resolvedTenantID(session), session.DbSessionID, session.ID, time.Now())
+	err := s.bsSessionRepo.MarkDisconnected(ctx, s.resolvedTenantID(session), session.DbSessionID, session.ID)
 	if err != nil {
 		return fmt.Errorf("%w: %w", errMarkSessionDisconnected, err)
 	}

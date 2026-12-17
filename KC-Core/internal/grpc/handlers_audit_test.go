@@ -88,7 +88,7 @@ func TestSendDownlink_RecordsQueuedAudit(t *testing.T) {
 		Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
 		BaseStations: BaseStationHandlerDeps{BaseStations: &fakeBasestationSvc{}, Stats: &fakeLegacyStorage{}, StatusReq: &fakeStatusReq{}, Ping: &fakePingCmd{}, Sessions: &fakeSessionDirectory{}},
 		Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: &fakeEndpointSvc{}, messages: &fakeMessageSvc{}, queuer: scaciQueuer, audit: recorder}),
-		ULTransmit:   ULTransmitHandlerDeps{Sessions: &fakeSessionDirectory{}, Transmitter: &fakeULTransmit{}, BaseStations: &fakeBasestationSvc{}},
+		ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},
 		DLRX:         DLRXHandlerDeps{Queries: &fakeLegacyStorage{}, Statuses: &fakeMessageSvc{}, Stations: &fakeMessageSvc{}, Commander: &fakeDownlinkCmd{}, Sessions: &fakeSessionDirectory{}},
 		System:       SystemHandlerDeps{StartedAt: testServiceStart, SCEui: 1, SCVendor: "Test", SCModel: "TestCenter", SCName: "test-instance", SCSwVersion: "test-1.0"},
 	}))

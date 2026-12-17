@@ -26,8 +26,6 @@ var (
 	ErrCACertCopy = errors.New("CA certificate copy failed")
 	// ErrCAKeyRead reports an unreadable CA key.
 	ErrCAKeyRead = errors.New("CA key read failed")
-	// ErrCAKeyCopy reports a CA key that could not be copied.
-	ErrCAKeyCopy = errors.New("CA key copy failed")
 	// ErrGenerationFailed reports a failed certificate generation run.
 	ErrGenerationFailed = errors.New("certificate generation failed")
 	// ErrPersistenceFailed reports certificate material that could not be stored.

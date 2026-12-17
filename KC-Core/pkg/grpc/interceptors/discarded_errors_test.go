@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	bsscitest "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci/testutil"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
 	grpcconst "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/grpc"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
@@ -39,15 +40,16 @@ func tenantClaimToken(t *testing.T, claim string) jwt.Token {
 	t.Helper()
 	token := jwt.New()
 	require.NoError(t, token.Set(discardTestTenantClaim, claim))
+	require.NoError(t, token.Set(config.AuthClaimTokenType, config.AuthTokenTypeAccess))
 	return token
 }
 
 // A tenant claim is a decimal number or nothing: trailing characters must not
 // yield the tenant their numeric prefix names.
-func TestExtractTenantFromClaims_NonDecimalTenantResolvesToZero(t *testing.T) {
-	assert.Equal(t, int64(42), extractTenantFromClaims(tenantClaimToken(t, "42"), discardTestTenantClaim))
-	assert.Zero(t, extractTenantFromClaims(tenantClaimToken(t, "7x"), discardTestTenantClaim))
-	assert.Zero(t, extractTenantFromClaims(tenantClaimToken(t, "tenant-7"), discardTestTenantClaim))
+func TestTenantFromClaim_NonDecimalTenantResolvesToZero(t *testing.T) {
+	assert.Equal(t, int64(42), tenantFromClaim("42"))
+	assert.Zero(t, tenantFromClaim("7x"))
+	assert.Zero(t, tenantFromClaim("tenant-7"))
 }
 
 type lastUsedFailingAPIKeys struct{}

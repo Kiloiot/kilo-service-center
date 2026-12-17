@@ -3,11 +3,13 @@ package bssciservices
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
@@ -16,12 +18,16 @@ import (
 // AttachPropagateSender sends an attachment decision to the connected base
 // stations.
 type AttachPropagateSender interface {
-	SendAttachPropagateToAll(endpointEUI uint64, nwkSnKey []byte, shortAddr uint16,
-		bidirectional bool, lastPacketCnt uint32, dualChannel bool,
-		repetition uint8, wideCarrOff bool, longBlkDist bool) []error
-	SendDetachPropagateToAll(endpointEUI uint64) []error
-	// GetConnectedSessionEUIs names the connected base stations for the operation events.
+	SendAttachPropagateToAll(p bssci.AttachPropagate) []error
+	SendDetachPropagateToAll(endpoint bssci.PropagatedEndpoint) []error
+	// GetConnectedSessionEUIs lists the connected base stations, counted in the operation events.
 	GetConnectedSessionEUIs() []string
+}
+
+// DecidedEndpointReader reads an endpoint with the attachment decision it
+// holds.
+type DecidedEndpointReader interface {
+	GetByID(ctx context.Context, id int64, tenantID int64) (*models.EndPoint, error)
 }
 
 // AttachmentPropagation sends an attach or detach decided in the service
@@ -29,6 +35,7 @@ type AttachPropagateSender interface {
 // operation's start and failure events.
 type AttachmentPropagation struct {
 	stations    AttachPropagateSender
+	endpoints   DecidedEndpointReader
 	sessionKeys bssci.NetworkSessionKeySource
 	events      SystemEventRecorder
 	runner      BackgroundRunner
@@ -39,6 +46,7 @@ type AttachmentPropagation struct {
 // NewAttachmentPropagation creates the propagation of attachment decisions.
 func NewAttachmentPropagation(
 	stations AttachPropagateSender,
+	endpoints DecidedEndpointReader,
 	sessionKeys bssci.NetworkSessionKeySource,
 	events SystemEventRecorder,
 	runner BackgroundRunner,
@@ -48,6 +56,8 @@ func NewAttachmentPropagation(
 	switch {
 	case stations == nil:
 		return nil, errNilAttachPropagateSender
+	case endpoints == nil:
+		return nil, errNilAttachmentEndpointReader
 	case sessionKeys == nil:
 		return nil, errNilAttachmentSessionKeys
 	case events == nil:
@@ -59,28 +69,43 @@ func NewAttachmentPropagation(
 	case log == nil:
 		return nil, errNilAttachmentLogger
 	}
-	return &AttachmentPropagation{stations: stations, sessionKeys: sessionKeys, events: events, runner: runner, clock: clk, logger: log}, nil
+	return &AttachmentPropagation{stations: stations, endpoints: endpoints, sessionKeys: sessionKeys, events: events, runner: runner, clock: clk, logger: log}, nil
 }
 
-// PropagateAttach sends the endpoint's attPrp to every connected base
-// station in the background.
+// PropagateAttach sends every connected base station the attPrp of the
+// attachment decision the endpoint holds once it is read back, in the
+// background; a station is sent it only while that decision stands.
 func (p *AttachmentPropagation) PropagateAttach(ctx context.Context, tenantID int64, ep *models.EndPoint) *grpcservices.EndpointOperationResult {
 	op := p.start(ctx, bssci.OperationIDPrefixAttach, bssci.OperationTypeAttach, tenantID, ep)
 	p.runInBackground(ctx, func(ctx context.Context) {
-		if err := p.sendAttach(ctx, ep); err != nil {
+		if err := p.sendAttach(ctx, op); err != nil {
 			p.recordFailure(ctx, op, err, bssci.EventTypeAttachPropagateFailed)
 		}
 	})
 	return op.result()
 }
 
-// PropagateDetach sends the endpoint's detPrp to every connected base
-// station in the background.
+// PropagateDetach sends every connected base station the detPrp of the
+// detachment decision the endpoint holds once it is read back, in the
+// background; an endpoint deleted meanwhile is detached by EUI, and one
+// attached again meanwhile is sent nothing.
 func (p *AttachmentPropagation) PropagateDetach(ctx context.Context, tenantID int64, ep *models.EndPoint) *grpcservices.EndpointOperationResult {
 	op := p.start(ctx, bssci.OperationIDPrefixDetach, bssci.OperationTypeDetach, tenantID, ep)
 	p.runInBackground(ctx, func(ctx context.Context) {
-		if errs := p.stations.SendDetachPropagateToAll(op.epEUI); len(errs) > 0 {
-			p.recordFailure(ctx, op, errs[0], bssci.EventTypeDetachPropagateFailed)
+		endpoint := bssci.PropagatedEndpoint{EUI: op.epEUI, TenantID: op.tenantID, ID: op.endpointID}
+		decided, err := p.endpoints.GetByID(ctx, op.endpointID, op.tenantID)
+		switch {
+		case err == nil && decided.EpStatus == bssci.EndpointStatusAttached:
+			p.logger.InfoContext(ctx, LogDetachPropagationSuperseded, logger.FieldEpEui, op.epEUI)
+			return
+		case err == nil:
+			endpoint = bssci.PropagatedEndpointOf(decided)
+		case !errors.Is(err, storage.ErrNotFound):
+			p.recordFailure(ctx, op, err, bssci.EventTypeDetachPropagateFailed)
+			return
+		}
+		if errs := p.stations.SendDetachPropagateToAll(endpoint); len(errs) > 0 {
+			p.recordFailure(ctx, op, errors.Join(errs...), bssci.EventTypeDetachPropagateFailed)
 		}
 	})
 	return op.result()
@@ -96,7 +121,12 @@ func (p *AttachmentPropagation) runInBackground(ctx context.Context, fn func(con
 	})
 }
 
-func (p *AttachmentPropagation) sendAttach(ctx context.Context, ep *models.EndPoint) error {
+// sendAttach reads the endpoint back with its decision and sends its attPrp.
+func (p *AttachmentPropagation) sendAttach(ctx context.Context, op propagationOperation) error {
+	ep, err := p.endpoints.GetByID(ctx, op.endpointID, op.tenantID)
+	if err != nil {
+		return err
+	}
 	nwkSnKey, err := p.sessionKeys.NetworkSessionKey(ctx, ep)
 	if err != nil {
 		return err
@@ -107,18 +137,8 @@ func (p *AttachmentPropagation) sendAttach(ctx context.Context, ep *models.EndPo
 			logger.FieldEpEui, mioty.FormatEUI64(ep.EUI.ToUint64()))
 		return fmt.Errorf(errFmtNetworkKeyLength, len(nwkSnKey))
 	}
-	var shortAddr uint16
-	if ep.ShAddr != nil {
-		shortAddr = *ep.ShAddr
-	}
-	var repetition uint8
-	if ep.Repetition {
-		repetition = 1
-	}
-	errs := p.stations.SendAttachPropagateToAll(ep.EUI.ToUint64(), nwkSnKey, shortAddr, ep.Bidi,
-		ep.LastPacketCnt, ep.DualChan, repetition, ep.WideCarrOff, ep.LongBlkDist)
-	if len(errs) > 0 {
-		return errs[0]
+	if errs := p.stations.SendAttachPropagateToAll(bssci.AttachPropagateOf(ep, nwkSnKey)); len(errs) > 0 {
+		return errors.Join(errs...)
 	}
 	return nil
 }
@@ -129,7 +149,7 @@ type propagationOperation struct {
 	tenantID   int64
 	endpointID int64
 	epEUI      uint64
-	stations   []string
+	stations   int
 }
 
 func (o propagationOperation) result() *grpcservices.EndpointOperationResult {
@@ -142,35 +162,37 @@ func (p *AttachmentPropagation) start(ctx context.Context, idPrefix, operationTy
 		tenantID:   tenantID,
 		endpointID: ep.ID,
 		epEUI:      ep.EUI.ToUint64(),
-		stations:   p.stations.GetConnectedSessionEUIs(),
+		stations:   len(p.stations.GetConnectedSessionEUIs()),
 	}
 	p.recordStart(ctx, op, operationType)
 	return op
 }
 
+// eventDetails describe the operation to the endpoint's owner; the stations
+// of the radio network may serve other tenants, so they are only counted.
 func (p *AttachmentPropagation) eventDetails(op propagationOperation) map[string]interface{} {
-	details := map[string]interface{}{
-		bssci.EventKeyOperationID:    op.id,
-		bssci.EventKeyEndpointID:     op.endpointID,
-		bssci.EventKeyEpEui:          mioty.FormatEUI64(op.epEUI),
-		bssci.EventKeyTargetBS:       describeTargetBaseStations(op.stations),
-		bssci.EventKeyTargetBSList:   op.stations,
-		bssci.EventKeyTargetBSCount:  len(op.stations),
-		bssci.EventKeyBsEui:          bssci.BaseStationNone,
-		bssci.EventKeyBaseStationEui: bssci.BaseStationNone,
+	return map[string]interface{}{
+		bssci.EventKeyOperationID:   op.id,
+		bssci.EventKeyEndpointID:    op.endpointID,
+		bssci.EventKeyEpEui:         mioty.FormatEUI64(op.epEUI),
+		bssci.EventKeyTargetBS:      describeTargetBaseStations(op.stations),
+		bssci.EventKeyTargetBSCount: op.stations,
 	}
-	if len(op.stations) > 0 {
-		details[bssci.EventKeyBsEui] = op.stations[0]
-		details[bssci.EventKeyBaseStationEui] = op.stations[0]
-	}
-	return details
 }
 
+// recordFailure logs the cause and records the failure for the endpoint's
+// owner by its catalog reason only: the cause names sessions and base
+// stations that may serve other tenants.
 func (p *AttachmentPropagation) recordFailure(ctx context.Context, op propagationOperation, cause error, eventType string) {
+	p.logger.WarnContext(ctx, LogAttachmentPropagationFailed,
+		logger.FieldOperationIDSnake, op.id,
+		logger.FieldEpEui, mioty.FormatEUI64(op.epEUI),
+		logger.FieldError, cause)
+	reason := bssci.ResolveErrorMessage(bssci.ErrPropagationBroadcastFailure)
 	details := p.eventDetails(op)
-	details[bssci.EventKeyError] = cause.Error()
+	details[bssci.EventKeyError] = reason
 	if err := p.storeEvent(ctx, op, eventType, models.EventSeverityError, bssci.TitleOperationFailed,
-		fmt.Sprintf(bssci.DescriptionOperationFailedFormat, describeTargetBaseStations(op.stations), cause), details); err != nil {
+		fmt.Sprintf(bssci.DescriptionOperationFailedFormat, describeTargetBaseStations(op.stations), reason), details); err != nil {
 		p.logger.ErrorContext(ctx, LogFailedToLogFailureEvent, logger.FieldError, err)
 	}
 }
@@ -212,14 +234,10 @@ func (p *AttachmentPropagation) storeEvent(ctx context.Context, op propagationOp
 	})
 }
 
-// describeTargetBaseStations generates human-readable description
-func describeTargetBaseStations(list []string) string {
-	switch len(list) {
-	case 0:
+// describeTargetBaseStations describes how many base stations an operation targets.
+func describeTargetBaseStations(count int) string {
+	if count == 0 {
 		return descNoBaseStations
-	case 1:
-		return fmt.Sprintf(descFmtSingleBaseStation, list[0])
-	default:
-		return fmt.Sprintf(descFmtBaseStationCount, len(list))
 	}
+	return fmt.Sprintf(descFmtBaseStationCount, count)
 }

@@ -146,7 +146,7 @@ func RegisterAndServe(
 	}()
 
 	// Create BSSCI manager for API access
-	bssciManager := management.NewBSSCIManager(protocol.BSSCIServer, infra.LoggerIface)
+	bssciManager := management.NewBSSCIManager(protocol.BSSCIServer, protocol.EndpointOwners, infra.LoggerIface)
 	log.Info(LogBSSCIManagerInitialized)
 
 	// Start internal HTTP server for BSSCI management

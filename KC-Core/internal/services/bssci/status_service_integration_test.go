@@ -2,7 +2,6 @@ package bssciservices
 
 import (
 	"context"
-	"encoding/json"
 	"sync"
 	"testing"
 
@@ -33,10 +32,6 @@ func (m *mockPendingOperationRepositoryWithCallTracking) CreateBatch(_ context.C
 	m.mu.Lock()
 	m.createCallCount += len(reqs)
 	m.mu.Unlock()
-	return nil
-}
-
-func (m *mockPendingOperationRepositoryWithCallTracking) UpdateMetadata(_ context.Context, _ int64, _ int64, _ json.RawMessage) error {
 	return nil
 }
 

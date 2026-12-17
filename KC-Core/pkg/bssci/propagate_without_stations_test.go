@@ -1,7 +1,6 @@
 package bssci
 
 import (
-	"context"
 	"strconv"
 	"testing"
 
@@ -9,8 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
-	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
-	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 )
 
@@ -20,19 +17,8 @@ const (
 	stationlessEndpointEUI   = uint64(0x70B3D56770111505)
 )
 
-// ownersByEUI owns each listed endpoint for its tenant.
-type ownersByEUI map[uint64]int64
-
-func (o ownersByEUI) ResolveOwner(_ context.Context, eui models.EUI) (EndpointOwner, error) {
-	tenantID, ok := o[eui.ToUint64()]
-	if !ok {
-		return EndpointOwner{}, storage.ErrNotFound
-	}
-	return EndpointOwner{TenantID: tenantID, Endpoint: &models.EndPoint{TenantID: tenantID, EUI: eui}}, nil
-}
-
 // stationlessServer is a server with no base station connected.
-func stationlessServer(owners EndpointOwnerResolver) (*Server, *recordingEventStore) {
+func stationlessServer() (*Server, *recordingEventStore) {
 	events := &recordingEventStore{}
 	return &Server{
 		clock:           clock.SystemClock{},
@@ -40,15 +26,14 @@ func stationlessServer(owners EndpointOwnerResolver) (*Server, *recordingEventSt
 		eventStore:      events,
 		sessions:        newSessionRegistry(),
 		defaultTenantID: stationlessDefaultTenant,
-		endpointOwners:  owners,
 		orgResolver:     unresolvedOrganizations{},
 	}, events
 }
 
-var propagationsToAllStations = map[string]func(*Server) []error{
-	"detPrp": func(s *Server) []error { return s.SendDetachPropagateToAll(stationlessEndpointEUI) },
-	"attPrp": func(s *Server) []error {
-		return s.SendAttachPropagateToAll(stationlessEndpointEUI, make([]byte, 16), 1, true, 0, false, 0, false, false)
+var propagationsToAllStations = map[string]func(*Server, PropagatedEndpoint) []error{
+	"detPrp": func(s *Server, endpoint PropagatedEndpoint) []error { return s.SendDetachPropagateToAll(endpoint) },
+	"attPrp": func(s *Server, endpoint PropagatedEndpoint) []error {
+		return s.SendAttachPropagateToAll(AttachPropagate{Endpoint: endpoint, NwkSnKey: make([]byte, 16), ShAddr: 1, Bidi: true})
 	},
 }
 
@@ -59,9 +44,10 @@ var propagationsToAllStations = map[string]func(*Server) []error{
 func TestPropagationWithoutStationsIsRecordedForTheEndpointOwner(t *testing.T) {
 	for name, propagate := range propagationsToAllStations {
 		t.Run(name, func(t *testing.T) {
-			server, events := stationlessServer(ownersByEUI{stationlessEndpointEUI: stationlessOwnerTenant})
+			server, events := stationlessServer()
 
-			require.Len(t, propagate(server), 1, "no base station received the propagation")
+			require.Len(t, propagate(server, PropagatedEndpoint{EUI: stationlessEndpointEUI, TenantID: stationlessOwnerTenant, ID: 1}), 1,
+				"no base station received the propagation")
 
 			require.Len(t, events.created, 1)
 			assert.Equal(t, strconv.FormatInt(stationlessOwnerTenant, 10), events.created[0].TenantID)
@@ -74,9 +60,9 @@ func TestPropagationWithoutStationsIsRecordedForTheEndpointOwner(t *testing.T) {
 func TestPropagationWithoutStationsOfAnUnownedEndpointRecordsNoEvent(t *testing.T) {
 	for name, propagate := range propagationsToAllStations {
 		t.Run(name, func(t *testing.T) {
-			server, events := stationlessServer(ownersByEUI{})
+			server, events := stationlessServer()
 
-			require.Len(t, propagate(server), 1, "no base station received the propagation")
+			require.Len(t, propagate(server, PropagatedEndpoint{EUI: stationlessEndpointEUI}), 1, "no base station received the propagation")
 
 			assert.Empty(t, events.created)
 		})

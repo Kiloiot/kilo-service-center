@@ -48,20 +48,6 @@ var errCipherRequired = errors.New("key-material cipher not configured")
 // wireFieldNwkSnKey is the MIOTY wire field carrying the network session key.
 const wireFieldNwkSnKey = "nwkSnKey"
 
-// encryptNwkKeyEnvelope encrypts a network session key for at-rest storage as a
-// keycrypto envelope. It never returns cleartext: a missing cipher or an
-// encryption failure is an error so no plaintext key is ever persisted.
-func (s *Server) encryptNwkKeyEnvelope(nwkSnKey []byte) ([]byte, error) {
-	if s.cipher == nil {
-		return nil, errCipherRequired
-	}
-	envelope, err := s.cipher.Encrypt(nwkSnKey)
-	if err != nil {
-		return nil, fmt.Errorf(errFmtEncryptNetworkSessionKey, err)
-	}
-	return envelope, nil
-}
-
 // handleAttach handles attach operations per BSSCI 3.6.1 and 3.6.2
 func (s *Server) handleAttach(session *Session, msg *Message, data map[string]interface{}) error {
 	ctx := s.sessionContext(session)
@@ -353,11 +339,13 @@ func (s *Server) handleAttach(session *Session, msg *Message, data map[string]in
 
 	attachCntCopy := attachCnt
 	rxTimeCopy := rxTime
+	// The station that serves the attach is the one that last heard the endpoint (radio §3.7.1.2).
 	attachUpdates := models.EndpointAttachmentStateParams{
-		AttachCnt:        &attachCntCopy,
-		LastAttachRxTime: &rxTimeCopy,
-		Nonce:            nonce,
-		Sign:             sign,
+		AttachCnt:         &attachCntCopy,
+		LastAttachRxTime:  &rxTimeCopy,
+		Nonce:             nonce,
+		Sign:              sign,
+		LastAttachedBsEui: session.BaseStationEUIBytes(),
 	}
 
 	if hasRxDuration {
@@ -496,15 +484,21 @@ func (s *Server) handleAttachComplete(session *Session, msg *Message, _ map[stri
 		logger.FieldDuration, s.clock.Now().Sub(pendingOp.CreatedAt))
 
 	// The completion belongs to the endpoint's owner, not the tenant of the
-	// base station that heard it.
+	// base station that heard it; a record without the owner is resolved by
+	// EUI, and one whose owner cannot be resolved is recorded for no tenant.
 	ownerTenantID, ownerKnown := getNumericField(pendingOp.Metadata, metadataKeyEndpointTenantID)
+	ownerKnown = ownerKnown && ownerTenantID > 0
 	if !ownerKnown {
-		ownerTenantID = resolvedTenant(session, s.tenantID)
+		ownerTenantID, ownerKnown = s.ownerOfRecord(ctx, epEUI, pendingOp.Metadata)
+	}
+	if !ownerKnown {
 		s.logger.WarnContext(ctx, LogBSSCIMissingTenantInMetadata, logger.FieldOpID, msg.OpId)
 	}
 	ownerCtx, _ := s.endpointOwnerContext(ownerTenantID)
 
-	s.recordAttachEvent(ownerCtx, session, ownerTenantID, epEUI, pendingOp.Metadata)
+	if ownerKnown {
+		s.recordAttachEvent(ownerCtx, session, ownerTenantID, epEUI, pendingOp.Metadata)
+	}
 
 	// Clear the pending operation
 	// BSSCI §§5.11-5.12.3 Gap 1: Use removePendingOperation helper (has dual-path logic)
@@ -514,7 +508,7 @@ func (s *Server) handleAttachComplete(session *Session, msg *Message, _ map[stri
 			logger.FieldOpID, msg.OpId)
 	}
 
-	if endpointID, ok := getNumericField(pendingOp.Metadata, metadataKeyEndpointID); ok && endpointID > 0 && epEUI != 0 {
+	if endpointID, ok := getNumericField(pendingOp.Metadata, metadataKeyEndpointID); ownerKnown && ok && endpointID > 0 && epEUI != 0 {
 		s.decideOverTheAirAttach(ownerCtx, session, AttachmentDecision{
 			TenantID:   ownerTenantID,
 			EndpointID: endpointID,
@@ -527,6 +521,23 @@ func (s *Server) handleAttachComplete(session *Session, msg *Message, _ map[stri
 	return nil
 }
 
+// ownerOfRecord resolves the owner of an endpoint a recovery record names
+// without one, filling the endpoint ID the record lacks; ok is false when no
+// tenant owns the EUI or the lookup fails.
+func (s *Server) ownerOfRecord(ctx context.Context, epEUI uint64, metadata map[string]interface{}) (int64, bool) {
+	if epEUI == 0 {
+		return 0, false
+	}
+	owner, err := s.endpointOwners.ResolveOwner(ctx, storedEUI(epEUI))
+	if err != nil || owner.TenantID <= 0 || owner.Endpoint == nil {
+		return 0, false
+	}
+	if _, ok := getNumericField(metadata, metadataKeyEndpointID); !ok && metadata != nil {
+		metadata[metadataKeyEndpointID] = owner.Endpoint.ID
+	}
+	return owner.TenantID, true
+}
+
 // recordAttachEvent records the completed attach as a system event of the
 // endpoint owner.
 func (s *Server) recordAttachEvent(ownerCtx context.Context, heardBy *Session, ownerTenantID int64, epEUI uint64, metadata map[string]interface{}) {
@@ -534,15 +545,16 @@ func (s *Server) recordAttachEvent(ownerCtx context.Context, heardBy *Session, o
 	rxTime, _ := metadata["rxTime"].(int64)
 	rssi, _ := metadata["rssi"].(float64)
 	snr, _ := metadata["snr"].(float64)
+	station := IdentifyStation(ownerCtx, s.basestationRepo, ownerTenantID, heardBy.BaseStationEUI)
 	details := map[string]interface{}{
 		models.EventDetailKeyEpEui:     mioty.FormatEUI64(epEUI),
-		models.EventDetailKeyBsEui:     mioty.FormatEUI64(heardBy.BaseStationEUI),
 		models.EventDetailKeyAttachCnt: attachCnt,
 		models.EventDetailKeyRxTime:    rxTime,
 		models.EventDetailKeyRssi:      rssi,
 		models.EventDetailKeySnr:       snr,
 		models.EventDetailKeyOperation: "attach_complete",
 	}
+	station.AddDetails(details)
 	detailsJSON, err := json.Marshal(details)
 	if err != nil {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCIFailedToCreateAttachEvent, logger.FieldError, err)
@@ -554,7 +566,7 @@ func (s *Server) recordAttachEvent(ownerCtx context.Context, heardBy *Session, o
 		EventType:   models.EventTypeEndpointAttached,
 		Category:    mioty.CategoryEndpoint,
 		Severity:    SeverityInfo,
-		Title:       fmt.Sprintf(models.EventTitleEndpointAttachedViaBS, mioty.FormatEUI64(epEUI), mioty.FormatEUI64(heardBy.BaseStationEUI)),
+		Title:       viaStationTitle(models.EventTitleEndpointAttachedViaBS, models.EventTitleEndpointAttachedViaForeignBS, epEUI, station),
 		Description: eventDescEndpointAttached,
 		Details:     detailsJSON,
 		Status:      EventStatusNew,
@@ -567,7 +579,7 @@ func (s *Server) recordAttachEvent(ownerCtx context.Context, heardBy *Session, o
 // decideOverTheAirAttach has the attachment decider attach the endpoint a
 // completed attach names (BSSCI §3.6.3), which tells its owner's application
 // centers and MQTT subscribers (SCACI §3.13), and sends the attachment to the
-// other connected base stations (BSSCI §5.8.2).
+// other propagation targets (BSSCI §3.8, §5.8.2).
 func (s *Server) decideOverTheAirAttach(ownerCtx context.Context, heardBy *Session, decision AttachmentDecision, metadata map[string]interface{}) {
 	status := &EPStatusData{EpEui: decision.EpEUI, EpStatus: pkgmioty.EPStatusAttached}
 	applyOverTheAirAttachFields(status, metadata)
@@ -580,7 +592,7 @@ func (s *Server) decideOverTheAirAttach(ownerCtx context.Context, heardBy *Sessi
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		if err := s.propagationSvc.TriggerEndpointPropagate(ownerCtx, decision.EndpointID, s.ConnectedSessionsSnapshot()); err != nil {
+		if err := s.propagationSvc.TriggerEndpointPropagate(ownerCtx, decision.EndpointID, s.propagationSnapshot(heardBy.ID)); err != nil {
 			s.logger.ErrorContext(ownerCtx, LogBSSCIAutomaticPropagationFailedAfterOTAAttach,
 				logger.FieldEndpointID, decision.EndpointID, logger.FieldError, err)
 		}

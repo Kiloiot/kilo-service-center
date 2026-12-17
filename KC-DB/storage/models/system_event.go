@@ -227,6 +227,8 @@ const (
 	EventTypeBaseStationPingAnswered = "basestation_ping_answered"
 	// EventTypeBaseStationStatusAnswered records a base station answering an operator's status request with statusRsp.
 	EventTypeBaseStationStatusAnswered = "basestation_status_answered"
+	// EventTypeEndpointUplinkUnregistered records uplinks a base station received from an endpoint no organization registered, which were dropped.
+	EventTypeEndpointUplinkUnregistered = "endpoint_uplink_unregistered"
 )
 
 // ============================================================================
@@ -299,14 +301,16 @@ const (
 	EventTitleEndpointAttachedViaBS = "Endpoint %s attached via BS %s"
 	// EventTitleEndpointDetachedViaBS is the title format for endpoint detach events with BS context.
 	EventTitleEndpointDetachedViaBS = "Endpoint %s detached via BS %s"
+	// EventTitleEndpointAttachedViaForeignBS titles an endpoint attach heard by a base station of another tenant.
+	EventTitleEndpointAttachedViaForeignBS = "Endpoint %s attached via a base station of another tenant"
+	// EventTitleEndpointDetachedViaForeignBS titles an endpoint detach heard by a base station of another tenant.
+	EventTitleEndpointDetachedViaForeignBS = "Endpoint %s detached via a base station of another tenant"
 	// EventTitlePendingOperationDropped is the title format for a pending
 	// operation skipped during session resume (operation type, operation ID).
 	EventTitlePendingOperationDropped = "Pending operation %s %d dropped during session resume"
 	// EventTitleSessionResumeRefused is the title format for a base station
 	// refusing an offered session resume (base station EUI).
 	EventTitleSessionResumeRefused = "Base station %s refused resuming its session"
-	// EventTitleEndpointDetachedFromBS is the title format for detach propagate events.
-	EventTitleEndpointDetachedFromBS = "Endpoint %s detached from BS %s"
 	// EventTitleDLDataQueued is the title of a downlink a base station accepted into its queue.
 	EventTitleDLDataQueued = "Downlink queued at base station"
 	// EventTitleDLDataSent is the title of a downlink a base station transmitted.
@@ -458,7 +462,6 @@ const (
 	EventDetailKeyQueID           = "queId"
 	EventDetailKeyEpEui           = "epEui"
 	EventDetailKeyBsEui           = "bsEui"
-	EventDetailKeyBaseStationEui  = "baseStationEui"
 	EventDetailKeyBaseStationName = "baseStationName"
 	EventDetailKeyOperation       = "operation"
 	EventDetailKeyOperationID     = "operationId"

@@ -1,6 +1,7 @@
 package bssci
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/scheduler" // Import neutral scheduler contracts
 	dbconfig "github.com/Kiloiot/kilo-service-center/KC-DB/common/config"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
 )
@@ -34,11 +36,14 @@ var (
 	// gRPC mapping: codes.NotFound or codes.FailedPrecondition
 	ErrBaseStationUnavailable = errors.New("base station not available")
 
-	// ErrBaseStationTenantMismatch indicates the requested base station belongs to a different tenant.
-	// This is a security/tenant-isolation boundary violation. The operation should not be retried
-	// with the same base station EUI.
-	// gRPC mapping: codes.PermissionDenied
-	ErrBaseStationTenantMismatch = errors.New("base station belongs to different tenant")
+	// ErrBaseStationTenantMismatch indicates the requested base station is
+	// another tenant's: a ulDataTx leaves only through the caller's own
+	// stations. Callers answer it as an unknown base station.
+	ErrBaseStationTenantMismatch = errors.New(ResolveErrorMessage(errBaseStationTenantMismatch))
+
+	// ErrEndpointNotOwned indicates the caller does not own the endpoint a
+	// ulDataTx names. Callers answer it as an unknown endpoint.
+	ErrEndpointNotOwned = errors.New(ResolveErrorMessage(errEndpointNotOwned))
 
 	// ErrSessionNotFound indicates the requested base station session does not exist.
 	// This occurs when attempting DL operations to a base station that is not connected.
@@ -413,34 +418,40 @@ func (s *Server) reconstitueULDataTxMessage(sanitizedMsg map[string]interface{},
 	return msg, nil
 }
 
-// ScheduleULDataTransmit schedules an uplink transmission via SCACI interface
-//
-// This method satisfies the ULTransmitScheduler interface defined in KC-Core/pkg/scaci/server.go
-// and is called by SCACI when an Application Center initiates an uplink transmission (SCACI §3.9).
-//
-// Parameters:
-//   - tenantID: Tenant context for session selection
-//   - req: UL data transmit request from SCACI containing endpoint details and payload
-//   - targetBsEui: Optional specific base station EUI (nil = SC chooses automatically)
-//
-// Returns:
-//   - opId: BSSCI operation ID for tracking
-//   - actualBsEui: EUI of base station that will transmit
-//   - error: scheduler.ErrSchedulerNoResources if temporary failure, scheduler.ErrSchedulerResourceMissing for permanent failures
-func (s *Server) ScheduleULDataTransmit(tenantID int64, req *mioty.ULDataTransmit, targetBsEui *uint64) (opId int64, actualBsEui uint64, err error) {
-	// Select appropriate base station session
-	sessionID, bsEui, err := s.SelectBidirectionalSession(tenantID, targetBsEui)
+// requireOwnedEndpoint refuses an endpoint EUI the tenant does not own with
+// ErrEndpointNotOwned, the same answer as for an EUI no tenant owns.
+func (s *Server) requireOwnedEndpoint(ctx context.Context, tenantID int64, epEUI uint64) error {
+	owner, err := s.endpointOwners.ResolveOwner(ctx, storedEUI(epEUI))
+	if errors.Is(err, storage.ErrNotFound) || (err == nil && (tenantID <= 0 || owner.TenantID != tenantID)) {
+		return ErrEndpointNotOwned
+	}
 	if err != nil {
-		// Map BSSCI sentinels to scheduler contract sentinels (Dependency Inversion Principle)
-		if errors.Is(err, ErrNoBidirectionalBaseStations) {
-			// Temporary condition - AC should retry
+		return fmt.Errorf("%s: %w", ResolveErrorMessage(errEndpointNotOwned), err)
+	}
+	return nil
+}
+
+// ScheduleULDataTransmit sends a ulDataTx (BSSCI §3.11) for an endpoint the
+// tenant owns through a bidirectional station of the tenant: the named one,
+// or its lowest-EUI one when none is named. Both the gRPC and the SCACI entry
+// come through here.
+//
+// Errors: ErrEndpointNotOwned; scheduler.ErrSchedulerNoResources when the
+// tenant has no bidirectional station connected; ErrBaseStationTenantMismatch
+// or scheduler.ErrSchedulerResourceMissing for a named station that is
+// another tenant's or not available.
+func (s *Server) ScheduleULDataTransmit(ctx context.Context, tenantID int64, req *mioty.ULDataTransmit, targetBsEui *uint64) (opId int64, actualBsEui uint64, err error) {
+	if err := s.requireOwnedEndpoint(ctx, tenantID, req.EpEui); err != nil {
+		return 0, 0, err
+	}
+	sessionID, bsEui, err := s.selectBidirectionalSession(tenantID, targetBsEui)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrNoBidirectionalBaseStations):
 			return 0, 0, scheduler.ErrSchedulerNoResources
-		}
-		if errors.Is(err, ErrBaseStationUnavailable) {
-			// Permanent condition for current parameters
+		case errors.Is(err, ErrBaseStationUnavailable):
 			return 0, 0, scheduler.ErrSchedulerResourceMissing
 		}
-		// Other errors pass through
 		return 0, 0, err
 	}
 

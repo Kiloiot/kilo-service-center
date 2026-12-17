@@ -2,7 +2,6 @@ package bssciservices
 
 import (
 	"context"
-	"encoding/json"
 	"sync"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -48,10 +47,6 @@ func (m *mockPendingOpsStore) CreateBatch(ctx context.Context, reqs []*models.Pe
 			return err
 		}
 	}
-	return nil
-}
-
-func (m *mockPendingOpsStore) UpdateMetadata(_ context.Context, _ int64, _ int64, _ json.RawMessage) error {
 	return nil
 }
 

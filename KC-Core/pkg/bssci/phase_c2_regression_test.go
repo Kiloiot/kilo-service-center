@@ -300,6 +300,7 @@ func Test_SendAttachPropagateBySessionID_SessionValidation(t *testing.T) {
 	}
 	endpoint := &models.EndPoint{
 		ID:            1,
+		TenantID:      1,
 		EUI:           models.EUI{0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88},
 		Bidi:          true,
 		NwkSnKey:      []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16},
@@ -424,6 +425,7 @@ func Test_PersistSession_ConnectInfoConditional(t *testing.T) {
 func Test_SendAttachPropagateBySessionID_SessionSpecific(t *testing.T) {
 	endpoint := &models.EndPoint{
 		ID:            123,
+		TenantID:      1,
 		EUI:           models.EUI{0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88},
 		Bidi:          true,
 		NwkSnKey:      []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16},
@@ -463,10 +465,11 @@ func Test_SendAttachPropagateBySessionID_SessionSpecific(t *testing.T) {
 
 	t.Run("MissingSession", func(t *testing.T) {
 		server := &Server{
-			clock:    clock.SystemClock{},
-			config:   &Config{},
-			logger:   newRecordingLogger(),
-			sessions: newSessionRegistry(),
+			clock:       clock.SystemClock{},
+			config:      &Config{},
+			logger:      newRecordingLogger(),
+			sessionKeys: presharedSessionKeys{},
+			sessions:    newSessionRegistry(),
 		}
 
 		err := server.SendAttachPropagateBySessionID(testutil.TestContext(), "nonexistent-session", endpoint)

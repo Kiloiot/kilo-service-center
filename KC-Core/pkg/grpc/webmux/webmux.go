@@ -61,3 +61,16 @@ func preflightOnOptions(pre http.Handler, next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// Protocols returns the HTTP versions the router's listener serves: HTTP/1.1
+// for gRPC-web and HTTP/2 for native gRPC, by prior knowledge without TLS.
+func Protocols(tlsEnabled bool) *http.Protocols {
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	if tlsEnabled {
+		protocols.SetHTTP2(true)
+	} else {
+		protocols.SetUnencryptedHTTP2(true)
+	}
+	return protocols
+}

@@ -12,9 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A deactivated user can no longer renew a session or sign in with a provider.** Refreshing
   tokens for a user whose **Is active** is off is refused and ends every session the user still
   holds. Signing in with OIDC or OAuth2 to an existing deactivated account is refused before the
-  account is linked to the provider or receives a token; the refusal answers like invalid
-  credentials (`UNAUTHENTICATED`, the same code as a wrong password) instead of an internal
-  error.
+  account is linked to the provider or receives a token; the refusal answers `KC-GRPC-ERR-18B`
+  (account is deactivated, `PERMISSION_DENIED`) instead of an internal error.
 - **Deactivating a user ends their sessions.** Every admin API request that switches **Is active**
   off revokes the user's refresh tokens, as a password reset already does, so retrying a
   deactivation whose revocation failed revokes them too.
@@ -30,8 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   token of the same user that is not yet replaced, revoked or expired, so two simultaneous
   refreshes with the same token yield one new session, and a revocation also covers a token
   minted by a refresh that was still running.
-- **Linking an external identity no longer rewrites the account.** It updates only the identity
-  and only while the account is active, so it cannot undo a deactivation made at the same time.
+- **Linking an external identity no longer rewrites the account.** It updates only the provider
+  and the subject, and only while the account is active, so it cannot undo a deactivation made at
+  the same time.
 
 ## [2.1.0] - 2026-10-23
 

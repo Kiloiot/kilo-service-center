@@ -82,16 +82,13 @@ func (r *sessionRegistry) displace(session *Session) []*Session {
 	return displaced
 }
 
-// GetConnectedSessionEUIs returns the EUIs of all connected sessions as hex strings.
-// Used by EndpointAttachmentService for event logging.
+// GetConnectedSessionEUIs returns the EUIs of the propagation targets as hex
+// strings, which the attachment operation events name.
 func (s *Server) GetConnectedSessionEUIs() []string {
-	live := s.sessions.snapshot()
-	euis := make([]string, 0, len(live))
-	for _, session := range live {
-		// Connected is a time.Time - check if not zero (session is active)
-		if !session.Connected.IsZero() && session.HandshakeComplete {
-			euis = append(euis, mioty.FormatEUI64(session.BaseStationEUI))
-		}
+	targets := s.propagationTargets(noExcludedSession)
+	euis := make([]string, 0, len(targets))
+	for _, session := range targets {
+		euis = append(euis, mioty.FormatEUI64(session.BaseStationEUI))
 	}
 	return euis
 }
@@ -224,19 +221,19 @@ func (s *Server) ConnectedStations() []uint64 {
 	return stations
 }
 
-// ConnectedSessionsSnapshot returns lightweight snapshots of all connected base station sessions
-// Used by propagation service to broadcast attach propagate messages to multiple base stations
-// Implements SessionSnapshotProvider interface for SCACI integration
-//
-// BSSCI §5.8-5.8.3: Automatic endpoint propagation across multi-BS networks
+// ConnectedSessionsSnapshot returns snapshots of every propagation target,
+// which the SCACI pre-attachment sends its attPrp to (BSSCI §5.8-5.8.3).
+// Implements SessionSnapshotProvider.
 func (s *Server) ConnectedSessionsSnapshot() []propagation.BaseStationSession {
-	live := s.sessions.snapshot()
-	snapshots := make([]propagation.BaseStationSession, 0, len(live))
-	for _, session := range live {
-		if !session.HandshakeComplete {
-			continue
-		}
+	return s.propagationSnapshot(noExcludedSession)
+}
 
+// propagationSnapshot returns snapshots of the propagation targets, leaving
+// out the excluded session.
+func (s *Server) propagationSnapshot(excluded string) []propagation.BaseStationSession {
+	targets := s.propagationTargets(excluded)
+	snapshots := make([]propagation.BaseStationSession, 0, len(targets))
+	for _, session := range targets {
 		var orgIDStr *string
 		if session.OrganizationID != uuid.Nil {
 			orgStr := session.OrganizationID.String()
@@ -251,80 +248,50 @@ func (s *Server) ConnectedSessionsSnapshot() []propagation.BaseStationSession {
 			HandshakeComplete: session.HandshakeComplete,
 		})
 	}
-
 	return snapshots
 }
 
-// SelectBidirectionalSession finds a suitable bidirectional base station session for UL transmit
-//
-// This helper is used by both SCACI (via ScheduleULDataTransmit interface) and gRPC
-// to select an appropriate base station for uplink transmission.
-//
-// Tenant isolation: Only selects base stations that belong to the requesting tenant,
-// preventing cross-tenant UL transmit operations (BSSCI §5.11 multi-tenant isolation).
-//
-// Parameters:
-//   - tenantID: Tenant context for session selection (enforced via ResolvedTenantID comparison)
-//   - targetBsEui: Optional specific base station EUI (nil = SC chooses automatically)
-//
-// Returns:
-//   - sessionID: Internal session identifier
-//   - actualBsEui: EUI of selected base station
-//   - error: ErrBaseStationTenantMismatch if requested BS belongs to different tenant
-func (s *Server) SelectBidirectionalSession(tenantID int64, targetBsEui *uint64) (sessionID string, actualBsEui uint64, err error) {
+// selectBidirectionalSession picks the bidirectional session of the tenant's
+// own base station a UL data transmission goes through (BSSCI §3.11, SCACI
+// §3.9.1): the requested station's, or the tenant's lowest-EUI one when none
+// is requested. A requested station of another tenant is refused with
+// ErrBaseStationTenantMismatch.
+func (s *Server) selectBidirectionalSession(tenantID int64, targetBsEui *uint64) (sessionID string, actualBsEui uint64, err error) {
 	live := s.sessions.snapshot()
 
-	// If specific BS requested, find it and validate tenant ownership
 	if targetBsEui != nil {
 		for _, session := range live {
-			sid := session.ID
-			if session.BaseStationEUI == *targetBsEui &&
-				session.HandshakeComplete &&
-				session.Bidirectional {
-				// Enforce tenant isolation: check resolved tenant (supports roaming/resumed sessions)
-				if session.ResolvedTenantID != tenantID {
-					// Log tenant mismatch attempt for security auditing
-					ctx := s.sessionContext(session)
-					s.logger.WarnContext(
-						ctx, LogBSSCIBaseStationTenantMismatch,
-						logger.FieldSessionID, sid,
-						logger.FieldTenantID, tenantID,
-						logger.FieldResolvedTenantID, session.ResolvedTenantID,
-						logger.FieldRequestedBsEui, mioty.FormatEUI64(*targetBsEui),
-					)
-					return "", 0, ErrBaseStationTenantMismatch
-				}
-				return sid, session.BaseStationEUI, nil
+			if session.BaseStationEUI != *targetBsEui || !session.HandshakeComplete || !session.Bidirectional {
+				continue
 			}
+			if !session.ownedBy(tenantID) {
+				s.logger.WarnContext(s.sessionContext(session), LogBSSCIBaseStationTenantMismatch,
+					logger.FieldSessionID, session.ID,
+					logger.FieldTenantID, tenantID,
+					logger.FieldRequestedBsEui, mioty.FormatEUI64(*targetBsEui))
+				return "", 0, ErrBaseStationTenantMismatch
+			}
+			return session.ID, session.BaseStationEUI, nil
 		}
-		// Specific BS not found or not suitable - wrap sentinel for errors.Is() detection
 		return "", 0, fmt.Errorf("%s %s: %w", ResolveErrorMessage(errBaseStationNotRegistered), mioty.FormatEUI64(*targetBsEui), ErrBaseStationUnavailable)
 	}
 
-	// Otherwise, find all suitable sessions within the requesting tenant and select deterministically
-	// SCACI §3.9.1 Production Readiness: Go map iteration is non-deterministic.
-	// Collect candidates and select by lowest EUI for reproducible behavior.
+	// Lowest EUI wins so the choice does not depend on map iteration order.
 	var candidateSid string
 	var candidateBsEui uint64
 	for _, session := range live {
-		sid := session.ID
-		if session.HandshakeComplete &&
-			session.Bidirectional &&
-			session.ResolvedTenantID == tenantID {
-			// First candidate or lower EUI wins (deterministic fallback selection)
-			if candidateSid == "" || session.BaseStationEUI < candidateBsEui {
-				candidateSid = sid
-				candidateBsEui = session.BaseStationEUI
-			}
+		if !session.HandshakeComplete || !session.Bidirectional || !session.ownedBy(tenantID) {
+			continue
+		}
+		if candidateSid == "" || session.BaseStationEUI < candidateBsEui {
+			candidateSid = session.ID
+			candidateBsEui = session.BaseStationEUI
 		}
 	}
-
-	if candidateSid != "" {
-		return candidateSid, candidateBsEui, nil
+	if candidateSid == "" {
+		return "", 0, ErrNoBidirectionalBaseStations
 	}
-
-	// No suitable sessions found for this tenant - return sentinel directly for errors.Is() detection
-	return "", 0, ErrNoBidirectionalBaseStations
+	return candidateSid, candidateBsEui, nil
 }
 
 // FindSessionForEndpointAttachment implements SessionDirectory.FindSessionForEndpointAttachment

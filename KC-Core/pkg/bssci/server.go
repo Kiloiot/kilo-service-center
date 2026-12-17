@@ -3,10 +3,12 @@ package bssci
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
 	"net"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -106,6 +108,7 @@ type Server struct {
 	tenantResolver     TenantResolver  // Queue-to-tenant mapping (replaces queueTenants map)
 	sessionReconciler  AbandonedSessionReconciler
 	stationEvents      StationEventRecorder // Base station activity events (pings)
+	droppedUplinks     droppedUplinkReports
 
 	// Organization resolution
 	orgResolver OrganizationDirectory // Organization UUID → tenant ID resolution
@@ -149,6 +152,8 @@ type Server struct {
 	// sessionKeys yields the network session key an attach propagate carries
 	sessionKeys NetworkSessionKeySource
 
+	propagatedAttachments PropagatedAttachmentStore
+
 	// runtimeConfigured records that ConfigureRuntime supplied the circular
 	// dependencies; Start refuses to run without them.
 	runtimeConfigured bool
@@ -173,6 +178,9 @@ type Server struct {
 	// Returns to pending the downlinks a base station no longer holds
 	downlinkReclaimer DownlinkReclaimer
 
+	// The relocations in flight: queue id to the session of the holding station
+	relocations sync.Map
+
 	// Decides an endpoint's attachment when an over-the-air attach or detach completes
 	attachmentDecider AttachmentDecider
 
@@ -189,7 +197,6 @@ type Server struct {
 var (
 	_ DownlinkCommander = (*Server)(nil)
 	_ SessionDirectory  = (*Server)(nil)
-	_ ULTransmitter     = (*Server)(nil)
 	_ StatusRequester   = (*Server)(nil)
 )
 
@@ -237,6 +244,7 @@ type StorageContracts struct {
 	EndpointOwners    EndpointOwnerResolver
 	AttachPersistence EndpointAttachmentPersistence
 	SessionKeys       NetworkSessionKeySource
+	Attachments       PropagatedAttachmentStore
 	ProtocolMessages  ProtocolMessageStore
 	DLRXStatus        DLRXStatusStore
 	BaseStationStatus BaseStationStatusStore
@@ -253,6 +261,7 @@ func (c StorageContracts) missing() string {
 		required{depNameEndpointOwnerResolver, c.EndpointOwners == nil},
 		required{depNameAttachPersistence, c.AttachPersistence == nil},
 		required{depNameSessionKeySource, c.SessionKeys == nil},
+		required{depNamePropagatedAttachmentStore, c.Attachments == nil},
 		required{depNameProtocolMessageStore, c.ProtocolMessages == nil},
 		required{depNameDLRXStatusStore, c.DLRXStatus == nil},
 		required{depNameBaseStationStatusStore, c.BaseStationStatus == nil},
@@ -407,6 +416,8 @@ func NewServer(cfg *Config, log logger.Logger, deps Dependencies) (*Server, erro
 		attachPersistence:  deps.Storage.AttachPersistence,
 		sessionKeys:        deps.Storage.SessionKeys,
 
+		propagatedAttachments: deps.Storage.Attachments,
+
 		sessionSvc:         deps.Protocol.Session,
 		versionNegotiator:  deps.Protocol.VersionNegotiator,
 		downlinkSvc:        deps.Protocol.Downlink,
@@ -522,6 +533,7 @@ func (s *Server) Start() error {
 		// Background work starts only once the listener is committed, so an
 		// immediate TLS failure leaves nothing running.
 		OnListening: s.startDLRXQueryExpiryWorker,
+		Admission:   s.config.Admission,
 	}, s.logger, s.serveConnection)
 	if err := s.listener.Start(s.ctx); err != nil {
 		return fmt.Errorf("%s: %w", ResolveErrorMessage(errFailedToStartTLS), err)
@@ -561,9 +573,9 @@ func (s *Server) teardownContext(session *Session) (context.Context, context.Can
 
 // serveConnection is the listener's connection handler; the server's wait
 // group tracks the connection alongside its other background work.
-func (s *Server) serveConnection(conn net.Conn) {
+func (s *Server) serveConnection(conn net.Conn, established func()) {
 	s.wg.Add(1)
-	s.handleConnection(conn)
+	s.handleConnection(conn, established)
 }
 
 // closeConnection closes a connection that Stop or displacement may already
@@ -575,14 +587,91 @@ func (s *Server) closeConnection(conn net.Conn) {
 	}
 }
 
-// handleConnection handles a single connection
-func (s *Server) handleConnection(conn net.Conn) {
+// readDeadline bounds the next read: until the connect completes, by the
+// absolute establishment deadline (and the ack timeout while conCmp or
+// errorAck is awaited); afterwards, by the silence a live base station never
+// reaches because it answers every status poll.
+func (s *Server) readDeadline(session *Session, establishBy time.Time) time.Time {
+	now := s.clock.Now()
+	switch session.ConnectState {
+	case ConnectStateAwaitingConnect:
+		return establishBy
+	case ConnectStateAwaitingConnectComplete, ConnectStateAwaitingConnectErrorAck:
+		ackBy := now.Add(s.config.operationAckTimeout())
+		if ackBy.Before(establishBy) {
+			return ackBy
+		}
+		return establishBy
+	default:
+		return now.Add(s.config.idleReadTimeout())
+	}
+}
+
+// recoverConnection confines a handler panic to its own connection.
+func (s *Server) recoverConnection(conn net.Conn) {
+	recovered := recover()
+	if recovered == nil {
+		return
+	}
+	s.logger.ErrorContext(s.safeCtx(), LogBSSCIConnectionPanicked,
+		logger.FieldRemote, conn.RemoteAddr().String(),
+		logger.FieldError, recovered,
+		logger.FieldStack, string(debug.Stack()))
+}
+
+// resolveCertificateIdentity settles the session's tenant and organization
+// from the client certificate and reports false when the connection must
+// close before any con is read: under organization enforcement when the
+// certificate resolves to no identity, and in every edition when it names a
+// base station that is not registered or whose current certificate it is not.
+// Otherwise an unresolvable certificate falls back to the default tenant.
+func (s *Server) resolveCertificateIdentity(ctx context.Context, session *Session, cert *x509.Certificate) (uuid.UUID, bool) {
+	identity, err := s.certIdentityResolver.ResolveCertificateIdentity(ctx, cert)
+	if err == nil && identity.SubjectEUI != nil {
+		err = s.stationCertificates.CheckStationCertificate(ctx, *identity.SubjectEUI, cert)
+	}
+	if err != nil && (errors.Is(err, ErrCertificateStationUnconfirmed) || identity.SubjectEUI != nil) {
+		s.logger.WarnContext(ctx, LogBSSCIStationCertificateRefusedAtAccept,
+			logger.FieldError, err,
+			logger.FieldCertCN, cert.Subject.CommonName)
+		return uuid.Nil, false
+	}
+	if err != nil {
+		if s.config != nil && s.config.OrgEnforcementEnabled {
+			s.logger.ErrorContext(ctx, LogBSSCICertIdentityRejectedStrictMode,
+				logger.FieldError, err,
+				logger.FieldCertCN, cert.Subject.CommonName)
+			return uuid.Nil, false
+		}
+		s.logger.WarnContext(ctx, LogBSSCICertOrgResolutionFailedUsingCommunityFallback,
+			logger.FieldError, err,
+			logger.FieldCertCN, cert.Subject.CommonName,
+			logger.FieldTenantID, session.ResolvedTenantID)
+		return s.defaultOrgForSessionTenant(ctx, session), true
+	}
+	session.ResolvedTenantID = identity.TenantID
+	session.certSubjectEUI = identity.SubjectEUI
+	s.logger.InfoContext(ctx, LogBSSCICertOrgResolutionSucceeded,
+		logger.FieldOrgID, identity.OrganizationID.String(),
+		logger.FieldTenantID, identity.TenantID,
+		logger.FieldCertCN, cert.Subject.CommonName)
+	return identity.OrganizationID, true
+}
+
+// handleConnection serves one base station connection; established frees its
+// admission slot once the connect completes.
+func (s *Server) handleConnection(conn net.Conn, established func()) {
 	defer s.wg.Done()
 	defer s.closeConnection(conn)
 	// An active session reads without a deadline, so stopping the server
 	// closes the connection to end a read on a quiet base station.
 	stopClosing := context.AfterFunc(s.safeCtx(), func() { s.closeConnection(conn) })
 	defer stopClosing()
+	defer s.recoverConnection(conn)
+
+	// The connect, from the handed-over TLS connection to conCmp, must finish
+	// by establishBy, however many frames the peer sends meanwhile.
+	establishBy := s.clock.Now().Add(s.config.connectionEstablishmentTimeout())
 
 	s.logger.InfoContext(s.safeCtx(), LogBSSCINewConnection, logger.FieldRemote, conn.RemoteAddr().String())
 
@@ -597,18 +686,8 @@ func (s *Server) handleConnection(conn net.Conn) {
 		LastSeen:  s.clock.Now(),
 	}
 
-	// Extract TLS client certificate and resolve organization
+	// The listener completed the TLS handshake; resolve the organization from the client certificate
 	if tlsConn, ok := conn.(*tls.Conn); ok {
-		// The handshake belongs to connection establishment and is abandoned when the server stops
-		handshakeCtx, cancelHandshake := context.WithTimeout(s.safeCtx(), s.config.connectionEstablishmentTimeout())
-		err := tlsConn.HandshakeContext(handshakeCtx)
-		cancelHandshake()
-		if err != nil {
-			s.logger.WarnContext(s.safeCtx(), LogBSSCITLSHandshakeFailed,
-				logger.FieldRemote, conn.RemoteAddr().String(), logger.FieldError, err)
-			return
-		}
-
 		state := tlsConn.ConnectionState()
 		if len(state.PeerCertificates) > 0 {
 			cert := state.PeerCertificates[0]
@@ -622,32 +701,9 @@ func (s *Server) handleConnection(conn net.Conn) {
 
 			switch {
 			case s.certIdentityResolver != nil:
-				identity, resolveErr := s.certIdentityResolver.ResolveCertificateIdentity(ctx, cert)
-				if resolveErr != nil {
-					// Strict mode: an unresolvable certificate closes the
-					// connection before any con is read - no default-tenant
-					// fallback (the fallback would let an unknown certificate
-					// operate under the server's default tenant)
-					if s.config != nil && s.config.OrgEnforcementEnabled {
-						s.logger.ErrorContext(ctx, LogBSSCICertIdentityRejectedStrictMode,
-							logger.FieldError, resolveErr,
-							logger.FieldCertCN, cert.Subject.CommonName)
-						return
-					}
-					// Community fallback: default tenant + its default org
-					s.logger.WarnContext(ctx, LogBSSCICertOrgResolutionFailedUsingCommunityFallback,
-						logger.FieldError, resolveErr,
-						logger.FieldCertCN, cert.Subject.CommonName,
-						logger.FieldTenantID, session.ResolvedTenantID)
-					orgID = s.defaultOrgForSessionTenant(ctx, session)
-				} else {
-					session.ResolvedTenantID = identity.TenantID
-					session.certSubjectEUI = identity.SubjectEUI
-					orgID = identity.OrganizationID
-					s.logger.InfoContext(ctx, LogBSSCICertOrgResolutionSucceeded,
-						logger.FieldOrgID, orgID.String(),
-						logger.FieldTenantID, identity.TenantID,
-						logger.FieldCertCN, cert.Subject.CommonName)
+				var admitted bool
+				if orgID, admitted = s.resolveCertificateIdentity(ctx, session, cert); !admitted {
+					return
 				}
 			case s.orgResolver != nil:
 				orgID, tenantID, err = s.orgResolver.ResolveCert(ctx, cert)
@@ -780,21 +836,10 @@ func (s *Server) handleConnection(conn net.Conn) {
 		default:
 		}
 
-		// Read deadline follows the handshake state: a fresh connection is
-		// bounded by the establishment timeout until con arrives; after conRsp
-		// or a connect-stage error the ack timeout bounds the wait for conCmp
-		// or errorAck; an active session reads without a deadline - liveness is
-		// the ping operation's job (BSSCI §5.4)
-		var deadline time.Time
-		switch session.ConnectState {
-		case ConnectStateAwaitingConnect:
-			deadline = s.clock.Now().Add(s.config.connectionEstablishmentTimeout())
-		case ConnectStateAwaitingConnectComplete, ConnectStateAwaitingConnectErrorAck:
-			deadline = s.clock.Now().Add(s.config.operationAckTimeout())
-		default:
-			// Complete/Terminal: no read deadline
+		if session.ConnectState == ConnectStateComplete {
+			established()
 		}
-		if err := conn.SetReadDeadline(deadline); err != nil {
+		if err := conn.SetReadDeadline(s.readDeadline(session, establishBy)); err != nil {
 			s.logger.ErrorContext(s.safeCtx(), LogBSSCIFailedToSetReadDeadline, logger.FieldError, err)
 			return
 		}
@@ -842,6 +887,7 @@ func (s *Server) handleConnection(conn net.Conn) {
 			s.logger.ErrorContext(s.safeCtx(), LogBSSCIFailedToDecodeMessagePack,
 				logger.FieldEncoding, session.Encoding,
 				logger.FieldError, err)
+			s.sendCatalogError(session, 0, NewCatalogError(errInvalidMessageFormat, POSIX_EINVAL))
 			return
 		}
 
@@ -852,10 +898,9 @@ func (s *Server) handleConnection(conn net.Conn) {
 			return
 		}
 
-		// Debug: Log all message fields to understand what basestation is sending
 		s.logger.DebugContext(s.safeCtx(), LogBSSCIReceivedMessageDebug,
-			logger.FieldRawMessage, rawMsg,
-			logger.FieldCommand, command)
+			logger.FieldCommand, command,
+			logger.FieldSize, len(payload))
 
 		// Extract opId - MIOTY spec requires connect operation to use ID 0
 		var opId int64
@@ -863,13 +908,13 @@ func (s *Server) handleConnection(conn net.Conn) {
 			if val, ok := parseOpID(opIdValue); ok {
 				opId = val
 			} else {
-				s.logger.ErrorContext(s.safeCtx(), LogBSSCIInvalidOpIDType, logger.FieldValue, opIdValue)
+				s.logger.ErrorContext(s.safeCtx(), LogBSSCIInvalidOpIDType, logger.FieldType, fmt.Sprintf(fmtGoType, opIdValue))
 				catalogErr := NewCatalogError(errInvalidOperationID, POSIX_EPROTO)
 				s.sendCatalogError(session, 0, catalogErr)
 				return
 			}
 		} else {
-			s.logger.ErrorContext(s.safeCtx(), LogBSSCIOpIDFieldNotFound, logger.FieldMessage, rawMsg)
+			s.logger.ErrorContext(s.safeCtx(), LogBSSCIOpIDFieldNotFound, logger.FieldCommand, command)
 			return
 		}
 
@@ -903,24 +948,19 @@ func (s *Server) handleConnection(conn net.Conn) {
 			return
 		}
 
-		// Update last seen
+		if session.openOperationCount() > maxOpenSessionOperations {
+			s.logger.ErrorContext(s.safeCtx(), LogBSSCITooManyOpenOperations,
+				logger.FieldBsEui, session.BaseStationEUI,
+				logger.FieldOpID, opId)
+			s.sendCatalogError(session, opId, NewCatalogError(errTooManyOpenOperations, POSIX_EPROTO))
+			return
+		}
+
 		session.LastSeen = s.clock.Now()
-
-		// Update last seen in database for connected basestations
-		if session.BaseStationEUI != 0 && s.connectionRegistry != nil {
-			euiBytes := mioty.EUI64(session.BaseStationEUI).ToBytes()
-
-			// Update last seen time in database
-			s.wg.Add(1)
-			go func() {
-				defer s.wg.Done()
-				ctx := s.sessionContext(session)
-				if err := s.connectionRegistry.UpdateLastSeen(ctx, euiBytes); err != nil {
-					s.logger.DebugContext(ctx, LogBSSCIFailedToUpdateLastSeen,
-						logger.FieldEui, session.BaseStationEUI,
-						logger.FieldError, err)
-				}
-			}()
+		// Only an admitted, established session speaks for its base station:
+		// a refused connection must not mark the station it claimed as seen.
+		if session.HandshakeComplete && s.connectionRegistry != nil {
+			s.persistLastSeen(session)
 		}
 
 		if session.DbSessionID > 0 {

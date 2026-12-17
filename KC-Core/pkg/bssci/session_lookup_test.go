@@ -292,7 +292,7 @@ func TestSelectBidirectionalSession_DeterministicFallback(t *testing.T) {
 
 	// Run multiple times to verify determinism (map iteration order varies)
 	for i := 0; i < 10; i++ {
-		sessionID, actualBsEui, err := server.SelectBidirectionalSession(tenantID, nil)
+		sessionID, actualBsEui, err := server.selectBidirectionalSession(tenantID, nil)
 
 		require.NoError(t, err)
 		assert.Equal(t, "session-lowest", sessionID,
@@ -302,10 +302,10 @@ func TestSelectBidirectionalSession_DeterministicFallback(t *testing.T) {
 	}
 }
 
-// TestSelectBidirectionalSession_DeterministicFallback_TenantIsolation verifies
-// that deterministic fallback respects tenant boundaries - only sessions belonging
-// to the requesting tenant are considered candidates.
-func TestSelectBidirectionalSession_DeterministicFallback_TenantIsolation(t *testing.T) {
+// An application center transmits only through its own tenant's stations
+// (BSSCI §3.11): the fallback picks the lowest EUI among them, and a named
+// station of another tenant is refused.
+func TestSelectBidirectionalSession_StaysWithinTheCallersTenant(t *testing.T) {
 	tenant1 := int64(1)
 	tenant2 := int64(2)
 
@@ -347,14 +347,18 @@ func TestSelectBidirectionalSession_DeterministicFallback_TenantIsolation(t *tes
 
 	server := createTestServerWithSessions(t, sessions)
 
-	// Request for tenant1 - should ignore tenant2's session
-	sessionID, actualBsEui, err := server.SelectBidirectionalSession(tenant1, nil)
+	sessionID, actualBsEui, err := server.selectBidirectionalSession(tenant1, nil)
 
 	require.NoError(t, err)
-	assert.Equal(t, "tenant1-lowest", sessionID,
-		"Should select lowest EUI session belonging to tenant1")
-	assert.Equal(t, uint64(0x0000000000000100), actualBsEui,
-		"Should return tenant1's lowest EUI, not tenant2's")
+	assert.Equal(t, "tenant1-lowest", sessionID)
+	assert.Equal(t, uint64(0x0000000000000100), actualBsEui)
+
+	foreign := uint64(0x0000000000000001)
+	_, _, err = server.selectBidirectionalSession(tenant1, &foreign)
+	require.ErrorIs(t, err, ErrBaseStationTenantMismatch)
+
+	_, _, err = server.selectBidirectionalSession(int64(3), nil)
+	require.Error(t, err, "a tenant without a connected station gets none of another tenant's")
 }
 
 // TestSelectBidirectionalSession_SpecificBsEui verifies that when a specific
@@ -391,7 +395,7 @@ func TestSelectBidirectionalSession_SpecificBsEui(t *testing.T) {
 	server := createTestServerWithSessions(t, sessions)
 
 	// Request specific BS - should use target, not lowest
-	sessionID, actualBsEui, err := server.SelectBidirectionalSession(tenantID, &targetEui)
+	sessionID, actualBsEui, err := server.selectBidirectionalSession(tenantID, &targetEui)
 
 	require.NoError(t, err)
 	assert.Equal(t, "session-target", sessionID,

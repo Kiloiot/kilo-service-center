@@ -135,7 +135,6 @@ const (
 	ErrTokenCACertCopyFailed           = "KC-GRPC-ERR-03C"
 	ErrTokenCertPersistenceFailed      = "KC-GRPC-ERR-0AA"
 	ErrTokenCAKeyReadFailed            = "KC-GRPC-ERR-03D"
-	ErrTokenCAKeyCopyFailed            = "KC-GRPC-ERR-03E"
 	ErrTokenInvalidValidityPeriod      = "KC-GRPC-ERR-03F"
 	ErrTokenNoCertsToRenew             = "KC-GRPC-ERR-040"
 
@@ -246,6 +245,9 @@ const (
 	ErrTokenAuthUserInfoFailed       = "KC-GRPC-ERR-188"
 	ErrTokenAuthStateInvalid         = "KC-GRPC-ERR-189"
 	ErrTokenAuthExternalOrgFailed    = "KC-GRPC-ERR-18A"
+	ErrTokenAuthAccountInactive      = "KC-GRPC-ERR-18B"
+	ErrTokenAuthIdentityConflict     = "KC-GRPC-ERR-18C"
+	ErrTokenAuthLinkRefused          = "KC-GRPC-ERR-18D"
 
 	// Self-service registration errors (KC-GRPC-ERR-190 to KC-GRPC-ERR-199)
 	ErrTokenRegistrationDisabled = "KC-GRPC-ERR-190"
@@ -885,11 +887,6 @@ var errorCatalog = map[string]ErrorDefinition{
 		Message: "failed to read CA private key",
 		Code:    codes.Internal,
 	},
-	ErrTokenCAKeyCopyFailed: {
-		Token:   ErrTokenCAKeyCopyFailed,
-		Message: "failed to copy CA private key",
-		Code:    codes.Internal,
-	},
 	ErrTokenInvalidValidityPeriod: {
 		Token:   ErrTokenInvalidValidityPeriod,
 		Message: "invalid certificate validity period (must be 1-1095 days)",
@@ -1331,6 +1328,21 @@ var errorCatalog = map[string]ErrorDefinition{
 	ErrTokenAuthExternalOrgFailed: {
 		Token:   ErrTokenAuthExternalOrgFailed,
 		Message: "external org claim resolution failed",
+		Code:    codes.PermissionDenied,
+	},
+	ErrTokenAuthAccountInactive: {
+		Token:   ErrTokenAuthAccountInactive,
+		Message: "account is deactivated",
+		Code:    codes.PermissionDenied,
+	},
+	ErrTokenAuthIdentityConflict: {
+		Token:   ErrTokenAuthIdentityConflict,
+		Message: "account with this email is linked to a different identity",
+		Code:    codes.PermissionDenied,
+	},
+	ErrTokenAuthLinkRefused: {
+		Token:   ErrTokenAuthLinkRefused,
+		Message: "account with this email cannot be linked automatically",
 		Code:    codes.PermissionDenied,
 	},
 

@@ -102,9 +102,14 @@ func (s *Service) authorizeIssuance(ctx context.Context, req *grpcservices.Certi
 }
 
 // issueBundle generates the client certificate of target into certDir, signed
-// by the service CA, and returns its expiry; the CA key never stays in the
-// bundle. The caller discards certDir on failure.
+// by the service CA, and returns its expiry. certgen reads the CA key where it
+// lies; only the CA certificate is copied into the bundle. The caller discards
+// certDir on failure.
 func (s *Service) issueBundle(ctx context.Context, certDir string, target issuanceTarget, validityDays int32) (time.Time, error) {
+	if err := s.requireCAKey(); err != nil {
+		s.logger.ErrorContext(ctx, LogCertCAKeyReadFailed, logger.FieldError, err)
+		return time.Time{}, err
+	}
 	s.logger.InfoContext(ctx, LogCertDirectoryInfo, logger.FieldPath, certDir)
 	if err := os.MkdirAll(certDir, certDirPerm); err != nil {
 		s.logger.ErrorContext(ctx, LogCertDirCreateFailed, logger.FieldError, err)
@@ -112,15 +117,11 @@ func (s *Service) issueBundle(ctx context.Context, certDir string, target issuan
 	}
 	s.logger.InfoContext(ctx, LogCertGeneratorPathInfo, logger.FieldPath, s.settings.certGenPath)
 
-	if err := s.stageSigningCA(ctx, certDir); err != nil {
+	if err := s.stageCACert(ctx, certDir); err != nil {
 		return time.Time{}, err
 	}
 	if err := s.runClientCertGen(ctx, certDir, target.dashed, validityDays); err != nil {
 		return time.Time{}, err
-	}
-	if err := os.Remove(filepath.Join(certDir, caKeyFileName)); err != nil {
-		s.logger.ErrorContext(ctx, LogCertCAKeyRemoveFailed, logger.FieldError, err)
-		return time.Time{}, fmt.Errorf("%w: %w", ErrGenerationFailed, err)
 	}
 
 	expiry := clientCertificateExpiry(certDir)
@@ -128,32 +129,20 @@ func (s *Service) issueBundle(ctx context.Context, certDir string, target issuan
 	return expiry, nil
 }
 
-// stageSigningCA copies the service CA certificate and key into certDir so
-// certgen can sign the client certificate with the existing CA.
-func (s *Service) stageSigningCA(ctx context.Context, certDir string) error {
-	if err := s.copyFromCertsDir(ctx, certDir, caCertFileName,
-		LogCertCACertReadFailed, ErrCACertRead, LogCertCACertCopyFailed, ErrCACertCopy); err != nil {
-		return err
-	}
-	s.logger.InfoContext(ctx, LogCertCACertCopied,
-		logger.FieldFrom, s.caCertPath(),
-		logger.FieldTo, filepath.Join(certDir, caCertFileName))
-	return s.copyFromCertsDir(ctx, certDir, caKeyFileName,
-		LogCertCAKeyReadFailed, ErrCAKeyRead, LogCertCAKeyCopyFailed, ErrCAKeyCopy)
-}
-
-// copyFromCertsDir copies one file of the service certificate directory into
-// certDir, reporting a read or write failure with its own message and sentinel.
-func (s *Service) copyFromCertsDir(ctx context.Context, certDir, name, readLog string, readErr error, copyLog string, copyErr error) error {
-	data, err := os.ReadFile(filepath.Clean(filepath.Join(s.settings.certsDir, name))) // #nosec G304 - path validated via filepath.Clean
+// stageCACert copies the service CA certificate into certDir, the bundle's
+// CA download and the station's stored trust anchor.
+func (s *Service) stageCACert(ctx context.Context, certDir string) error {
+	data, err := os.ReadFile(s.caCertPath()) // #nosec G304 - configured certificate directory and a fixed file name
 	if err != nil {
-		s.logger.ErrorContext(ctx, readLog, logger.FieldError, err)
-		return fmt.Errorf("%w: %w", readErr, err)
+		s.logger.ErrorContext(ctx, LogCertCACertReadFailed, logger.FieldError, err)
+		return fmt.Errorf("%w: %w", ErrCACertRead, err)
 	}
-	if err := os.WriteFile(filepath.Join(certDir, name), data, certFilePerm); err != nil { //nolint:gosec // G703: path built from configured cert dir and canonically validated EUI
-		s.logger.ErrorContext(ctx, copyLog, logger.FieldError, err)
-		return fmt.Errorf("%w: %w", copyErr, err)
+	target := filepath.Join(certDir, caCertFileName)
+	if err := os.WriteFile(target, data, certFilePerm); err != nil { //nolint:gosec // G703: path built from the UUID bundle directory and a fixed file name
+		s.logger.ErrorContext(ctx, LogCertCACertCopyFailed, logger.FieldError, err)
+		return fmt.Errorf("%w: %w", ErrCACertCopy, err)
 	}
+	s.logger.InfoContext(ctx, LogCertCACertCopied, logger.FieldFrom, s.caCertPath(), logger.FieldTo, target)
 	return nil
 }
 
@@ -164,6 +153,8 @@ func (s *Service) runClientCertGen(ctx context.Context, certDir, commonName stri
 		certGenFlagDays, fmt.Sprintf("%d", validityDays),
 		certGenFlagClient, commonName,
 		certGenFlagClientOnly,
+		certGenFlagCACert, s.caCertPath(),
+		certGenFlagCAKey, s.caKeyPath(),
 	}
 	s.logger.InfoContext(ctx, LogCertGenerationExecuting, logger.FieldCommand, s.settings.certGenPath, logger.FieldArgs, genArgs)
 

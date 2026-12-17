@@ -39,10 +39,6 @@ export function useExchangeAuthCode() {
   });
 }
 
-export function useLoadAuthProfile() {
-  return useMutation({ mutationFn: () => authApi.getAuthProfile() });
-}
-
 export function useLogout() {
   return useMutation({
     mutationFn: (refreshToken: string) => authApi.logout(refreshToken),

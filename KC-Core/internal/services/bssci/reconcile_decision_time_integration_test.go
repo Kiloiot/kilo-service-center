@@ -105,7 +105,19 @@ func (s *completingStation) SendAttachPropagateBySessionID(ctx context.Context, 
 	return err
 }
 
-func (s *completingStation) SendDetachPropagate(string, uint64) error { return nil }
+func (s *completingStation) SendAttachPropagateToSessions(ctx context.Context, sessionIDs []string, endpoint *models.EndPoint) []error {
+	var errs []error
+	for _, sessionID := range sessionIDs {
+		if err := s.SendAttachPropagateBySessionID(ctx, sessionID, endpoint); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errs
+}
+
+func (s *completingStation) SendDetachPropagate(string, pkgbssci.PropagatedEndpoint) error {
+	return nil
+}
 
 // BSSCI §1, §3.8: a station that resumes its session without the endpoint
 // having been attached again keeps the attachment and the downlink it queued
@@ -161,4 +173,40 @@ func TestResumeWithoutReattachKeepsHeldDownlinks(t *testing.T) {
 	require.NoError(t, svc.ReconcileBaseStation(ctx, resumed, nil))
 	assert.Equal(t, []int64{endpointID}, stations.attached, "the new attachment is sent to the station")
 	assert.Equal(t, string(pkgbssci.DLQueueStatusPending), status(), "the downlink its attPrp discarded is dispatched again")
+}
+
+// A base station of another tenant than the endpoint's owner is part of the
+// same radio network: a new session is sent the attachment and a resumed one
+// the detachment decided while it was away.
+func TestReconcileSendsTheStationOfAnotherTenantTheEndpointsOfTheOwner(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test in short mode")
+	}
+	const stationTenant = concurrentAttachTenant + 1
+	db, cleanup := teststore.Setup(t)
+	defer cleanup()
+	ctx := testutil.TestContext()
+	endpointID := seedConcurrentAttachEndpoint(t, db, nil)
+	endpoints := postgres.NewRepositories(db).Endpoints
+	changed, err := endpoints.TransitionEndpointStatus(ctx, concurrentAttachTenant, endpointID, pkgbssci.EndpointStatusAttached)
+	require.NoError(t, err)
+	require.True(t, changed)
+
+	stations := &mockAttachPropagateSender{}
+	svc := NewPropagationService(endpoints, stations, logger.NewNop())
+	require.NoError(t, svc.ReconcileBaseStation(ctx, propagation.BaseStationSession{ID: "new-station", TenantID: stationTenant}, nil))
+	require.Len(t, stations.calls, 1, "the new station is sent the owner's attachment")
+	assert.Equal(t, endpointID, stations.calls[0].endpoint.ID)
+	assert.Equal(t, concurrentAttachTenant, stations.calls[0].endpoint.TenantID, "the endpoint keeps its owner")
+
+	stationLeft := time.Now()
+	detached, err := endpointstate.DetachEndpoint(ctx, endpoints, concurrentAttachTenant, endpointID, nil)
+	require.NoError(t, err)
+	require.True(t, detached)
+	resumed := &mockAttachPropagateSender{}
+	svc = NewPropagationService(endpoints, resumed, logger.NewNop())
+	require.NoError(t, svc.ReconcileBaseStation(ctx,
+		propagation.BaseStationSession{ID: "resumed-station", TenantID: stationTenant, Resumed: true, DisconnectedAt: &stationLeft}, nil))
+	assert.Equal(t, []detachCall{{sessionID: "resumed-station", endpointEUI: concurrentAttachEUI, owner: concurrentAttachTenant}}, resumed.detaches,
+		"the detPrp names the endpoint's owner, not the station's tenant")
 }

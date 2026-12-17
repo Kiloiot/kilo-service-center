@@ -165,3 +165,79 @@ func releasedQueueIDs(released []storage.PendingDownlink) []uint64 {
 	}
 	return ids
 }
+
+// TestRelocateHeldDownlink pins the move of a downlink to the station that now
+// hears its endpoint: only the tenant's downlinks for the endpoint queued at
+// another station are listed, and the release of one returns only that row to
+// pending, and only while the named station still holds it.
+func TestRelocateHeldDownlink(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test in short mode")
+	}
+	sqlxDB, cleanup := SetupPostgresContainer(t)
+	t.Cleanup(cleanup)
+
+	const (
+		tenant      = int64(351)
+		otherTenant = int64(352)
+	)
+	holder := []byte{0x70, 0xB3, 0xD5, 0x9C, 0xD0, 0x00, 0x03, 0x51}
+	serving := []byte{0x70, 0xB3, 0xD5, 0x9C, 0xD0, 0x00, 0x03, 0x52}
+	endpoint := []byte{0x70, 0xB3, 0xD5, 0x67, 0x70, 0x11, 0x03, 0x51}
+	otherEndpoint := []byte{0x70, 0xB3, 0xD5, 0x67, 0x70, 0x11, 0x03, 0x52}
+	createTestTenant(t, sqlxDB, tenant, "RelocateTenant")
+	createTestTenant(t, sqlxDB, otherTenant, "RelocateOtherTenant")
+	orgs := map[int64]uuid.UUID{tenant: uuid.New(), otherTenant: uuid.New()}
+	for tenantID, orgID := range orgs {
+		_, err := sqlxDB.Exec(`INSERT INTO organizations (org_id, tenant_id, name) VALUES ($1, $2, $3)`, orgID, tenantID, "relocate-org-"+orgID.String())
+		require.NoError(t, err)
+	}
+	seed := func(tenantID, queID int64, epEUI []byte, status string, bsEUI []byte) {
+		_, err := sqlxDB.Exec(`INSERT INTO downlink_queue (ep_eui, tenant_id, organization_id, payload, status, que_id, bs_eui, attempts, earliest_at)
+			VALUES ($1, $2, $3, '\x01', $4, $5, $6, 0, NULL)`,
+			epEUI, tenantID, orgs[tenantID], status, queID, bsEUI)
+		require.NoError(t, err)
+	}
+	seed(tenant, 850001, endpoint, "queued", holder)      // held elsewhere
+	seed(tenant, 850002, endpoint, "queued", serving)     // already at the serving station
+	seed(tenant, 850003, endpoint, "reserved", holder)    // dispatch in flight
+	seed(tenant, 850004, otherEndpoint, "queued", holder) // another endpoint's
+	seed(otherTenant, 850005, endpoint, "queued", holder) // another tenant's endpoint
+	seed(tenant, 850006, endpoint, "pending", nil)        // held by no station
+
+	logger.Initialize("error", "json")
+	db := &DB{clock: clock.SystemClock{}, conn: sqlxDB.DB, sqlxDB: sqlxDB, log: logger.Get()}
+	downlinks := NewRepositories(db).Downlinks
+	held, err := downlinks.ListHeldElsewhere(t.Context(), tenant, 0x70B3D56770110351, 0x70B3D59CD0000352)
+	require.NoError(t, err)
+	assert.Equal(t, []storage.HeldDownlink{{QueID: 850001, BsEUI: 0x70B3D59CD0000351}}, held)
+
+	released, err := downlinks.ReleaseRelocated(t.Context(), tenant, 850001, 0x70B3D59CD0000352)
+	require.NoError(t, err)
+	assert.Empty(t, released, "a station that does not hold the downlink releases nothing")
+	released, err = downlinks.ReleaseRelocated(t.Context(), otherTenant, 850001, 0x70B3D59CD0000351)
+	require.NoError(t, err)
+	assert.Empty(t, released, "another tenant releases nothing")
+	released, err = downlinks.ReleaseRelocated(t.Context(), tenant, 850001, 0x70B3D59CD0000351)
+	require.NoError(t, err)
+	assert.Equal(t, []uint64{850001}, releasedQueueIDs(released))
+	released, err = downlinks.ReleaseRelocated(t.Context(), tenant, 850001, 0x70B3D59CD0000351)
+	require.NoError(t, err)
+	assert.Empty(t, released, "a released downlink is released once")
+
+	type row struct {
+		Status   string `db:"status"`
+		Holder   []byte `db:"bs_eui"`
+		Attempts int    `db:"attempts"`
+	}
+	read := func(queID int64) row {
+		var r row
+		require.NoError(t, sqlxDB.Get(&r, `SELECT status, bs_eui, attempts FROM downlink_queue WHERE que_id = $1`, queID))
+		return r
+	}
+	assert.Equal(t, row{Status: "pending", Attempts: 1}, read(850001))
+	assert.Equal(t, row{Status: "queued", Holder: serving}, read(850002))
+	assert.Equal(t, row{Status: "reserved", Holder: holder}, read(850003))
+	assert.Equal(t, row{Status: "queued", Holder: holder}, read(850004))
+	assert.Equal(t, row{Status: "queued", Holder: holder}, read(850005))
+}

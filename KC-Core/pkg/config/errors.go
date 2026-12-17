@@ -30,6 +30,8 @@ const (
 	errFmtStatusRequestIntervalNotPositive  = "protocol.status_request_interval must be positive seconds, got %d"
 	errFmtConnEstablishTimeoutNotPositive   = "protocol.connection_establishment_timeout must be positive milliseconds, got %d"
 	errFmtSocketWriteTimeoutNotPositive     = "protocol.socket_write_timeout must be positive milliseconds, got %d"
+	errFmtPendingConnectionsNotPositive     = "protocol.max_pending_connections must be positive, got %d"
+	errFmtTLSHandshakeTimeoutNotPositive    = "protocol.tls_handshake_timeout must be positive milliseconds, got %d"
 	errFmtAckTimeoutNotPositive             = "protocol.ack_timeout must be positive milliseconds, got %d"
 	errFmtBSSCIPortOutOfRange               = "protocol.bsci_port must be in range [1,65535], got %d"
 	errFmtManagementPortOutOfRange          = "protocol.management_port must be in range [1,65535], got %d"

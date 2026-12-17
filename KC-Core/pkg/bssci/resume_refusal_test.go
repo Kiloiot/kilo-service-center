@@ -50,7 +50,7 @@ func (h *interopHarness) redial() *interopHarness {
 	h.server.wg.Add(1)
 	go func() {
 		defer close(done)
-		h.server.handleConnection(srvSide)
+		h.server.handleConnection(srvSide, ignoreEstablished)
 	}()
 	h.t.Cleanup(func() {
 		_ = client.Close()

@@ -107,9 +107,6 @@ func (d *euiSessionDir) GetSessionByEUI(eui uint64) interface{} {
 	}
 	return nil
 }
-func (d *euiSessionDir) SelectBidirectionalSession(_ int64, _ *uint64) (string, uint64, error) {
-	return "", 0, nil
-}
 func (d *euiSessionDir) FindSessionForEndpointAttachment(_ uint64) (string, error) {
 	return "", nil
 }

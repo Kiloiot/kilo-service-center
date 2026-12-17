@@ -14,8 +14,9 @@ import (
 // sqlUpdateEndpointFields rewrites the caller-editable columns of one tenant's
 // endpoint and the time an edit last changed its station profile. ep_status
 // and the propagation columns are server-owned attachment state that only the
-// attachment transitions change; a nil blueprint snapshot or profile change
-// time keeps the stored one.
+// attachment transitions change; a nil blueprint snapshot keeps the stored
+// one. A profile change time other than the stored one records the change on
+// the database clock, the clock attachment decisions are compared on.
 const sqlUpdateEndpointFields = `
 	UPDATE endpoints SET
 		ep_eui = $3,
@@ -40,9 +41,11 @@ const sqlUpdateEndpointFields = `
 		last_packet_cnt = $22,
 		type_eui = $23,
 		blueprint_snapshot = COALESCE($24, blueprint_snapshot),
-		profile_changed_at = COALESCE($25, profile_changed_at)
+		profile_changed_at = CASE
+			WHEN $25::timestamptz IS NOT NULL AND $25::timestamptz IS DISTINCT FROM profile_changed_at
+			THEN clock_timestamp() ELSE profile_changed_at END
 	WHERE id = $1 AND tenant_id = $2
-	RETURNING updated_at`
+	RETURNING updated_at, profile_changed_at`
 
 // updateEndpointFields writes the caller-editable columns of endpoint row id
 // under eui and hands back the stored class, which follows bidi. The row error
@@ -76,7 +79,7 @@ func (r *EndPointRepository) updateEndpointFields(ctx context.Context, q sqlx.Qu
 		endpoint.DualChan, endpoint.Repetition, endpoint.WideCarrOff, endpoint.LongBlkDist,
 		endpoint.DeviceModelID, endpoint.AttachCnt, endpoint.LastPacketCnt,
 		typeEUI, blueprintSnapshot, endpoint.ProfileChangedAt,
-	).Scan(&endpoint.UpdatedAt)
+	).Scan(&endpoint.UpdatedAt, &endpoint.ProfileChangedAt)
 	if err != nil {
 		return err
 	}

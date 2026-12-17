@@ -77,28 +77,34 @@ func TestTerminateResumableSessions(t *testing.T) {
 		return created, bsBytes
 	}
 
-	disconnectedAt := time.Now().Add(-time.Minute)
-
 	// Only one active row per base station is allowed, so every row is
 	// disconnected before the next one is created
 	leftoverA, leftoverABsUUID := createSession(baseStationID, tenantID, "TestRetireResumable-Conn-A")
-	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, leftoverA.ID, "TestRetireResumable-Conn-A", disconnectedAt))
+	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, leftoverA.ID, "TestRetireResumable-Conn-A"))
+	disconnectedA, err := repo.GetSessionByID(ctx, tenantID, leftoverA.ID)
+	require.NoError(t, err)
+	require.NotNil(t, disconnectedA.EndedAt)
+	disconnectedAt := map[int64]time.Time{leftoverA.ID: *disconnectedA.EndedAt}
 
 	leftoverB, _ := createSession(baseStationID, tenantID, "TestRetireResumable-Conn-B")
-	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, leftoverB.ID, "TestRetireResumable-Conn-B", disconnectedAt))
+	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, leftoverB.ID, "TestRetireResumable-Conn-B"))
+	disconnectedB, err := repo.GetSessionByID(ctx, tenantID, leftoverB.ID)
+	require.NoError(t, err)
+	require.NotNil(t, disconnectedB.EndedAt)
+	disconnectedAt[leftoverB.ID] = *disconnectedB.EndedAt
 
 	nonResumable, _ := createSession(baseStationID, tenantID, "TestRetireResumable-Conn-NonResumable")
-	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, nonResumable.ID, "TestRetireResumable-Conn-NonResumable", disconnectedAt))
+	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, nonResumable.ID, "TestRetireResumable-Conn-NonResumable"))
 	canResume := false
 	require.NoError(t, repo.UpdateSession(ctx, tenantID, nonResumable.ID, &models.BaseStationSessionUpdateRequest{
 		CanResume: &canResume,
 	}))
 
 	otherTenant, _ := createSession(baseStationID, otherTenantID, "TestRetireResumable-Conn-OtherTenant")
-	require.NoError(t, repo.MarkDisconnected(ctx, otherTenantID, otherTenant.ID, "TestRetireResumable-Conn-OtherTenant", disconnectedAt))
+	require.NoError(t, repo.MarkDisconnected(ctx, otherTenantID, otherTenant.ID, "TestRetireResumable-Conn-OtherTenant"))
 
 	otherStation, otherStationBsUUID := createSession(otherBaseStationID, tenantID, "TestRetireResumable-Conn-OtherStation")
-	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, otherStation.ID, "TestRetireResumable-Conn-OtherStation", disconnectedAt))
+	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, otherStation.ID, "TestRetireResumable-Conn-OtherStation"))
 
 	active, _ := createSession(baseStationID, tenantID, "TestRetireResumable-Conn-Active")
 
@@ -113,7 +119,7 @@ func TestTerminateResumableSessions(t *testing.T) {
 		assert.Equal(t, models.SessionStatusTerminated, row.Status, "retired row must be terminated")
 		assert.False(t, row.CanResume, "retired row must not stay resumable")
 		if assert.NotNil(t, row.EndedAt) {
-			assert.WithinDuration(t, disconnectedAt, *row.EndedAt, time.Second,
+			assert.True(t, disconnectedAt[retiredID].Equal(*row.EndedAt),
 				"the original disconnect timestamp is preserved")
 		}
 	}

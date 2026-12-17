@@ -3,7 +3,6 @@ package bssci
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -131,34 +130,6 @@ func (j *pendingOperationJournal) persistBatch(ctx context.Context, session *Ses
 			logger.FieldOpCount, len(ops))
 		return fmt.Errorf("%s: %w", ResolveErrorMessage(errFailedToPersistPendingOperation), err)
 	}
-
-	return nil
-}
-
-// updatePendingOperationMetadata updates the metadata of an existing pending operation (Issue #3: accepts *Session for composite key)
-func (j *pendingOperationJournal) updateMetadata(ctx context.Context, session *Session, opId int64, metadata map[string]interface{}) error {
-	sessionID := session.DbSessionID
-	if sessionID == 0 {
-		j.log.WarnContext(ctx, LogBSSCIDatabaseNotAvailableForPendingOpUpdate)
-		return nil
-	}
-
-	// Convert metadata to JSON for storage
-	metadataJSON, err := json.Marshal(metadata)
-	if err != nil {
-		return fmt.Errorf("%s: %w", ResolveErrorMessage(errFailedToMarshalMeta), err)
-	}
-
-	// StatusService owns pending-operation persistence and its cache: the DB
-	// write happens first, the cache mirror only on success.
-	if err := j.status.UpdatePendingOperationMetadata(ctx, session, opId, metadata, json.RawMessage(metadataJSON)); err != nil {
-		return err
-	}
-
-	j.log.DebugContext(ctx, LogBSSCIUpdatedPendingOperationMetadata,
-		logger.FieldSessionID, sessionID,
-		logger.FieldOpID, opId,
-		logger.FieldMetadata, metadata)
 
 	return nil
 }

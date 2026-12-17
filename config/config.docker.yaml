@@ -37,6 +37,9 @@ protocol:
   ack_timeout: 5000
   connection_establishment_timeout: 30000
   socket_write_timeout: 10000
+  # Per listener: connections not yet past their connect; when full, the one accepted longest ago gives way.
+  max_pending_connections: 512
+  tls_handshake_timeout: 10000
   status_request_interval: 30
   status_request_initial_delay: 5
   dlrx_query_timeout: 300

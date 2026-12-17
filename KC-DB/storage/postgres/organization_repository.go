@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/Kiloiot/kilo-service-center/pkg/logger"
 
@@ -140,31 +139,20 @@ func (r *OrganizationRepository) GetByIDUnscoped(ctx context.Context, orgID uuid
 	return &org, nil
 }
 
+// organizationUpdatableColumns are the organization columns Update may set.
+var organizationUpdatableColumns = newUpdatableColumns("name", "state", "external_id", "description", "tags")
+
 // Update updates an existing organization, scoped to a tenant for defense-in-depth.
 func (r *OrganizationRepository) Update(ctx context.Context, orgID uuid.UUID, tenantID int64, updates map[string]interface{}) error {
 	if len(updates) == 0 {
 		return nil
 	}
 
-	// Build dynamic update query
-	setClauses := make([]string, 0, len(updates))
-	args := make([]interface{}, 0, len(updates)+orgUpdateFixedArgs)
-	args = append(args, orgID, tenantID)
-
-	argIndex := len(args) + 1
-	for field, value := range updates {
-		setClauses = append(setClauses, fmt.Sprintf("%s = $%d", field, argIndex))
-		args = append(args, value)
-		argIndex++
+	setClause, args, err := organizationUpdatableColumns.setClause(updates, orgID, tenantID)
+	if err != nil {
+		return err
 	}
-
-	// Always update updated_at
-	setClauses = append(setClauses, "updated_at = NOW()")
-
-	query := fmt.Sprintf(
-		"UPDATE organizations SET %s WHERE org_id = $1 AND tenant_id = $2",
-		strings.Join(setClauses, ", "),
-	)
+	query := fmt.Sprintf("UPDATE organizations SET %s WHERE org_id = $1 AND tenant_id = $2", setClause)
 
 	result, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {

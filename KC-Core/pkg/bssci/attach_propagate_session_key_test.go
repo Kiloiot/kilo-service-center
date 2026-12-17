@@ -72,7 +72,7 @@ func (f *attachFixture) newStation(id string, bsEUI uint64, tenantID int64) (*Se
 func (f *attachFixture) propagatedKey(t *testing.T, endpoint *models.EndPoint) []byte {
 	t.Helper()
 	session, conn := f.newSecondStation()
-	require.NoError(t, f.server.SendAttachPropagateToSession(testutil.TestContext(), session, endpoint))
+	require.NoError(t, f.server.SendAttachPropagateBySessionID(testutil.TestContext(), session.ID, endpoint))
 	attPrp := conn.LastMessage(mioty.CmdAttachPropagate)
 	require.NotNil(t, attPrp, "the second station receives attPrp")
 	return wireKey(t, attPrp)

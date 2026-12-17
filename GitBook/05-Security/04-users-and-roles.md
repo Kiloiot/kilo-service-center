@@ -164,6 +164,14 @@ they had. The upgrade never makes anyone an administrator, and accounts created
 after it start without roles. Review the roles in **Users & Roles** after the
 upgrade and switch off what people do not need.
 
+Accounts that signed in with single sign-on before this release are linked to
+their identity at the provider, but which provider (OIDC or OAuth2) was not
+stored. Their next single sign-on completes the link when the provider confirms
+the account's own email address as verified. When it confirms another address,
+or none, the sign-in is refused rather than giving the person a second account;
+an administrator's account is never linked this way and keeps signing in with
+its password.
+
 ## How do I give a user access?
 
 1. Sign in as an administrator and open **Users & Roles**.
@@ -224,8 +232,8 @@ its access at once.
 
 ## Which roles does each API call require?
 
-Sign-in, registration, `GetAuthSettings`, `GetReleaseInfo`, `GetCEStatus` and
-`CompleteCEOnboarding` need no role. `GetProfile`, `Logout` and
+Sign-in, registration, `GetAuthSettings`, `GetReleaseInfo` and `GetCEStatus`
+need no role. `GetProfile`, `Logout` and
 `ChangePassword` need only a signed-in user. Every other call needs one of the
 roles below; an administrator may make every call.
 
@@ -235,7 +243,7 @@ roles below; an administrator may make every call.
 | Base Station Manager | `CreateBaseStation`, `GetBaseStation`, `UpdateBaseStation`, `DeleteBaseStation`, `ListBaseStations`, `GetBaseStationStats`, `UpdateBaseStationEui`, `GetBaseStationAvailability`, `GetBaseStationMessagesReceived`, `RequestBaseStationStatus`, `InitiatePing`, `ListBaseStationActivity`, `ListBaseStationMessages`, `GetBaseStationMessage`, `GetBaseStationMessageStats`, `SearchBaseStationMessages`, `ExportBaseStationMessages`, `StreamBaseStationMessages`, `GenerateCertificate`, `DownloadCertificate`, `DownloadBaseStationCertificate`, `GetServerCertificateStatus` |
 | Any role | `GetSystemStatus`, `GetStatistics`, `GetAnalyticsOverview`, `GetActivityAnalytics`, `GetSignalQualityAnalytics`, `ListCapabilities`, `ListEvents`, `StreamEvents`, `ListErrorGroups` (each list shows only the categories your roles cover), `GetSnapshotOnlyDecoding` |
 | Tenant Manager | `AddOrganizationUser`, `GetOrganizationUser`, `UpdateOrganizationUser`, `RemoveOrganizationUser`, `ListOrganizationUsers` (organizations of your own tenant) |
-| Admin | `GetDiagnosticsBundle`, `ListAlerts`, `GetAlertSummary`, `GenerateServerCertificates`, `RenewServerCertificates`, `ListAllBaseStationLocations`, `ListCEInstances`, `RevokeCEInstance`, `CreateIntegration`, `GetIntegration`, `UpdateIntegration`, `DeleteIntegration`, `ListIntegrations`, `SetSnapshotOnlyDecoding`, `CreateUser`, `GetUser`, `UpdateUser`, `DeleteUser`, `ListUsers`, `UpdateUserPassword`, `CreateOrganization`, `GetOrganization`, `UpdateOrganization`, `DeleteOrganization`, `ListOrganizations`, `ListUserOrganizations`, `CreateApiKey`, `GetApiKey`, `DeleteApiKey`, `ListApiKeys` |
+| Admin | `GetDiagnosticsBundle`, `ListAlerts`, `GetAlertSummary`, `GenerateServerCertificates`, `RenewServerCertificates`, `ListAllBaseStationLocations`, `ListCEInstances`, `RevokeCEInstance`, `CompleteCEOnboarding`, `CreateIntegration`, `GetIntegration`, `UpdateIntegration`, `DeleteIntegration`, `ListIntegrations`, `SetSnapshotOnlyDecoding`, `CreateUser`, `GetUser`, `UpdateUser`, `DeleteUser`, `ListUsers`, `UpdateUserPassword`, `CreateOrganization`, `GetOrganization`, `UpdateOrganization`, `DeleteOrganization`, `ListOrganizations`, `ListUserOrganizations`, `CreateApiKey`, `GetApiKey`, `DeleteApiKey`, `ListApiKeys` |
 
 Creating, changing or deleting a **system** catalog entry (a manufacturer,
 device model or blueprint shared by every organization) also needs the Admin

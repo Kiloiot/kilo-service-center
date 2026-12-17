@@ -256,7 +256,12 @@ func (s heldDownlinkStation) openDownlinkWindow(t *testing.T, packetCnt int64) {
 func (s heldDownlinkStation) propagate(t *testing.T) int64 {
 	t.Helper()
 	nwkSnKey := []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10}
-	require.NoError(t, s.server.SendAttachPropagate(s.session.ID, ulTestEpEui, nwkSnKey, 0x1505, true, 0, false, 0, false, false))
+	require.NoError(t, s.server.SendAttachPropagate(s.session.ID, bssci.AttachPropagate{
+		Endpoint: bssci.PropagatedEndpoint{EUI: ulTestEpEui, TenantID: ulTestTenantID, ID: 1},
+		NwkSnKey: nwkSnKey,
+		ShAddr:   0x1505,
+		Bidi:     true,
+	}))
 	return lastOpID(t, s.conn, mioty.CmdAttachPropagate)
 }
 

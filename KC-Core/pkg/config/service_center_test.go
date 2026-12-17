@@ -361,6 +361,8 @@ func TestValidateServiceCenterConfig_Valid(t *testing.T) {
 		AckTimeout:                     DefaultProtocolAckTimeout,
 		ConnectionEstablishmentTimeout: DefaultProtocolConnectionEstablishmentTimeout,
 		SocketWriteTimeout:             DefaultProtocolSocketWriteTimeout,
+		MaxPendingConnections:          DefaultProtocolMaxPendingConnections,
+		TLSHandshakeTimeout:            DefaultProtocolTLSHandshakeTimeout,
 		StatusRequestInterval:          DefaultProtocolStatusRequestInterval,
 		StatusRequestInitialDelay:      DefaultProtocolStatusRequestInitialDelay,
 		DLRXQueryTimeout:               DefaultProtocolDLRXQueryTimeout,
@@ -393,6 +395,8 @@ func TestValidateServiceCenterConfig_TimingBounds(t *testing.T) {
 			AckTimeout:                     DefaultProtocolAckTimeout,
 			ConnectionEstablishmentTimeout: DefaultProtocolConnectionEstablishmentTimeout,
 			SocketWriteTimeout:             DefaultProtocolSocketWriteTimeout,
+			MaxPendingConnections:          DefaultProtocolMaxPendingConnections,
+			TLSHandshakeTimeout:            DefaultProtocolTLSHandshakeTimeout,
 			StatusRequestInterval:          DefaultProtocolStatusRequestInterval,
 			StatusRequestInitialDelay:      DefaultProtocolStatusRequestInitialDelay,
 			DLRXQueryTimeout:               DefaultProtocolDLRXQueryTimeout,
@@ -430,6 +434,18 @@ func TestValidateServiceCenterConfig_TimingBounds(t *testing.T) {
 	zeroWrite.SocketWriteTimeout = invalidTimingValue
 	if err := ValidateServiceCenterConfig(zeroWrite); err == nil {
 		t.Error("zero socket_write_timeout must fail validation")
+	}
+
+	zeroPending := base()
+	zeroPending.MaxPendingConnections = invalidTimingValue
+	if err := ValidateServiceCenterConfig(zeroPending); err == nil {
+		t.Error("zero max_pending_connections must fail validation")
+	}
+
+	zeroHandshake := base()
+	zeroHandshake.TLSHandshakeTimeout = invalidTimingValue
+	if err := ValidateServiceCenterConfig(zeroHandshake); err == nil {
+		t.Error("zero tls_handshake_timeout must fail validation")
 	}
 
 	zeroStatusInterval := base()

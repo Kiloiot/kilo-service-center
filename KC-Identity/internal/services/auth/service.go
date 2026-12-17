@@ -28,21 +28,24 @@ func NormalizeEmail(email string) string {
 //
 //nolint:gosec // Log tokens/fields are identifiers, not credentials.
 const (
-	logAuthLoginAttempt          = "auth.login.attempt"
-	logAuthLoginFailed           = "auth.login.failed"
-	logAuthLoginSuccess          = "auth.login.success"
-	logAuthTokenRefresh          = "auth.token.refresh"
-	logAuthTokenRefreshFailed    = "auth.token.refresh.failed"
-	logAuthTokenRotated          = "auth.token.rotated"
-	logAuthLogout                = "auth.logout"
-	logAuthLogoutFailed          = "auth.logout.failed"
-	logAuthTokenRevoked          = "auth.token.revoked"
-	logAuthRevokeTokenFailed     = "auth.revoke.token_family.failed"
-	logAuthPasswordChange        = "auth.password.change"
-	logAuthPasswordChangeFailed  = "auth.password.change.failed"
-	logAuthPasswordChangeSuccess = "auth.password.change.success"
-	logAuthProfileFetched        = "auth.profile.fetched"
-	logAuthPasswordRevokeFailed  = "auth.password.change.revoke_failed"
+	logAuthLoginAttempt              = "auth.login.attempt"
+	logAuthLoginFailed               = "auth.login.failed"
+	logAuthLoginSuccess              = "auth.login.success"
+	logAuthTokenRefresh              = "auth.token.refresh"
+	logAuthTokenRefreshFailed        = "auth.token.refresh.failed"
+	logAuthTokenRotated              = "auth.token.rotated"
+	logAuthLogout                    = "auth.logout"
+	logAuthLogoutFailed              = "auth.logout.failed"
+	logAuthTokenRevoked              = "auth.token.revoked"
+	logAuthRevokeTokenFailed         = "auth.revoke.token_family.failed"
+	logAuthPasswordChange            = "auth.password.change"
+	logAuthPasswordChangeFailed      = "auth.password.change.failed"
+	logAuthPasswordChangeSuccess     = "auth.password.change.success"
+	logAuthProfileFetched            = "auth.profile.fetched"
+	logAuthPasswordRevokeFailed      = "auth.password.change.revoke_failed"
+	logAuthLoginAttemptReleaseFailed = "auth.login.attempt_release.failed"
+	logAuthLoginSuccessRecordFailed  = "auth.login.success_record.failed"
+	logAuthLoginAttemptsResetFailed  = "auth.login.attempts_reset.failed"
 
 	reasonUserNotFound       = "user_not_found"
 	reasonUserInactive       = "user_inactive"
@@ -60,6 +63,7 @@ const (
 	reasonTokenNotClaimable  = "token_not_claimable"
 	reasonTokenGenDisabled   = "token_generation_disabled"
 	reasonPasswordWeak       = "password_weak"
+	reasonTooManyAttempts    = "too_many_attempts"
 )
 
 // Service implements the grpcservices.AuthService interface.
@@ -70,6 +74,7 @@ type Service struct {
 	tokenIssuer         TokenIssuer
 	localLoginEnabled   bool
 	refreshTokenEnabled bool
+	lockout             LoginLockout
 	logger              logger.Logger
 	ceProvider          MembershipSynthesizer // nil in ECE
 }
@@ -82,6 +87,7 @@ func NewService(
 	tokenIssuer TokenIssuer,
 	localLoginEnabled bool,
 	refreshTokenEnabled bool,
+	lockout LoginLockout,
 	log logger.Logger,
 ) *Service {
 	return &Service{
@@ -91,6 +97,7 @@ func NewService(
 		tokenIssuer:         tokenIssuer,
 		localLoginEnabled:   localLoginEnabled,
 		refreshTokenEnabled: refreshTokenEnabled,
+		lockout:             lockout,
 		logger:              log,
 	}
 }
@@ -211,41 +218,32 @@ func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, currentP
 		return ErrLocalLoginDisabled
 	}
 
-	// Get user to verify current password
 	user, err := s.userStore.GetByID(ctx, userID)
 	if err != nil {
 		return ErrUserNotFound
 	}
-
-	// Verify current password if set
-	if user.PasswordHash != nil && *user.PasswordHash != "" {
-		if err := VerifyPassword(currentPassword, *user.PasswordHash); err != nil {
-			s.logger.WarnContext(ctx, logAuthPasswordChangeFailed, logger.FieldUserIDSnake, userID, logger.FieldReason, reasonInvalidPassword)
-			return ErrInvalidCredentials
-		}
-	}
-
-	// Validate new password
-	if err := ValidatePassword(newPassword); err != nil {
-		s.logger.WarnContext(ctx, logAuthPasswordChangeFailed, logger.FieldUserIDSnake, userID, logger.FieldReason, reasonPasswordWeak)
+	account := NormalizeEmail(user.Email)
+	release, err := s.checkCurrentPassword(ctx, user, currentPassword)
+	if err != nil {
 		return err
 	}
 
-	// Generate salt
-	salt := make([]byte, config.AuthPBKDF2SaltLength)
-	if _, err := rand.Read(salt); err != nil {
-		s.logger.ErrorContext(ctx, logAuthPasswordChangeFailed, logger.FieldUserIDSnake, userID, logger.FieldError, err)
-		return fmt.Errorf("%s: %w", errPrefixGenerateSalt, err)
+	passwordHash, err := s.hashNewPassword(ctx, userID, newPassword)
+	if err != nil {
+		release()
+		return err
 	}
-
-	// Hash password
-	passwordHash := HashPassword(newPassword, salt, config.AuthPBKDF2Iterations)
-
-	// Update via store
 	if err := s.userStore.SetPasswordHash(ctx, userID, passwordHash); err != nil {
 		s.logger.ErrorContext(ctx, logAuthPasswordChangeFailed, logger.FieldUserIDSnake, userID, logger.FieldError, err)
+		release()
 		return err
 	}
+	// The password is already changed, so a failed reset is only logged: the
+	// lock it leaves ends with its window.
+	if err := s.lockout.Attempts.ResetAccount(ctx, account); err != nil {
+		s.logger.ErrorContext(ctx, logAuthLoginAttemptsResetFailed, logger.FieldUserIDSnake, userID, logger.FieldError, err)
+	}
+	s.recordLoginSuccess(ctx, account, clientOf(ctx))
 
 	if err := s.endSessionsAfterPasswordChange(ctx, userID); err != nil {
 		return err
@@ -253,6 +251,41 @@ func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, currentP
 
 	s.logger.InfoContext(ctx, logAuthPasswordChangeSuccess, logger.FieldUserIDSnake, userID)
 	return nil
+}
+
+// checkCurrentPassword verifies the current password of an account that has
+// one, counted as a sign-in attempt from the caller's client under the same
+// limits, so the password change cannot be used to guess it. The returned
+// release uncounts the attempt when the change fails after the password
+// proved right.
+func (s *Service) checkCurrentPassword(ctx context.Context, user *models.User, password string) (func(), error) {
+	if user.PasswordHash == nil || *user.PasswordHash == "" {
+		return func() {}, nil
+	}
+	account, client := NormalizeEmail(user.Email), clientOf(ctx)
+	if err := s.reserveLoginAttempt(ctx, account, client); err != nil {
+		return nil, err
+	}
+	if err := VerifyPassword(password, *user.PasswordHash); err != nil {
+		s.logger.WarnContext(ctx, logAuthPasswordChangeFailed, logger.FieldUserIDSnake, user.ID, logger.FieldReason, reasonInvalidPassword)
+		return nil, ErrInvalidCredentials
+	}
+	return func() { s.releaseLoginAttempt(ctx, account, client) }, nil
+}
+
+// hashNewPassword checks the new password against the policy and hashes it
+// with a fresh salt.
+func (s *Service) hashNewPassword(ctx context.Context, userID uuid.UUID, password string) (string, error) {
+	if err := ValidatePassword(password); err != nil {
+		s.logger.WarnContext(ctx, logAuthPasswordChangeFailed, logger.FieldUserIDSnake, userID, logger.FieldReason, reasonPasswordWeak)
+		return "", err
+	}
+	salt := make([]byte, config.AuthPBKDF2SaltLength)
+	if _, err := rand.Read(salt); err != nil {
+		s.logger.ErrorContext(ctx, logAuthPasswordChangeFailed, logger.FieldUserIDSnake, userID, logger.FieldError, err)
+		return "", fmt.Errorf("%s: %w", errPrefixGenerateSalt, err)
+	}
+	return HashPassword(password, salt, config.AuthPBKDF2Iterations), nil
 }
 
 // endSessionsAfterPasswordChange revokes every refresh token of the user, so

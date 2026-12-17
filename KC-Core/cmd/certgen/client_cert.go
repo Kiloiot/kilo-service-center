@@ -6,7 +6,6 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"fmt"
-	"math/big"
 	"time"
 )
 
@@ -17,8 +16,10 @@ func generateClientCert(caCert *x509.Certificate, caKey *rsa.PrivateKey, clientN
 		return nil, nil, fmt.Errorf("%s: %w", errMsgFailedToGenerateClientPrivateKey, err)
 	}
 
-	// Use incrementing serial numbers for client certificates
-	serialNumber := big.NewInt(time.Now().Unix())
+	serialNumber, err := newSerial()
+	if err != nil {
+		return nil, nil, err
+	}
 
 	// Create client certificate template
 	template := x509.Certificate{

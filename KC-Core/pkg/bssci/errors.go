@@ -114,7 +114,6 @@ const (
 	errFmtTokenGotBytes                           = "%s, got %d bytes" //nolint:gosec // G101: catalog-token format string, not a credential
 	errFmtSessionNotFound                         = "session %s not found"
 	errFmtEncodeRelayFrame                        = "encode relay frame: %w"
-	errFmtNwkSnKeyWrongLength                     = "endpoint %d nwkSnKey length %d != 16"
 	errFmtTrailingContentAfterJSONFrame           = "%s: trailing content after JSON frame"
 	errFmtStationRejectedConnect                  = "base station rejected connect response: code=%d %s"
 	errFmtTokenForOpID                            = "%s for opId %d" //nolint:gosec // G101: catalog-token format string, not a credential
@@ -138,6 +137,7 @@ const (
 	errFmtRegisteredStationReload                 = "registered station reload: %w"
 	errFmtStationFingerprintBackfill              = "station %s fingerprint backfill: %w"
 	errFmtStationCertMismatchStored               = "station %s presented certificate does not match stored certificate"
+	errFmtStationCertSuperseded                   = "station %s presented a certificate that is not its current one"
 	errFmtStationStoredCertificateUnparsable      = "station %s stored certificate unparsable: %w"
 	errFmtStationHasNoStoredCertificateIdentity   = "station %s has no stored certificate identity"
 	errFmtStationCertNamesAnotherStation          = "station %s presented a certificate naming another station"
@@ -151,6 +151,11 @@ const (
 	errFmtMessageTypeNoOpID                       = "message type %T does not expose a BSSCI envelope"
 	errFmtEncryptNetworkSessionKey                = "failed to encrypt network session key: %w"
 )
+
+// ErrCertificateStationUnconfirmed is wrapped by a certificate identity
+// resolver when the base station the certificate names is not registered or
+// could not be looked up.
+var ErrCertificateStationUnconfirmed = errors.New("the base station the client certificate names is not confirmed")
 
 // Sentinel errors for server wiring and lookup failures; callers match them with errors.Is.
 var (

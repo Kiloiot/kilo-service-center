@@ -2,16 +2,18 @@ package bssciservices
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
+	pkgbssci "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
-// StationPropagator sends one base station an endpoint's attachment or detachment.
+// StationPropagator sends base stations an endpoint's attachment or
+// detachment decision.
 type StationPropagator interface {
 	SendAttachPropagateBySessionID(ctx context.Context, sessionID string, endpoint *models.EndPoint) error
-	SendDetachPropagate(sessionID string, endpointEUI uint64) error
+	SendAttachPropagateToSessions(ctx context.Context, sessionIDs []string, endpoint *models.EndPoint) []error
+	SendDetachPropagate(sessionID string, endpoint pkgbssci.PropagatedEndpoint) error
 }
 
 // SystemEventRecorder persists system events emitted by BSSCI services.
@@ -50,11 +52,14 @@ type EndpointAttachmentStore interface {
 	GetByEUI(ctx context.Context, tenantID int64, eui []byte) (*models.EndPoint, error)
 }
 
-// EndpointDirectory enumerates a tenant's endpoints for propagation.
+// EndpointDirectory reads the endpoints propagation sends a base station: one
+// endpoint of its owner, and the attachments of every tenant, since all base
+// stations of the service center form one radio network. The lists are pages
+// in ascending id after afterID, carrying no application key.
 type EndpointDirectory interface {
 	GetByID(ctx context.Context, id int64, tenantID int64) (*models.EndPoint, error)
-	GetByTenant(ctx context.Context, tenantID int64) ([]*models.EndPoint, error)
-	GetByAttachmentChangedSince(ctx context.Context, tenantID int64, status string, since *time.Time) ([]*models.EndPoint, error)
+	ListByStatus(ctx context.Context, status string, afterID int64, limit int) (models.EndpointPage, error)
+	ListAttachmentChangedSince(ctx context.Context, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error)
 }
 
 // PendingOperationPurger discards the pending operations of a retired session.
@@ -71,7 +76,7 @@ type BaseStationSessionStore interface {
 	UpdateOperationIDs(ctx context.Context, tenantID, sessionID int64, bsOpId, scOpId int64) error
 	UpdateEncoding(ctx context.Context, tenantID, sessionID int64, encoding string) error
 	TerminateSession(ctx context.Context, tenantID, sessionID int64) error
-	MarkDisconnected(ctx context.Context, tenantID, sessionID int64, connectionID string, endedAt time.Time) error
+	MarkDisconnected(ctx context.Context, tenantID, sessionID int64, connectionID string) error
 	ActivateSessionIfResumable(ctx context.Context, tenantID, sessionID int64, req *models.BaseStationSessionUpdateRequest) (bool, error)
 	FindResumableSession(ctx context.Context, tenantID int64, bsEUI []byte, snBsUUID [16]byte) (*models.BaseStationSession, error)
 	TerminateResumableSessions(ctx context.Context, tenantID, baseStationID int64) ([]int64, error)
@@ -81,7 +86,6 @@ type BaseStationSessionStore interface {
 type PendingOperationStore interface {
 	Create(ctx context.Context, req *models.PendingOperationRequest) error
 	CreateBatch(ctx context.Context, reqs []*models.PendingOperationRequest) error
-	UpdateMetadata(ctx context.Context, sessionID int64, operationID int64, metadata json.RawMessage) error
 	DeleteBySessionAndOperation(ctx context.Context, sessionID int64, operationID int64) error
 	DeleteBySession(ctx context.Context, sessionID int64) (int64, error)
 	GetBySession(ctx context.Context, sessionID int64) ([]*models.PendingOperation, error)

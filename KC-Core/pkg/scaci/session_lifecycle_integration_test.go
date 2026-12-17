@@ -50,7 +50,7 @@ func TestMain(m *testing.M) { os.Exit(testsupport.Main(m)) }
 const (
 	harnessTenant               int64 = 1 // seeded default tenant
 	harnessServerName                 = "scaci.kilocenter.test"
-	harnessClientCN                   = "70B3D59CD0000A01"
+	harnessClientCN                   = "harness-application-center"
 	harnessSCEui                      = uint64(0x70B3D59CD0000001)
 	harnessAcEui                      = uint64(0x70B3D59CD0000A01)
 	harnessVersion                    = "1.0.0"
@@ -255,6 +255,12 @@ func (h *scaciHarness) start(t *testing.T) {
 	cfg.SoftwareVersion = harnessVersion
 	cfg.SocketWriteTimeout = harnessIOTimeout
 	cfg.PlatformTenantID = harnessTenant
+	if cfg.Admission.MaxPending == 0 {
+		cfg.Admission = nettransport.AdmissionLimits{
+			MaxPending:       config.DefaultProtocolMaxPendingConnections,
+			HandshakeTimeout: time.Duration(config.DefaultProtocolTLSHandshakeTimeout) * time.Millisecond,
+		}
+	}
 	if cfg.ConnectionEstablishmentTimeout == 0 {
 		cfg.ConnectionEstablishmentTimeout = harnessWaitTimeout
 	}
@@ -621,10 +627,16 @@ func TestSCACIServer_StopClosesConnectionsAndLeavesSessionsResumable(t *testing.
 	assert.True(t, session.CanResume)
 }
 
-// A peer that never finishes the TLS handshake cannot hold a connection
-// handler past the establishment timeout.
+// A peer that never finishes the TLS handshake is dropped after the
+// listener's handshake timeout.
 func TestSCACIServer_SilentPeerBeforeTLSIsDisconnected(t *testing.T) {
-	h := newSCACIHarness(t, scaci.Config{ConnectionEstablishmentTimeout: harnessEstablishmentTimeout})
+	h := newSCACIHarness(t, scaci.Config{
+		ConnectionEstablishmentTimeout: harnessEstablishmentTimeout,
+		Admission: nettransport.AdmissionLimits{
+			MaxPending:       config.DefaultProtocolMaxPendingConnections,
+			HandshakeTimeout: harnessEstablishmentTimeout,
+		},
+	})
 	conn, err := net.Dial("tcp", h.addr)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })

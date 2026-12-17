@@ -21,8 +21,6 @@ import (
 // APIKeyStore persists API keys for tenants and organizations.
 type APIKeyStore interface {
 	Create(ctx context.Context, key *models.APIKey) error
-	GetByID(ctx context.Context, id uuid.UUID) (*models.APIKey, error)
-	Delete(ctx context.Context, id uuid.UUID) error
 	List(ctx context.Context, tenantID int64, orgID uuid.UUID, userID *uuid.UUID, limit, offset int) ([]*models.APIKey, error)
 	Count(ctx context.Context, tenantID int64, orgID uuid.UUID, userID *uuid.UUID) (int64, error)
 	GetByIDAndOrg(ctx context.Context, id, orgID uuid.UUID) (*models.APIKey, error)
@@ -85,38 +83,6 @@ func (s *APIKeyAdminService) Create(ctx context.Context, req *grpcservices.APIKe
 		Key:    key, // Only returned once on creation
 		APIKey: apiKey,
 	}, nil
-}
-
-// GetByID retrieves an API key by ID.
-func (s *APIKeyAdminService) GetByID(ctx context.Context, id uuid.UUID) (*models.APIKey, error) {
-	key, err := s.store.GetByID(ctx, id)
-	if err != nil {
-		if errors.Is(err, storage.ErrRecordNotFound) {
-			return nil, ErrAPIKeyNotFound
-		}
-		s.logger.ErrorContext(ctx, LogAPIKeyGetFailed, logger.FieldKeyID, id, logger.FieldError, err)
-		return nil, fmt.Errorf("%s: %w", errOpGetAPIKey, err)
-	}
-	return key, nil
-}
-
-// Delete removes an API key.
-func (s *APIKeyAdminService) Delete(ctx context.Context, id uuid.UUID) error {
-	_, err := s.store.GetByID(ctx, id)
-	if err != nil {
-		if errors.Is(err, storage.ErrRecordNotFound) {
-			return ErrAPIKeyNotFound
-		}
-		return fmt.Errorf("%s: %w", errOpGetAPIKey, err)
-	}
-
-	if err := s.store.Delete(ctx, id); err != nil {
-		s.logger.ErrorContext(ctx, LogAPIKeyDeleteFailed, logger.FieldKeyID, id, logger.FieldError, err)
-		return fmt.Errorf("%s: %w", errOpDeleteAPIKey, err)
-	}
-
-	s.logger.InfoContext(ctx, LogAPIKeyDeleted, logger.FieldKeyID, id)
-	return nil
 }
 
 // List returns API keys with pagination scoped to a tenant and organization.

@@ -64,14 +64,6 @@ func (m *mockAPIKeyService) Create(ctx context.Context, req *grpcservices.APIKey
 	return nil, nil
 }
 
-func (m *mockAPIKeyService) GetByID(_ context.Context, _ uuid.UUID) (*models.APIKey, error) {
-	return nil, nil
-}
-
-func (m *mockAPIKeyService) Delete(_ context.Context, _ uuid.UUID) error {
-	return nil
-}
-
 func (m *mockAPIKeyService) List(ctx context.Context, tenantID int64, orgID uuid.UUID, userID *uuid.UUID, limit, offset int) ([]*models.APIKey, int64, error) {
 	if m.listFunc != nil {
 		return m.listFunc(ctx, tenantID, orgID, userID, limit, offset)

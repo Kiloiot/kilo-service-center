@@ -16,12 +16,9 @@ type APIKeyRepository interface {
 	// GetByID retrieves an API key by UUID.
 	GetByID(ctx context.Context, id uuid.UUID) (*models.APIKey, error)
 
-	// GetByHash retrieves an API key by its SHA-256 hash.
-	// Used for authentication lookup during request validation.
+	// GetByHash retrieves an API key by its SHA-256 hash for authentication;
+	// a personal key of a deactivated owner is not found.
 	GetByHash(ctx context.Context, hash string) (*models.APIKey, error)
-
-	// Delete removes an API key by ID.
-	Delete(ctx context.Context, id uuid.UUID) error
 
 	// List returns API keys for a tenant and organization with optional user filter.
 	// If userID is nil, returns all keys for the tenant+org (admin view).

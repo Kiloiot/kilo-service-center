@@ -1,7 +1,6 @@
 package bssci
 
 import (
-	"crypto/tls"
 	"errors"
 	"net"
 	"testing"
@@ -29,34 +28,16 @@ func (resetConn) RemoteAddr() net.Addr {
 	return &net.TCPAddr{IP: net.IPv4(203, 0, 113, 7), Port: resetPeerPort}
 }
 
-// A peer that is not a base station speaking TLS, or that drops the link, is
-// a warning with its address; it says nothing about the service center.
+// A peer that drops the link is a warning with its address; it says nothing
+// about the service center.
 func TestConnection_PeerFailuresAreWarningsWithTheRemoteAddress(t *testing.T) {
-	t.Run("TLS handshake", func(t *testing.T) {
-		log := newRecordingLogger()
-		server := newSendFailureServer(t, log)
-		serverSide, clientSide := net.Pipe()
-		go func() {
-			_, _ = clientSide.Write([]byte("GET / HTTP/1.1\r\n\r\n"))
-			_ = clientSide.Close()
-		}()
-
-		server.wg.Add(1)
-		server.handleConnection(tls.Server(serverSide, &tls.Config{MinVersion: tls.VersionTLS12}))
-
-		logged := entriesWithMessage(log, LogBSSCITLSHandshakeFailed)
-		require.Len(t, logged, 1)
-		assert.Equal(t, "WARN", logged[0].level)
-		assert.Equal(t, serverSide.RemoteAddr().String(), logged[0].fields["remote"])
-	})
-
 	t.Run("read after the peer reset the link", func(t *testing.T) {
 		log := newRecordingLogger()
 		server := newSendFailureServer(t, log)
 		server.ctx = testutil.TestContext()
 
 		server.wg.Add(1)
-		server.handleConnection(resetConn{})
+		server.handleConnection(resetConn{}, ignoreEstablished)
 
 		logged := entriesWithMessage(log, LogBSSCIFailedToReadFrame)
 		require.Len(t, logged, 1)

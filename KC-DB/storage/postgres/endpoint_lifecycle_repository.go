@@ -159,20 +159,6 @@ func buildEndpointAttachmentStateSet(tenantID, endpointID int64, p models.Endpoi
 	return fs
 }
 
-// buildEndpointAttachSessionSet builds the attach-propagate radio parameter set.
-func buildEndpointAttachSessionSet(tenantID, endpointID int64, p models.EndpointAttachSessionParams) *endpointFieldSet {
-	fs := newEndpointFieldSet(tenantID, endpointID)
-	fs.set("propagated_at", p.PropagatedAt)
-	fs.set("sh_addr", int32(p.ShAddr))
-	fs.set("bidi", p.Bidi)
-	fs.set("last_packet_cnt", int64(p.LastPacketCnt))
-	fs.set("dual_chan", p.DualChan)
-	fs.set("repetition", p.Repetition)
-	fs.set("wide_carr_off", p.WideCarrOff)
-	fs.set("long_blk_dist", p.LongBlkDist)
-	return fs
-}
-
 // buildEndpointDetachStateSet builds the detach field set; nil optionals leave
 // their column untouched while the explicit-NULL fields distinguish clearing a
 // column from leaving it.
@@ -299,11 +285,6 @@ func (r *EndPointRepository) EndpointAttachmentStateUpdate(ctx context.Context, 
 	return runEndpointFieldUpdate(ctx, r.db, buildEndpointAttachmentStateSet(tenantID, endpointID, p))
 }
 
-// EndpointAttachSessionUpdate writes the attach-propagate radio parameters.
-func (r *EndPointRepository) EndpointAttachSessionUpdate(ctx context.Context, tenantID int64, endpointID int64, p models.EndpointAttachSessionParams) error {
-	return runEndpointFieldUpdate(ctx, r.db, buildEndpointAttachSessionSet(tenantID, endpointID, p))
-}
-
 // sqlRestartPacketCounter zeroes the endpoint counters.
 const sqlRestartPacketCounter = `
 	UPDATE endpoints SET packet_cnt = 0, last_packet_cnt = 0, updated_at = $3
@@ -356,11 +337,17 @@ func (r *EndPointRepository) EndpointDetachStateUpdate(ctx context.Context, tena
 	return runEndpointFieldUpdate(ctx, r.db, buildEndpointDetachStateSet(tenantID, endpointID, p))
 }
 
+// sqlNextAttachmentDecision is the decision time a status write records: the
+// database clock, kept strictly increasing per row so that two decisions of one
+// endpoint never share a time, whichever service center instance made them.
+const sqlNextAttachmentDecision = `GREATEST(clock_timestamp(),
+	COALESCE(attachment_changed_at + interval '1 microsecond', '-infinity'::timestamptz))`
+
 // sqlTransitionEndpointStatus sets ep_status only when it differs, so of two
 // concurrent identical transitions the second waits on the row and matches
 // none; only a change records its time.
 const sqlTransitionEndpointStatus = `
-	UPDATE endpoints SET ep_status = $3, attachment_changed_at = $4, updated_at = $4
+	UPDATE endpoints SET ep_status = $3, attachment_changed_at = ` + sqlNextAttachmentDecision + `, updated_at = $4
 	WHERE tenant_id = $1 AND id = $2 AND ep_status IS DISTINCT FROM $3`
 
 // TransitionEndpointStatus sets the endpoint's ep_status and reports whether
@@ -388,7 +375,7 @@ const sqlRestateEndpointStatus = `
 	WITH prior AS (
 		SELECT id, ep_status FROM endpoints WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 	)
-	UPDATE endpoints e SET ep_status = $3, attachment_changed_at = $4, updated_at = $4
+	UPDATE endpoints e SET ep_status = $3, attachment_changed_at = ` + sqlNextAttachmentDecision + `, updated_at = $4
 	FROM prior WHERE e.id = prior.id
 	RETURNING prior.ep_status IS DISTINCT FROM $3`
 
@@ -407,42 +394,184 @@ func (r *EndPointRepository) RestateEndpointStatus(ctx context.Context, tenantID
 	return changed, nil
 }
 
-// sqlAttachmentChangedSince selects the tenant's endpoints whose status was changed
-// to, or restated as, the given one after a moment; a NULL moment selects every
-// recorded one.
-const sqlAttachmentChangedSince = `SELECT ` + endpointTenantLookupColumns + ` FROM endpoints
-	WHERE tenant_id = $1 AND ep_status = $2
-	  AND attachment_changed_at > COALESCE($3::timestamptz, '-infinity'::timestamptz)
-	ORDER BY id`
+// sqlAttachmentStands tells whether the endpoint is attached by exactly the
+// decision made at $3; a NULL time stands for an attachment recorded before
+// decisions were timed.
+const sqlAttachmentStands = `SELECT EXISTS (SELECT 1 FROM endpoints
+	WHERE tenant_id = $1 AND id = $2 AND ep_status = $4
+	  AND attachment_changed_at IS NOT DISTINCT FROM $3::timestamptz)`
 
-// GetByAttachmentChangedSince returns the tenant's endpoints whose status was
-// changed to, or restated as, status after since, or every recorded one when
-// since is nil.
-func (r *EndPointRepository) GetByAttachmentChangedSince(ctx context.Context, tenantID int64, status string, since *time.Time) ([]*models.EndPoint, error) {
-	rows, err := r.db.QueryxContext(ctx, sqlAttachmentChangedSince, tenantID, status, since)
+// sqlDetachmentStands tells whether no endpoint with EUI $1 is attached by a
+// decision made after $2, or by any decision when $2 is NULL. An attachment
+// recorded before decisions were timed is later only than an unknown time.
+const sqlDetachmentStands = `SELECT NOT EXISTS (SELECT 1 FROM endpoints
+	WHERE ep_eui = $1 AND ep_status = $3
+	  AND ($2::timestamptz IS NULL OR attachment_changed_at > $2::timestamptz))`
+
+// sqlMarkAttachmentPropagated records, while the attachment decided at $3
+// stands, that a base station completed its attach propagate: propagated_at
+// becomes that decision time. Until a station hears the endpoint, a station
+// of the owner's tenant ($5, NULL for any other) becomes the one its
+// downlinks are queued at.
+const sqlMarkAttachmentPropagated = `UPDATE endpoints
+	SET propagated_at = COALESCE(attachment_changed_at, clock_timestamp()),
+	    last_attached_bs_eui = COALESCE(last_attached_bs_eui, $5)
+	WHERE tenant_id = $1 AND id = $2 AND ep_status = $4
+	  AND attachment_changed_at IS NOT DISTINCT FROM $3::timestamptz`
+
+// AttachmentStands reports whether the endpoint is attached by exactly the
+// decision made at decidedAt, so an attach propagate never overwrites a newer
+// decision at a base station.
+func (r *EndPointRepository) AttachmentStands(ctx context.Context, tenantID, endpointID int64, decidedAt *time.Time) (bool, error) {
+	var stands bool
+	if err := r.db.QueryRowxContext(ctx, sqlAttachmentStands, tenantID, endpointID, decidedAt, models.EndpointStatusAttached).Scan(&stands); err != nil {
+		return false, fmt.Errorf("%s: %w", errWrapAttachmentStands, err)
+	}
+	return stands, nil
+}
+
+// DetachmentStands reports whether a detach propagate decided at decidedAt
+// may still be sent for EUI epEUI: no endpoint with that EUI is attached by a
+// later decision, or by any decision when decidedAt is nil.
+func (r *EndPointRepository) DetachmentStands(ctx context.Context, epEUI uint64, decidedAt *time.Time) (bool, error) {
+	var stands bool
+	if err := r.db.QueryRowxContext(ctx, sqlDetachmentStands, mioty.EUI64Bytes(epEUI), decidedAt, models.EndpointStatusAttached).Scan(&stands); err != nil {
+		return false, fmt.Errorf("%s: %w", errWrapDetachmentStands, err)
+	}
+	return stands, nil
+}
+
+// MarkAttachmentPropagated records that a base station completed the attach
+// propagate of the attachment decided at decidedAt; a superseded attachment
+// leaves the endpoint unchanged. A non-nil servingEUI names the station the
+// endpoint's downlinks are queued at until one hears it.
+func (r *EndPointRepository) MarkAttachmentPropagated(ctx context.Context, tenantID, endpointID int64, decidedAt *time.Time, servingEUI *uint64) error {
+	var serving interface{}
+	if servingEUI != nil {
+		serving = mioty.EUI64Bytes(*servingEUI)
+	}
+	if _, err := r.db.ExecContext(ctx, sqlMarkAttachmentPropagated, tenantID, endpointID, decidedAt, models.EndpointStatusAttached, serving); err != nil {
+		return fmt.Errorf("%s: %w", errWrapMarkAttachmentPropagated, err)
+	}
+	return nil
+}
+
+// endpointPropagationColumns are the columns an attach or detach propagate
+// carries (BSSCI §3.8.1, §3.9.1); the application key is not read. Column
+// order MUST match scanEndpointPropagationRow.
+const endpointPropagationColumns = `id, ep_eui, tenant_id, owner_tenant_id, nwk_key,
+	sh_addr, bidi, last_packet_cnt, dual_chan, repetition, wide_carr_off, long_blk_dist,
+	attachment_changed_at`
+
+// sqlEndpointsByStatus selects a page of every tenant's endpoints with the
+// given status: all base stations form one radio network and are sent every
+// attachment.
+const sqlEndpointsByStatus = `SELECT ` + endpointPropagationColumns + ` FROM endpoints
+	WHERE ep_status = $1 AND id > $2
+	ORDER BY id
+	LIMIT $3`
+
+// sqlAttachmentChangedSince selects a page of every tenant's endpoints whose
+// status was changed to, or restated as, the given one after a moment; a NULL
+// moment selects every recorded one.
+const sqlAttachmentChangedSince = `SELECT ` + endpointPropagationColumns + ` FROM endpoints
+	WHERE ep_status = $1
+	  AND attachment_changed_at > COALESCE($2::timestamptz, '-infinity'::timestamptz)
+	  AND id > $3
+	ORDER BY id
+	LIMIT $4`
+
+// ListByStatus returns a page of the endpoints of every tenant whose status
+// is status, in ascending id after afterID.
+func (r *EndPointRepository) ListByStatus(ctx context.Context, status string, afterID int64, limit int) (models.EndpointPage, error) {
+	return r.listEndpoints(ctx, errWrapListEndpointsByStatus, sqlEndpointsByStatus, limit, status, afterID, limit)
+}
+
+// ListAttachmentChangedSince returns a page of the endpoints of every tenant
+// whose status was changed to, or restated as, status after since, or every
+// recorded one when since is nil, in ascending id after afterID.
+func (r *EndPointRepository) ListAttachmentChangedSince(ctx context.Context, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error) {
+	return r.listEndpoints(ctx, errWrapAttachmentChangedSince, sqlAttachmentChangedSince, limit, status, since, afterID, limit)
+}
+
+// listEndpoints runs a paged query over the propagation columns and returns
+// its endpoints with their network keys decrypted. A row that cannot be read
+// or decrypted is logged and skipped, so one damaged endpoint never withholds
+// the others from a base station; the cursor is the id of the last row read
+// whether or not the row was usable. A row whose id cannot be read fails the
+// page, since paging past it is impossible. Failures are wrapped with wrap.
+func (r *EndPointRepository) listEndpoints(ctx context.Context, wrap, query string, limit int, args ...interface{}) (models.EndpointPage, error) {
+	rows, err := r.db.QueryxContext(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", errWrapAttachmentChangedSince, err)
+		return models.EndpointPage{}, fmt.Errorf("%s: %w", wrap, err)
 	}
 	defer func() {
 		if closeErr := rows.Close(); closeErr != nil {
 			r.log.Warn(logMsgCloseRowsEndpoints, logger.FieldError, closeErr)
 		}
 	}()
-	var endpoints []*models.EndPoint
+	var (
+		page   models.EndpointPage
+		read   int
+		lastID int64
+	)
 	for rows.Next() {
-		endpoint, scanErr := scanEndpointTenantLookupRow(rows)
-		if scanErr != nil {
-			return nil, fmt.Errorf("%s: %w", errWrapAttachmentChangedSince, scanErr)
+		read++
+		endpoint, readErr := r.readPropagationRow(rows)
+		if endpoint != nil {
+			lastID = endpoint.ID
+		} else {
+			id, idErr := unreadableRowID(rows)
+			if idErr != nil {
+				return models.EndpointPage{}, fmt.Errorf("%s: %w", wrap, errors.Join(readErr, idErr))
+			}
+			lastID = id
 		}
-		if err := decryptEndpointKeys(r.cipher, endpoint); err != nil {
-			return nil, err
+		if readErr != nil {
+			r.log.WarnContext(ctx, logMsgSkippedUnreadableEndpoint,
+				logger.FieldEndpointID, lastID,
+				logger.FieldError, readErr)
+			continue
 		}
-		endpoints = append(endpoints, endpoint)
+		page.Endpoints = append(page.Endpoints, endpoint)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("%s: %w", errWrapAttachmentChangedSince, err)
+		return models.EndpointPage{}, fmt.Errorf("%s: %w", wrap, err)
 	}
-	return endpoints, nil
+	if read == limit {
+		page.NextAfterID = lastID
+	}
+	return page, nil
+}
+
+// readPropagationRow scans the current row and decrypts its network key; the
+// endpoint is returned with its id whenever the scan succeeded.
+func (r *EndPointRepository) readPropagationRow(rows *sqlx.Rows) (*models.EndPoint, error) {
+	endpoint, err := scanEndpointPropagationRow(rows)
+	if err != nil {
+		return nil, err
+	}
+	nwk, err := decryptKeyMaterial(r.cipher, endpoint.NwkSnKey)
+	if err != nil {
+		return endpoint, err
+	}
+	endpoint.NwkSnKey = nwk
+	return endpoint, nil
+}
+
+// unreadableRowID reads the id of a row whose typed scan failed by scanning
+// every column untyped.
+func unreadableRowID(rows *sqlx.Rows) (int64, error) {
+	values, err := rows.SliceScan()
+	if err != nil {
+		return 0, err
+	}
+	if len(values) > 0 {
+		if id, ok := values[0].(int64); ok {
+			return id, nil
+		}
+	}
+	return 0, errUnreadableEndpointID
 }
 
 // GetRoamingEndpoints retrieves endpoints that are roaming (owner_tenant_id != tenant_id)
@@ -516,14 +645,20 @@ func (r *EndPointRepository) GetRoamingEndpoints(ctx context.Context, tenantID i
 	return endpoints, nil
 }
 
-// GetPreferredBsEui returns the last_attached_bs_eui for an endpoint.
-// Used by UL Data Transmit (SCACI §3.9.1) for "Service Center preferred BS" selection.
-// Returns (nil, false, nil) if endpoint not found or column is NULL.
-func (r *EndPointRepository) GetPreferredBsEui(ctx context.Context, tenantID int64, epEui []byte) (*uint64, bool, error) {
-	query := `SELECT last_attached_bs_eui FROM endpoints WHERE tenant_id = $1 AND ep_eui = $2`
+// sqlPreferredBsEui reads the station that last heard a tenant's endpoint
+// only when that station belongs to the same tenant.
+const sqlPreferredBsEui = `SELECT e.last_attached_bs_eui FROM endpoints e
+	JOIN basestations b ON b.bs_eui = e.last_attached_bs_eui AND b.tenant_id = e.tenant_id
+	WHERE e.tenant_id = $1 AND e.ep_eui = $2`
 
+// GetPreferredBsEui returns the station of the endpoint's own tenant that last
+// heard it, the "Service Center preferred BS" of UL Data Transmit (SCACI
+// §3.9.1): an uplink transmission leaves only through the caller's stations.
+// Returns (nil, false, nil) when the endpoint is unknown or no station of its
+// tenant last heard it.
+func (r *EndPointRepository) GetPreferredBsEui(ctx context.Context, tenantID int64, epEui []byte) (*uint64, bool, error) {
 	var preferredBs []byte
-	err := r.db.QueryRowxContext(ctx, query, tenantID, epEui).Scan(&preferredBs)
+	err := r.db.QueryRowxContext(ctx, sqlPreferredBsEui, tenantID, epEui).Scan(&preferredBs)
 	if err == sql.ErrNoRows {
 		return nil, false, nil // No endpoint found
 	}

@@ -18,7 +18,10 @@ type EndpointLocator interface {
 // station that hears the endpoint can use its downlink window (radio §3.6.1),
 // so the policy picks, in order:
 //  1. the station that received the endpoint's latest uplink with the best SNR;
-//  2. before it has been heard, the station it was attached or propagated through;
+//  2. before it has been heard, the station it was last attached through: one
+//     that heard it attach or detach, or a station of the owner's own tenant
+//     that completed its attach propagate. A station of another tenant never
+//     becomes serving by completing a propagate, only by hearing the endpoint;
 //  3. otherwise none. A downlink then waits for the endpoint's next dlOpen
 //     uplink and is never handed to an arbitrary station.
 type ServingStationPolicy struct {

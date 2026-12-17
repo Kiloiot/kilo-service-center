@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -45,6 +46,10 @@ func (noopDownlinkReclaimer) ReclaimDiscardedQueue(_ context.Context, _ uint64) 
 
 func (noopDownlinkReclaimer) ReclaimEndpointQueue(_ context.Context, _ int64, _, _ uint64, _ time.Time) (int64, error) {
 	return 0, nil
+}
+
+func (noopDownlinkReclaimer) ReclaimRelocated(context.Context, int64, int64, uint64) ([]storage.PendingDownlink, error) {
+	return nil, nil
 }
 
 func newRuntimeDeps() RuntimeDependencies {

@@ -3,6 +3,7 @@ package bssci
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"testing"
 	"time"
 
@@ -97,8 +98,8 @@ func TestAttachPropagateTenantField(t *testing.T) {
 	env.server.sessions.add(env.session)
 
 	// Execute attach propagate (Issue #1 fix ensures endpointTenantID is used)
-	err := env.server.SendAttachPropagateToSession(testutil.TestContext(), env.session, endpoint)
-	require.NoError(t, err, "SendAttachPropagateToSession should succeed with cross-tenant scenario")
+	err := env.server.SendAttachPropagateBySessionID(testutil.TestContext(), env.session.ID, endpoint)
+	require.NoError(t, err, "SendAttachPropagateBySessionID should succeed with cross-tenant scenario")
 
 	t.Logf("PASS: Issue #1 smoke test: Attach propagate succeeded with endpoint tenant %d and session tenant %d",
 		endpointTenant, sessionTenant)
@@ -178,8 +179,9 @@ func TestDetachCompleteTelemetryFields(t *testing.T) {
 	}
 }
 
-// TestDetachCompleteOwnerContext verifies that detach complete uses owner tenant
-// from metadata for repository calls, not session tenant (Issue #2 part 2).
+// TestDetachCompleteOwnerContext verifies that a detach complete is recorded
+// for the owner the record names, never for the tenant of the station that
+// heard it, and for no tenant when the record names no owner.
 func TestDetachCompleteOwnerContext(t *testing.T) {
 	t.Parallel()
 
@@ -188,28 +190,28 @@ func TestDetachCompleteOwnerContext(t *testing.T) {
 		endpointTenant int64
 		sessionTenant  int64
 		metadataTenant int64
-		expectSuccess  bool
+		expectEvent    bool
 	}{
 		{
 			name:           "cross_tenant_roaming",
 			endpointTenant: 100,
 			sessionTenant:  200,
-			metadataTenant: 100, // Owner tenant in metadata
-			expectSuccess:  true,
+			metadataTenant: 100,
+			expectEvent:    true,
 		},
 		{
 			name:           "same_tenant",
 			endpointTenant: 100,
 			sessionTenant:  100,
 			metadataTenant: 100,
-			expectSuccess:  true,
+			expectEvent:    true,
 		},
 		{
-			name:           "missing_tenant_fallback",
+			name:           "missing_owner_records_for_no_tenant",
 			endpointTenant: 100,
 			sessionTenant:  200,
-			metadataTenant: 0, // Missing - should fallback to session tenant
-			expectSuccess:  true,
+			metadataTenant: 0,
+			expectEvent:    false,
 		},
 	}
 
@@ -238,7 +240,7 @@ func TestDetachCompleteOwnerContext(t *testing.T) {
 				"packetCnt":  float64(10),
 				"snr":        float64(12.5),
 				"rssi":       float64(-85.2),
-				"sign":       []byte{1, 2, 3, 4},
+				"signature":  []byte{1, 2, 3, 4},
 			}
 			if tt.metadataTenant != 0 {
 				metadata["tenantId"] = float64(tt.metadataTenant)
@@ -262,18 +264,14 @@ func TestDetachCompleteOwnerContext(t *testing.T) {
 				OpId:    opID,
 			}, map[string]interface{}{})
 
-			if tt.expectSuccess {
-				require.NoError(t, err, "handleDetachComplete should succeed")
-
-				// Verify event was created
-				events := env.events.created
-				require.Len(t, events, 1, "Should have created one detach event")
-
-				t.Logf("PASS: Issue #2 part 2: Detach complete used metadata tenant correctly (endpoint=%d, session=%d, metadata=%d)",
-					tt.endpointTenant, tt.sessionTenant, tt.metadataTenant)
-			} else {
-				require.Error(t, err, "handleDetachComplete should fail")
+			require.NoError(t, err, "handleDetachComplete should succeed")
+			events := env.events.created
+			if !tt.expectEvent {
+				assert.Empty(t, events, "a detach without an owner is recorded for no tenant")
+				return
 			}
+			require.Len(t, events, 1, "Should have created one detach event")
+			assert.Equal(t, strconv.FormatInt(tt.metadataTenant, 10), events[0].TenantID, "the event belongs to the owner")
 		})
 	}
 }

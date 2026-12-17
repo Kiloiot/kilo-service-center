@@ -123,7 +123,8 @@ func (s *Server) handleDetach(session *Session, msg *Message, data map[string]in
 		return s.sendError(session, msg.OpId, POSIX_EIO, ResolveErrorMessage(errDetachOwnerLookupFailed))
 	}
 
-	// Resolve endpoint owner tenant/org (or fall back to session tenant)
+	// The owner is the endpoint's tenant; a detach of an endpoint no tenant
+	// owns is answered but recorded for no tenant.
 	var ownerTenantID int64
 	var ownerOrgUUID uuid.UUID
 	var ownerCtx context.Context
@@ -202,14 +203,12 @@ func (s *Server) handleDetach(session *Session, msg *Message, data map[string]in
 				logger.FieldOwnerTenantID, result.OwnerTenantID,
 				logger.FieldValidationStatusCamel, validationStatus)
 		} else {
-			// Validation disabled: record the detach without a cryptographic
-			// check, durably marked unverified, under the session tenant.
-			ownerTenantID = resolvedTenant(session, s.tenantID)
-			ownerCtx = pkgcontext.WithTenantID(s.safeCtx(), ownerTenantID)
+			// Validation disabled: the detach is answered unverified and, with
+			// no owner, recorded for no tenant.
+			ownerCtx = ctx
 			validationStatus = ValidationStatusUnverified
-			s.logger.WarnContext(ctx, LogBSSCIDetachValidatorNotConfiguredUsingSessionTenantForUnknownEndpoint,
-				logger.FieldEpEui, epEUI,
-				logger.FieldSessionTenant, ownerTenantID)
+			s.logger.WarnContext(ctx, LogBSSCIUnknownEndpointDetachRecordedForNoTenant,
+				logger.FieldEpEui, epEUI)
 		}
 	}
 
@@ -332,7 +331,9 @@ func (s *Server) handleDetach(session *Session, msg *Message, data map[string]in
 	// Normalize payload for audit completeness (DET-03: convert numeric arrays to concrete types)
 	normalizedPayload := normalizeDetachPayload(data)
 
-	if err := s.protocolMessages.CreateDetachMessage(ownerCtx, detachMsg, normalizedPayload); err != nil {
+	if ownerTenantID <= 0 {
+		s.logger.WarnContext(ctx, LogBSSCIUnknownEndpointDetachRecordedForNoTenant, logger.FieldEpEui, epEUI)
+	} else if err := s.protocolMessages.CreateDetachMessage(ownerCtx, detachMsg, normalizedPayload); err != nil {
 		s.logger.WarnContext(ownerCtx, LogBSSCIFailedToPersistDetachMessage,
 			logger.FieldError, err,
 			logger.FieldEpEui, epEUI,
@@ -404,7 +405,7 @@ func (s *Server) handleDetachComplete(session *Session, msg *Message, data map[s
 	// A det heard by several stations completes at each; only the completion
 	// that detached the endpoint announces and propagates it.
 	if s.decideOverTheAirDetach(completion) {
-		s.propagateOverTheAirDetach(completion.ownerCtx, session, completion.epEUI)
+		s.propagateOverTheAirDetach(completion.ownerCtx, session, PropagatedEndpoint{EUI: completion.epEUI, TenantID: completion.ownerTenantID, ID: completion.endpointID})
 	}
 	s.recordDetachEvent(completion)
 
@@ -438,10 +439,9 @@ type detachCompletion struct {
 // from the pending-operation metadata, not the session tenant.
 func (s *Server) readDetachCompletion(session *Session, pendingOp *PendingOperation, data map[string]interface{}) detachCompletion {
 	c := detachCompletion{
-		session:       session,
-		ownerTenantID: resolvedTenant(session, s.tenantID),
-		ownerCtx:      s.sessionContext(session),
-		metadata:      pendingOp.Metadata,
+		session:  session,
+		ownerCtx: s.sessionContext(session),
+		metadata: pendingOp.Metadata,
 	}
 	if pendingOp.Metadata != nil {
 		c.typedMeta = mapToDetachMetadata(pendingOp.Metadata)
@@ -561,11 +561,16 @@ func (s *Server) recordDetachEvent(c detachCompletion) {
 	if c.epEUI == 0 {
 		return
 	}
+	if c.ownerTenantID <= 0 {
+		s.logger.WarnContext(s.safeCtx(), LogBSSCIUnknownEndpointDetachRecordedForNoTenant, logger.FieldEpEui, c.epEUI)
+		return
+	}
+	station := IdentifyStation(c.ownerCtx, s.basestationRepo, c.ownerTenantID, c.session.BaseStationEUI)
 	details := map[string]interface{}{
 		models.EventDetailKeyEpEui:     mioty.FormatEUI64(c.epEUI), // Use hex string to avoid JSON precision loss
-		models.EventDetailKeyBsEui:     mioty.FormatEUI64(c.session.BaseStationEUI),
 		models.EventDetailKeyOperation: "detach_complete",
 	}
+	station.AddDetails(details)
 	detailsJSON, err := json.Marshal(details)
 	if err != nil {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCIFailedToCreateDetachEvent, logger.FieldError, err)
@@ -577,7 +582,7 @@ func (s *Server) recordDetachEvent(c detachCompletion) {
 		EventType:   models.EventTypeEndpointDetached,
 		Category:    mioty.CategoryEndpoint,
 		Severity:    SeverityInfo,
-		Title:       fmt.Sprintf(models.EventTitleEndpointDetachedViaBS, mioty.FormatEUI64(c.epEUI), mioty.FormatEUI64(c.session.BaseStationEUI)),
+		Title:       viaStationTitle(models.EventTitleEndpointDetachedViaBS, models.EventTitleEndpointDetachedViaForeignBS, c.epEUI, station),
 		Description: eventDescEndpointDetached,
 		Details:     detailsJSON,
 		Status:      EventStatusNew,
@@ -612,13 +617,13 @@ func overTheAirDetachStatus(epEUI uint64, typedMeta *detachMetadata, metadata ma
 
 // propagateOverTheAirDetach tells every other station to drop an endpoint
 // that detached over the air at the reporting one (radio spec §3.7.1).
-func (s *Server) propagateOverTheAirDetach(ownerCtx context.Context, reporting *Session, epEUI uint64) {
+func (s *Server) propagateOverTheAirDetach(ownerCtx context.Context, reporting *Session, endpoint PropagatedEndpoint) {
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		for _, err := range s.sendDetachPropagateTo(s.handshakeCompleteSessionIDs(reporting.ID), epEUI) {
+		for _, err := range s.sendDetachPropagateTo(s.propagationTargetIDs(reporting.ID), endpoint) {
 			s.logger.WarnContext(ownerCtx, LogBSSCIDetachPropagationFailedAfterOTADetach,
-				logger.FieldEpEui, mioty.FormatEUI64(epEUI),
+				logger.FieldEpEui, mioty.FormatEUI64(endpoint.EUI),
 				logger.FieldError, err)
 		}
 	}()

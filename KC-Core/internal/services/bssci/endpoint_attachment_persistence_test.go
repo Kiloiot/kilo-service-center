@@ -3,7 +3,6 @@ package bssciservices
 import (
 	"context"
 	"errors"
-	"fmt"
 	"testing"
 
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
@@ -56,10 +55,6 @@ func (r *persistEndpointRepo) EndpointAttachmentStateUpdate(_ context.Context, _
 	return r.updateErr
 }
 
-func (r *persistEndpointRepo) EndpointAttachSessionUpdate(_ context.Context, _ int64, _ int64, _ models.EndpointAttachSessionParams) error {
-	return r.updateErr
-}
-
 // persistSessionRepo records the endpoint-session upsert.
 type persistSessionRepo struct {
 	interfaces.EndPointSessionRepository
@@ -93,11 +88,6 @@ type persistTx struct {
 func (t *persistTx) EndpointAttachmentStateUpdate(ctx context.Context, tenantID, endpointID int64,
 	p models.EndpointAttachmentStateParams) error {
 	return t.endpoints.EndpointAttachmentStateUpdate(ctx, tenantID, endpointID, p)
-}
-
-func (t *persistTx) EndpointAttachSessionUpdate(ctx context.Context, tenantID, endpointID int64,
-	p models.EndpointAttachSessionParams) error {
-	return t.endpoints.EndpointAttachSessionUpdate(ctx, tenantID, endpointID, p)
 }
 
 func (t *persistTx) RestartPacketCounter(ctx context.Context, tenantID, endpointID int64) error {
@@ -267,17 +257,6 @@ func TestPersistAttachSession_LockFailureRollsBack(t *testing.T) {
 	assert.Nil(t, tx.sessions.created)
 }
 
-// TestPersistAttachPropagateSession_KeepsThePacketCounter: an attach
-// propagate carries the origin's last packet counter; only an over-the-air
-// attach restarts it.
-func TestPersistAttachPropagateSession_KeepsThePacketCounter(t *testing.T) {
-	st, tx := newPersistFixture()
-	p := newTestAttachmentPersistence(t, st)
-
-	require.NoError(t, p.PersistAttachPropagateSession(testutil.TestContext(), bssci.AttachPropagateSessionRecord{TenantID: 3, EndpointID: 42}))
-	assert.Empty(t, tx.endpoints.restarts)
-}
-
 // TestPersistAttachSession_UpdateFailureRollsBack: an endpoint update failure
 // rolls the transaction back; the wrapped error keeps the cause matchable
 // via errors.Is.
@@ -292,41 +271,4 @@ func TestPersistAttachSession_UpdateFailureRollsBack(t *testing.T) {
 	require.ErrorIs(t, err, updateErr)
 	assert.Error(t, st.callbackErr, "the transactional work must fail so the adapter rolls back")
 	assert.Nil(t, tx.sessions.created, "no session row after a failed endpoint update")
-}
-
-// TestPersistAttachPropagateSession_UpdatesActiveSession: an existing active
-// session is updated (never duplicated) and the wrapped error strings of the
-// propagate path stay intact on begin failure.
-func TestPersistAttachPropagateSession_UpdatesActiveSession(t *testing.T) {
-	st, tx := newPersistFixture()
-	tx.sessions.active = &models.EndPointSession{ID: 5, TenantID: 3}
-	p := newTestAttachmentPersistence(t, st)
-
-	err := p.PersistAttachPropagateSession(testutil.TestContext(), bssci.AttachPropagateSessionRecord{
-		TenantID:     3,
-		EndpointID:   42,
-		EncryptedKey: []byte{9},
-		ShAddr:       0x22,
-	})
-
-	require.NoError(t, err)
-	assert.NoError(t, st.callbackErr)
-	require.NotNil(t, tx.sessions.updated, "active session must be updated in place")
-	assert.Nil(t, tx.sessions.created)
-	assert.Equal(t, []byte{9}, tx.sessions.updated.SessionKey)
-}
-
-// TestPersistAttachPropagateSession_BeginFailureKeepsErrorString: the caller
-// depends on the exact wrapped error text of the propagate path.
-func TestPersistAttachPropagateSession_BeginFailureKeepsErrorString(t *testing.T) {
-	st, _ := newPersistFixture()
-	cause := errTestPersistDBDown
-	st.runErr = fmt.Errorf("%w: %w", ErrTxBegin, cause)
-	p := newTestAttachmentPersistence(t, st)
-
-	err := p.PersistAttachPropagateSession(testutil.TestContext(), bssci.AttachPropagateSessionRecord{})
-
-	require.Error(t, err)
-	require.ErrorIs(t, err, cause, "the underlying cause must stay matchable")
-	assert.Contains(t, err.Error(), bssci.LogBSSCIFailedToBeginAttachPropagateTransaction)
 }

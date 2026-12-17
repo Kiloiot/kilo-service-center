@@ -22,6 +22,7 @@ import (
 	pkgconfig "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
 	pkgfederation "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/federation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/org"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/roaming"
@@ -60,6 +61,7 @@ type ProtocolServers struct {
 	AttachmentDecider   bssci.AttachmentDecider
 	StatusNotifier      bssciservices.EndpointStatusNotifier
 	Propagation         *bssciservices.AttachmentPropagation
+	EndpointOwners      bssci.EndpointOwnerResolver
 	DownlinkReclaimer   *bssciservices.DownlinkReclaimer
 	BlueprintResolver   *blueprintresolver.ResolverService // decodes uplinks; also finds what pinning pins
 }
@@ -119,6 +121,8 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		StatusRequestInitialDelay:        time.Duration(cfg.Protocol.StatusRequestInitialDelay) * time.Second,
 		DLRXQueryTimeout:                 time.Duration(cfg.Protocol.DLRXQueryTimeout) * time.Second,
 		DLRXCleanupInterval:              time.Duration(cfg.Protocol.DLRXCleanupInterval) * time.Second,
+		Admission:                        pendingAdmission(&cfg.Protocol),
+		RevokeNotHeldCodes:               cfg.Protocol.DownlinkExpiry.RevokeNotHeldCodes,
 	}
 
 	// Create BSSCI service bundles
@@ -319,6 +323,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 			EndpointOwners:    endpointOwners,
 			AttachPersistence: attachPersistence,
 			SessionKeys:       sessionKeys,
+			Attachments:       bssciInfra.EndpointRepo,
 			ProtocolMessages:  infra.Repos.Messages,
 			DLRXStatus:        infra.Repos.DLRXStatus,
 			BaseStationStatus: infra.Repos.BaseStationStatus,
@@ -360,7 +365,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 
 	// Circular dependencies constructed against the live server, injected once
 	// before Start
-	attachmentPropagation, err := bssciservices.NewAttachmentPropagation(bssciServer, sessionKeys,
+	attachmentPropagation, err := bssciservices.NewAttachmentPropagation(bssciServer, bssciInfra.EndpointRepo, sessionKeys,
 		infra.Repos.SystemEvents, backgroundWork, infra.Clock, infra.LoggerIface)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
@@ -535,6 +540,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		AttachmentDecider:   attachments.decider,
 		StatusNotifier:      attachments.notifier,
 		Propagation:         attachmentPropagation,
+		EndpointOwners:      endpointOwners,
 		DownlinkReclaimer:   downlinkReclaimer,
 		BlueprintResolver:   resolverSvc,
 	}, nil
@@ -632,6 +638,7 @@ func buildSCACIServer(
 
 		ConnectionEstablishmentTimeout: time.Duration(cfg.Protocol.ConnectionEstablishmentTimeout) * time.Millisecond,
 		SocketWriteTimeout:             time.Duration(cfg.Protocol.SocketWriteTimeout) * time.Millisecond,
+		Admission:                      pendingAdmission(&cfg.Protocol),
 		PlatformTenantID:               infra.TenantID,
 	}
 
@@ -975,4 +982,12 @@ func syntheticBsEUI(configured string, log logger.Logger) uint64 {
 		return 0
 	}
 	return v
+}
+
+// pendingAdmission is the admission limit each protocol listener applies on its own.
+func pendingAdmission(cfg *pkgconfig.ProtocolConfig) nettransport.AdmissionLimits {
+	return nettransport.AdmissionLimits{
+		MaxPending:       cfg.MaxPendingConnections,
+		HandshakeTimeout: time.Duration(cfg.TLSHandshakeTimeout) * time.Millisecond,
+	}
 }

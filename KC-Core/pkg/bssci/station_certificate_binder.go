@@ -62,6 +62,29 @@ func (b *stationCertificates) BindStationCertificate(ctx context.Context, claim 
 	return nil
 }
 
+// CheckStationCertificate refuses a certificate naming eui while the station
+// is not registered or a different certificate is registered for it, so a
+// superseded certificate holds no connection until the station's connect. A
+// station with no registered certificate yet is left to its connect, which
+// pins the first certificate naming it.
+func (b *stationCertificates) CheckStationCertificate(ctx context.Context, eui uint64, cert *x509.Certificate) error {
+	registered, err := b.directory.GetGlobal(ctx, eui)
+	if err != nil {
+		return fmt.Errorf(errFmtRegisteredStationLookup, err)
+	}
+	expected := registered.TLSCertFingerprint
+	if expected == "" && registered.TLSCertificate != "" {
+		expected, err = crypto.CertFingerprintFromPEM([]byte(registered.TLSCertificate))
+		if err != nil {
+			return fmt.Errorf(errFmtStationStoredCertificateUnparsable, mioty.FormatEUI64(eui), err)
+		}
+	}
+	if expected == "" {
+		return nil
+	}
+	return b.match(ctx, eui, expected, crypto.CertFingerprintSHA256(cert.Raw), errFmtStationCertSuperseded)
+}
+
 // bind accepts the presented certificate when it matches the pinned
 // fingerprint, or pins it while none is pinned.
 func (b *stationCertificates) bind(ctx context.Context, claim StationCertificateClaim, registered RegisteredBaseStation) error {

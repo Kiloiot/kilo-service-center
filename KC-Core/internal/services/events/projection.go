@@ -170,6 +170,7 @@ var detailProjection = map[string][]string{
 	models.EventTypeBaseStationPingSent:        {detailKeyBsEui, detailKeyOpID},
 	models.EventTypeBaseStationPingAnswered:    {detailKeyBsEui, detailKeyOpID, detailKeyResult},
 	models.EventTypeBaseStationStatusAnswered:  {detailKeyBsEui, detailKeyOpID},
+	models.EventTypeEndpointUplinkUnregistered: {detailKeyBsEui, detailKeyEpEui, detailKeyCount, detailKeyFirstSeen, detailKeyLastSeen},
 	models.EventTypeConnectionError:            {detailKeyBsEui, detailKeyBSName, detailKeyError, detailKeyReason},
 	bssci.EventTypeAttachPropagateInitiated:    attachmentKeys,
 	bssci.EventTypeAttachPropagateCompleted:    propagateKeys,

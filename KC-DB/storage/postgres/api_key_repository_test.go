@@ -382,8 +382,19 @@ func TestAPIKeyRepository_DeleteByIDAndOrg_WrongOrg(t *testing.T) {
 	assert.True(t, errors.Is(err, storage.ErrRecordNotFound))
 }
 
-// These tests need a Postgres testcontainer and rely on CI to run.
-func TestAPIKeyRepository_GetByHash_OwnerActivity(t *testing.T) {
+// keyHashOf is the stored hash of the raw key insertTestAPIKey generates for id.
+func keyHashOf(id uuid.UUID) string {
+	hash := sha256.Sum256([]byte(fmt.Sprintf("kc_test_%s", id)))
+	return hex.EncodeToString(hash[:])
+}
+
+func setUserActive(t *testing.T, db *sqlx.DB, userID uuid.UUID, active bool) {
+	t.Helper()
+	_, err := db.Exec(`UPDATE users SET is_active = $2 WHERE id = $1`, userID, active)
+	require.NoError(t, err)
+}
+
+func TestAPIKeyRepository_GetByHash_FollowsTheOwnersActivation(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
 	}
@@ -393,43 +404,53 @@ func TestAPIKeyRepository_GetByHash_OwnerActivity(t *testing.T) {
 
 	tenantID, orgA, _, userID := setupAPIKeyTestData(t, db)
 	ctx := testutil.TestContext()
+	personal := insertTestAPIKey(t, db, apiKeyTestParams{
+		TenantID: tenantID, OrgID: orgA, UserID: &userID,
+		Name: "personal-key", KeyType: models.KeyTypeUser, IsActive: true,
+	})
+	serviceAccount := insertTestAPIKey(t, db, apiKeyTestParams{
+		TenantID: tenantID, OrgID: orgA, UserID: nil,
+		Name: "service-account-key", KeyType: models.KeyTypeServiceAccount, IsActive: true,
+	})
 	repo := NewAPIKeyRepository(db, clock.SystemClock{})
 
-	disabledUserID := uuid.New()
-	_, err := db.Exec(`
-		INSERT INTO users (id, email, email_verified, is_admin, is_active, created_at, updated_at)
-		VALUES ($1, 'apikey-disabled@example.com', true, false, false, NOW(), NOW())
-	`, disabledUserID)
-	require.NoError(t, err)
+	setUserActive(t, db, userID, false)
+	_, err := repo.GetByHash(ctx, keyHashOf(personal))
+	assert.ErrorIs(t, err, storage.ErrRecordNotFound, "a deactivated owner's key does not authenticate")
+	key, err := repo.GetByHash(ctx, keyHashOf(serviceAccount))
+	require.NoError(t, err, "an organization key has no owner to deactivate")
+	assert.Equal(t, serviceAccount, key.ID)
 
-	tests := []struct {
-		name       string
-		userID     *uuid.UUID
-		keyType    string
-		keyActive  bool
-		wantActive bool
-	}{
-		{"active owner and active key", &userID, models.KeyTypeUser, true, true},
-		{"disabled owner", &disabledUserID, models.KeyTypeUser, true, false},
-		{"revoked key of active owner", &userID, models.KeyTypeUser, false, false},
-		{"revoked key of disabled owner", &disabledUserID, models.KeyTypeUser, false, false},
-		{"service account key without owner", nil, models.KeyTypeServiceAccount, true, true},
-		{"revoked service account key", nil, models.KeyTypeServiceAccount, false, false},
+	setUserActive(t, db, userID, true)
+	key, err = repo.GetByHash(ctx, keyHashOf(personal))
+	require.NoError(t, err, "reactivating the owner restores the key")
+	assert.Equal(t, personal, key.ID)
+}
+
+func TestAPIKeyRepository_GetByHash_ForgetsTheKeysOfADeletedOwner(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
 	}
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			keyID := insertTestAPIKey(t, db, apiKeyTestParams{
-				TenantID: tenantID, OrgID: orgA, UserID: tc.userID,
-				Name: tc.name, KeyType: tc.keyType, IsActive: tc.keyActive,
-			})
-			stored, err := repo.GetByID(ctx, keyID)
-			require.NoError(t, err)
+	db, cleanup := SetupPostgresContainer(t)
+	defer cleanup()
 
-			got, err := repo.GetByHash(ctx, stored.KeyHash)
-			require.NoError(t, err)
-			assert.Equal(t, keyID, got.ID)
-			assert.Equal(t, tc.wantActive, got.IsActive)
-		})
-	}
+	tenantID, orgA, _, userID := setupAPIKeyTestData(t, db)
+	ctx := testutil.TestContext()
+	personal := insertTestAPIKey(t, db, apiKeyTestParams{
+		TenantID: tenantID, OrgID: orgA, UserID: &userID,
+		Name: "personal-key", KeyType: models.KeyTypeUser, IsActive: true,
+	})
+	serviceAccount := insertTestAPIKey(t, db, apiKeyTestParams{
+		TenantID: tenantID, OrgID: orgA, UserID: nil,
+		Name: "service-account-key", KeyType: models.KeyTypeServiceAccount, IsActive: true,
+	})
+
+	require.NoError(t, NewUserRepository(db, clock.SystemClock{}).Delete(ctx, userID), "an owner of keys can be deleted")
+
+	repo := NewAPIKeyRepository(db, clock.SystemClock{})
+	_, err := repo.GetByHash(ctx, keyHashOf(personal))
+	assert.ErrorIs(t, err, storage.ErrRecordNotFound, "a deleted owner's key does not authenticate")
+	_, err = repo.GetByHash(ctx, keyHashOf(serviceAccount))
+	require.NoError(t, err, "the organization's keys stay")
 }

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"time"
 
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
@@ -15,7 +14,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
-	"github.com/lib/pq/hstore"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
@@ -248,125 +246,6 @@ func (r *EndPointRepository) RegisteredAt(ctx context.Context, tenantID int64, e
 		return time.Time{}, fmt.Errorf("%s: %w", errWrapGetEndpointRegisteredAt, err)
 	}
 	return registeredAt, nil
-}
-
-// GetByTenant retrieves all endpoints for a tenant
-// Returns full BSSCI §3.8.1/§5.8.1 attach propagate fields for reconciliation
-func (r *EndPointRepository) GetByTenant(ctx context.Context, tenantID int64) ([]*models.EndPoint, error) {
-	query := `
-		SELECT
-			id, ep_eui, name, description, tenant_id, owner_tenant_id,
-			nwk_key, app_key, crypto_mode,
-			last_seen_at, frame_count, battery_level,
-			tags, created_at, updated_at, sh_addr,
-			last_attached_bs_eui, last_propagate_time, last_detach_time,
-			last_detach_sign, last_detach_packet_cnt, propagate_status,
-			bidi, dual_chan, repetition, wide_carr_off, long_blk_dist,
-			last_packet_cnt, pre_attach,
-			propagated, propagated_at, propagation_count,
-			ep_status,
-			device_model_id
-		FROM endpoints
-		WHERE tenant_id = $1
-		ORDER BY name`
-
-	rows, err := r.db.QueryContext(ctx, query, tenantID)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", errWrapQueryEndpoints, err)
-	}
-	defer func() {
-		if err := rows.Close(); err != nil {
-			r.log.Warn(logMsgCloseRowsEndpoints, logger.FieldError, err)
-		}
-	}()
-
-	var endpoints []*models.EndPoint
-	for rows.Next() {
-		endpoint := &models.EndPoint{}
-		var tags hstore.Hstore
-		var lastDetachSign []byte
-		var lastAttachedBsEui []byte
-		var lastPropagateTime, lastDetachTime, lastDetachPacketCnt sql.NullInt64
-		var propagateStatus sql.NullString
-
-		// BSSCI §3.8.1/§5.8.1 attach propagate fields (NOT NULL with defaults)
-		var bidi, dualChan, repetition, wideCarrOff, longBlkDist, preAttach, propagated bool
-		var lastPacketCnt int64 // BIGINT, bounds-check before uint32 cast
-		var propagationCount int32
-		var epStatus string // NOT NULL with DEFAULT 'detached'
-
-		// NULLABLE columns only
-		var propagatedAt sql.NullTime
-
-		err := rows.Scan(
-			&endpoint.ID,
-			&endpoint.EUI,
-			&endpoint.Name,
-			&endpoint.Description,
-			&endpoint.TenantID,
-			&endpoint.OwnerTenantID,
-			&endpoint.NwkSnKey,
-			&endpoint.AppKey,
-			&endpoint.CryptoMode,
-			&endpoint.LastSeenAt,
-			&endpoint.FrameCount,
-			&endpoint.BatteryLevel,
-			&tags,
-			&endpoint.CreatedAt,
-			&endpoint.UpdatedAt,
-			&endpoint.ShAddr,
-			// Detach fields (BSSCI §5.7)
-			&lastAttachedBsEui, &lastPropagateTime, &lastDetachTime,
-			&lastDetachSign, &lastDetachPacketCnt, &propagateStatus,
-			// BSSCI §3.8.1/§5.8.1 attach propagate fields
-			&bidi, &dualChan, &repetition, &wideCarrOff, &longBlkDist,
-			&lastPacketCnt, &preAttach,
-			&propagated, &propagatedAt, &propagationCount,
-			&epStatus,
-			// Blueprint device model.
-			&endpoint.DeviceModelID,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", errWrapFailedToScanEndpoint, err)
-		}
-
-		applyEndpointPostScan(endpoint, tags, lastDetachSign,
-			lastAttachedBsEui, lastPropagateTime, lastDetachTime, lastDetachPacketCnt,
-			propagateStatus)
-
-		// BSSCI §3.8.1/§5.8.1 attach propagate fields (direct assignment for NOT NULL)
-		endpoint.Bidi = bidi
-		endpoint.DualChan = dualChan
-		endpoint.Repetition = repetition
-		endpoint.WideCarrOff = wideCarrOff
-		endpoint.LongBlkDist = longBlkDist
-		endpoint.PreAttach = preAttach
-		endpoint.Propagated = propagated
-		endpoint.PropagationCount = propagationCount
-		endpoint.EpStatus = epStatus
-
-		// Bounds-check uint32 cast for lastPacketCnt
-		if lastPacketCnt < 0 || lastPacketCnt > math.MaxUint32 {
-			return nil, fmt.Errorf(errFmtLastPacketCntOutOfUint32RangeFor, lastPacketCnt, endpoint.ID)
-		}
-		endpoint.LastPacketCnt = uint32(lastPacketCnt)
-
-		// NULLABLE assignment
-		if propagatedAt.Valid {
-			endpoint.PropagatedAt = &propagatedAt.Time
-		}
-
-		if err := decryptEndpointKeys(r.cipher, endpoint); err != nil {
-			return nil, err
-		}
-
-		endpoints = append(endpoints, endpoint)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("%s: %w", errWrapIterateTenantEndpoints, err)
-	}
-
-	return endpoints, nil
 }
 
 // CountByTenant returns the total count of endpoints for a tenant

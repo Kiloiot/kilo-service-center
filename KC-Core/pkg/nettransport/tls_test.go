@@ -36,11 +36,13 @@ const (
 )
 
 // testPKI is a throwaway CA with one server and one client leaf, written to
-// disk in the layout the listener loads.
+// disk in the layout the listener loads; issueClient signs further client
+// leaves, each a certificate of its own.
 type testPKI struct {
-	files      TLSFiles
-	caPool     *x509.CertPool
-	clientCert tls.Certificate
+	files       TLSFiles
+	caPool      *x509.CertPool
+	clientCert  tls.Certificate
+	issueClient func(cn string) tls.Certificate
 }
 
 func newTestPKI(t *testing.T) *testPKI {
@@ -102,7 +104,13 @@ func newTestPKI(t *testing.T) *testPKI {
 
 	pool := x509.NewCertPool()
 	pool.AddCert(caCert)
-	return &testPKI{files: files, caPool: pool, clientCert: clientPair}
+	serial := int64(testSerialClient)
+	issueClient := func(cn string) tls.Certificate {
+		serial++
+		pair, _, _ := issue(serial, cn, x509.ExtKeyUsageClientAuth, "")
+		return pair
+	}
+	return &testPKI{files: files, caPool: pool, clientCert: clientPair, issueClient: issueClient}
 }
 
 func TestTLSFilesExist(t *testing.T) {

@@ -17,17 +17,19 @@ import (
 
 // UserAdminService implements grpcservices.AdminUserService.
 type UserAdminService struct {
-	store    UserAdminStore
-	sessions SessionRevoker
-	logger   logger.Logger
+	store         UserAdminStore
+	sessions      SessionRevoker
+	loginFailures LoginFailureClearer
+	logger        logger.Logger
 }
 
 // NewUserAdminService creates a new user admin service.
-func NewUserAdminService(store UserAdminStore, sessions SessionRevoker, log logger.Logger) *UserAdminService {
+func NewUserAdminService(store UserAdminStore, sessions SessionRevoker, loginFailures LoginFailureClearer, log logger.Logger) *UserAdminService {
 	return &UserAdminService{
-		store:    store,
-		sessions: sessions,
-		logger:   log,
+		store:         store,
+		sessions:      sessions,
+		loginFailures: loginFailures,
+		logger:        log,
 	}
 }
 
@@ -217,6 +219,9 @@ func (s *UserAdminService) Delete(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("%s: %w", errOpGetUser, err)
 	}
 
+	if err := s.revokeSessions(ctx, id); err != nil {
+		return err
+	}
 	if err := s.store.Delete(ctx, id); err != nil {
 		s.logger.ErrorContext(ctx, LogUserDeleteFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
 		return ErrUserDeleteFailed
@@ -245,7 +250,7 @@ func (s *UserAdminService) List(ctx context.Context, limit, offset int) ([]*mode
 
 // UpdatePassword changes a user's password.
 func (s *UserAdminService) UpdatePassword(ctx context.Context, id uuid.UUID, newPassword string) error {
-	_, err := s.store.GetByID(ctx, id)
+	user, err := s.store.GetByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, storage.ErrRecordNotFound) {
 			return ErrUserNotFound
@@ -271,12 +276,25 @@ func (s *UserAdminService) UpdatePassword(ctx context.Context, id uuid.UUID, new
 	}
 
 	// Revoked after the new hash is stored, so no login with the old password can slip in between.
+	if err := s.revokeSessions(ctx, id); err != nil {
+		return err
+	}
+	// The password is already changed and the sessions revoked, so a failed
+	// reset is only logged: the lock it leaves ends with its window.
+	if err := s.loginFailures.ResetAccount(ctx, auth.NormalizeEmail(user.Email)); err != nil {
+		s.logger.ErrorContext(ctx, LogUserLoginFailuresResetFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
+	}
+
+	s.logger.InfoContext(ctx, LogUserPasswordChanged, logger.FieldUserIDCamel, id)
+	return nil
+}
+
+// revokeSessions ends every refresh-token session the user holds.
+func (s *UserAdminService) revokeSessions(ctx context.Context, id uuid.UUID) error {
 	if err := s.sessions.RevokeByUserID(ctx, id); err != nil {
 		s.logger.ErrorContext(ctx, LogUserSessionsRevokeFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
 		return fmt.Errorf("%s: %w: %w", errOpRevokeSessions, auth.ErrPasswordChangedSessionsKept, err)
 	}
-
-	s.logger.InfoContext(ctx, LogUserPasswordChanged, logger.FieldUserIDCamel, id)
 	return nil
 }
 

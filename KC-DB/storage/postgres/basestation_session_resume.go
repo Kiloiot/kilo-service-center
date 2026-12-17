@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/Kiloiot/kilo-service-center/pkg/logger"
 
@@ -39,7 +38,7 @@ func (r *BaseStationSessionRepository) ActivateSessionIfResumable(ctx context.Co
 		UPDATE basestation_sessions
 		SET %s
 		WHERE id = $%d AND tenant_id = $%d
-		  AND status = $%d AND can_resume = true`,
+		  AND status = $%d AND can_resume = true AND is_network_wide`,
 		strings.Join(builder.clauses, ", "),
 		len(builder.args)-2, len(builder.args)-1, len(builder.args))
 
@@ -64,7 +63,7 @@ func (r *BaseStationSessionRepository) CheckSessionResumable(ctx context.Context
 			sn_bs_op_id,
 			sn_sc_op_id,
 			status,
-			can_resume,
+			can_resume AND is_network_wide AS can_resume,
 			EXTRACT(EPOCH FROM (NOW() - started_at)) / 3600 as session_age_hours
 		FROM basestation_sessions
 		WHERE sn_bs_uuid = $1 AND tenant_id = $2
@@ -139,17 +138,19 @@ func (r *BaseStationSessionRepository) CheckSessionResumable(ctx context.Context
 // MarkDisconnected marks an active session disconnected and resumable, guarded
 // by the stored connection ID and by the active status: a reconnect that
 // already replaced this connection, or a session already retired, matches zero
-// rows and stays untouched (not an error).
-func (r *BaseStationSessionRepository) MarkDisconnected(ctx context.Context, tenantID, sessionID int64, connectionID string, endedAt time.Time) error {
+// rows and stays untouched (not an error). The end time is taken from the
+// database clock, which a resumed station's reconcile compares with the
+// attachment decision times.
+func (r *BaseStationSessionRepository) MarkDisconnected(ctx context.Context, tenantID, sessionID int64, connectionID string) error {
 	query := `
 		UPDATE basestation_sessions
 		SET status = $1,
 		    can_resume = true,
-		    ended_at = $2,
-		    updated_at = $2
-		WHERE id = $3 AND tenant_id = $4 AND connection_id = $5 AND status = $6`
+		    ended_at = clock_timestamp(),
+		    updated_at = clock_timestamp()
+		WHERE id = $2 AND tenant_id = $3 AND connection_id = $4 AND status = $5`
 
-	if _, err := r.db.ExecContext(ctx, query, models.SessionStatusDisconnected, endedAt, sessionID, tenantID, connectionID, models.SessionStatusActive); err != nil {
+	if _, err := r.db.ExecContext(ctx, query, models.SessionStatusDisconnected, sessionID, tenantID, connectionID, models.SessionStatusActive); err != nil {
 		return fmt.Errorf("%s: %w", errWrapMarkSessionDisconnected, err)
 	}
 	return nil
@@ -157,7 +158,7 @@ func (r *BaseStationSessionRepository) MarkDisconnected(ctx context.Context, ten
 
 // FindResumableSession finds the resumable session for a base station,
 // scoped by tenant, base station EUI, and snBsUuid, requiring
-// status=disconnected and can_resume=true (BSSCI §5.3.1)
+// status=disconnected, can_resume=true and is_network_wide (BSSCI §5.3.1)
 func (r *BaseStationSessionRepository) FindResumableSession(ctx context.Context, tenantID int64, bsEUI []byte, snBsUUID [16]byte) (*models.BaseStationSession, error) {
 	query := `
 		SELECT s.id, s.basestation_id, s.tenant_id, s.sn_bs_uuid, s.sn_sc_uuid,
@@ -171,6 +172,7 @@ func (r *BaseStationSessionRepository) FindResumableSession(ctx context.Context,
 		  AND s.sn_bs_uuid = $3
 		  AND s.status = $4
 		  AND s.can_resume = true
+		  AND s.is_network_wide
 		ORDER BY s.started_at DESC
 		LIMIT 1`
 

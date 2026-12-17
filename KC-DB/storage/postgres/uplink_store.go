@@ -109,21 +109,7 @@ func (s *UplinkStore) Persist(ctx context.Context, req models.UplinkPersistReque
 		return models.UplinkPersistOutcome{}, fmt.Errorf("%s: %w", errWrapLockUplinkClassifier, err)
 	}
 
-	var outcome models.UplinkPersistOutcome
-	switch {
-	case row.FirstMessageID == msg.ID:
-		outcome, err = s.persistNew(ctx, tx, req, false)
-	case !row.sameTelegram(reception.RxTime, req.Window):
-		if _, err = tx.ExecContext(ctx, sqlResetClassifierRow,
-			msg.TenantID, epEui, int64(msg.PacketCnt), hash, msg.ID, bsEui, now, reception.RxTime); err != nil {
-			return models.UplinkPersistOutcome{}, fmt.Errorf("%s: %w", errWrapResetUplinkClassifier, err)
-		}
-		outcome, err = s.persistNew(ctx, tx, req, true)
-	case !bytes.Equal(row.MessageHash, hash):
-		return models.UplinkPersistOutcome{}, storage.ErrPacketCounterCollision
-	default:
-		outcome, err = s.mergeDuplicate(ctx, tx, req, row, now)
-	}
+	outcome, err := s.classify(ctx, tx, req, row, hash, now)
 	if err != nil {
 		return models.UplinkPersistOutcome{}, err
 	}
@@ -131,6 +117,74 @@ func (s *UplinkStore) Persist(ctx context.Context, req models.UplinkPersistReque
 		return models.UplinkPersistOutcome{}, fmt.Errorf("%s: %w", errWrapCommitUplinkStore, err)
 	}
 	return outcome, nil
+}
+
+// classify stores the reception as a new message or merges it into the
+// first message of the window, by the claimed classifier row.
+func (s *UplinkStore) classify(ctx context.Context, tx *sqlx.Tx, req models.UplinkPersistRequest,
+	row classifierRow, hash []byte, now time.Time,
+) (models.UplinkPersistOutcome, error) {
+	msg := req.Message
+	reception := msg.BaseStations[0]
+	switch {
+	case row.FirstMessageID == msg.ID:
+		return s.persistNew(ctx, tx, req, false)
+	case !row.sameTelegram(reception.RxTime, req.Window):
+		return s.persistReused(ctx, tx, req, hash, now)
+	}
+	receptions, err := s.lockReceptions(ctx, tx, row.FirstMessageID, msg.TenantID)
+	if err != nil {
+		return models.UplinkPersistOutcome{}, err
+	}
+	switch {
+	case retransmittedBySameStation(receptions, reception):
+		return s.persistReused(ctx, tx, req, hash, now)
+	case !bytes.Equal(row.MessageHash, hash):
+		return models.UplinkPersistOutcome{}, storage.ErrPacketCounterCollision
+	}
+	return s.mergeDuplicate(ctx, tx, req, row, receptions, now)
+}
+
+// retransmittedBySameStation reports a station that already reported this
+// counter at another reception time: one station hears one transmission
+// once, so the endpoint sent the counter again.
+func retransmittedBySameStation(receptions []mioty.BaseStationReception, reception mioty.BaseStationReception) bool {
+	for _, stored := range receptions {
+		if stored.BsEui == reception.BsEui && stored.RxTime != reception.RxTime {
+			return true
+		}
+	}
+	return false
+}
+
+// persistReused points the classifier row at this reception and stores it as
+// a new message flagged as reusing its counter.
+func (s *UplinkStore) persistReused(ctx context.Context, tx *sqlx.Tx, req models.UplinkPersistRequest,
+	hash []byte, now time.Time,
+) (models.UplinkPersistOutcome, error) {
+	msg := req.Message
+	reception := msg.BaseStations[0]
+	if _, err := tx.ExecContext(ctx, sqlResetClassifierRow, msg.TenantID, mioty.EUI64Bytes(msg.EpEui), int64(msg.PacketCnt),
+		hash, msg.ID, mioty.EUI64Bytes(reception.BsEui), now, reception.RxTime); err != nil {
+		return models.UplinkPersistOutcome{}, fmt.Errorf("%s: %w", errWrapResetUplinkClassifier, err)
+	}
+	return s.persistNew(ctx, tx, req, true)
+}
+
+// lockReceptions locks the first message of the window and reads the
+// receptions merged into it.
+func (s *UplinkStore) lockReceptions(ctx context.Context, tx *sqlx.Tx, messageID string, tenantID int64) ([]mioty.BaseStationReception, error) {
+	var stored []byte
+	if err := tx.GetContext(ctx, &stored, sqlLockMessageReceptions, messageID, tenantID); err != nil {
+		return nil, fmt.Errorf("%s: %w", errWrapLockFirstUplinkMessage, err)
+	}
+	var receptions []mioty.BaseStationReception
+	if len(stored) > 0 {
+		if err := json.Unmarshal(stored, &receptions); err != nil {
+			return nil, fmt.Errorf("%s: %w", errWrapDeserializeBaseStations, err)
+		}
+	}
+	return receptions, nil
 }
 
 func validateUplinkPersistRequest(req models.UplinkPersistRequest) error {
@@ -180,23 +234,12 @@ func (s *UplinkStore) persistNew(ctx context.Context, tx *sqlx.Tx, req models.Up
 }
 
 // mergeDuplicate folds the reception into the first message of the window,
-// keyed by base station so a repeated reception from the same station
+// keyed by base station so a retried reception from the same station
 // replaces rather than duplicates its entry.
 func (s *UplinkStore) mergeDuplicate(ctx context.Context, tx *sqlx.Tx, req models.UplinkPersistRequest,
-	row classifierRow, now time.Time,
+	row classifierRow, receptions []mioty.BaseStationReception, now time.Time,
 ) (models.UplinkPersistOutcome, error) {
 	msg := req.Message
-	var stored []byte
-	err := tx.GetContext(ctx, &stored, sqlLockMessageReceptions, row.FirstMessageID, msg.TenantID)
-	if err != nil {
-		return models.UplinkPersistOutcome{}, fmt.Errorf("%s: %w", errWrapLockFirstUplinkMessage, err)
-	}
-	var receptions []mioty.BaseStationReception
-	if len(stored) > 0 {
-		if err = json.Unmarshal(stored, &receptions); err != nil {
-			return models.UplinkPersistOutcome{}, fmt.Errorf("%s: %w", errWrapDeserializeBaseStations, err)
-		}
-	}
 	receptions = mergeReception(receptions, msg.BaseStations[0])
 	merged, err := json.Marshal(receptions)
 	if err != nil {

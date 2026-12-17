@@ -16,7 +16,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Identity/internal/services/grpcservices"
 )
 
-func TestExchange_DeactivatedAccountIsRefusedLikeWrongCredentials(t *testing.T) {
+func TestExchange_DeactivatedAccountIsTheInactiveToken(t *testing.T) {
 	refused := func(context.Context, string, string) (*grpcservices.AuthLoginResult, error) {
 		return nil, fmt.Errorf("find account: %w", auth.ErrUserNotActive)
 	}
@@ -43,8 +43,8 @@ func TestExchange_DeactivatedAccountIsRefusedLikeWrongCredentials(t *testing.T) 
 			assert.Nil(t, resp)
 			st, ok := status.FromError(err)
 			require.True(t, ok)
-			assert.Equal(t, grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidCredentials), st.Code())
-			assert.Equal(t, grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidCredentials), st.Message())
+			assert.Equal(t, grpcerrors.GetGRPCCode(grpcerrors.ErrTokenAuthAccountInactive), st.Code())
+			assert.Equal(t, grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenAuthAccountInactive), st.Message())
 		})
 	}
 }

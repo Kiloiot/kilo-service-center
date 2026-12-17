@@ -28,16 +28,17 @@ const (
 	errWrapTenantAdapterUpdate    = "tenant adapter: update"
 
 	// user_adapter.go
-	errWrapUserAdapterCount           = "user adapter: count"
-	errWrapUserAdapterCreate          = "user adapter: create"
-	errWrapUserAdapterDelete          = "user adapter: delete"
-	errWrapUserAdapterGetByEmail      = "user adapter: get_by_email"
-	errWrapUserAdapterGetByExternalID = "user adapter: get_by_external_id"
-	errWrapUserAdapterGetByID         = "user adapter: get_by_id"
-	errWrapUserAdapterLinkExternalID  = "user adapter: link_external_id"
-	errWrapUserAdapterList            = "user adapter: list"
-	errWrapUserAdapterSetPasswordHash = "user adapter: set_password_hash" // #nosec G101 -- error context string, not a credential
-	errWrapUserAdapterUpdate          = "user adapter: update"
+	errWrapUserAdapterCount                 = "user adapter: count"
+	errWrapUserAdapterCreate                = "user adapter: create"
+	errWrapUserAdapterDelete                = "user adapter: delete"
+	errWrapUserAdapterGetByEmail            = "user adapter: get_by_email"
+	errWrapUserAdapterGetByExternalIdentity = "user adapter: get_by_external_identity"
+	errWrapUserAdapterGetByUnrecordedLink   = "user adapter: get_by_unrecorded_external_link"
+	errWrapUserAdapterGetByID               = "user adapter: get_by_id"
+	errWrapUserAdapterLinkExternalIdentity  = "user adapter: link_external_identity"
+	errWrapUserAdapterList                  = "user adapter: list"
+	errWrapUserAdapterSetPasswordHash       = "user adapter: set_password_hash" // #nosec G101 -- error context string, not a credential
+	errWrapUserAdapterUpdate                = "user adapter: update"
 )
 
 // Sentinel errors migrated from in-function errors.New literals.

@@ -54,7 +54,7 @@ const (
 )
 
 var expectedCallers = map[string][]string{
-	whoPublic: {"GetReleaseInfo", "GetCEStatus", "CompleteCEOnboarding"},
+	whoPublic: {"GetReleaseInfo", "GetCEStatus"},
 	whoEndpoint: {
 		"CreateEndPoint", "GetEndPoint", "UpdateEndPoint", "DeleteEndPoint", "ListEndPoints",
 		"AttachEndPoint", "DetachEndPoint", "GetEndPointStats", "GetEndPointOperations",
@@ -84,7 +84,7 @@ var expectedCallers = map[string][]string{
 	whoAdmin: {
 		"GetDiagnosticsBundle", "ListAlerts", "GetAlertSummary",
 		"GenerateServerCertificates", "RenewServerCertificates", "ListAllBaseStationLocations",
-		"ListCEInstances", "RevokeCEInstance",
+		"ListCEInstances", "RevokeCEInstance", "CompleteCEOnboarding",
 		"CreateIntegration", "GetIntegration", "UpdateIntegration", "DeleteIntegration", "ListIntegrations",
 		"SetSnapshotOnlyDecoding",
 	},

@@ -24,11 +24,9 @@ var publicMethods = map[string]bool{
 	"/kilocenter.api.v1.IdentityService/ExchangeOIDC":                true,
 	"/kilocenter.api.v1.IdentityService/ExchangeOAuth2":              true,
 	"/kilocenter.api.v1.CoreService/GetReleaseInfo":                  true,
-	// CE onboarding does not require authentication (the installation has no credentials yet)
-	"/kilocenter.api.v1.KiloCenterService/GetCEStatus":          true,
-	"/kilocenter.api.v1.KiloCenterService/CompleteCEOnboarding": true,
-	"/kilocenter.api.v1.CoreService/GetCEStatus":                true,
-	"/kilocenter.api.v1.CoreService/CompleteCEOnboarding":       true,
+	// CE onboarding status is readable before sign-in; completing onboarding needs an administrator
+	"/kilocenter.api.v1.KiloCenterService/GetCEStatus": true,
+	"/kilocenter.api.v1.CoreService/GetCEStatus":       true,
 }
 
 // orgExemptMethods lists gRPC methods that skip the org resolver interceptor.
@@ -104,7 +102,7 @@ var orgExemptMethods = map[string]bool{
 	"/kilocenter.api.v1.CoreService/ListAllBaseStationLocations":       true,
 	"/kilocenter.api.v1.KiloCenterService/ListAllBaseStationLocations": true,
 
-	// CE onboarding (unauthenticated; no org context)
+	// CE onboarding (installation-wide; no org context)
 	"/kilocenter.api.v1.CoreService/GetCEStatus":                true,
 	"/kilocenter.api.v1.CoreService/CompleteCEOnboarding":       true,
 	"/kilocenter.api.v1.KiloCenterService/GetCEStatus":          true,

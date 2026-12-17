@@ -39,8 +39,8 @@ func (s *Service) RenewServerCertificates(ctx context.Context) error {
 	if _, err := os.Stat(s.caCertPath()); os.IsNotExist(err) {
 		return ErrCACertRead
 	}
-	if _, err := os.Stat(filepath.Join(certsDir, caKeyFileName)); os.IsNotExist(err) {
-		return ErrCAKeyRead
+	if err := s.requireCAKey(); err != nil {
+		return err
 	}
 	return s.runServerCertGen(ctx, certGenFlagServerOnly)
 }

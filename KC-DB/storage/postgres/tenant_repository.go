@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -82,39 +81,26 @@ func (r *TenantRepository) GetTenantByID(ctx context.Context, id int64) (*models
 	return &tenant, nil
 }
 
+// tenantUpdatableColumns are the tenant columns UpdateTenant may set.
+var tenantUpdatableColumns = newUpdatableColumns("name", "description", "status")
+
 // UpdateTenant updates tenant fields dynamically using a map of field updates
 func (r *TenantRepository) UpdateTenant(ctx context.Context, id int64, updates map[string]interface{}) (*models.Tenant, error) {
 	if len(updates) == 0 {
 		return nil, errTextPostgresTenantUpdateNoFieldsUpdate
 	}
 
-	// Build SET clause dynamically
-	setClauses := []string{}
-	args := []interface{}{}
-	argNum := 1
-
-	// Always update updated_at
-	updates["updated_at"] = "NOW()"
-
-	for field, value := range updates {
-		if field == "updated_at" {
-			setClauses = append(setClauses, "updated_at = NOW()")
-			continue
-		}
-		setClauses = append(setClauses, fmt.Sprintf("%s = $%d", field, argNum))
-		args = append(args, value)
-		argNum++
+	setClause, args, err := tenantUpdatableColumns.setClause(updates, id)
+	if err != nil {
+		return nil, err
 	}
-
-	// Add tenant ID as final parameter
-	args = append(args, id)
 
 	query := fmt.Sprintf(`
 		UPDATE tenants
 		SET %s
-		WHERE id = $%d
+		WHERE id = $1
 		RETURNING id, name, description, status, created_at, updated_at, is_snapshot_only_decoding
-	`, strings.Join(setClauses, ", "), argNum)
+	`, setClause)
 
 	var tenant models.Tenant
 	if err := r.db.GetContext(ctx, &tenant, query, args...); err != nil {

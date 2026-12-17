@@ -18,7 +18,6 @@ const (
 	errInvalidMessageFormat  = "bssci.error.invalid_message_format"
 	errFailedToEncode        = "bssci.error.failed_to_encode"
 	errFailedToMarshal       = "bssci.error.failed_to_marshal"
-	errFailedToMarshalMeta   = "bssci.error.failed_to_marshal_metadata"
 	errFailedToWritePayload  = "bssci.error.failed_to_write_payload"
 	errFailedToDecode        = "bssci.error.failed_to_decode"
 	errFailedToDecodePayload = "bssci.error.failed_to_decode_payload"
@@ -43,6 +42,7 @@ const (
 	errOperationIDIncreasing       = "bssci.error.operation_id_increasing"
 	errSCOperationIDMustBeNegative = "bssci.error.sc_operation_id_must_be_negative"
 	errOperationNotOpen            = "bssci.error.operation_not_open"
+	errTooManyOpenOperations       = "bssci.error.too_many_open_operations"
 	errOperationIDValidation       = "bssci.error.operation_id_validation"
 	errInvalidConnectOpId          = "bssci.error.invalid_connect_op_id"
 	errConnectOpIDNotZero          = "bssci.error.connect_op_id_not_zero"
@@ -73,10 +73,17 @@ const (
 	errBaseStationNotBidirectional  = "bssci.error.base_station_not_bidirectional"
 	errNoPendingAttachOperation     = "bssci.error.no_pending_attach_operation"
 	errAttachOwnerLookupFailed      = "bssci.error.attach_owner_lookup_failed"
-	errPropagateOwnerLookupFailed   = "bssci.error.propagate_owner_lookup_failed"
+	errPropagateOwnerUnknown        = "bssci.error.propagate_owner_unknown"
+	errAttachmentStandingUnknown    = "bssci.error.attachment_standing_unknown"
+	errDetachmentStandingUnknown    = "bssci.error.detachment_standing_unknown"
+	errPropagateTurnUnavailable     = "bssci.error.propagate_turn_unavailable"
 	errNetworkSessionKeyUnavailable = "bssci.error.network_session_key_unavailable"
 	errInvalidNwkSnKeyLength        = "bssci.error.invalid_nwk_sn_key_length"
 	errBaseStationEUIOutOfRange     = "bssci.error.base_station_eui_out_of_range"
+
+	// UL data transmit errors (BSSCI §3.11)
+	errBaseStationTenantMismatch = "bssci.error.base_station_tenant_mismatch"
+	errEndpointNotOwned          = "bssci.error.endpoint_not_owned"
 
 	// Detach operation errors (BSSCI §3.7)
 	errDetachOperationFailed    = "bssci.error.detach_operation_failed"
@@ -96,6 +103,7 @@ const (
 
 	// Downlink data queue errors (BSSCI §3.9)
 	errInvalidQueueID                  = "bssci.error.invalid_queue_id"
+	errDownlinkMovedDuringRevoke       = "bssci.error.downlink_moved_during_revoke"
 	errQueueIDNotFound                 = "bssci.error.queue_id_not_found"
 	errMissingQueID                    = "bssci.error.missing_que_id"
 	errCannotResolveTenantForQueue     = "bssci.error.cannot_resolve_tenant_for_queue"
@@ -156,7 +164,6 @@ const (
 
 	// Uplink transmit errors (BSSCI §3.8)
 	errNwkSnKeyInvalidLength              = "bssci.error.nwk_sn_key_invalid_length"
-	errBaseStationTenantMismatch          = "bssci.error.base_station_tenant_mismatch"
 	errFailedToSendULDataTransmitComplete = "bssci.error.failed_to_send_ul_data_transmit_complete"
 
 	// Session lookup errors (DL RX status query, roaming support)
@@ -273,8 +280,6 @@ const (
 
 	// Uplink classifier refusals (used by the uplink ingest service)
 	ErrTokenPacketCounterCollision = errPacketCounterCollision
-
-	// Note: ErrBaseStationTenantMismatch is now defined in ul_transmit.go as a proper error sentinel
 )
 
 // ErrorDefinition maps error tokens to messages, spec sections, and severity
@@ -319,6 +324,18 @@ var errorDefinitions = map[string]ErrorDefinition{
 		SpecSection: "§3.4",
 		Severity:    "protocol_violation",
 	},
+	errBaseStationTenantMismatch: {
+		Token:       "bssci.error.base_station_tenant_mismatch",
+		Message:     "Base station belongs to another tenant",
+		SpecSection: "§3.11",
+		Severity:    SeverityError,
+	},
+	errEndpointNotOwned: {
+		Token:       "bssci.error.endpoint_not_owned",
+		Message:     "Endpoint is not owned by the requesting tenant",
+		SpecSection: "§3.11",
+		Severity:    SeverityError,
+	},
 	errBaseStationNotRegistered: {
 		Token:       "bssci.error.base_station_not_registered",
 		Message:     "Base station not registered",
@@ -360,12 +377,6 @@ var errorDefinitions = map[string]ErrorDefinition{
 	errFailedToMarshal: {
 		Token:       "bssci.error.failed_to_marshal",
 		Message:     "Failed to marshal message",
-		SpecSection: "§3.1",
-		Severity:    SeverityError,
-	},
-	errFailedToMarshalMeta: {
-		Token:       "bssci.error.failed_to_marshal_metadata",
-		Message:     "Failed to marshal metadata",
 		SpecSection: "§3.1",
 		Severity:    SeverityError,
 	},
@@ -474,6 +485,12 @@ var errorDefinitions = map[string]ErrorDefinition{
 	errOperationNotOpen: {
 		Token:       "bssci.error.operation_not_open",
 		Message:     "Base station operation ID does not name an open operation",
+		SpecSection: "§3.2",
+		Severity:    "protocol_violation",
+	},
+	errTooManyOpenOperations: {
+		Token:       "bssci.error.too_many_open_operations",
+		Message:     "Base station holds too many open operations on this connection",
 		SpecSection: "§3.2",
 		Severity:    "protocol_violation",
 	},
@@ -637,10 +654,28 @@ var errorDefinitions = map[string]ErrorDefinition{
 		SpecSection: "§3.6",
 		Severity:    SeverityError,
 	},
-	errPropagateOwnerLookupFailed: {
-		Token:       "bssci.error.propagate_owner_lookup_failed",
-		Message:     "Propagate owner lookup failed",
-		SpecSection: "§5.8",
+	errPropagateOwnerUnknown: {
+		Token:       "bssci.error.propagate_owner_unknown",
+		Message:     "Attach propagate names no endpoint owner",
+		SpecSection: "§3.8",
+		Severity:    SeverityError,
+	},
+	errAttachmentStandingUnknown: {
+		Token:       "bssci.error.attachment_standing_unknown",
+		Message:     "Could not check that the propagated attachment still stands",
+		SpecSection: "§3.8",
+		Severity:    SeverityError,
+	},
+	errDetachmentStandingUnknown: {
+		Token:       "bssci.error.detachment_standing_unknown",
+		Message:     "Could not check that the propagated detachment still stands",
+		SpecSection: "§3.9",
+		Severity:    SeverityError,
+	},
+	errPropagateTurnUnavailable: {
+		Token:       "bssci.error.propagate_turn_unavailable",
+		Message:     "Base station did not take the propagate before its deadline",
+		SpecSection: "§3.8, §3.9",
 		Severity:    SeverityError,
 	},
 	errNetworkSessionKeyUnavailable: {
@@ -745,6 +780,12 @@ var errorDefinitions = map[string]ErrorDefinition{
 		Token:       "bssci.error.invalid_queue_id",
 		Message:     "Invalid queue ID",
 		SpecSection: "§3.9",
+		Severity:    SeverityError,
+	},
+	errDownlinkMovedDuringRevoke: {
+		Token:       "bssci.error.downlink_moved_during_revoke",
+		Message:     "Downlink moved to another base station while it was being revoked",
+		SpecSection: "§3.13",
 		Severity:    SeverityError,
 	},
 	errQueueIDNotFound: {
@@ -1035,12 +1076,6 @@ var errorDefinitions = map[string]ErrorDefinition{
 		Token:       "bssci.error.nwk_sn_key_invalid_length",
 		Message:     "nwkSnKey must be exactly 16 bytes",
 		SpecSection: "§3.8",
-		Severity:    SeverityError,
-	},
-	errBaseStationTenantMismatch: {
-		Token:       "bssci.error.base_station_tenant_mismatch",
-		Message:     "Base station belongs to different tenant - cannot schedule UL transmit",
-		SpecSection: "§5.11 (UL data transmit), multi-tenant isolation",
 		Severity:    SeverityError,
 	},
 	errSessionNotReady: {

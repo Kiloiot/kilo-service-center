@@ -79,12 +79,11 @@ export const ROUTES = {
   ORGANIZATION_USERS: "/organizations/:id/users",
 } as const;
 
-/** Query and fragment parameters the identity provider returns to the auth callback (RFC 6749). */
+/** Query parameters the identity provider returns to the auth callback (RFC 6749 authorization code flow). */
 export const OAUTH_CALLBACK_PARAMS = {
   CODE: "code",
   STATE: "state",
   ERROR: "error",
-  ACCESS_TOKEN: "access_token",
 } as const;
 
 /** Path pattern that matches every route no other route claims. */

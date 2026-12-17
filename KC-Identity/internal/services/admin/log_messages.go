@@ -55,9 +55,12 @@ const (
 	// hash fails.
 	LogUserSetPasswordHashFailed = "failed to set password hash"
 
-	// LogUserSessionsRevokeFailed is logged when a password reset cannot end
-	// the user's refresh-token sessions.
-	LogUserSessionsRevokeFailed = "failed to revoke user sessions after password reset"
+	// LogUserSessionsRevokeFailed is logged when a password reset or a deletion
+	// cannot end the user's refresh-token sessions.
+	LogUserSessionsRevokeFailed = "failed to revoke user sessions"
+
+	// LogUserLoginFailuresResetFailed is logged when a password reset cannot clear the account's failed sign-ins.
+	LogUserLoginFailuresResetFailed = "failed to reset user login failures"
 
 	// LogUserDeactivationRevokeFailed is logged when deactivating a user
 	// cannot end the user's refresh-token sessions.
@@ -161,9 +164,6 @@ const (
 
 	// LogAPIKeyCreated is logged after an API key is persisted.
 	LogAPIKeyCreated = "api key created"
-
-	// LogAPIKeyGetFailed is logged when an API key lookup fails with a store error.
-	LogAPIKeyGetFailed = "failed to get api key"
 
 	// LogAPIKeyGetByOrgFailed is logged when the org-scoped API key lookup fails.
 	LogAPIKeyGetByOrgFailed = "failed to get api key by org"

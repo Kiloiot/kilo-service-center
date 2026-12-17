@@ -12,6 +12,7 @@ import (
 	grpcerrors "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/grpc"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
+	"github.com/Kiloiot/kilo-service-center/KC-Identity/internal/services/auth"
 	"github.com/Kiloiot/kilo-service-center/KC-Identity/internal/services/grpcservices"
 	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
 	"github.com/google/uuid"
@@ -38,8 +39,7 @@ func (s *IdentityService) Login(ctx context.Context, req *pb.LoginRequest) (*pb.
 	if err != nil {
 		s.log.ErrorContext(ctx, LogLoginFailed, userFieldEmail, req.Email, logger.FieldError, err)
 		s.emitSecurityEvent(ctx, models.EventTypeAuthLoginFailed, models.EventTitleAuthLoginFailed, opNameLogin, detailInvalidCredentialsForPrefix+req.Email)
-		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidCredentials),
-			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidCredentials))
+		return nil, loginErrorStatus(err)
 	}
 
 	// Convert profile memberships to proto
@@ -76,6 +76,16 @@ func (s *IdentityService) Login(ctx context.Context, req *pb.LoginRequest) (*pb.
 		resp.User.DefaultOrgId = result.Profile.DefaultOrgID.String()
 	}
 	return resp, nil
+}
+
+// loginErrorStatus tells a locked account apart and answers every other
+// failure as invalid credentials, so no answer reveals whether an email exists.
+func loginErrorStatus(err error) error {
+	token := grpcerrors.ErrTokenInvalidCredentials
+	if errors.Is(err, auth.ErrTooManyLoginAttempts) {
+		token = grpcerrors.ErrTokenRateLimitExceeded
+	}
+	return status.Error(grpcerrors.GetGRPCCode(token), grpcerrors.ResolveErrorMessage(token))
 }
 
 // RefreshTokens refreshes the access token using a refresh token.

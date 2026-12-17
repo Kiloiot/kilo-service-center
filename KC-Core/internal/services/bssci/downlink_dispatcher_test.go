@@ -121,8 +121,20 @@ type mockMIOTYDownlinksForDispatch struct {
 	releaseKeeps         [][]int64                 // captured kept queue ids per release
 	releasedQueues       []uint64                  // captured ReleaseStationQueue stations
 	endpointReleases     []endpointRelease         // captured ReleaseEndpointAtStation calls
+	relocatedReleases    []relocatedRelease        // captured ReleaseRelocated calls
 	released             []storage.PendingDownlink // rows every release returns
 	releaseErr           error
+}
+
+// relocatedRelease is one ReleaseRelocated call.
+type relocatedRelease struct {
+	tenantID, queID int64
+	bsEUI           uint64
+}
+
+func (m *mockMIOTYDownlinksForDispatch) ReleaseRelocated(_ context.Context, tenantID, queID int64, bsEUI uint64) ([]storage.PendingDownlink, error) {
+	m.relocatedReleases = append(m.relocatedReleases, relocatedRelease{tenantID: tenantID, queID: queID, bsEUI: bsEUI})
+	return m.releasedRows()
 }
 
 // endpointRelease is one ReleaseEndpointAtStation call.

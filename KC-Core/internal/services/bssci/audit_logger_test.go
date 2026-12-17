@@ -130,9 +130,10 @@ func TestRecordDLResult_SentNamesStationPayloadAndTransmission(t *testing.T) {
 	assert.Equal(t, json.Number(strconv.FormatInt(auditTxTime, 10)), details[models.EventDetailKeyTxTime])
 }
 
-// A roaming endpoint's owner learns the relaying station's EUI, never another
-// tenant's name for it, and the event stays off that station's timeline.
-func TestRecordQueueAck_ForeignStationIsNamedByItsEUIOnly(t *testing.T) {
+// A roaming endpoint's owner learns only that another tenant's station relayed
+// the downlink, never its EUI or name, and the event stays off that station's
+// timeline.
+func TestRecordQueueAck_ForeignStationIsNotNamed(t *testing.T) {
 	events := &mockEventStore{}
 	downlinks := queuedDownlinks{downlink: &storage.DownlinkMessage{Payload: []byte{0x33}}}
 	audit := mustAuditLogger(t, events, downlinks, ownerStations{})
@@ -142,9 +143,12 @@ func TestRecordQueueAck_ForeignStationIsNamedByItsEUIOnly(t *testing.T) {
 	event := events.lastEvent
 	require.NotNil(t, event)
 	assert.Equal(t, "Downlink queued at base station", event.Title)
-	assert.Equal(t, "Downlink 118 for endpoint 70B3D56770111505 queued at base station 70B3D59CD00009E6, payload 33", event.Description)
+	assert.Equal(t, "Downlink 118 for endpoint 70B3D56770111505 queued at base station of another tenant, payload 33", event.Description)
 	assert.Nil(t, event.BasestationID)
-	assert.NotContains(t, eventDetails(t, event), models.EventDetailKeyBaseStationName)
+	details := eventDetails(t, event)
+	assert.NotContains(t, details, models.EventDetailKeyBaseStationName)
+	assert.NotContains(t, details, models.EventDetailKeyBsEui)
+	assert.NotContains(t, string(event.Details), "70B3D59CD00009E6")
 }
 
 // A counter-dependent downlink lists each payload with its packet counter.

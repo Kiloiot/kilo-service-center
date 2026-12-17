@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
@@ -65,23 +64,20 @@ func (r *CEInstallationRepository) CompleteOnboarding(ctx context.Context, compa
 	return ceID, nil
 }
 
+// ceInstallationUpdatableColumns are the installation columns Update may set.
+var ceInstallationUpdatableColumns = newUpdatableColumns("company_name", "onboarding_completed_at", "federation_token", "token_issued_at")
+
 // Update applies partial updates using a field map. Only provided keys are changed.
 func (r *CEInstallationRepository) Update(ctx context.Context, updates map[string]interface{}) error {
 	if len(updates) == 0 {
 		return nil
 	}
 
-	setClauses := make([]string, 0, len(updates)+1)
-	args := make([]interface{}, 0, len(updates)+1)
-	i := 1
-	for col, val := range updates {
-		setClauses = append(setClauses, fmt.Sprintf("%s = $%d", col, i))
-		args = append(args, val)
-		i++
+	setClause, args, err := ceInstallationUpdatableColumns.setClause(updates)
+	if err != nil {
+		return err
 	}
-	setClauses = append(setClauses, "updated_at = NOW()")
-
-	query := fmt.Sprintf("UPDATE ce_installation SET %s WHERE id = 1", strings.Join(setClauses, ", "))
+	query := fmt.Sprintf("UPDATE ce_installation SET %s WHERE id = 1", setClause)
 	res, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("%s: %w", errWrapCeInstallationUpdate, err)

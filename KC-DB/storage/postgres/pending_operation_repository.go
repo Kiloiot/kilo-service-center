@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/internal/sqlcleanup"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -83,17 +82,6 @@ func (r *PendingOperationRepository) CreateBatch(ctx context.Context, reqs []*mo
 	}
 
 	return tx.Commit()
-}
-
-// UpdateMetadata updates only the metadata field
-func (r *PendingOperationRepository) UpdateMetadata(ctx context.Context, sessionID int64, operationID int64, metadata json.RawMessage) error {
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE bssci_pending_operations
-		SET metadata = $3, updated_at = NOW()
-		WHERE basestation_session_id = $1 AND operation_id = $2
-	`, sessionID, operationID, metadata)
-
-	return err
 }
 
 // DeleteBySessionAndOperation removes by compound key

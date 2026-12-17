@@ -66,7 +66,9 @@ func BuildIdentityService(ctx context.Context, infra *Infrastructure) *IdentityR
 	// UserAdminService
 	userStore := dbadapters.NewUserStoreAdapter(infra.Repos.Users)
 	refreshTokenStore := dbadapters.NewRefreshTokenStoreAdapter(infra.Repos.RefreshTokens)
-	userAdminSvc := adminservice.NewUserAdminService(userStore, refreshTokenStore, infra.Log)
+	redisClient := newExternalAuthRedisClient(ctx, cfg, infra.Log, &cleanups)
+	loginFailures := newLoginFailureStore(redisClient, cfg.Auth.LoginLockout)
+	userAdminSvc := adminservice.NewUserAdminService(userStore, refreshTokenStore, loginFailures, infra.Log)
 	identityService = identityService.WithAdminUserService(userAdminSvc)
 	log.Info(LogUserAdminServiceWired)
 
@@ -113,6 +115,13 @@ func BuildIdentityService(ctx context.Context, infra *Infrastructure) *IdentityR
 		tokenIssuer,
 		cfg.Auth.LocalLoginEnabled,
 		cfg.Auth.RefreshTokenEnabled,
+		authservice.LoginLockout{
+			Attempts: loginFailures,
+			Limits: authservice.LoginLimits{
+				PerClient:  cfg.Auth.LoginLockout.MaxFailures,
+				PerAccount: cfg.Auth.LoginLockout.AccountMaxFailures,
+			},
+		},
 		infra.Log,
 	)
 
@@ -151,22 +160,13 @@ func BuildIdentityService(ctx context.Context, infra *Infrastructure) *IdentityR
 	}
 
 	// ExternalAuthService (OIDC/OAuth2)
-	if cfg.Auth.OIDC.Enabled || cfg.Auth.OAuth2.Enabled {
-		redisClient, err := authadapters.NewRedisClient(ctx, &cfg.Redis, infra.Log)
-		if err != nil {
-			log.Fatal(LogRedisClientCreateFailed, logger.FieldError, err)
-		}
-		cleanups = append(cleanups, func() {
-			if err := redisClient.Close(); err != nil {
-				log.Error(LogRedisClientCloseFailed, logger.FieldError, err)
-			}
-		})
-
+	if redisClient != nil {
 		oidcStateStore := identityAdapters.NewOIDCStateStoreAdapter(redisClient)
 		oauth2StateStore := identityAdapters.NewOAuth2StateStoreAdapter(redisClient)
 
 		var oidcClient authservice.OIDCClient
 		if cfg.Auth.OIDC.Enabled {
+			var err error
 			oidcClient, err = authadapters.NewOIDCClient(ctx, authadapters.OIDCClientConfig{
 				ProviderURL:  cfg.Auth.OIDC.ProviderURL,
 				ClientID:     cfg.Auth.OIDC.ClientID,
@@ -267,4 +267,32 @@ func BuildIdentityService(ctx context.Context, infra *Infrastructure) *IdentityR
 // store and the organization directory that scopes each key to its tenant.
 func withAPIKeyAdministration(svc *identitygrpc.IdentityService, keys adminservice.APIKeyStore, orgs grpcservices.OrganizationDirectory, log logger.Logger) *identitygrpc.IdentityService {
 	return svc.WithAPIKeyService(adminservice.NewAPIKeyAdminService(keys, log)).WithOrganizationDirectory(orgs)
+}
+
+// newExternalAuthRedisClient connects the Redis that OIDC and OAuth2 keep their
+// state in, or returns nil when neither is enabled.
+func newExternalAuthRedisClient(ctx context.Context, cfg *pkgconfig.Config, l logger.Logger, cleanups *[]func()) *authadapters.RedisClient {
+	if !cfg.Auth.OIDC.Enabled && !cfg.Auth.OAuth2.Enabled {
+		return nil
+	}
+	log := logger.Get()
+	redisClient, err := authadapters.NewRedisClient(ctx, &cfg.Redis, l)
+	if err != nil {
+		log.Fatal(LogRedisClientCreateFailed, logger.FieldError, err)
+	}
+	*cleanups = append(*cleanups, func() {
+		if err := redisClient.Close(); err != nil {
+			log.Error(LogRedisClientCloseFailed, logger.FieldError, err)
+		}
+	})
+	return redisClient
+}
+
+// newLoginFailureStore shares sign-in attempts and known clients through
+// Redis when the installation runs one, and keeps them in memory otherwise.
+func newLoginFailureStore(redisClient *authadapters.RedisClient, lockout pkgconfig.LoginLockoutConfig) authservice.LoginAttemptStore {
+	if redisClient != nil {
+		return authadapters.NewRedisLoginFailureStore(redisClient, lockout.Window, lockout.KnownClientTTL)
+	}
+	return authadapters.NewMemoryLoginFailureStore(lockout.Window, lockout.KnownClientTTL, pkgconfig.AuthLoginAttemptMemoryMaxAccounts)
 }

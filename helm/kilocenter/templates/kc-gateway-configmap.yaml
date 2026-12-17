@@ -12,9 +12,25 @@ data:
       health_port: {{ .Values.kcGateway.config.health.port }}
       rate_limit:
         enabled: {{ .Values.kcGateway.config.rateLimit.enabled }}
-        requests_per_min: {{ .Values.kcGateway.config.rateLimit.requestsPerMin }}
-        burst: {{ .Values.kcGateway.config.rateLimit.burst }}
         cleanup_interval: {{ .Values.kcGateway.config.rateLimit.cleanupInterval }}
+        max_clients: {{ .Values.kcGateway.config.rateLimit.maxClients }}
+        trusted_proxies:
+          {{- range .Values.kcGateway.config.rateLimit.trustedProxies }}
+          - {{ . | quote }}
+          {{- end }}
+        classes:
+          registration:
+            requests_per_min: {{ .Values.kcGateway.config.rateLimit.registration.requestsPerMin }}
+            burst: {{ .Values.kcGateway.config.rateLimit.registration.burst }}
+          credential:
+            requests_per_min: {{ .Values.kcGateway.config.rateLimit.credential.requestsPerMin }}
+            burst: {{ .Values.kcGateway.config.rateLimit.credential.burst }}
+          refresh:
+            requests_per_min: {{ .Values.kcGateway.config.rateLimit.refresh.requestsPerMin }}
+            burst: {{ .Values.kcGateway.config.rateLimit.refresh.burst }}
+          certificate:
+            requests_per_min: {{ .Values.kcGateway.config.rateLimit.certificate.requestsPerMin }}
+            burst: {{ .Values.kcGateway.config.rateLimit.certificate.burst }}
 
     grpc:
       port: {{ .Values.kcGateway.config.grpc.port }}

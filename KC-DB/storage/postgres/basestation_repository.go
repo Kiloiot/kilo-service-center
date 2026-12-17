@@ -30,14 +30,10 @@ type BaseStationRepository struct {
 	db    *sqlx.DB
 }
 
-const updateFixedArgs = 2
-
 // resourceBaseStation names this repository's resource in duplicate errors.
 const resourceBaseStation = "base station"
 
 // NewBaseStationRepository creates a new PostgreSQL Base Station repository
-// updateFixedArgs counts the leading fixed parameters (tenant, id) of the
-// dynamic update statement.
 func NewBaseStationRepository(db *sqlx.DB, clk clock.Clock, log logger.Logger) *BaseStationRepository {
 	return &BaseStationRepository{
 		log: log, clock: clk, db: db}
@@ -189,32 +185,33 @@ func (r *BaseStationRepository) ListAllLocations(ctx context.Context) ([]*models
 	return stations, nil
 }
 
+// baseStationUpdatableColumns are the base station columns Update may set:
+// every stored column except the row's identity, owner, EUI (UpdateEUI) and
+// timestamps.
+var baseStationUpdatableColumns = newUpdatableColumns(
+	"name", "description", "connection_type", "service_center_url",
+	"tls_ca_certificate", "tls_certificate", "tls_key", "tls_auth_required", "tls_hostname_verification",
+	"tls_cert_fingerprint", "tls_cert_expires_at",
+	"mqtt_broker_url", "mqtt_client_id", "mqtt_username", "mqtt_password_encrypted", "mqtt_topic_prefix",
+	"is_online", "last_seen_at", "session_uuid", "session_started_at",
+	"uptime", "status_code", "status_message", "tags", "bidi", "ul_load", "dl_load",
+	"last_modified_by", "last_modified_at", "vendor", "model", "sw_version",
+	"latitude", "longitude", "altitude", "location_source", "location_updated_at",
+	"config_file_content", "config_file_uploaded_at", "connection_status", "last_error", "retry_count", "next_retry_at",
+	"system_time", "duty_cycle", "uptime_seconds", "temperature_celsius", "cpu_load", "memory_load", "bs_config", "last_status_at",
+)
+
 // Update updates an existing Base Station
 func (r *BaseStationRepository) Update(ctx context.Context, tenantID, id int64, updates map[string]interface{}) error {
 	if len(updates) == 0 {
 		return nil
 	}
 
-	// Build dynamic update query
-	setClauses := make([]string, 0, len(updates))
-	args := make([]interface{}, 0, len(updates)+updateFixedArgs+1)
-	args = append(args, tenantID, id)
-
-	argIndex := len(args) + 1
-	for field, value := range updates {
-		setClauses = append(setClauses, fmt.Sprintf("%s = $%d", field, argIndex))
-		args = append(args, value)
-		argIndex++
+	setClause, args, err := baseStationUpdatableColumns.setClause(updates, tenantID, id)
+	if err != nil {
+		return err
 	}
-
-	// Always update updated_at
-	setClauses = append(setClauses, "updated_at = NOW()")
-
-	query := fmt.Sprintf(`
-		UPDATE basestations 
-		SET %s 
-		WHERE tenant_id = $1 AND id = $2`,
-		strings.Join(setClauses, ", "))
+	query := fmt.Sprintf("UPDATE basestations SET %s WHERE tenant_id = $1 AND id = $2", setClause)
 
 	result, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {

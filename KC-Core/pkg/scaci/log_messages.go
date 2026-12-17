@@ -5,7 +5,7 @@
 //
 // Usage Pattern:
 //
-//	s.logger.Error(LogSCACITLSHandshakeFailed, zap.Error(err))
+//	s.logger.Error(LogSCACINoClientCertificate)
 //	s.logger.Info(LogSCACISessionResumed, zap.Int64("sessionId", session.ID))
 //	s.logger.Debug(LogSCACIReceivedMessage, zap.String("command", cmd), zap.Int64("opId", id))
 //
@@ -35,7 +35,7 @@ const (
 	// ========================================================================
 
 	LogSCACIConnectionNotTLS         = "Connection is not TLS (should never happen)"
-	LogSCACITLSHandshakeFailed       = "TLS handshake failed"
+	LogSCACIConnectionPanicked       = "SCACI connection handler panicked, closing connection"
 	LogSCACINoClientCertificate      = "No client certificate provided (mutual TLS required)"
 	LogSCACICertificateMappingFailed = "Failed to map certificate to tenant"
 	LogSCACIConnectionEstablished    = "SCACI connection established"
@@ -60,11 +60,12 @@ const (
 	// Certificate Validation Messages
 	// ========================================================================
 
-	LogSCACICertNotYetValid       = "Certificate not yet valid (NotBefore is in the future)"
-	LogSCACICertExpired           = "Certificate expired (NotAfter is in the past)"
-	LogSCACICertMissingClientAuth = "Certificate missing ClientAuth extended key usage"
-	LogSCACICertInvalidSubject    = "Certificate has invalid subject (missing CN and Organization)"
-	LogSCACICertValidationPassed  = "Certificate validation passed"
+	LogSCACICertNotYetValid         = "Certificate not yet valid (NotBefore is in the future)"
+	LogSCACICertExpired             = "Certificate expired (NotAfter is in the past)"
+	LogSCACICertMissingClientAuth   = "Certificate missing ClientAuth extended key usage"
+	LogSCACICertInvalidSubject      = "Certificate has invalid subject (missing CN and Organization)"
+	LogSCACICertBaseStationIdentity = "Base station certificate refused on the Application Center interface"
+	LogSCACICertValidationPassed    = "Certificate validation passed"
 
 	// ========================================================================
 	// Message Framing & Dispatch

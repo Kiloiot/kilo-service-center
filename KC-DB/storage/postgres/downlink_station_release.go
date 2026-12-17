@@ -60,6 +60,44 @@ func (r *DownlinkReservations) ReleaseEndpointAtStation(ctx context.Context, ten
 		mioty.DLQueueStatusQueued, sentBy.UnixNano(), r.clock.Now())
 }
 
+// ListHeldElsewhere returns the tenant's downlinks for the endpoint that are
+// queued at a base station other than servingBsEUI.
+func (r *DownlinkReservations) ListHeldElsewhere(ctx context.Context, tenantID int64, epEUI, servingBsEUI uint64) (held []storage.HeldDownlink, err error) {
+	rows, err := r.db.QueryxContext(ctx, `
+		SELECT que_id, bs_eui FROM downlink_queue
+		WHERE tenant_id = $1 AND ep_eui = $2 AND status = $3 AND bs_eui IS NOT NULL AND bs_eui <> $4
+		ORDER BY que_id`,
+		tenantID, mioty.EUI64Bytes(epEUI), mioty.DLQueueStatusQueued, mioty.EUI64Bytes(servingBsEUI))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errWrapListHeldElsewhere, err)
+	}
+	defer sqlcleanup.CloseRows(rows, errWrapListHeldElsewhere, &err)
+	for rows.Next() {
+		var downlink storage.HeldDownlink
+		var bsEUI []byte
+		if err := rows.Scan(&downlink.QueID, &bsEUI); err != nil {
+			return nil, fmt.Errorf("%s: %w", errWrapListHeldElsewhere, err)
+		}
+		downlink.BsEUI = mioty.EUI64FromBytes(bsEUI)
+		held = append(held, downlink)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("%s: %w", errWrapListHeldElsewhere, err)
+	}
+	return held, nil
+}
+
+// ReleaseRelocated returns to pending the tenant's downlink queID while it is
+// still queued at bsEUI, clearing the station as its holder, and returns it;
+// nothing when another outcome reached the row first.
+func (r *DownlinkReservations) ReleaseRelocated(ctx context.Context, tenantID, queID int64, bsEUI uint64) ([]storage.PendingDownlink, error) {
+	return r.release(ctx, errWrapReleaseRelocated, `
+		UPDATE downlink_queue
+		SET status = $1, bs_eui = NULL, acknowledged_at = NULL, attempts = attempts + 1, updated_at = $6
+		WHERE tenant_id = $2 AND que_id = $3 AND bs_eui = $4 AND status = $5`+sqlReturningReleased,
+		mioty.DLQueueStatusPending, tenantID, queID, mioty.EUI64Bytes(bsEUI), mioty.DLQueueStatusQueued, r.clock.Now())
+}
+
 // release runs a release statement and reads the rows it returned to pending.
 func (r *DownlinkReservations) release(ctx context.Context, wrap, query string, args ...interface{}) (released []storage.PendingDownlink, err error) {
 	rows, err := r.db.QueryxContext(ctx, query, args...)

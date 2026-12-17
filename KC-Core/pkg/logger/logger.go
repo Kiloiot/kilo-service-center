@@ -242,7 +242,6 @@ const (
 	FieldSnScUUID              = pkglogger.FieldSnScUUID
 	FieldSnAcUUID              = pkglogger.FieldSnAcUUID
 	FieldSlug                  = pkglogger.FieldSlug
-	FieldSkippedByTenant       = pkglogger.FieldSkippedByTenant
 	FieldShAddr                = pkglogger.FieldShAddr
 	FieldSeverity              = pkglogger.FieldSeverity
 	FieldSessionUUID           = pkglogger.FieldSessionUUID
@@ -256,7 +255,6 @@ const (
 	FieldRestoredScOpID        = pkglogger.FieldRestoredScOpID
 	FieldRestoredBsOpID        = pkglogger.FieldRestoredBsOpID
 	FieldResponseExp           = pkglogger.FieldResponseExp
-	FieldResolvedTenantID      = pkglogger.FieldResolvedTenantID
 	FieldRequiredBytes         = pkglogger.FieldRequiredBytes
 	FieldRequiredBsOpID        = pkglogger.FieldRequiredBsOpID
 	FieldRequestVersion        = pkglogger.FieldRequestVersion
@@ -269,7 +267,6 @@ const (
 	FieldReconciledCount       = pkglogger.FieldReconciledCount
 	FieldReceivedMessage       = pkglogger.FieldReceivedMessage
 	FieldReceivedCode          = pkglogger.FieldReceivedCode
-	FieldRawMessage            = pkglogger.FieldRawMessage
 	FieldQueueIDSnake          = pkglogger.FieldQueueIDSnake
 	FieldQryOpID               = pkglogger.FieldQryOpID
 	FieldPrURL                 = pkglogger.FieldPrURL
@@ -294,7 +291,6 @@ const (
 	FieldNegotiatedVersion     = pkglogger.FieldNegotiatedVersion
 	FieldNegotiated            = pkglogger.FieldNegotiated
 	FieldModelID               = pkglogger.FieldModelID
-	FieldMetadata              = pkglogger.FieldMetadata
 	FieldMaxInt64              = pkglogger.FieldMaxInt64
 	FieldMaxEntriesSnake       = pkglogger.FieldMaxEntriesSnake
 	FieldLogLevel              = pkglogger.FieldLogLevel
@@ -324,7 +320,6 @@ const (
 	FieldFieldsUpdated         = pkglogger.FieldFieldsUpdated
 	FieldFieldCount            = pkglogger.FieldFieldCount
 	FieldFieldCountSnake       = pkglogger.FieldFieldCountSnake
-	FieldFallbackOrg           = pkglogger.FieldFallbackOrg
 	FieldFailureThreshold      = pkglogger.FieldFailureThreshold
 	FieldExtKeyUsage           = pkglogger.FieldExtKeyUsage
 	FieldExpiresAt             = pkglogger.FieldExpiresAt
@@ -333,7 +328,6 @@ const (
 	FieldEpStatus              = pkglogger.FieldEpStatus
 	FieldEpEUIHex              = pkglogger.FieldEpEUIHex
 	FieldEnvironment           = pkglogger.FieldEnvironment
-	FieldEndpointTenant        = pkglogger.FieldEndpointTenant
 	FieldEndpointModel         = pkglogger.FieldEndpointModel
 	FieldEnabled               = pkglogger.FieldEnabled
 	FieldEdition               = pkglogger.FieldEdition

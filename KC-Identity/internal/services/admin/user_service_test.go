@@ -68,7 +68,7 @@ func TestCreateUser_WithManagerFields(t *testing.T) {
 		},
 	}
 
-	svc := NewUserAdminService(store, nil, newTestLogger())
+	svc := NewUserAdminService(store, nil, nil, newTestLogger())
 
 	req := &grpcservices.UserCreateRequest{
 		Email:                "admin@example.com",
@@ -136,7 +136,7 @@ func TestUpdateUser_FieldMask_ToggleAdminOff(t *testing.T) {
 		},
 	}
 
-	svc := NewUserAdminService(store, nil, newTestLogger())
+	svc := NewUserAdminService(store, nil, nil, newTestLogger())
 
 	isAdminFalse := false
 	req := &grpcservices.UserUpdateRequest{
@@ -182,7 +182,7 @@ func TestUpdateUser_FieldMask_ManagerFields(t *testing.T) {
 		},
 	}
 
-	svc := NewUserAdminService(store, nil, newTestLogger())
+	svc := NewUserAdminService(store, nil, nil, newTestLogger())
 
 	trueVal := true
 	req := &grpcservices.UserUpdateRequest{
@@ -228,7 +228,7 @@ func TestUpdateUser_MixedCaseEmailSelfUpdate(t *testing.T) {
 		},
 	}
 
-	svc := NewUserAdminService(store, nil, newTestLogger())
+	svc := NewUserAdminService(store, nil, nil, newTestLogger())
 
 	normalized := "user@example.com"
 	_, err := svc.Update(testutil.TestContext(), userID, &grpcservices.UserUpdateRequest{Email: &normalized})
@@ -252,7 +252,7 @@ func TestUpdateUser_GetByEmailReturnsNilNil(t *testing.T) {
 		},
 	}
 
-	svc := NewUserAdminService(store, nil, newTestLogger())
+	svc := NewUserAdminService(store, nil, nil, newTestLogger())
 
 	newEmail := "new@example.com"
 	_, err := svc.Update(testutil.TestContext(), userID, &grpcservices.UserUpdateRequest{Email: &newEmail})
@@ -290,7 +290,7 @@ func TestUpdateUser_FieldMask_OmittedFieldsUnchanged(t *testing.T) {
 		},
 	}
 
-	svc := NewUserAdminService(store, nil, newTestLogger())
+	svc := NewUserAdminService(store, nil, nil, newTestLogger())
 
 	// Only update email — all bool fields should remain unchanged
 	newEmail := "newemail@example.com"

@@ -6,7 +6,6 @@ package repodoubles
 
 import (
 	"context"
-	"encoding/json"
 	"math"
 	"strconv"
 	"sync"
@@ -194,7 +193,7 @@ func (m *BaseStationSessionRepo) TerminateSession(_ context.Context, _ int64, se
 // MarkDisconnected marks a session disconnected and resumable when the
 // stored connection ID still matches (mirrors the conditional production
 // update; zero matches is not an error)
-func (m *BaseStationSessionRepo) MarkDisconnected(_ context.Context, tenantID, sessionID int64, connectionID string, endedAt time.Time) error {
+func (m *BaseStationSessionRepo) MarkDisconnected(_ context.Context, tenantID, sessionID int64, connectionID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -210,9 +209,9 @@ func (m *BaseStationSessionRepo) MarkDisconnected(_ context.Context, tenantID, s
 	}
 	session.Status = models.SessionStatusDisconnected
 	session.CanResume = true
-	ended := endedAt
+	ended := time.Now()
 	session.EndedAt = &ended
-	session.UpdatedAt = time.Now()
+	session.UpdatedAt = ended
 	return nil
 }
 
@@ -362,11 +361,6 @@ func (m *PendingOperationRepository) Create(_ context.Context, _ *models.Pending
 
 // CreateBatch implements the corresponding repository method for the double.
 func (m *PendingOperationRepository) CreateBatch(_ context.Context, _ []*models.PendingOperationRequest) error {
-	return nil
-}
-
-// UpdateMetadata implements the corresponding repository method for the double.
-func (m *PendingOperationRepository) UpdateMetadata(_ context.Context, _ int64, _ int64, _ json.RawMessage) error {
 	return nil
 }
 

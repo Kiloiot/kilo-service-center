@@ -37,16 +37,48 @@ type RefreshTokenStore interface {
 	RevokeByUserID(ctx context.Context, userID uuid.UUID) error
 }
 
+// LoginAttemptStore counts sign-in attempts per account, per client and for
+// the account as a whole, within a window that starts at the first attempt,
+// and remembers the clients that signed in to the account.
+type LoginAttemptStore interface {
+	// ReserveAttempt counts one attempt of client on account and reports whether it was within limits, atomically.
+	ReserveAttempt(ctx context.Context, account, client string, limits LoginLimits) (bool, error)
+	// ReleaseAttempt uncounts a reserved attempt that did not check a password.
+	ReleaseAttempt(ctx context.Context, account, client string) error
+	// RecordSuccess forgets client's attempts on account, uncounts the reserved attempt and remembers client as known.
+	RecordSuccess(ctx context.Context, account, client string) error
+	// ResetAccount forgets every attempt and every known client of account.
+	ResetAccount(ctx context.Context, account string) error
+}
+
+// LoginLimits bounds the attempts on one account within the window.
+type LoginLimits struct {
+	// PerClient is the attempts one client may make on the account.
+	PerClient int
+	// PerAccount is the attempts all clients together may make before only known clients may try.
+	PerAccount int
+}
+
+// LoginLockout refuses local sign-in to an account from a client past its
+// own limit, and from a client the account does not know once the account
+// as a whole reached its limit; a known client still signs in.
+type LoginLockout struct {
+	Attempts LoginAttemptStore
+	Limits   LoginLimits
+}
+
 // External auth interfaces and types.
 
-// ExternalUserStore extends UserStore with external ID operations for OIDC/OAuth2.
+// ExternalUserStore extends UserStore with the accounts linked to OIDC/OAuth2 identities.
 type ExternalUserStore interface {
 	UserStore
-	GetByExternalID(ctx context.Context, externalID string) (*models.User, error)
+	GetByExternalIdentity(ctx context.Context, provider, subject string) (*models.User, error)
+	GetByUnrecordedExternalLink(ctx context.Context, subject string) (*models.User, error)
 	Create(ctx context.Context, user *models.User) error
-	// LinkExternalID records the external identity of an active user only; it
-	// fails with storage.ErrUserInactive when the user is missing or deactivated.
-	LinkExternalID(ctx context.Context, userID uuid.UUID, externalID string) error
+	// LinkExternalIdentity records the provider and subject of an active user
+	// only; it fails with storage.ErrUserInactive when the user is missing or
+	// deactivated.
+	LinkExternalIdentity(ctx context.Context, userID uuid.UUID, provider, subject string) error
 }
 
 // StateStore provides state/nonce/verifier storage for external auth flows.

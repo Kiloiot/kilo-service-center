@@ -501,6 +501,7 @@ type CertificateVerifier interface {
 	//   1. Certificate expiry: NotBefore <= now <= NotAfter
 	//   2. Key usage: ExtKeyUsageClientAuth present
 	//   3. Subject: Has valid subject (not empty)
+	//   4. Identity: CN is not a base station EUI
 	//
 	// Parameters:
 	//   - cert: Client certificate from TLS handshake (peer certificate)
