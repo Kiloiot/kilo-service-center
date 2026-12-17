@@ -106,8 +106,10 @@ func (c *Config) GetDSN() string {
 var dsnEscaper = strings.NewReplacer(`\`, `\\`, `'`, `\'`)
 
 // dsnValue quotes one keyword/value connection string value per libpq rules.
+// Surrounding whitespace is dropped, as libpq drops it from unquoted values,
+// so a setting stored with a stray tab or newline names the same user.
 func dsnValue(value string) string {
-	return dsnQuote + dsnEscaper.Replace(value) + dsnQuote
+	return dsnQuote + dsnEscaper.Replace(strings.TrimSpace(value)) + dsnQuote
 }
 
 // ConnectionManager manages database connections with retry logic

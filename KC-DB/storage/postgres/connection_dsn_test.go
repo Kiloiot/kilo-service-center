@@ -31,3 +31,23 @@ func TestOptionsDSN_QuotesAndEscapesValues(t *testing.T) {
 	assert.Equal(t, "kilo center", parsed.User)
 	assert.Equal(t, "kilocenter", parsed.Database)
 }
+
+// An unquoted value never carried surrounding whitespace, so settings stored
+// with a stray tab or newline keep connecting as the same user.
+func TestOptionsDSN_DropsSurroundingWhitespace(t *testing.T) {
+	dsn := Options{
+		Host:     " db.local\n",
+		Port:     5432,
+		Database: "kilocenter ",
+		Username: "kilo-center-dev\t",
+		Password: "\t" + dsnTestPassword + "\n",
+		SSLMode:  "disable\r\n",
+	}.DSN()
+
+	parsed, err := pq.NewConfig(dsn)
+	require.NoError(t, err)
+	assert.Equal(t, "kilo-center-dev", parsed.User)
+	assert.Equal(t, dsnTestPassword, parsed.Password)
+	assert.Equal(t, "kilocenter", parsed.Database)
+	assert.Equal(t, "db.local", parsed.Host)
+}
