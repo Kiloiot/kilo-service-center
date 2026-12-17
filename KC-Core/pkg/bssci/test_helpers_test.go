@@ -554,6 +554,29 @@ func (s *Server) SetPendingDownlinks(l PendingDownlinkLister) { s.pendingDownlin
 
 func (s *Server) SetDownlinkQueueStore(q DownlinkQueueStore) { s.downlinkQueueStore = q }
 
+func (s *Server) SetDownlinkRevocationStore(r DownlinkRevocationStore) { s.downlinkRevoke = r }
+
+func (s *Server) SetDownlinkService(d DownlinkService) { s.downlinkSvc = d }
+
+// SetRevokeNotHeldCodes sets the dlDataRev refusal codes that say the station
+// does not hold the downlink.
+func (s *Server) SetRevokeNotHeldCodes(codes []int) {
+	if s.config == nil {
+		s.config = &Config{}
+	}
+	s.config.RevokeNotHeldCodes = codes
+}
+
+// PendingOperationMetadata returns the recovery record metadata of the
+// session's operation, nil when it has none.
+func (s *Server) PendingOperationMetadata(session *Session, opID int64) map[string]interface{} {
+	op, err := s.statusSvc.GetPendingOperation(session, opID)
+	if err != nil || op == nil {
+		return nil
+	}
+	return op.Metadata
+}
+
 func (s *Server) SetServingStations(l ServingStationLocator) { s.servingStations = l }
 
 func (s *Server) SetPropagationService(svc propagation.Service) { s.propagationSvc = svc }

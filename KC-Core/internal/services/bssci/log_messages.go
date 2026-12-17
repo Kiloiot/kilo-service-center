@@ -9,6 +9,8 @@ const (
 	LogFailedToLogStartEvent               = "failed to log start event"
 	// LogAttachmentPropagationFailed is logged with the cause when a propagation fails at one or more base stations.
 	LogAttachmentPropagationFailed = "attachment propagation failed"
+	// LogDetachPropagationSuperseded is logged when an endpoint is attached again before its detachment is propagated.
+	LogDetachPropagationSuperseded = "detach propagation skipped: the endpoint was attached again"
 	// LogDownlinkResultOwnerUnparsable is logged when a downlink row names an owner tenant that is not a tenant id.
 	LogDownlinkResultOwnerUnparsable    = "downlink result not delivered: the owner tenant of the downlink is not a tenant id"
 	LogEndpointStatusEPStatNotDelivered = "epStat for an attachment decision was not delivered to every application center"

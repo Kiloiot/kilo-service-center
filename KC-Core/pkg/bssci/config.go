@@ -1,6 +1,7 @@
 package bssci
 
 import (
+	"slices"
 	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport"
@@ -46,6 +47,15 @@ type Config struct {
 	DLRXCleanupInterval time.Duration
 	// Admission bounds the connections that have not completed their connect.
 	Admission nettransport.AdmissionLimits
+	// RevokeNotHeldCodes are the POSIX codes of a dlDataRev error answer that
+	// say the station does not hold the downlink.
+	RevokeNotHeldCodes []int
+}
+
+// revokeNotHeld tells whether a dlDataRev error answer's code says the
+// station does not hold the downlink.
+func (c *Config) revokeNotHeld(code int) bool {
+	return c != nil && slices.Contains(c.RevokeNotHeldCodes, code)
 }
 
 // operationAckTimeout returns the configured handshake wait bound, falling

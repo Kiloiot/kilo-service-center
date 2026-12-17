@@ -122,6 +122,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		DLRXQueryTimeout:                 time.Duration(cfg.Protocol.DLRXQueryTimeout) * time.Second,
 		DLRXCleanupInterval:              time.Duration(cfg.Protocol.DLRXCleanupInterval) * time.Second,
 		Admission:                        pendingAdmission(&cfg.Protocol),
+		RevokeNotHeldCodes:               cfg.Protocol.DownlinkExpiry.RevokeNotHeldCodes,
 	}
 
 	// Create BSSCI service bundles

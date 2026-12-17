@@ -47,8 +47,16 @@ func (p *recordingDetachPropagator) SendDetachPropagateToAll(endpoint bssci.Prop
 
 func detachPropagationService(t *testing.T) (*recordingDetachPropagator, func(tenantID int64) []error) {
 	t.Helper()
+	return detachPropagationOf(t, "")
+}
+
+// detachPropagationOf serves the owner's endpoint in the attachment status
+// the endpoint table holds when the detach is propagated.
+func detachPropagationOf(t *testing.T, epStatus string) (*recordingDetachPropagator, func(tenantID int64) []error) {
+	t.Helper()
 	repo := &tenantScopedEndpointRepo{mockEndpointRepo: newMockEndpointRepo(), owner: detachOwnerTenant}
 	owned := &models.EndPoint{ID: 1, TenantID: detachOwnerTenant}
+	owned.EpStatus = epStatus
 	binary.BigEndian.PutUint64(owned.EUI[:], detachEndpointEUI)
 	repo.endpoints[detachEndpointEUI] = owned
 	decider, err := bssciservices.NewEndpointAttachmentDecider(repo, &announcedDecisions{})
@@ -80,4 +88,14 @@ func TestPropagateDetachToAllSendsTheOwnersEndpoint(t *testing.T) {
 	assert.Empty(t, propagate(detachOwnerTenant))
 	assert.Equal(t, []bssci.PropagatedEndpoint{{EUI: detachEndpointEUI, TenantID: detachOwnerTenant, ID: 1}}, stations.sent,
 		"the detPrp names the endpoint's owner")
+}
+
+// SCACI §3.7.3, BSSCI §3.9: an endpoint attached again after its
+// deregistration completed holds that attachment, so its deregistration's
+// detPrp is sent to no base station.
+func TestPropagateDetachToAllSkipsAnEndpointAttachedAgain(t *testing.T) {
+	stations, propagate := detachPropagationOf(t, bssci.EndpointStatusAttached)
+
+	assert.Empty(t, propagate(detachOwnerTenant))
+	assert.Empty(t, stations.sent, "no base station is sent detPrp for an endpoint attached again")
 }

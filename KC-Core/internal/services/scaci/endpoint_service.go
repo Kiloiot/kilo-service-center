@@ -361,7 +361,7 @@ func (es *endpointService) Attach(ctx context.Context, ep *models.EndPoint) stri
 // PropagateDetachToAll implements EndpointService.PropagateDetachToAll: it
 // sends detPrp to every connected base station only for an endpoint the
 // tenant owns, so an application center never detaches another tenant's
-// endpoint.
+// endpoint, and not for one attached again since its deregistration.
 func (es *endpointService) PropagateDetachToAll(ctx context.Context, tenantID int64, epEui uint64) []error {
 	var eui models.EUI
 	binary.BigEndian.PutUint64(eui[:], epEui)
@@ -378,5 +378,11 @@ func (es *endpointService) PropagateDetachToAll(ctx context.Context, tenantID in
 		return []error{fmt.Errorf("%w: %w", errDetachPropagationEndpointLookup, err)}
 	}
 
+	if endpoint.EpStatus == bssci.EndpointStatusAttached {
+		es.logger.InfoContext(ctx, LogDetachPropagationSuperseded,
+			logger.FieldEpEui, mioty.FormatEUI64(epEui),
+			logger.FieldTenantIDCamel, tenantID)
+		return nil
+	}
 	return es.detachPropagator.SendDetachPropagateToAll(bssci.PropagatedEndpointOf(endpoint))
 }

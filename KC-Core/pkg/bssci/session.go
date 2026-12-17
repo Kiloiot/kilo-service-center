@@ -198,7 +198,8 @@ type Session struct {
 	resume        *resumeOffer
 	counterFlush  coalescedWrite
 	lastSeenFlush coalescedWrite
-	// revokeClaims keeps two senders from asking the station twice to drop one downlink.
+	// revokeClaims keeps two senders from asking the station twice to drop one
+	// downlink, and a revoke from deciding while a relocation answer is settled.
 	revokeClaims revokeClaims
 	// propagateTurn orders the attach and detach propagates of this station, so
 	// one checked against a superseded decision never follows the newer one;

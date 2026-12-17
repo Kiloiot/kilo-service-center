@@ -87,13 +87,17 @@ func (p *AttachmentPropagation) PropagateAttach(ctx context.Context, tenantID in
 
 // PropagateDetach sends every connected base station the detPrp of the
 // detachment decision the endpoint holds once it is read back, in the
-// background; an endpoint deleted meanwhile is detached by EUI.
+// background; an endpoint deleted meanwhile is detached by EUI, and one
+// attached again meanwhile is sent nothing.
 func (p *AttachmentPropagation) PropagateDetach(ctx context.Context, tenantID int64, ep *models.EndPoint) *grpcservices.EndpointOperationResult {
 	op := p.start(ctx, bssci.OperationIDPrefixDetach, bssci.OperationTypeDetach, tenantID, ep)
 	p.runInBackground(ctx, func(ctx context.Context) {
 		endpoint := bssci.PropagatedEndpoint{EUI: op.epEUI, TenantID: op.tenantID, ID: op.endpointID}
 		decided, err := p.endpoints.GetByID(ctx, op.endpointID, op.tenantID)
 		switch {
+		case err == nil && decided.EpStatus == bssci.EndpointStatusAttached:
+			p.logger.InfoContext(ctx, LogDetachPropagationSuperseded, logger.FieldEpEui, op.epEUI)
+			return
 		case err == nil:
 			endpoint = bssci.PropagatedEndpointOf(decided)
 		case !errors.Is(err, storage.ErrNotFound):

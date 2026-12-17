@@ -768,11 +768,13 @@ const (
 	// LogBSSCIRelocationRevokeFailed is logged when a relocation dlDataRev cannot be sent to the holding station.
 	LogBSSCIRelocationRevokeFailed = "Downlink relocation not started: the revoke could not be sent to the holding station"
 	// LogBSSCIRelocationOwnerUnparsable is logged when a relocation revoke record names no owner tenant.
-	LogBSSCIRelocationOwnerUnparsable = "Downlink relocation completed without requeue: its record names no owner tenant"
+	LogBSSCIRelocationOwnerUnparsable = "Downlink relocation refused: its record names no owner tenant"
 	// LogBSSCIRelocationReleaseFailed is logged when a downlink its holder gave up cannot be returned to pending.
-	LogBSSCIRelocationReleaseFailed = "Downlink relocation could not return the downlink to pending"
+	LogBSSCIRelocationReleaseFailed = "Downlink relocation could not return the downlink to pending: the holder is asked again at the next relocation"
 	// LogBSSCIRelocationRefused is logged when the holding station answers a relocation revoke with error.
 	LogBSSCIRelocationRefused = "Downlink relocation refused by its holding station: the downlink stays where it is"
+	// LogBSSCIRelocationTurnedIntoRevocation is logged when a revoke finds a relocation of the downlink in flight and takes it over.
+	LogBSSCIRelocationTurnedIntoRevocation = "Downlink relocation in flight turned into a revocation"
 	// LogBSSCIBaseStationTenantMismatch is logged when a ulDataTx names a base station of another tenant.
 	LogBSSCIBaseStationTenantMismatch = "UL data transmit refused: the requested base station belongs to another tenant"
 	// LogBSSCIDetachPropagateSuperseded is logged when a detach propagate is skipped because the EUI was attached by a later decision.

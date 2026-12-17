@@ -105,9 +105,6 @@ const (
 	// PropagateStatusDetachReceived indicates endpoint has received detach message
 	PropagateStatusDetachReceived = endpoint.PropagateStatusDetachReceived
 
-	// PropagateStatusAttached indicates attach propagate completed successfully
-	PropagateStatusAttached = endpoint.PropagateStatusAttached
-
 	// EndpointStatusAttached is the ep_status value for attached endpoints
 	EndpointStatusAttached = endpoint.EndpointStatusAttached
 )

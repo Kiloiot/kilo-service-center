@@ -140,14 +140,16 @@ func TestHeldDownlinkIsDeliveredThroughTheHearingStation(t *testing.T) {
 	assert.Equal(t, 1, revokeCount(route.holderTx), "a downlink already at the serving station is not moved again")
 }
 
-// BSSCI §3.17: a holder that answers the relocation dlDataRev with error may
-// already have sent the downlink, so it stays where it is for its dlDataRes
-// to settle; a later uplink may try again.
+// BSSCI §3.17: a holder that answers the relocation dlDataRev with an error
+// that does not say it no longer holds the downlink may already have sent
+// it, so it stays where it is for its dlDataRes to settle; a later uplink may
+// try again.
 func TestRefusedRelocationLeavesTheDownlinkAtItsHolder(t *testing.T) {
 	route := newRelocationRoute(t)
+	route.server.SetRevokeNotHeldCodes([]int{bssci.POSIX_ENOENT})
 
 	opID := route.heardElsewhere(t)
-	route.answer(t, opID, mioty.CmdError, map[string]interface{}{"code": int64(bssci.POSIX_ENOENT), "message": "not held"})
+	route.answer(t, opID, mioty.CmdError, map[string]interface{}{"code": int64(bssci.POSIX_EAGAIN), "message": "busy"})
 
 	row := route.queue.row(relocatedDownlink)
 	assert.Equal(t, mioty.DLQueueStatusQueued, row.status)

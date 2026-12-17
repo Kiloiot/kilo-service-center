@@ -146,7 +146,10 @@ func (s *Server) handleDLDataRevokeResponse(session *Session, msg *Message, _ ma
 	}
 
 	if target.relocation {
-		return s.completeRelocation(session, msg.OpId, target)
+		if handled, err := s.completeRelocation(session, msg.OpId, queueID); handled {
+			return err
+		}
+		target = s.revokeOperationOf(session, msg.OpId)
 	}
 
 	// Delegate orchestration to DownlinkService (BSSCI §5.13)

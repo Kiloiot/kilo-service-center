@@ -103,6 +103,7 @@ const (
 
 	// Downlink data queue errors (BSSCI §3.9)
 	errInvalidQueueID                  = "bssci.error.invalid_queue_id"
+	errDownlinkMovedDuringRevoke       = "bssci.error.downlink_moved_during_revoke"
 	errQueueIDNotFound                 = "bssci.error.queue_id_not_found"
 	errMissingQueID                    = "bssci.error.missing_que_id"
 	errCannotResolveTenantForQueue     = "bssci.error.cannot_resolve_tenant_for_queue"
@@ -779,6 +780,12 @@ var errorDefinitions = map[string]ErrorDefinition{
 		Token:       "bssci.error.invalid_queue_id",
 		Message:     "Invalid queue ID",
 		SpecSection: "§3.9",
+		Severity:    SeverityError,
+	},
+	errDownlinkMovedDuringRevoke: {
+		Token:       "bssci.error.downlink_moved_during_revoke",
+		Message:     "Downlink moved to another base station while it was being revoked",
+		SpecSection: "§3.13",
 		Severity:    SeverityError,
 	},
 	errQueueIDNotFound: {

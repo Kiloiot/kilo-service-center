@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
@@ -20,7 +21,8 @@ type revokeOperation struct {
 }
 
 // revokeOperationOf reads the downlink the dlDataRev opID names from its
-// recovery record; the queue id is zero when the record names none. The
+// recovery record; the queue id is zero when the record names none or is not
+// a dlDataRev's. The
 // tenant is the one recorded with the operation, else the station's, else
 // the server default.
 func (s *Server) revokeOperationOf(session *Session, opID int64) revokeOperation {
@@ -30,7 +32,7 @@ func (s *Server) revokeOperationOf(session *Session, opID int64) revokeOperation
 			logger.FieldOpID, opID, logger.FieldError, err)
 	}
 	var target revokeOperation
-	if pendingOp == nil {
+	if pendingOp == nil || pendingOp.OperationType != mioty.CmdDLDataRevoke {
 		return target
 	}
 	if len(pendingOp.Endpoint) == 8 {
@@ -96,8 +98,10 @@ func (s *Server) recordRevokeRefusal(ctx context.Context, session *Session, opID
 		return
 	}
 	if target.relocation {
-		s.abandonRelocation(ctx, session, target, code)
-		return
+		if s.refuseRelocation(ctx, session, opID, target.queueID, code) {
+			return
+		}
+		target = s.revokeOperationOf(session, opID)
 	}
 	revoked, err := s.downlinkSvc.ProcessRevokeRefusal(ctx, session, RevokeRefusal{
 		QueueID: target.queueID, EndpointEUI: target.endpointEUI, Code: code,

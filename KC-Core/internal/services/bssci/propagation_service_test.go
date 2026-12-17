@@ -92,7 +92,7 @@ func TestMultiBSPropagation(t *testing.T) {
 
 	const tenantID = int64(100)
 
-	attachedStatus := pkgbssci.PropagateStatusAttached
+	attachedStatus := pkgbssci.EndpointStatusAttached
 
 	endpoint := &models.EndPoint{
 		ID:              1001,
