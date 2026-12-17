@@ -63,9 +63,9 @@ func (r *BaseStationSessionRepository) CreateSession(ctx context.Context, req *m
 			basestation_id, tenant_id, sn_bs_uuid, sn_sc_uuid,
 			sn_bs_op_id, sn_sc_op_id, status,
 			connection_id, remote_addr, can_resume,
-			organization_id, encoding, protocol_version, connect_info, sc_eui, started_at, created_at, updated_at
+			organization_id, encoding, protocol_version, connect_info, sc_eui, is_network_wide, started_at, created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14, '{}'::jsonb), $15, NOW(), NOW(), NOW()
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14, '{}'::jsonb), $15, true, NOW(), NOW(), NOW()
 		)
 		RETURNING id, started_at, created_at, updated_at`
 
@@ -387,7 +387,7 @@ func (r *BaseStationSessionRepository) ListSessions(ctx context.Context, filter 
 	}
 
 	if filter.CanResume != nil {
-		whereClauses = append(whereClauses, fmt.Sprintf("can_resume = $%d", argPos))
+		whereClauses = append(whereClauses, fmt.Sprintf("(can_resume AND is_network_wide) = $%d", argPos))
 		args = append(args, *filter.CanResume)
 		argPos++
 	}
@@ -462,7 +462,7 @@ func (r *BaseStationSessionRepository) GetSessionStatistics(ctx context.Context,
 			COUNT(*) as total_sessions,
 			COUNT(*) FILTER (WHERE status = 'active') as active_sessions,
 			COUNT(*) FILTER (WHERE status = 'terminated') as terminated_sessions,
-			COUNT(*) FILTER (WHERE can_resume = true AND status = 'disconnected') as resumable_sessions,
+			COUNT(*) FILTER (WHERE can_resume = true AND is_network_wide AND status = 'disconnected') as resumable_sessions,
 			COALESCE(
 				AVG(EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at)) / 3600),
 				0

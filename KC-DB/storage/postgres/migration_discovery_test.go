@@ -12,9 +12,9 @@ import (
 func TestMigrationDiscovery(t *testing.T) {
 	migrations := discoverMigrations(t)
 
-	// We have 188 migration files (numbered 1-195 with gaps at 24, 25, 26, 52,
+	// We have 189 migration files (numbered 1-196 with gaps at 24, 25, 26, 52,
 	// 78, 79 and 141 reserved for the downlink dispatch saga)
-	assert.Len(t, migrations, 188, "Should discover exactly 188 migrations")
+	assert.Len(t, migrations, 189, "Should discover exactly 189 migrations")
 
 	// Verify migrations are sorted by number
 	for i := 1; i < len(migrations); i++ {
@@ -27,7 +27,7 @@ func TestMigrationDiscovery(t *testing.T) {
 	assert.NotEmpty(t, migrations[0].description, "Migration should have description")
 
 	// Verify last migration
-	assert.Equal(t, 195, migrations[len(migrations)-1].number, "Last migration should be #195")
+	assert.Equal(t, 196, migrations[len(migrations)-1].number, "Last migration should be #196")
 
 	// Verify specific migrations exist
 	expectedMigrations := map[int]string{
@@ -149,6 +149,7 @@ func TestMigrationDiscovery(t *testing.T) {
 		193: "api_keys_follow_owner_deletion",
 		194: "users_external_provider",
 		195: "endpoint_attachment_paging",
+		196: "basestation_session_network_wide",
 	}
 
 	for num, expectedDesc := range expectedMigrations {

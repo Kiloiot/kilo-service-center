@@ -56,7 +56,7 @@ type BaseStationSessionRepository interface {
 
 	// FindResumableSession finds the resumable session for a base station:
 	// scoped by tenant, base station EUI, and snBsUuid, with
-	// status=disconnected and can_resume=true (BSSCI §5.3.1)
+	// status=disconnected, can_resume=true and is_network_wide (BSSCI §5.3.1)
 	FindResumableSession(ctx context.Context, tenantID int64, bsEUI []byte, snBsUUID [16]byte) (*models.BaseStationSession, error)
 
 	// TerminateResumableSessions retires a base station's leftover resumable sessions
