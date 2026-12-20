@@ -25,7 +25,7 @@ import (
 )
 
 // ============================================================================
-// MIOTY Binary Framing (Section 5.17 of BSSCI spec)
+// MIOTY Binary Framing (BSSCI §5.1)
 // ============================================================================
 
 // MIOTYFrameIdentifier is the 8-byte ASCII identifier for MIOTY frames

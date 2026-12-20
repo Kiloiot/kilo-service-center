@@ -50,7 +50,7 @@ func (s *Server) handleStatusResponse(session *Session, msg *Message, data map[s
 	return s.completeStatusOperation(session, msg.OpId)
 }
 
-// readStatusReport validates the mandatory fields (BSSCI §5.17) of a payload
+// readStatusReport validates the mandatory fields (BSSCI §5.5.2) of a payload
 // handleMessage has normalized, refusing the operation on the first one
 // missing or mistyped, and reads the optional ones.
 func (s *Server) readStatusReport(session *Session, opID int64, data map[string]interface{}) (statusReport, error) {

@@ -501,7 +501,7 @@ export const DECODE_FAILURE: Record<string, string> = {
   [DECODE_ERROR_CODE.PROTECTED_PAYLOAD]:
     "Protected payload. Decode in your Application Center.",
   [DECODE_ERROR_CODE.PAYLOAD_SIZE_MISMATCH]:
-    "The payload is longer than the blueprint describes.",
+    "The payload size does not match the blueprint.",
   [DECODE_ERROR_CODE.PAYLOAD_TOO_SHORT]:
     "The payload is shorter than the blueprint describes.",
 };
