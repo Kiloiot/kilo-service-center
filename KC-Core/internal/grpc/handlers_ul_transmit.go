@@ -82,6 +82,8 @@ func (s *ULTransmitHandlers) SendULTransmit(ctx context.Context, req *pb.SendULT
 func (s *ULTransmitHandlers) scheduleStatus(ctx context.Context, err error) error {
 	var token string
 	switch {
+	case errors.Is(err, bssci.ErrULUserDataTooLong):
+		token = grpcerrors.ErrTokenULPayloadTooLarge
 	case errors.Is(err, bssci.ErrEndpointNotOwned):
 		token = grpcerrors.ErrTokenEndpointNotFound
 	case errors.Is(err, bssci.ErrBaseStationTenantMismatch), errors.Is(err, scheduler.ErrSchedulerResourceMissing):

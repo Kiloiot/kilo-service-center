@@ -3,6 +3,7 @@ package grpc
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -176,6 +177,7 @@ func blueprintInputRefusals() []blueprintInputRefusal {
 			wantDetail: pkgblueprint.ResolveErrorMessage(pkgblueprint.ErrInvalidFieldType)},
 		{name: "duplicate format id", spec: inputSpecDuplicateFormatID, wantToken: grpcerrors.ErrTokenBlueprintInputSpecInvalid,
 			wantDetail: pkgblueprint.ResolveErrorMessage(pkgblueprint.ErrDuplicateFormatID)},
+		{name: "too large", spec: inputSpec + strings.Repeat(" ", pkgblueprint.MaxSpecBytes), wantToken: grpcerrors.ErrTokenBlueprintTooLarge},
 		{name: "typeEui not 16 hex", spec: inputSpecBadTypeEUI, wantToken: grpcerrors.ErrTokenBlueprintInputTypeEUIInvalid},
 	}
 }

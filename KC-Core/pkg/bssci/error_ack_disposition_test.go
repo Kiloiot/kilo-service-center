@@ -141,3 +141,35 @@ func TestErrorAck_PositiveOpID_NoPendingTouch(t *testing.T) {
 	_, err := statusSvc.GetPendingOperation(session, negOpID)
 	assert.NoError(t, err, "positive-opId errorAck must not touch SC pending operations")
 }
+
+// A refused status answer completes the status request once the base station
+// acknowledges the error (BSSCI §5.17), so nothing is asked again on resume;
+// any other refused message leaves the operation to be sent again.
+func TestRefusedMessage_CompletesOnlyTheStatusRequest(t *testing.T) {
+	const opID = int64(-7)
+	for name, tc := range map[string]struct {
+		response  map[string]interface{}
+		completes bool
+	}{
+		"status without duty cycle": {map[string]interface{}{"command": mioty.CmdStatusResponse, "code": 0, "message": "ok", "time": int64(1)}, true},
+		"status with a null duty cycle": {map[string]interface{}{
+			"command": mioty.CmdStatusResponse, "code": 0, "message": "ok", "time": int64(1), "dutyCycle": nil}, true},
+		"error with a mistyped code": {map[string]interface{}{"command": mioty.CmdError, "code": "x"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server, statusSvc, session := newErrorAckFixture(t, opID)
+			tc.response["opId"] = opID
+			command := tc.response["command"].(string)
+			require.NoError(t, server.handleMessage(session, &Message{Command: command, OpId: opID, Data: tc.response}, tc.response),
+				"the connection stays open")
+
+			_, err := statusSvc.GetPendingOperation(session, opID)
+			require.NoError(t, err, "the operation stays until the base station acknowledges")
+			msg, data := errorAckMsg(opID)
+			require.NoError(t, server.handleMessage(session, msg, data))
+
+			_, err = statusSvc.GetPendingOperation(session, opID)
+			assert.Equal(t, tc.completes, err != nil)
+		})
+	}
+}

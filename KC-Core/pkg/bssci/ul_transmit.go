@@ -45,6 +45,9 @@ var (
 	// ulDataTx names. Callers answer it as an unknown endpoint.
 	ErrEndpointNotOwned = errors.New(ResolveErrorMessage(errEndpointNotOwned))
 
+	// ErrULUserDataTooLong refuses a ulDataTx payload no telegram can carry.
+	ErrULUserDataTooLong = errors.New(ResolveErrorMessage(errULUserDataTooLong))
+
 	// ErrSessionNotFound indicates the requested base station session does not exist.
 	// This occurs when attempting DL operations to a base station that is not connected.
 	// gRPC mapping: codes.NotFound
@@ -436,11 +439,14 @@ func (s *Server) requireOwnedEndpoint(ctx context.Context, tenantID int64, epEUI
 // or its lowest-EUI one when none is named. Both the gRPC and the SCACI entry
 // come through here.
 //
-// Errors: ErrEndpointNotOwned; scheduler.ErrSchedulerNoResources when the
+// Errors: ErrULUserDataTooLong; ErrEndpointNotOwned; scheduler.ErrSchedulerNoResources when the
 // tenant has no bidirectional station connected; ErrBaseStationTenantMismatch
 // or scheduler.ErrSchedulerResourceMissing for a named station that is
 // another tenant's or not available.
 func (s *Server) ScheduleULDataTransmit(ctx context.Context, tenantID int64, req *mioty.ULDataTransmit, targetBsEui *uint64) (opId int64, actualBsEui uint64, err error) {
+	if len(req.UserData) > mioty.MaxULUserDataBytes {
+		return 0, 0, ErrULUserDataTooLong
+	}
 	if err := s.requireOwnedEndpoint(ctx, tenantID, req.EpEui); err != nil {
 		return 0, 0, err
 	}

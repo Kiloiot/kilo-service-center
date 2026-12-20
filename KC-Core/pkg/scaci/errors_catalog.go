@@ -116,6 +116,8 @@ const (
 	errFailedVerifyBS         = "scaci.error.failed_verify_base_station"
 	errULTransmitNotSupported = "scaci.error.ul_transmit_not_supported"
 	ErrULTransmitNotSupported = errULTransmitNotSupported // Exported for service layer
+	errULPayloadTooLarge      = "scaci.error.ul_payload_too_large"
+	ErrULPayloadTooLarge      = errULPayloadTooLarge // Exported for service layer
 	errFailedRecordOperation  = "scaci.error.failed_record_operation"
 	ErrFailedRecordOperation  = errFailedRecordOperation // Exported for service layer
 
@@ -625,6 +627,13 @@ var errorDefinitions = map[string]ErrorDefinition{
 	},
 
 	// DL Data Queue operation errors
+	errULPayloadTooLarge: {
+		Token:       "scaci.error.ul_payload_too_large",
+		Message:     "Uplink payload exceeds the 245-byte maximum (BS CVT rev1.0.0 Table 6)",
+		SpecSection: "§3.9.1",
+		Severity:    "error",
+		POSIXCode:   POSIX_EINVAL,
+	},
 	errDLPayloadTooLarge: {
 		Token:       "scaci.error.dl_payload_too_large",
 		Message:     "Downlink payload exceeds 200-byte maximum (MIOTY radio protocol §3.6.6.3)",

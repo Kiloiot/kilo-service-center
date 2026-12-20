@@ -326,6 +326,7 @@ const (
 	ErrTokenFormatOverflow             = "KC-GRPC-ERR-234"
 	ErrTokenULTransmitFailed           = "KC-GRPC-ERR-235"
 	ErrTokenAppKeyLength               = "KC-GRPC-ERR-236"
+	ErrTokenULPayloadTooLarge          = "KC-GRPC-ERR-237"
 
 	// DL RX Status errors (KC-GRPC-ERR-240 to KC-GRPC-ERR-250)
 	ErrTokenDLRxStatusFailed             = "KC-GRPC-ERR-240"
@@ -429,6 +430,7 @@ const (
 	ErrTokenBlueprintInputConflict       = "KC-GRPC-ERR-0AC" // blueprint_input with blueprint_id or device_model_id
 	ErrTokenBlueprintInputSpecInvalid    = "KC-GRPC-ERR-0AD" // Decoder refuses the blueprint_input specification
 	ErrTokenBlueprintInputTypeEUIInvalid = "KC-GRPC-ERR-0AE" // blueprint_input typeEui is not 16 hex digits
+	ErrTokenBlueprintTooLarge            = "KC-GRPC-ERR-0B5" // Blueprint over the size that can be saved
 
 	// Snapshot-only decoding errors
 	ErrTokenSnapshotRequired             = "KC-GRPC-ERR-0AF" // Snapshot-only tenant: nothing to pin a snapshot from
@@ -932,6 +934,11 @@ var errorCatalog = map[string]ErrorDefinition{
 	ErrTokenBlueprintInvalid: {
 		Token:   ErrTokenBlueprintInvalid,
 		Message: "blueprint configuration is invalid",
+		Code:    codes.InvalidArgument,
+	},
+	ErrTokenBlueprintTooLarge: {
+		Token:   ErrTokenBlueprintTooLarge,
+		Message: "blueprint is larger than 64 KB",
 		Code:    codes.InvalidArgument,
 	},
 	ErrTokenManufacturerHasModels: {
@@ -1607,6 +1614,11 @@ var errorCatalog = map[string]ErrorDefinition{
 	ErrTokenFormatOverflow: {
 		Token:   ErrTokenFormatOverflow,
 		Message: "format exceeds uint8 range",
+		Code:    codes.InvalidArgument,
+	},
+	ErrTokenULPayloadTooLarge: {
+		Token:   ErrTokenULPayloadTooLarge,
+		Message: "uplink payload exceeds the 245-byte maximum",
 		Code:    codes.InvalidArgument,
 	},
 	ErrTokenULTransmitFailed: {

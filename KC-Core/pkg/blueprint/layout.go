@@ -77,7 +77,7 @@ func (f *PayloadFormat) CheckLayout() error {
 			return err
 		}
 	}
-	return nil
+	return f.checkExpressionLength()
 }
 
 func (f *PayloadFormat) claimName(names map[string]struct{}, name string) error {

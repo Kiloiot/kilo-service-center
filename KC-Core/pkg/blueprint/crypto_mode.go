@@ -3,6 +3,7 @@ package blueprint
 import (
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 // CryptoMode is an application layer cryptography mode (AL 1.1.0 Table 19).
@@ -21,6 +22,9 @@ const (
 
 const (
 	cryptoModeBits      = 8
+	hexPrefix           = "0x"
+	decimalBase         = 10
+	hexBase             = 16
 	detailFmtCryptoMode = "crypto %q"
 )
 
@@ -34,13 +38,17 @@ func (m CryptoMode) Protected() bool {
 	return m != CryptoModeNone
 }
 
-// CryptoMode resolves the declared mode; a format without one is unprotected.
+// CryptoMode resolves the declared mode; a format without one, or with a null or empty one, is unprotected.
 // Text in decimal or hexadecimal notation is accepted beside the integer of the specification.
 func (f *PayloadFormat) CryptoMode() (CryptoMode, error) {
-	if f.Crypto == "" {
+	if f.Crypto == "" || f.Crypto == jsonNull || f.Crypto == jsonEmptyText {
 		return CryptoModeNone, nil
 	}
-	value, err := strconv.ParseUint(f.Crypto, 0, cryptoModeBits)
+	digits, base := f.Crypto, decimalBase
+	if hex, found := strings.CutPrefix(strings.ToLower(f.Crypto), hexPrefix); found {
+		digits, base = hex, hexBase
+	}
+	value, err := strconv.ParseUint(digits, base, cryptoModeBits)
 	if err == nil {
 		mode := CryptoMode(value)
 		if _, known := cryptoModes[mode]; known {

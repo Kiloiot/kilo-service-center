@@ -273,6 +273,12 @@ func (s *Spec) ResolveComponents() error {
 // After unmarshalling, it resolves component references.
 // Returns an error with ErrInvalidBlueprintJSON token if parsing fails.
 func ParseSpec(specJSON []byte) (*Spec, error) {
+	if len(specJSON) > maxReadSpecBytes {
+		return nil, &ParseError{
+			Token:  ErrBlueprintTooLarge,
+			Detail: fmt.Sprintf(detailFmtSpecBytes, len(specJSON), maxReadSpecBytes),
+		}
+	}
 	var spec Spec
 	if err := json.Unmarshal(specJSON, &spec); err != nil {
 		return nil, &ParseError{

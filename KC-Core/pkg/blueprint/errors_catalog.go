@@ -22,6 +22,8 @@ const (
 	ErrDuplicateFormatID    = "blueprint.error.duplicate_format_id"
 	ErrMissingFormatID      = "blueprint.error.missing_format_id"
 	ErrInvalidCryptoMode    = "blueprint.error.invalid_crypto_mode"
+	ErrBlueprintTooLarge    = "blueprint.error.too_large"
+	ErrExpressionsTooLong   = "blueprint.error.expressions_too_long"
 
 	ErrInvalidComponentName   = "blueprint.error.invalid_component_name"
 	ErrDuplicateComponentName = "blueprint.error.duplicate_component_name"
@@ -69,6 +71,8 @@ var errorMessages = map[string]string{
 	ErrDuplicateFormatID:    "Duplicate format ID found in blueprint definitions",
 	ErrMissingFormatID:      "Payload format is missing required 'id' field",
 	ErrInvalidCryptoMode:    "Crypto mode is not one of the application layer modes",
+	ErrBlueprintTooLarge:    "Blueprint is too large",
+	ErrExpressionsTooLong:   "Functions and conditions of a payload format are too long in total",
 
 	ErrInvalidComponentName:   "Component name must start with a letter and contain only letters, digits and underscores",
 	ErrDuplicateComponentName: "Component name is used more than once in a payload format",

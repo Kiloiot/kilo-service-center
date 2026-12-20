@@ -180,6 +180,9 @@ func TestAL_2_2_10_Endianness(t *testing.T) {
 	runSpecCases(t, []specCase{
 		{"big endian", split, "abcd", `{"a":10,"b":3021}`},
 		{"little endian", `"littleEndian":true,` + split, "abcd", `{"a":11,"b":3290}`},
+		{"little endian signed off a byte boundary",
+			`"littleEndian":true,"payload":[{"name":"p","size":4,"type":"uint"},{"name":"v","size":12,"type":"int"}]`,
+			"1eff", `{"p":14,"v":-15}`},
 		{"little endian bytes", `"littleEndian":true,"payload":[{"name":"v","size":16,"type":"int"}]`, "feff", `{"v":-2}`},
 		{"little endian float", `"littleEndian":true,"payload":[{"name":"v","size":32,"type":"float"}]`, "0000003f", `{"v":0.5}`},
 		{"little endian keeps the string order", `"littleEndian":true,"payload":[{"name":"v","size":16,"type":"string"}]`,
@@ -328,8 +331,8 @@ func TestAL_3_ProtectedPayloadsAreRefused(t *testing.T) {
 		{"1", pkgblueprint.ErrProtectedPayload}, {"17", pkgblueprint.ErrProtectedPayload}, {"33", pkgblueprint.ErrProtectedPayload},
 		{"49", pkgblueprint.ErrProtectedPayload}, {"65", pkgblueprint.ErrProtectedPayload}, {"81", pkgblueprint.ErrProtectedPayload},
 		{`"0x11"`, pkgblueprint.ErrProtectedPayload}, {`"65"`, pkgblueprint.ErrProtectedPayload},
-		{"2", pkgblueprint.ErrInvalidCryptoMode}, {"-1", pkgblueprint.ErrInvalidCryptoMode}, {"null", pkgblueprint.ErrInvalidCryptoMode},
-		{`"aes"`, pkgblueprint.ErrInvalidCryptoMode}, {`""`, pkgblueprint.ErrInvalidCryptoMode},
+		{"2", pkgblueprint.ErrInvalidCryptoMode}, {"-1", pkgblueprint.ErrInvalidCryptoMode}, {`"aes"`, pkgblueprint.ErrInvalidCryptoMode},
+		{`"1_7"`, pkgblueprint.ErrInvalidCryptoMode}, {`"0b10001"`, pkgblueprint.ErrInvalidCryptoMode}, {`"0x"`, pkgblueprint.ErrInvalidCryptoMode},
 	}
 	for _, tt := range tests {
 		t.Run(tt.crypto, func(t *testing.T) {
@@ -340,7 +343,7 @@ func TestAL_3_ProtectedPayloadsAreRefused(t *testing.T) {
 			}
 		})
 	}
-	for _, open := range []string{``, `"crypto":0,`, `"crypto":"0",`, `"crypto":"0x00",`} {
+	for _, open := range []string{``, `"crypto":0,`, `"crypto":"0",`, `"crypto":"0x00",`, `"crypto":null,`, `"crypto":"",`} {
 		res := decodeHex(t, uplinkSpec(open+`"payload":[{"name":"a","size":8,"type":"uint"}]`), "01", 0, nil)
 		assertDecoded(t, res, `{"a":1}`)
 	}
@@ -363,5 +366,28 @@ func TestDecode_LegacyAttributes(t *testing.T) {
 		{"bytes", `"payload":[{"name":"a","size":16,"type":"bytes"}]`, "0aff", `{"a":"Cv8="}`},
 		{"offsets may skip bits", `"payload":[{"name":"a","size":8,"type":"uint","offset":8}]`, "010203", `{"a":2}`},
 		{"$value", `"payload":[{"name":"a","size":8,"type":"uint","func":"$value*2"}]`, "04", `{"a":8}`},
+	})
+}
+
+func TestAL_2_2_11_SkippedOperandsAreNotRead(t *testing.T) {
+	const absent = `"payload":[{"name":"a","size":8,"type":"uint"},{"name":"b","size":8,"type":"uint","condition":"$a > 5"}],"virtual":`
+	runSpecCases(t, []specCase{
+		{"and skips an absent component", absent + `[{"name":"v","func":"0 && $b"}]`, "01", `{"a":1,"v":0}`},
+		{"or skips an absent component", absent + `[{"name":"v","func":"1 || $b"}]`, "01", `{"a":1,"v":1}`},
+		{"and skips unknown calibration", absent + `[{"name":"v","func":"0 && $calibration.nope"}]`, "01", `{"a":1,"v":0}`},
+		{"or skips unknown calibration", absent + `[{"name":"v","func":"1 || $calibration.nope"}]`, "01", `{"a":1,"v":1}`},
+	})
+}
+
+func TestAL_2_2_11_LongChain(t *testing.T) {
+	chain := strings.Repeat("$+", maxExpressionLength/2-1) + "$"
+	res := decodeHex(t, uplinkSpec(`"payload":[{"name":"a","size":8,"type":"uint","func":"`+chain+`"}]`), "01", 0, nil)
+	assertDecoded(t, res, `{"a":2048}`)
+}
+
+func TestAL_2_2_11_BoolAndEnumInFunctions(t *testing.T) {
+	runSpecCases(t, []specCase{
+		{"bool", `"payload":[{"name":"on","size":8,"type":"bool"}],"virtual":[{"name":"v","func":"$on*10"}]`, "01", `{"on":true,"v":10}`},
+		{"enum", `"payload":[{"name":"e","size":8,"type":"enum"}],"virtual":[{"name":"v","func":"$e+1"}]`, "02", `{"e":2,"v":3}`},
 	})
 }

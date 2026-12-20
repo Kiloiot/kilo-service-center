@@ -361,6 +361,21 @@ func TestULDataTransmitStaysWithinTheCallersTenant(t *testing.T) {
 	assert.Equal(t, uint64(TestBsEui03), bsEUI)
 }
 
+// A ulDataTx carries what an uplink can carry, whichever service asks for it.
+func TestULDataTransmitPayloadLimit(t *testing.T) {
+	f := newUniformFixture(t, true)
+	_, conn := f.connect("station-of-the-owner", TestBsEui03, uniformOwnerTenant, true, true)
+	transmit := &mioty.ULDataTransmit{EpEui: TestEpEui01, ShAddr: 0x1505, UserData: make([]byte, mioty.MaxULUserDataBytes+1)}
+
+	_, _, err := f.server.ScheduleULDataTransmit(testutil.TestContext(), uniformOwnerTenant, transmit, nil)
+	require.ErrorIs(t, err, ErrULUserDataTooLong)
+	assert.Empty(t, conn.SentMessages, "nothing reached the station")
+
+	transmit.UserData = transmit.UserData[:mioty.MaxULUserDataBytes]
+	_, _, err = f.server.ScheduleULDataTransmit(testutil.TestContext(), uniformOwnerTenant, transmit, nil)
+	require.NoError(t, err)
+}
+
 // sessionRecordingPropagation records the stations each endpoint propagate is sent to.
 type sessionRecordingPropagation struct {
 	noopPropagationService

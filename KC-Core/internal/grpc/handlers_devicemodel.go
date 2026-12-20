@@ -330,6 +330,9 @@ func (s *BlueprintHandlers) CreateDeviceModelWithBlueprint(ctx context.Context, 
 		case errors.Is(err, blueprints.ErrManufacturerNotFound):
 			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenManufacturerNotFound),
 				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenManufacturerNotFound))
+		case errors.Is(err, blueprints.ErrBlueprintTooLarge):
+			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintTooLarge),
+				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintTooLarge))
 		case errors.Is(err, blueprints.ErrMissingTypeEUI):
 			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintInvalid),
 				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintInvalid))

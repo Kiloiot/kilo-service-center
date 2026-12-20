@@ -51,7 +51,11 @@ func (s *Server) handleMessage(session *Session, msg *Message, data map[string]i
 			if !session.HandshakeComplete {
 				return s.rejectConnect(session, msg.OpId, POSIX_EPROTO, errToken)
 			}
-			if sendErr := s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errToken)); sendErr != nil {
+			refuse := s.sendError
+			if s.commands.refusalCompletes(msg.Command) {
+				refuse = s.sendErrorReplacingOperation
+			}
+			if sendErr := refuse(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errToken)); sendErr != nil {
 				s.logger.ErrorContext(ctx, LogBSSCIFailedToSendErrorResponse, logger.FieldError, sendErr)
 			}
 			return nil // Error sent via protocol, don't close connection

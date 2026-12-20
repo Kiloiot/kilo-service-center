@@ -75,6 +75,10 @@ type CommandSpec struct {
 	// OnError undoes the domain effect of a service-center operation the base
 	// station answered with error (BSSCI §5.17); nil means there is none.
 	OnError func(s *Server, ctx context.Context, session *Session, opID int64, code int, message string)
+	// RefusalCompletes marks a response whose refusal completes the
+	// service-center operation it answers (BSSCI §5.17): asking again after a
+	// reconnect would only bring the same response.
+	RefusalCompletes bool
 }
 
 // commandTable lists every BSSCI command the server handles or issues.
@@ -87,7 +91,7 @@ var commandTable = []CommandSpec{
 	{Command: mioty.CmdPingResponse, Role: roleResponds, Handler: (*Server).handlePingResponse},
 	{Command: mioty.CmdPingComplete, Role: roleCloses, Handler: (*Server).handlePingComplete},
 	{Command: mioty.CmdStatus, Role: roleServiceCenterOnly, Resumable: true},
-	{Command: mioty.CmdStatusResponse, Role: roleResponds, Handler: (*Server).handleStatusResponse},
+	{Command: mioty.CmdStatusResponse, Role: roleResponds, Handler: (*Server).handleStatusResponse, RefusalCompletes: true},
 	{Command: mioty.CmdAttach, Role: roleOpens, Handler: (*Server).handleAttach},
 	{Command: mioty.CmdAttachComplete, Role: roleCloses, Handler: (*Server).handleAttachComplete},
 	{Command: mioty.CmdDetach, Role: roleOpens, Handler: (*Server).handleDetach},
@@ -218,6 +222,13 @@ func (r *commandRegistry) isServiceCenterCommand(command string) bool {
 func (r *commandRegistry) shouldNormalize(command string) bool {
 	direction, known := r.direction[command]
 	return known && (direction == DirectionBStoSC || direction == DirectionBidirectional)
+}
+
+// refusalCompletes reports whether refusing this response completes the
+// operation it answers.
+func (r *commandRegistry) refusalCompletes(command string) bool {
+	spec, ok := r.byCommand[command]
+	return ok && spec.RefusalCompletes
 }
 
 // role returns how a base station's copy of the command is sequenced.

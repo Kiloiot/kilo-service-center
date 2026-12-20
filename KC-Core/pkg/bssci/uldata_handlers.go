@@ -252,15 +252,15 @@ func (s *Server) normalizeUserDataField(userDataRaw interface{}) []byte {
 	case []interface{}:
 		// Convert Numeric[n] to []byte
 		userData := make([]byte, len(v))
+		reported := false
 		for i, elem := range v {
 			// Canonical numeric coercion enforces integer 0-255 range
 			b, err := numericToByte(elem)
-			if err != nil {
+			if err != nil && !reported {
 				s.logger.WarnContext(s.safeCtx(), LogBSSCIUnsupportedUserDataElementType,
 					logger.FieldIndex, i,
 					logger.FieldType, fmt.Sprintf(fmtGoType, elem))
-				userData[i] = 0
-				continue
+				reported = true
 			}
 			userData[i] = b
 		}
@@ -268,7 +268,7 @@ func (s *Server) normalizeUserDataField(userDataRaw interface{}) []byte {
 	case string:
 		// Strings might be base64 encoded - log and skip
 		s.logger.WarnContext(s.safeCtx(), LogBSSCIReceivedStringUserData,
-			logger.FieldValue, v)
+			logger.FieldActualBytes, len(v))
 		return []byte{}
 	default:
 		// Log unknown type

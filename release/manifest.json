@@ -1,7 +1,7 @@
 {
-  "version": "v2.1.0+7d32ec93",
-  "buildTime": "2026-12-20T12:15:02Z",
-  "gitCommit": "7d32ec930cfa719482cbce8c174af580d5d1e660",
+  "version": "v2.1.0+68a3429c",
+  "buildTime": "2026-12-20T12:44:16Z",
+  "gitCommit": "68a3429ceac437f7a5304f29ceb5ebac2e1759cb",
   "gitBranch": "audit/dead-code-cleanup",
   "buildUser": "timkrav",
   "goVersion": "go1.27.5",

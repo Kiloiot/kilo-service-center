@@ -152,6 +152,8 @@ func (uls *ulService) ScheduleULTransmit(
 		// Map scheduler errors to SCACI error tokens per §3.9
 		var errorToken string
 		switch {
+		case errors.Is(err, bssci.ErrULUserDataTooLong):
+			errorToken = scaci.ErrULPayloadTooLarge
 		case errors.Is(err, bssci.ErrEndpointNotOwned):
 			// Another tenant's endpoint is answered as an unknown one
 			errorToken = scaci.ErrEndpointNotFound

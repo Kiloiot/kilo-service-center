@@ -298,13 +298,14 @@ func ulTransmitRequest(bsEUI string) *pb.SendULTransmitRequest {
 
 // A refusal of the shared check reaches the client as an unknown resource, so
 // another tenant's station or endpoint is not told apart from a missing one.
-func TestSendULTransmit_RefusalsReadAsUnknownResources(t *testing.T) {
+func TestSendULTransmit_RefusalsAreMapped(t *testing.T) {
 	for name, tc := range map[string]struct {
 		err   error
 		token string
 	}{
 		"station of another tenant": {bssci.ErrBaseStationTenantMismatch, grpcerrors.ErrTokenBaseStationNotFound},
 		"station not connected":     {scheduler.ErrSchedulerResourceMissing, grpcerrors.ErrTokenBaseStationNotFound},
+		"payload too long":          {bssci.ErrULUserDataTooLong, grpcerrors.ErrTokenULPayloadTooLarge},
 		"endpoint not owned":        {bssci.ErrEndpointNotOwned, grpcerrors.ErrTokenEndpointNotFound},
 		"no station of the tenant":  {scheduler.ErrSchedulerNoResources, grpcerrors.ErrTokenNoBaseStationsConnected},
 		"send failure":              {errors.New(testMsgDatabaseConnectionFailed), grpcerrors.ErrTokenULTransmitFailed},
