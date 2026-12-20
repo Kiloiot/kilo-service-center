@@ -75,10 +75,10 @@ type CommandSpec struct {
 	// OnError undoes the domain effect of a service-center operation the base
 	// station answered with error (BSSCI §5.17); nil means there is none.
 	OnError func(s *Server, ctx context.Context, session *Session, opID int64, code int, message string)
-	// RefusalCompletes marks a response whose refusal completes the
-	// service-center operation it answers (BSSCI §5.17): asking again after a
-	// reconnect would only bring the same response.
-	RefusalCompletes bool
+	// RefusalCompletes names the service-center operation that is complete once
+	// this response to it is refused (BSSCI §5.17): asking again after a
+	// reconnect would only bring the same response. Empty means none.
+	RefusalCompletes string
 }
 
 // commandTable lists every BSSCI command the server handles or issues.
@@ -91,7 +91,7 @@ var commandTable = []CommandSpec{
 	{Command: mioty.CmdPingResponse, Role: roleResponds, Handler: (*Server).handlePingResponse},
 	{Command: mioty.CmdPingComplete, Role: roleCloses, Handler: (*Server).handlePingComplete},
 	{Command: mioty.CmdStatus, Role: roleServiceCenterOnly, Resumable: true},
-	{Command: mioty.CmdStatusResponse, Role: roleResponds, Handler: (*Server).handleStatusResponse, RefusalCompletes: true},
+	{Command: mioty.CmdStatusResponse, Role: roleResponds, Handler: (*Server).handleStatusResponse, RefusalCompletes: mioty.CmdStatus},
 	{Command: mioty.CmdAttach, Role: roleOpens, Handler: (*Server).handleAttach},
 	{Command: mioty.CmdAttachComplete, Role: roleCloses, Handler: (*Server).handleAttachComplete},
 	{Command: mioty.CmdDetach, Role: roleOpens, Handler: (*Server).handleDetach},
@@ -224,11 +224,11 @@ func (r *commandRegistry) shouldNormalize(command string) bool {
 	return known && (direction == DirectionBStoSC || direction == DirectionBidirectional)
 }
 
-// refusalCompletes reports whether refusing this response completes the
-// operation it answers.
-func (r *commandRegistry) refusalCompletes(command string) bool {
+// refusalCompletes reports whether refusing this response completes an open
+// operation of this type.
+func (r *commandRegistry) refusalCompletes(command, openOperation string) bool {
 	spec, ok := r.byCommand[command]
-	return ok && spec.RefusalCompletes
+	return ok && spec.RefusalCompletes != "" && spec.RefusalCompletes == openOperation
 }
 
 // role returns how a base station's copy of the command is sequenced.

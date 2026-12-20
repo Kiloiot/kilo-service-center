@@ -80,6 +80,12 @@ func (r *payloadReading) readInput(component componentProgram) error {
 			Detail: fmt.Sprintf(errFmtPayloadBitsShort, size, r.cursor.position, r.cursor.totalBits()),
 		}
 	}
+	if r.cursor.readBits+size > maxReadBits {
+		return &blueprint.DecodeError{
+			Token: blueprint.ErrPayloadReadLimit, Component: component.Name,
+			Detail: fmt.Sprintf(errFmtPayloadBitsRead, maxReadBits),
+		}
+	}
 	value := r.cursor.read(component.Type, size)
 	r.inputs[component.Name] = value
 	if number, isNumber := inputNumber(value); isNumber {

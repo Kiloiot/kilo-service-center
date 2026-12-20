@@ -2,7 +2,6 @@ package grpc
 
 import (
 	"encoding/json"
-	"errors"
 	"time"
 
 	"google.golang.org/grpc/status"
@@ -23,6 +22,10 @@ func inputSnapshot(ep *pb.EndPoint, adoptedAt time.Time) (json.RawMessage, error
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintInputConflict),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintInputConflict))
 	}
+	if err := pkgblueprint.CheckSpecSize(spec); err != nil {
+		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintTooLarge),
+			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintTooLarge))
+	}
 	parsed, err := pkgblueprint.ParseAndValidate(spec)
 	if err == nil {
 		err = parsed.CheckDefinition()
@@ -33,10 +36,6 @@ func inputSnapshot(ep *pb.EndPoint, adoptedAt time.Time) (json.RawMessage, error
 	}
 	// Validate only requires a non-empty typeEui; the snapshot needs the 8-byte EUI.
 	typeEUI, err := pkgblueprint.TypeEUIFromSpec(spec)
-	if errors.Is(err, pkgblueprint.ErrSpecTooLarge) {
-		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintTooLarge),
-			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintTooLarge))
-	}
 	if err != nil {
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintInputTypeEUIInvalid),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintInputTypeEUIInvalid))

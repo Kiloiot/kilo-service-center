@@ -2,6 +2,8 @@ package blueprint
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 
 	pkgblueprint "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
@@ -14,6 +16,10 @@ func TestDecode_SpecCheckFailuresKeepTheirTokens(t *testing.T) {
 	undefinedComponent := `{"version":"1.0","typeEui":"70B3D59CD0000095",
 		"component":{"known":{"size":8,"type":"uint"}},
 		"uplink":[{"id":0,"payload":[{"name":"t","component":"missing"}]}]}`
+	costly := make([]string, 17)
+	for i := range costly {
+		costly[i] = fmt.Sprintf(`{"name":"c%d","component":"f"}`, i)
+	}
 	tests := []struct {
 		name       string
 		spec       string
@@ -34,11 +40,23 @@ func TestDecode_SpecCheckFailuresKeepTheirTokens(t *testing.T) {
 			wantDetail: "duplicate uplink format ID: 1",
 		},
 		{
-			name:      "undefined component",
-			spec:      undefinedComponent,
-			wantToken: pkgblueprint.ErrInvalidBlueprintJSON,
-			wantDetail: pkgblueprint.ResolveErrorMessage(pkgblueprint.ErrComponentRefNotFound) +
-				`: component "t" references undefined key "missing"`,
+			name:       "undefined component",
+			spec:       undefinedComponent,
+			wantToken:  pkgblueprint.ErrComponentRefNotFound,
+			wantDetail: `component "t" references undefined key "missing"`,
+		},
+		{
+			name:       "larger than any stored blueprint",
+			spec:       `{"version":"1.0"}` + strings.Repeat(" ", 4*pkgblueprint.MaxSpecBytes),
+			wantToken:  pkgblueprint.ErrBlueprintTooLarge,
+			wantDetail: "262161 bytes, at most 262144",
+		},
+		{
+			name: "more expressions than one payload may cost",
+			spec: `{"version":"1.0","typeEui":"70B3D59CD0000095","component":{"f":{"size":8,"type":"uint","func":"` +
+				strings.Repeat("$+", 2047) + `$"}},"uplink":[{"id":1,"payload":[` + strings.Join(costly, ",") + `]}]}`,
+			wantToken:  pkgblueprint.ErrExpressionsTooLong,
+			wantDetail: "format 1: 69615 characters, at most 65536",
 		},
 	}
 	svc := NewDecoderService(logger.NewNop())

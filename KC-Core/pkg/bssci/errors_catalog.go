@@ -1202,7 +1202,7 @@ var errorDefinitions = map[string]ErrorDefinition{
 	errULUserDataTooLong: {
 		Token:       "bssci.error.ul_user_data_too_long",
 		Message:     "Uplink userData exceeds the 245-byte payload maximum (BS CVT rev1.0.0 Table 6)",
-		SpecSection: "§5.10.1",
+		SpecSection: "§5.10.1, §5.11.1",
 		Severity:    "protocol_violation",
 	},
 	errEndpointNotProvisioned: {

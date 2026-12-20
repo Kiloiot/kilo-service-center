@@ -97,6 +97,10 @@ func (s *DecoderService) refuseBlueprint(ctx context.Context, bp *models.Bluepri
 	s.log.WarnContext(ctx, LogBlueprintSpecParseFailed,
 		logger.FieldBlueprintID, bp.ID,
 		logger.FieldError, err)
+	var malformed *blueprint.ParseError
+	if errors.As(err, &malformed) {
+		return blueprint.NewDecodeError(malformed.Token, malformed.Detail)
+	}
 	return blueprint.NewDecodeError(blueprint.ErrInvalidBlueprintJSON, err.Error())
 }
 

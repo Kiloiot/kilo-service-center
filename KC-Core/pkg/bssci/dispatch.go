@@ -52,7 +52,7 @@ func (s *Server) handleMessage(session *Session, msg *Message, data map[string]i
 				return s.rejectConnect(session, msg.OpId, POSIX_EPROTO, errToken)
 			}
 			refuse := s.sendError
-			if s.commands.refusalCompletes(msg.Command) {
+			if open, lookupErr := s.statusSvc.GetPendingOperation(session, msg.OpId); lookupErr == nil && s.commands.refusalCompletes(msg.Command, open.OperationType) {
 				refuse = s.sendErrorReplacingOperation
 			}
 			if sendErr := refuse(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errToken)); sendErr != nil {

@@ -52,3 +52,27 @@ func TestCheckLayout_CountsASharedFunctionForEveryUse(t *testing.T) {
 		}
 	}
 }
+
+// The database writes numbers out: 1e100000 comes back as 100,001 characters.
+func TestCheckSpecSize_CountsNumbersWrittenOut(t *testing.T) {
+	const spec = `{"version":"1.0","typeEui":"70ABC5C1F000A123","x":[%s]}`
+	for numbers, tooLarge := range map[string]bool{
+		"1e3,2.5E+10,-4e-7,0.1":             false,
+		"1e60000":                           false,
+		"1e60000,1e60000":                   true,
+		"1e100000":                          true,
+		"1E+100000":                         true,
+		"-1e-100000":                        true,
+		"1e99999999999999999999":            true,
+		"1e-99999999999999999999":           true,
+		`"1e100000"`:                        false,
+		strings.Repeat("1e300,", 300) + "1": true,
+	} {
+		if _, err := TypeEUIFromSpec([]byte(fmt.Sprintf(spec, numbers))); errors.Is(err, ErrSpecTooLarge) != tooLarge || !tooLarge && err != nil {
+			t.Errorf("%.40s: error = %v, too large = %v", numbers, err, tooLarge)
+		}
+	}
+	if err := CheckSpecSize([]byte(`{"a":`)); err != nil {
+		t.Errorf("malformed JSON is reported as too large: %v", err)
+	}
+}

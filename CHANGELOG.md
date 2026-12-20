@@ -47,8 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stored blueprints that contradict the specification no longer decode.** The uplinks are kept and
   delivered, and each is marked with the reason. This applies to a component name used twice in one
   format, an unknown component type, a size the type cannot have, a `func` on a `string` or `binary`
-  component, a reference to a component that is not defined, an invalid expression and an unknown
-  `crypto` mode. Run `migrate -command decode-history -tenant <id>` before and after the upgrade to
+  component, a reference to a component that is not defined, an invalid expression, an unknown
+  `crypto` mode or one that is not written as a decimal or `0x` number, more than 65,536 characters
+  of functions and conditions in one format, components that read the same payload bits more than
+  eight times the largest payload, and a stored blueprint over 256 KB. Run `migrate -command decode-history -tenant <id>` before and after the upgrade to
   compare the decoding outcomes of one owner's uplinks. `"crypto": null` and `"crypto": ""` read as
   no protection, as before.
 - **Protected payloads are no longer shown as decoded values.** A payload whose blueprint declares
@@ -58,16 +60,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   service center the endpoint belongs to.
 - **`blueprint_input` refuses a specification the decoder could not use**: an unknown component type
   or size, a missing format id, an unknown crypto mode, or an invalid or repeated component name.
-- **A blueprint can be saved up to 64 KB**, and the functions and conditions of one payload format
-  can have 65,536 characters in total, where a shared function counts for every component that uses
-  it. A larger one is refused with `KC-GRPC-ERR-0B5`. Decoding one uplink of a very large blueprint
-  could hold up the other uplinks of the same base station.
+- **A blueprint can be saved up to 64 KB**, with a number such as `1e1000` counted at its full
+  length, because the database returns it written out. A larger one is refused with
+  `KC-GRPC-ERR-0B5`. Before, a small blueprint with a few such numbers could take hundreds of
+  megabytes of memory for every uplink.
+- **The functions and conditions of one payload format can have 65,536 characters in total**, where a
+  shared function counts for every component that uses it. `blueprint_input` refuses more; a saved
+  blueprint with more is reported when an uplink is decoded (`blueprint.error.expressions_too_long`).
 - **An uplink sent through a base station (`ulDataTx`) can carry up to 245 bytes.** A longer one is
   refused with `KC-GRPC-ERR-237`, or `EINVAL` to an application center, before it reaches the station.
 - **A base station must report its duty cycle.** BSSCI §5.5.2 makes `dutyCycle` mandatory in
   `statusRsp`. An answer without it is refused with a protocol error, as one without `code`,
-  `message` or `time` already was, and none of its readings are stored. The refusal completes the
-  status request, so it is not sent again after a reconnect.
+  `message` or `time` already was, and none of its readings are stored. Once the base
+  station acknowledges the refusal, the status request is complete and is not sent again after a
+  reconnect.
 
 ### Fixed
 

@@ -3,6 +3,7 @@ package blueprint
 import (
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"math"
 	"reflect"
 	"strings"
@@ -390,4 +391,28 @@ func TestAL_2_2_11_BoolAndEnumInFunctions(t *testing.T) {
 		{"bool", `"payload":[{"name":"on","size":8,"type":"bool"}],"virtual":[{"name":"v","func":"$on*10"}]`, "01", `{"on":true,"v":10}`},
 		{"enum", `"payload":[{"name":"e","size":8,"type":"enum"}],"virtual":[{"name":"v","func":"$e+1"}]`, "02", `{"e":2,"v":3}`},
 	})
+}
+
+func TestDecode_ReadsTheSameBitsOnlySoOften(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		payloadBytes  int
+		reads         int
+		wantErrorCode string
+	}{
+		{"a status byte read twenty times", 1, 20, ""},
+		{"the longest payload read eight times", 245, 8, ""},
+		{"the longest payload read nine times", 245, 9, pkgblueprint.ErrPayloadReadLimit},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			components := make([]string, tc.reads)
+			for i := range components {
+				components[i] = fmt.Sprintf(`{"name":"c%d","offset":0,"size":%d,"type":"binary"}`, i, 8*tc.payloadBytes)
+			}
+			res := decodeHex(t, uplinkSpec(`"payload":[`+strings.Join(components, ",")+`]`), strings.Repeat("01", tc.payloadBytes), 0, nil)
+			if res.ErrorCode != tc.wantErrorCode {
+				t.Fatalf("error code = %q (%s), want %q", res.ErrorCode, res.ErrorDetail, tc.wantErrorCode)
+			}
+		})
+	}
 }

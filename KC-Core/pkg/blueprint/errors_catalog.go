@@ -23,6 +23,7 @@ const (
 	ErrMissingFormatID      = "blueprint.error.missing_format_id"
 	ErrInvalidCryptoMode    = "blueprint.error.invalid_crypto_mode"
 	ErrBlueprintTooLarge    = "blueprint.error.too_large"
+	ErrPayloadReadLimit     = "blueprint.error.payload_read_limit"
 	ErrExpressionsTooLong   = "blueprint.error.expressions_too_long"
 
 	ErrInvalidComponentName   = "blueprint.error.invalid_component_name"
@@ -72,6 +73,7 @@ var errorMessages = map[string]string{
 	ErrMissingFormatID:      "Payload format is missing required 'id' field",
 	ErrInvalidCryptoMode:    "Crypto mode is not one of the application layer modes",
 	ErrBlueprintTooLarge:    "Blueprint is too large",
+	ErrPayloadReadLimit:     "Components read the same payload bits too many times",
 	ErrExpressionsTooLong:   "Functions and conditions of a payload format are too long in total",
 
 	ErrInvalidComponentName:   "Component name must start with a letter and contain only letters, digits and underscores",

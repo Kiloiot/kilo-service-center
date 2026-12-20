@@ -5,9 +5,13 @@ import (
 	"strings"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
 const bitsPerByte = 8
+
+// maxReadBits bounds what components that read the same bits again can add to one uplink.
+const maxReadBits = 8 * mioty.MaxULUserDataBytes * bitsPerByte
 
 // IEEE 754 half precision layout.
 const (
@@ -25,6 +29,7 @@ type payloadCursor struct {
 	payload      []byte
 	littleEndian bool
 	position     int
+	readBits     int
 }
 
 func (c *payloadCursor) totalBits() int {
@@ -39,6 +44,7 @@ func (c *payloadCursor) remaining() int {
 func (c *payloadCursor) read(fieldType string, size int) interface{} {
 	start := c.position
 	c.position += size
+	c.readBits += size
 	if readField, known := fieldReaders[fieldType]; known {
 		return readField(c, start, size)
 	}

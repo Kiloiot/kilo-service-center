@@ -26,6 +26,7 @@ const (
 	errFmtCryptoModeProtected    = "crypto mode 0x%02X"
 	errFmtPayloadBitsShort       = "need %d bits at bit %d, payload has %d bits"
 	errFmtPayloadBitsUnused      = "blueprint describes %d of %d payload bits"
+	errFmtPayloadBitsRead        = "components read more than %d bits"
 	errFmtPayloadBitsPartial     = "%d remaining bits are not whole bytes"
 	errFmtComponentDetail        = "component %q: %s"
 	errFmtAtPosition             = "%w at position %d"

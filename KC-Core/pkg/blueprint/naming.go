@@ -67,8 +67,8 @@ func CanonicalModelCode(code string) (string, error) {
 
 // TypeEUIFromSpec reads the mandatory typeEui field of a blueprint spec that is about to be saved.
 func TypeEUIFromSpec(specJSON []byte) ([]byte, error) {
-	if len(specJSON) > MaxSpecBytes {
-		return nil, ErrSpecTooLarge
+	if err := CheckSpecSize(specJSON); err != nil {
+		return nil, err
 	}
 	var peek struct {
 		TypeEUI string `json:"typeEui"`

@@ -148,22 +148,28 @@ func TestErrorAck_PositiveOpID_NoPendingTouch(t *testing.T) {
 func TestRefusedMessage_CompletesOnlyTheStatusRequest(t *testing.T) {
 	const opID = int64(-7)
 	for name, tc := range map[string]struct {
+		open      string
 		response  map[string]interface{}
 		completes bool
 	}{
-		"status without duty cycle": {map[string]interface{}{"command": mioty.CmdStatusResponse, "code": 0, "message": "ok", "time": int64(1)}, true},
-		"status with a null duty cycle": {map[string]interface{}{
+		"status without duty cycle": {mioty.CmdStatus, map[string]interface{}{"command": mioty.CmdStatusResponse, "code": 0, "message": "ok", "time": int64(1)}, true},
+		"status with a null duty cycle": {mioty.CmdStatus, map[string]interface{}{
 			"command": mioty.CmdStatusResponse, "code": 0, "message": "ok", "time": int64(1), "dutyCycle": nil}, true},
-		"error with a mistyped code": {map[string]interface{}{"command": mioty.CmdError, "code": "x"}, false},
+		"status naming a downlink that is still open": {mioty.CmdDLDataQueue, map[string]interface{}{
+			"command": mioty.CmdStatusResponse, "code": 0, "message": "ok", "time": int64(1)}, false},
+		"error with a mistyped code": {mioty.CmdStatus, map[string]interface{}{"command": mioty.CmdError, "code": "x"}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			server, statusSvc, session := newErrorAckFixture(t, opID)
+			pending, err := statusSvc.GetPendingOperation(session, opID)
+			require.NoError(t, err)
+			pending.OperationType = tc.open
 			tc.response["opId"] = opID
 			command := tc.response["command"].(string)
 			require.NoError(t, server.handleMessage(session, &Message{Command: command, OpId: opID, Data: tc.response}, tc.response),
 				"the connection stays open")
 
-			_, err := statusSvc.GetPendingOperation(session, opID)
+			_, err = statusSvc.GetPendingOperation(session, opID)
 			require.NoError(t, err, "the operation stays until the base station acknowledges")
 			msg, data := errorAckMsg(opID)
 			require.NoError(t, server.handleMessage(session, msg, data))
