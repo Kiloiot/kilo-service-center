@@ -9,7 +9,7 @@ import (
 )
 
 // TestNextScOpIDMonotonicAllocation verifies the durable-order allocation
-// contract (BSSCI rev1 §5.2 / classic §3.2): SC operation IDs are negative,
+// contract (BSSCI rev1 §5.2): SC operation IDs are negative,
 // strictly decrementing, and a consumed ID is never rolled back regardless of
 // what happens to the operation afterwards. A rollback would race concurrent
 // allocations and reissue an ID already held by an in-flight operation, so a

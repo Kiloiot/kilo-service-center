@@ -356,7 +356,7 @@ func (s *EndpointHandlers) CreateEndPoint(ctx context.Context, req *pb.CreateEnd
 		AppKey:        appKey,
 		EpStatus:      endpointpkg.EndpointStatusDetached,
 		Tags:          req.Endpoint.Tags,
-		// MIOTY configuration fields per BSSCI v1.0.0 §3.8.1
+		// MIOTY configuration fields per BSSCI v1.0.0 §5.8.1
 		ShAddr:        shAddr,
 		DualChan:      req.Endpoint.DualChan,
 		Repetition:    req.Endpoint.Repetition,

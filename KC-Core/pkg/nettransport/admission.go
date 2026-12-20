@@ -140,12 +140,6 @@ func (t *admissionTable) evicted(p *pendingConn) bool {
 	return p.gone
 }
 
-func (t *admissionTable) len() int {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.byAge.Len()
-}
-
 func (t *admissionTable) removeLocked(p *pendingConn) {
 	t.byAge.Remove(p.byAge)
 	if p.byCert != nil {

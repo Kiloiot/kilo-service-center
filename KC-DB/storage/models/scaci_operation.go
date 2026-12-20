@@ -61,7 +61,7 @@ const (
 
 	// OperationStateCompletedWithWarnings indicates the handshake succeeded but
 	// post-handshake cleanup (e.g., downlink revoke, detach propagation) had issues.
-	// Distinguishes protocol success from cleanup hygiene problems per §3.7.3.
+	// Distinguishes protocol success from cleanup hygiene problems per SCACI §3.7.3.
 	OperationStateCompletedWithWarnings OperationState = "completed_with_warnings"
 
 	// OperationStateFailed indicates the operation failed

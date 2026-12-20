@@ -41,9 +41,9 @@ type Server struct {
 	// Domain services
 	handshakeSvc HandshakeService // Connect/version negotiation/session resumption
 	endpointSvc  EndpointService  // Register/deregister endpoint operations
-	ulSvc        ULService        // UL transmit scheduling via BSSCI (§3.9)
-	dlSvc        DLService        // DL queue/revoke operations via BSSCI (§3.10)
-	statusSvc    StatusService    // Server status/uptime/BS statistics (§3.5)
+	ulSvc        ULService        // UL transmit scheduling via BSSCI (SCACI §3.9)
+	dlSvc        DLService        // DL queue/revoke operations via BSSCI (SCACI §3.10, §3.11)
+	statusSvc    StatusService    // Server status/uptime/BS statistics (SCACI §3.5)
 
 	// Cross-cutting services
 	sessionValidator   SessionValidator   // Connect message field validation (§3.3)

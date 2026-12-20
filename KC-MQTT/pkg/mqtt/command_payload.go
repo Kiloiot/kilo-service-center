@@ -30,7 +30,7 @@ type commandPayload struct {
 }
 
 // commandEntry is the payload for one endpoint packet counter of a
-// counter-dependent downlink (BSSCI §3.12.1).
+// counter-dependent downlink (BSSCI §5.12.1).
 type commandEntry struct {
 	PacketCnt *uint32 `json:"packetCnt"`
 	Data      string  `json:"data"`
@@ -63,7 +63,7 @@ func decodeCommand(rawPayload []byte) (cmd commandPayload, refReadable bool, err
 	}
 }
 
-// downlink maps the command onto the canonical dlDataQue request (BSSCI §3.12.1).
+// downlink maps the command onto the canonical dlDataQue request (BSSCI §5.12.1).
 func (c commandPayload) downlink(epEUI uint64) (*mioty.DLDataQueue, error) {
 	userData, packetCnts, err := c.payloads()
 	if err != nil {

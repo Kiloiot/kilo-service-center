@@ -179,7 +179,7 @@ func endpointToProto(endpoint *models.EndPoint, activityWindow time.Duration, no
 		Tags:         endpoint.Tags,
 		CreatedAt:    timestamppb.New(endpoint.CreatedAt),
 		UpdatedAt:    timestamppb.New(endpoint.UpdatedAt),
-		// MIOTY configuration fields per BSSCI v1.0.0 §3.8.1
+		// MIOTY configuration fields per BSSCI v1.0.0 §5.8.1
 		ShAddr:          shAddr,
 		DualChan:        endpoint.DualChan,
 		Repetition:      endpoint.Repetition,

@@ -12,12 +12,17 @@ import (
 // which ends or escapes an unquoted keyword/value connection string value.
 const dsnTestPassword = `pa ss'wo\rd`
 
+const (
+	dsnTestHost = "db.local"
+	dsnTestPort = 5432
+)
+
 // Every value is quoted and escaped per libpq rules, so a password cannot end
 // its value early or smuggle in another keyword.
 func TestOptionsDSN_QuotesAndEscapesValues(t *testing.T) {
 	dsn := Options{
-		Host:     "db.local",
-		Port:     5432,
+		Host:     dsnTestHost,
+		Port:     dsnTestPort,
 		Database: "kilocenter",
 		Username: "kilo center",
 		Password: dsnTestPassword,
@@ -36,8 +41,8 @@ func TestOptionsDSN_QuotesAndEscapesValues(t *testing.T) {
 // with a stray tab or newline keep connecting as the same user.
 func TestOptionsDSN_DropsSurroundingWhitespace(t *testing.T) {
 	dsn := Options{
-		Host:     " db.local\n",
-		Port:     5432,
+		Host:     " " + dsnTestHost + "\n",
+		Port:     dsnTestPort,
 		Database: "kilocenter ",
 		Username: "kilo-center-dev\t",
 		Password: "\t" + dsnTestPassword + "\n",
@@ -49,5 +54,5 @@ func TestOptionsDSN_DropsSurroundingWhitespace(t *testing.T) {
 	assert.Equal(t, "kilo-center-dev", parsed.User)
 	assert.Equal(t, dsnTestPassword, parsed.Password)
 	assert.Equal(t, "kilocenter", parsed.Database)
-	assert.Equal(t, "db.local", parsed.Host)
+	assert.Equal(t, dsnTestHost, parsed.Host)
 }

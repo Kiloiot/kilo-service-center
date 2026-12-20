@@ -1,6 +1,6 @@
 /**
  * On-demand base station status request (CoreService RequestBaseStationStatus,
- * BSSCI §3.5): the service center sends the station a status request.
+ * BSSCI §5.5): the service center sends the station a status request.
  */
 
 import type { BaseStationStatusRequestResult } from "@api-types/api";

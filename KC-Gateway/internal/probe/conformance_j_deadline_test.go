@@ -115,7 +115,7 @@ func TestConformanceJ2_MQTTPassedDeadlineRefused(t *testing.T) {
 	require.Zero(t, queued, "nothing is queued")
 }
 
-// Revoke of an overdue downlink a station holds (BSSCI §3.13, §3.14, §3.17).
+// Revoke of an overdue downlink a station holds (BSSCI §5.13, §5.14, §5.17).
 const (
 	revokingStatus      = "revoking"
 	cmdDLDataRevRsp     = "dlDataRevRsp"
@@ -162,7 +162,7 @@ func (bs *simBS) confirmRevoke(t *testing.T, rev wireFrame) {
 	bs.awaitCommand(t, from, cmdDLDataRevCmp, func(f wireFrame) bool { return f.opID == rev.opID })
 }
 
-// J3 BSSCI §3.13, §3.14.1: a downlink the station holds when its lifetime
+// J3 BSSCI §5.13, §5.14.1: a downlink the station holds when its lifetime
 // ends is revoked there and reported expired only after the station confirms
 // it dropped it; until then it is revoking and has no result.
 func TestConformanceJ3_OverdueHeldDownlinkExpiresOnTheStationsAnswer(t *testing.T) {
@@ -183,7 +183,7 @@ func TestConformanceJ3_OverdueHeldDownlinkExpiresOnTheStationsAnswer(t *testing.
 	require.True(t, res != nil && res.GetResult() == resultExpired, "confirmed revoke not reported expired: %v", res)
 }
 
-// J4 BSSCI §3.14.1: a transmission the station reports while the downlink is
+// J4 BSSCI §5.14.1: a transmission the station reports while the downlink is
 // being revoked is its outcome; the station's later revoke confirmation
 // changes nothing.
 func TestConformanceJ4_SentWhileRevokingIsReportedSent(t *testing.T) {
@@ -202,7 +202,7 @@ func TestConformanceJ4_SentWhileRevokingIsReportedSent(t *testing.T) {
 	require.True(t, res != nil && res.GetResult() == resultSent, "transmission not reported sent: %v", res)
 }
 
-// J5 BSSCI §3.17: only a refusal whose code says the station does not hold
+// J5 BSSCI §5.17: only a refusal whose code says the station does not hold
 // the downlink ends it expired; an I/O error proves nothing and leaves it
 // revoking without a result.
 func TestConformanceJ5_RevokeRefusals(t *testing.T) {
@@ -223,7 +223,7 @@ func TestConformanceJ5_RevokeRefusals(t *testing.T) {
 	require.Nil(t, downlinkResult(t, failed, failedQueue))
 }
 
-// J6 BSSCI §1, §3.13: a station that was offline when the downlink's lifetime
+// J6 BSSCI §3, §5.13: a station that was offline when the downlink's lifetime
 // ended leaves it revoking; it is asked to drop it when it resumes its session,
 // and its confirmation ends it expired.
 func TestConformanceJ6_DisconnectedHolderAskedOnResume(t *testing.T) {
@@ -244,7 +244,7 @@ func TestConformanceJ6_DisconnectedHolderAskedOnResume(t *testing.T) {
 	require.True(t, res != nil && res.GetResult() == resultExpired, "revoke after resume not reported expired: %v", res)
 }
 
-// J7 BSSCI §1: a station that was offline when the downlink's lifetime ended
+// J7 BSSCI §3: a station that was offline when the downlink's lifetime ended
 // and starts a new session discarded the downlink; it ends expired without a
 // dlDataRev.
 func TestConformanceJ7_DisconnectedHolderFreshSessionExpires(t *testing.T) {
@@ -264,7 +264,7 @@ func TestConformanceJ7_DisconnectedHolderFreshSessionExpires(t *testing.T) {
 // stack's default); a connected holder is asked again within two of them.
 const askAgainWait = 3 * 5 * time.Second
 
-// J8 BSSCI §3.13, §3.17: a connected holder that refuses the revoke with a
+// J8 BSSCI §5.13, §5.17: a connected holder that refuses the revoke with a
 // code that proves nothing is asked again once a sweep interval passed, with
 // a new operation, and the downlink stays revoking without a result.
 func TestConformanceJ8_UnansweredRevokeIsAskedAgain(t *testing.T) {
@@ -285,7 +285,7 @@ func TestConformanceJ8_UnansweredRevokeIsAskedAgain(t *testing.T) {
 	require.Nil(t, downlinkResult(t, ep, queID))
 }
 
-// J9 BSSCI §1, §3.13: deleting a base station closes its session, and every
+// J9 BSSCI §3, §5.13: deleting a base station closes its session, and every
 // downlink it held, the one it is asked to drop and the one it holds queued
 // within its lifetime alike, ends expired: the station never reports again
 // and may still transmit what it held, so neither returns to the queue.

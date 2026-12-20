@@ -90,7 +90,7 @@ func (r *protocolEventRecorder) recordEndpointFailure(
 }
 
 // recordBaseStationFailure emits the symmetric base-station-side
-// SystemEvent for a propagate failure (BSSCI §5.8.3 / §3.9 roaming).
+// SystemEvent for a propagate failure (BSSCI §5.8.3 / §5.9 roaming).
 func (r *protocolEventRecorder) recordBaseStationFailure(
 	ownerCtx context.Context,
 	ownerTenantID int64,

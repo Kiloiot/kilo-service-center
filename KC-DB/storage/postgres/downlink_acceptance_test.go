@@ -17,7 +17,7 @@ const (
 )
 
 // The queue names the base station that accepted a downlink (dlDataQueRsp,
-// BSSCI §3.12) and when; a downlink released back to pending is no longer
+// BSSCI §5.12) and when; a downlink released back to pending is no longer
 // accepted by anyone.
 func TestDownlinkQueue_NamesTheStationThatAcceptedADownlinkUntilItIsReleased(t *testing.T) {
 	repos, db, orgs := downlinkRepositoriesFixture(t)

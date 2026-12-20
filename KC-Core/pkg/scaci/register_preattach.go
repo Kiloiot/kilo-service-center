@@ -13,7 +13,7 @@ import (
 
 // preAttachRegisteredEndpoint attaches the registering tenant's endpoint when
 // its registration asked for pre-attachment and propagates it to the
-// connected base stations (SCACI §3.6, BSSCI §3.8).
+// connected base stations (SCACI §3.6, BSSCI §5.8).
 func (s *Server) preAttachRegisteredEndpoint(session *Session, epEui uint64) {
 	euiBytes := make([]byte, 8)
 	binary.BigEndian.PutUint64(euiBytes, epEui)
@@ -26,7 +26,7 @@ func (s *Server) preAttachRegisteredEndpoint(session *Session, epEui uint64) {
 	}
 
 	tenantCtx := s.tenantLifecycleContext(tenantID)
-	// The endpoint is attached from here on, so every station that connects later is sent it (BSSCI §3.8).
+	// The endpoint is attached from here on, so every station that connects later is sent it (BSSCI §5.8).
 	if attachErr := s.endpointSvc.Attach(tenantCtx, endpoint); attachErr != "" {
 		return
 	}

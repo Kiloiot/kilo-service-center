@@ -55,12 +55,6 @@ func (b *clientBuckets) dropIdle() {
 	}
 }
 
-func (b *clientBuckets) len() int {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.order.Len()
-}
-
 func (b *clientBuckets) remove(element *list.Element) {
 	delete(b.byKey, element.Value.(*clientBucket).key)
 	b.order.Remove(element)

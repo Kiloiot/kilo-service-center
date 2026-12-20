@@ -25,6 +25,7 @@ import (
 const (
 	testUpstreamListen = "127.0.0.1:0"
 	testTrustedNginx   = "172.29.240.10"
+	testPeerPort       = 40000
 	testBrowser        = "198.51.100.23"
 	testSpoofedClient  = "203.0.113.1"
 	testDialTimeout    = time.Second
@@ -84,7 +85,7 @@ func TestDirector_NamesTheForwardedClientUpstream(t *testing.T) {
 	require.NoError(t, err)
 	director := newDirector(&config.Config{}, logger.NewNop(), &upstreams{core: conn, identity: conn}, resolver)
 
-	behindNginx := peer.NewContext(testutil.TestContext(), &peer.Peer{Addr: &net.TCPAddr{IP: net.ParseIP(testTrustedNginx), Port: 40000}})
+	behindNginx := peer.NewContext(testutil.TestContext(), &peer.Peer{Addr: &net.TCPAddr{IP: net.ParseIP(testTrustedNginx), Port: testPeerPort}})
 	behindNginx = metadata.NewIncomingContext(behindNginx, metadata.Pairs(
 		grpcconst.MetadataKeyForwardedFor, testBrowser,
 		grpcconst.MetadataKeyInternalClientAddress, testSpoofedClient))

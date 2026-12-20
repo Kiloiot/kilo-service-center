@@ -7,10 +7,10 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestNormalizationOnlyForBStoSCCommands verifies BSSCI §2.4 direction gating:
+// TestNormalizationOnlyForBStoSCCommands verifies BSSCI §4.4 direction gating:
 // Only BS->SC (inbound) commands should be normalized; SC->BS (outbound) responses must skip normalization.
 //
-// BSSCI §2.4 requires forward-compatible message interpretation for INBOUND messages only.
+// BSSCI §4.4 requires forward-compatible message interpretation for INBOUND messages only.
 // Normalizing our own SC→BS responses would incorrectly validate server-generated payloads,
 // which was the root cause of Issue #3's normalization regression.
 func TestNormalizationOnlyForBStoSCCommands(t *testing.T) {

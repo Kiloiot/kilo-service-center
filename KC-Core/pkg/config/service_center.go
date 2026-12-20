@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// ValidateServiceCenterConfig enforces BSSCI §1 compliance.
+// ValidateServiceCenterConfig enforces BSSCI §3 compliance.
 // Validates that the Service Center has a fixed network location as required by the MIOTY specification.
 //
 // Validation rules:
@@ -17,7 +17,7 @@ import (
 //   - TLS: Must be enabled (fail-fast on disabled, BSSCI requires mutual TLS)
 //
 // Returns error if any validation fails. Server must Fatal on validation failure
-// to enforce BSSCI §1 "fixed network location" requirement.
+// to enforce BSSCI §3 "fixed network location" requirement.
 func ValidateServiceCenterConfig(cfg *ProtocolConfig) error {
 	if cfg.BSCIHost == "" {
 		return errBSSCIHostRequired
@@ -107,7 +107,7 @@ func ValidateServiceCenterConfig(cfg *ProtocolConfig) error {
 	return nil
 }
 
-// GetServiceCenterURL returns the BSSCI URL base stations connect to (BSSCI §1):
+// GetServiceCenterURL returns the BSSCI URL base stations connect to (BSSCI §3):
 // BSCIExternalURL when configured, else tls://BSCIHost:BSCIPort. It is empty
 // when that address is a wildcard or loopback one, which no base station can
 // reach; protocol.bsci_external_url fixes it.

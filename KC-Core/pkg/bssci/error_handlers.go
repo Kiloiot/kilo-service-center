@@ -80,7 +80,7 @@ func (s *Server) finalizeErroredOperation(session *Session, opID int64, code int
 	}
 }
 
-// handleErrorAck handles the errorAck message (BSSCI §3.17.2)
+// handleErrorAck handles the errorAck message (BSSCI §5.17.2)
 // This acknowledges error reception from the base station and allows operation recovery
 func (s *Server) handleErrorAck(session *Session, msg *Message, _ map[string]interface{}) error {
 	s.logger.InfoContext(s.safeCtx(), LogBSSCIReceivedErrorAckFromBaseStation,
@@ -101,8 +101,8 @@ func (s *Server) handleErrorAck(session *Session, msg *Message, _ map[string]int
 	}
 
 	// An errorAck is only meaningful when this service center actually sent an
-	// error frame for that operation on this connection (BSSCI rev1 §5.17 /
-	// classic §3.17). Consuming the recorded expectation prevents a spurious
+	// error frame for that operation on this connection (BSSCI rev1 §5.17).
+	// Consuming the recorded expectation prevents a spurious
 	// or forged errorAck from finalizing an unrelated in-flight operation.
 	disposition, awaited := session.consumePendingErrorAck(msg.OpId)
 	if !awaited {
@@ -125,7 +125,7 @@ func (s *Server) handleErrorAck(session *Session, msg *Message, _ map[string]int
 
 	// An errorAck that completes an error sent during the connect handshake
 	// finishes the failed exchange: the state machine goes Terminal and the
-	// connection closes (BSSCI rev1 §5.17 / classic §3.17)
+	// connection closes (BSSCI rev1 §5.17)
 	if session.ConnectState == ConnectStateAwaitingConnectErrorAck {
 		session.ConnectState = ConnectStateTerminal
 		return errConnectStageErrorAcknowledged

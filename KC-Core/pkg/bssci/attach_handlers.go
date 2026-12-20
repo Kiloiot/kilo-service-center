@@ -48,7 +48,7 @@ var errCipherRequired = errors.New("key-material cipher not configured")
 // wireFieldNwkSnKey is the MIOTY wire field carrying the network session key.
 const wireFieldNwkSnKey = "nwkSnKey"
 
-// handleAttach handles attach operations per BSSCI 3.6.1 and 3.6.2
+// handleAttach handles attach operations per BSSCI 5.6.1 and 5.6.2
 func (s *Server) handleAttach(session *Session, msg *Message, data map[string]interface{}) error {
 	ctx := s.sessionContext(session)
 
@@ -58,7 +58,7 @@ func (s *Server) handleAttach(session *Session, msg *Message, data map[string]in
 		return s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errMissingEpEui))
 	}
 
-	// Extract and validate ALL mandatory fields per BSSCI 3.6.1
+	// Extract and validate ALL mandatory fields per BSSCI 5.6.1
 	rxTime, hasRxTime := getNumericField(data, "rxTime")          // Reception time (Unix UTC ns)
 	attachCnt, hasAttachCnt := getNumericField(data, "attachCnt") // Attach counter
 
@@ -74,7 +74,7 @@ func (s *Server) handleAttach(session *Session, msg *Message, data map[string]in
 		return s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errInvalidAttachCntRange))
 	}
 
-	// Extract and validate mandatory SNR/RSSI fields per BSSCI 3.6.1
+	// Extract and validate mandatory SNR/RSSI fields per BSSCI 5.6.1
 	snr, hasValidSnr := getFloatFieldValidated(data, "snr")    // Signal-to-noise ratio in dB
 	rssi, hasValidRssi := getFloatFieldValidated(data, "rssi") // Signal strength in dBm
 
@@ -105,7 +105,7 @@ func (s *Server) handleAttach(session *Session, msg *Message, data map[string]in
 		return s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errToken))
 	}
 
-	// Extract optional radio capability flags per BSSCI 3.6.1
+	// Extract optional radio capability flags per BSSCI 5.6.1
 	var dualChan bool
 	_, hasDualChan := data["dualChan"]
 	if hasDualChan {
@@ -325,7 +325,7 @@ func (s *Server) handleAttach(session *Session, msg *Message, data map[string]in
 	// persistence layer encrypts it at rest through its cipher (BSSCI
 	// §5.6.2), so no key protection happens in the protocol handler.
 
-	// BSSCI §3.6.1-§3.6.2: a station-assigned short address is kept and not echoed in attRsp.
+	// BSSCI §5.6.1-§5.6.2: a station-assigned short address is kept and not echoed in attRsp.
 	switch {
 	case hasShAddr:
 		responseShAddr = bsShAddr
@@ -435,7 +435,7 @@ func (s *Server) handleAttach(session *Session, msg *Message, data map[string]in
 		}
 	}
 
-	// Build attach response per BSSCI 3.6.2
+	// Build attach response per BSSCI 5.6.2
 	response := map[string]interface{}{
 		"command": mioty.CmdAttachResponse,
 		"opId":    msg.OpId,
@@ -458,7 +458,7 @@ func (s *Server) handleAttach(session *Session, msg *Message, data map[string]in
 	return s.sendMessage(session, response)
 }
 
-// handleAttachComplete handles attach complete operations per BSSCI 3.6.3
+// handleAttachComplete handles attach complete operations per BSSCI 5.6.3
 func (s *Server) handleAttachComplete(session *Session, msg *Message, _ map[string]interface{}) error {
 	ctx := s.sessionContext(session)
 
@@ -577,9 +577,9 @@ func (s *Server) recordAttachEvent(ownerCtx context.Context, heardBy *Session, o
 }
 
 // decideOverTheAirAttach has the attachment decider attach the endpoint a
-// completed attach names (BSSCI §3.6.3), which tells its owner's application
+// completed attach names (BSSCI §5.6.3), which tells its owner's application
 // centers and MQTT subscribers (SCACI §3.13), and sends the attachment to the
-// other propagation targets (BSSCI §3.8, §5.8.2).
+// other propagation targets (BSSCI §5.8, §5.8.2).
 func (s *Server) decideOverTheAirAttach(ownerCtx context.Context, heardBy *Session, decision AttachmentDecision, metadata map[string]interface{}) {
 	status := &EPStatusData{EpEui: decision.EpEUI, EpStatus: pkgmioty.EPStatusAttached}
 	applyOverTheAirAttachFields(status, metadata)
@@ -654,8 +654,8 @@ func metadataNumeric4(value interface{}) *mioty.Numeric4 {
 }
 
 // optionalSubpackets reads the optional subpackets object of an att or det,
-// which BSSCI §3.6.1 and §3.7.1 define as the §3.10.1 object: absent is
-// valid, a malformed one is a protocol error (§2.4).
+// which BSSCI §5.6.1 and §5.7.1 define as the §5.10.1 object: absent is
+// valid, a malformed one is a protocol error (§4.4).
 func optionalSubpackets(data map[string]interface{}) (*mioty.Subpackets, bool) {
 	raw := data[wireFieldSubpackets]
 	if raw == nil {

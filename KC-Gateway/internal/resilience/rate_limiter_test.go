@@ -289,3 +289,9 @@ func TestRateLimiter_NamingAnotherOrganizationDoesNotRefreshTheLoginBudget(t *te
 	err = call(withOrganization(client, "6f1c2a0e-1111-4c3d-9a1b-000000000002"), rl, pb.IdentityService_Login_FullMethodName)
 	assert.Equal(t, codes.ResourceExhausted, status.Code(err), "sign-in budgets are per client only")
 }
+
+func (b *clientBuckets) len() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.order.Len()
+}

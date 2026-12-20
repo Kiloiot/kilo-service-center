@@ -52,7 +52,7 @@ func (r *DownlinkExpirySweep) ExpireOverdueUnheld(ctx context.Context, limit int
 // RevokeOverdueHeld moves to revoking up to limit downlinks of any tenant
 // whose lifetime elapsed while a base station held them queued, keeping that
 // station as their holder and recording askedAt, the start of the sweep that
-// asks it, and returns them so it is asked to drop them (BSSCI §3.13); their
+// asks it, and returns them so it is asked to drop them (BSSCI §5.13); their
 // outcome waits for its answer.
 func (r *DownlinkExpirySweep) RevokeOverdueHeld(ctx context.Context, askedAt time.Time, limit int) ([]*storage.DownlinkMessage, error) {
 	move := overdueMove{status: mioty.DLQueueStatusRevoking, askedAt: sql.NullTime{Time: askedAt.Truncate(storedTimePrecision), Valid: true}}

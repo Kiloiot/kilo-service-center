@@ -24,6 +24,7 @@ import type {
   TimeRange,
   TrafficView,
 } from "@constants/app";
+import { DECODE_ERROR_CODE } from "@constants/app";
 
 // ============================================================================
 // AUTH/LOGIN MESSAGES
@@ -203,7 +204,7 @@ export const CONFIRM_FLUSH_QUEUE =
 
 // Downlink - Section Headers
 export const SECTION_COMPOSE_DOWNLINK = "Compose Downlink";
-// Downlink - DL RX status (BSSCI §3.15)
+// Downlink - DL RX status (BSSCI §5.15)
 export const DL_RX_STATUS = {
   SECTION: "Downlink RX Status",
   HELPER:
@@ -495,6 +496,16 @@ export const BASE_STATION_DETAIL_VIEW_LABELS: Record<
   traffic: DEVICE_DETAIL_TABS.TRAFFIC,
 };
 
+/** Why a payload was not decoded, keyed by DECODE_ERROR_CODE. */
+export const DECODE_FAILURE: Record<string, string> = {
+  [DECODE_ERROR_CODE.PROTECTED_PAYLOAD]:
+    "Protected payload. Decode in your Application Center.",
+  [DECODE_ERROR_CODE.PAYLOAD_SIZE_MISMATCH]:
+    "The payload is longer than the blueprint describes.",
+  [DECODE_ERROR_CODE.PAYLOAD_TOO_SHORT]:
+    "The payload is shorter than the blueprint describes.",
+};
+
 /** A device's Activity table: its events and uplinks in the Events Log columns. */
 export const ACTIVITY_TABLE = {
   EMPTY: "No activity in this date range",
@@ -727,7 +738,7 @@ export const INFO_CERT_EXPIRY =
 export const STATUS_RECONNECTING = "Realtime connection reconnecting...";
 export const STATUS_OFFLINE = "Realtime connection offline";
 // ============================================================================
-// Add Endpoint Dialog - Form Constants (BSSCI §3.8.1 / SCACI §3.6.1)
+// Add Endpoint Dialog - Form Constants (BSSCI §5.8.1 / SCACI §3.6.1)
 // ============================================================================
 
 export const ENDPOINT_FORM = {
@@ -765,7 +776,7 @@ export const ENDPOINT_FORM = {
   // Helper Text
   HELPER_EUI: "16 hex characters (e.g., 0123456789ABCDEF)",
   HELPER_NAME: "Friendly name for this endpoint",
-  // Short address helper (always required per BSSCI §3.8.1)
+  // Short address helper (always required per BSSCI §5.8.1)
   PLACEHOLDER_SHORT_ADDR: "0001-FFFF",
   HELPER_SHORT_ADDR:
     "Required. 4 hex chars, nonzero (0001-FFFF). From device provisioning.",
@@ -774,7 +785,7 @@ export const ENDPOINT_FORM = {
   HELPER_TYPE_EUI: "16 hex characters (optional)",
   HELPER_TYPE_EUI_MODEL_OVERRIDE:
     "Type EUI will be resolved from the device model's default blueprint",
-  // Packet counter helper (always required per BSSCI §3.8.1)
+  // Packet counter helper (always required per BSSCI §5.8.1)
   HELPER_LAST_PACKET_CNT:
     "Required. Last known uplink counter (0-4294967295). Enter 0 for new devices.",
   // Attach counter helper (always required per SCACI §3.6.1)
@@ -810,14 +821,14 @@ export const ENDPOINT_FORM = {
   ERROR_APP_KEY_FORMAT:
     "Application key must be 32 hexadecimal characters if provided",
   ERROR_TYPE_EUI_FORMAT: "Type EUI must be 16 hexadecimal characters",
-  // Short address validation (always required per BSSCI §3.8.1)
-  ERROR_SHORT_ADDR_REQUIRED: "Short address is required (BSSCI §3.8.1)",
+  // Short address validation (always required per BSSCI §5.8.1)
+  ERROR_SHORT_ADDR_REQUIRED: "Short address is required (BSSCI §5.8.1)",
   ERROR_SHORT_ADDR_FORMAT: "Short address must be 4 hex characters (0001-FFFF)",
   ERROR_SHORT_ADDR_ZERO: "Short address cannot be zero",
   ERROR_SHORT_ADDR_RANGE: "Short address must be 0-65535",
-  // Packet counter validation (always required per BSSCI §3.8.1)
+  // Packet counter validation (always required per BSSCI §5.8.1)
   ERROR_LAST_PACKET_CNT_REQUIRED:
-    "Last packet counter is required (BSSCI §3.8.1)",
+    "Last packet counter is required (BSSCI §5.8.1)",
   ERROR_LAST_PACKET_CNT_RANGE: "Packet counter must be 0-4294967295",
   // Attach counter validation (always required per SCACI §3.6.1)
   ERROR_ATTACH_CNT_REQUIRED: "Attach counter is required (SCACI §3.6.1)",
@@ -1900,7 +1911,6 @@ export const BLUEPRINT_LABELS = {
 
   // Decode status display (human-readable)
   DECODE_SUCCESS: "Decoded successfully",
-  DECODE_FAILED: "Decode failed",
 
   // Error messages
   ERR_LOAD_MANUFACTURERS: "Failed to load manufacturers",
@@ -1959,7 +1969,6 @@ export const BLUEPRINT_LABELS = {
   PLACEHOLDER_HEX: "0123456789ABCDEF",
 
   // Error display
-  ERROR_CODE_PREFIX: "Code:",
 
   // Confirmation dialogs
   CONFIRM_DELETE_MANUFACTURER:

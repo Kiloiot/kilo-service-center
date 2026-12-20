@@ -50,7 +50,7 @@ var (
 	// gRPC mapping: codes.NotFound
 	ErrSessionNotFound = errors.New("session not found")
 
-	// ErrSessionNotReady indicates the session handshake is not complete (BSSCI §3.3).
+	// ErrSessionNotReady indicates the session handshake is not complete (BSSCI §5.3).
 	// This occurs when attempting DL operations before the base station has completed the connect handshake.
 	// gRPC mapping: codes.FailedPrecondition
 	ErrSessionNotReady = errors.New("session not ready")
@@ -62,11 +62,11 @@ var (
 )
 
 // ============================================================================
-// BSSCI 3.11 UL Data Transmit Operations (SC → BS)
+// BSSCI 5.11 UL Data Transmit Operations (SC → BS)
 // ============================================================================
 
 // SendULDataTransmit initiates a Service Center to Base Station uplink data transmission
-// per MIOTY BSSCI v1.0.0 Section 3.11
+// per MIOTY BSSCI v1.0.0 Section 5.11
 // Returns the operation ID and error
 func (s *Server) SendULDataTransmit(sessionID string, epEui uint64, nwkSnKey []byte,
 	shAddr uint16, packetCnt uint32, userData []byte, profile string, format uint8,
@@ -76,7 +76,7 @@ func (s *Server) SendULDataTransmit(sessionID string, epEui uint64, nwkSnKey []b
 		return 0, err
 	}
 
-	// Durable order (BSSCI rev1 §5.2 / classic §3.2): allocate the ID, persist
+	// Durable order (BSSCI rev1 §5.2): allocate the ID, persist
 	// the counter, persist the pending record, then write the frame. The
 	// counter is never rolled back.
 	opId, err := s.pendingOps.begin(s.sessionContext(session), session)
@@ -127,8 +127,8 @@ func (s *Server) SendULDataTransmit(sessionID string, epEui uint64, nwkSnKey []b
 	return opId, nil
 }
 
-// validateULTransmitSession resolves the session and checks the §3.11
-// preconditions: handshake completion (BSSCI-3.3-03), bidirectional support,
+// validateULTransmitSession resolves the session and checks the §5.11
+// preconditions: handshake completion (BSSCI-R1-5.3-03), bidirectional support,
 // and network session key length.
 func (s *Server) validateULTransmitSession(sessionID string, nwkSnKey []byte) (*Session, error) {
 	session, exists := s.sessions.get(sessionID)
@@ -186,7 +186,7 @@ func bytesToNumericArray(data []byte) []interface{} {
 }
 
 // buildULDataTxMessage assembles the ulDataTx wire message per MIOTY BSSCI
-// spec Section 3.11.1, carrying the CLEAR key as a Numeric[16] array.
+// spec Section 5.11.1, carrying the CLEAR key as a Numeric[16] array.
 func buildULDataTxMessage(opId int64, epEui uint64, nwkSnKey, userData []byte,
 	shAddr uint16, packetCnt uint32, profile string, format uint8,
 ) map[string]interface{} {
@@ -264,7 +264,7 @@ func (s *Server) handleULDataTxSendFailure(session *Session, opId int64, err err
 }
 
 // handleULDataTxResponse handles the base station's response to ulDataTx
-// per MIOTY BSSCI v1.0.0 Section 3.11.2
+// per MIOTY BSSCI v1.0.0 Section 5.11.2
 func (s *Server) handleULDataTxResponse(session *Session, msg *Message, data map[string]interface{}) error {
 	s.logger.InfoContext(s.sessionContext(session), LogBSSCIReceivedULDataTransmitResponse,
 		logger.FieldSessionID, session.ID,
@@ -300,7 +300,7 @@ func (s *Server) handleULDataTxResponse(session *Session, msg *Message, data map
 }
 
 // handleULDataTxComplete handles the completion of the ulDataTx three-way handshake
-// per MIOTY BSSCI v1.0.0 Section 3.11.3
+// per MIOTY BSSCI v1.0.0 Section 5.11.3
 func (s *Server) handleULDataTxComplete(session *Session, msg *Message, _ map[string]interface{}) error {
 	s.logger.InfoContext(s.sessionContext(session), LogBSSCIReceivedULDataTransmitCompletion,
 		logger.FieldSessionID, session.ID,
@@ -431,7 +431,7 @@ func (s *Server) requireOwnedEndpoint(ctx context.Context, tenantID int64, epEUI
 	return nil
 }
 
-// ScheduleULDataTransmit sends a ulDataTx (BSSCI §3.11) for an endpoint the
+// ScheduleULDataTransmit sends a ulDataTx (BSSCI §5.11) for an endpoint the
 // tenant owns through a bidirectional station of the tenant: the named one,
 // or its lowest-EUI one when none is named. Both the gRPC and the SCACI entry
 // come through here.

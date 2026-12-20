@@ -19,7 +19,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 )
 
-// TestProtocolEdgeCases verifies BSSCI §2.4 and §2.5 edge case handling
+// TestProtocolEdgeCases verifies BSSCI §4.4 and §4.5 edge case handling
 
 type edgeMockConn struct {
 	net.Conn
@@ -57,7 +57,7 @@ func (m *edgeMockConn) SetWriteDeadline(_ time.Time) error { return nil }
 func (m *edgeMockConn) Read(_ []byte) (n int, err error)   { return 0, nil }
 
 // TestBSSCI_2_4_01_forward_compat_extra_fields verifies that extra fields are ignored
-// per BSSCI §2.4-01 (forward compatibility requirement)
+// per BSSCI §4.4-01 (forward compatibility requirement)
 func TestBSSCI_2_4_01_forward_compat_extra_fields(t *testing.T) {
 	for _, encoding := range []string{"json", "msgpack"} {
 		t.Run(encoding, func(t *testing.T) {
@@ -115,7 +115,7 @@ func TestBSSCI_2_4_01_forward_compat_extra_fields(t *testing.T) {
 			err := server.CallHandleStatusResponse(session, msg, data)
 
 			// Handler should NOT send error for extra field
-			assert.NoError(t, err, "Extra fields should be ignored per §2.4-01")
+			assert.NoError(t, err, "Extra fields should be ignored per §4.4-01")
 
 			// Verify no error message was sent
 			for _, sentMsg := range mockConn.sentMessages {
@@ -272,7 +272,7 @@ func TestBSSCI_5_3_1_missing_version_rejected(t *testing.T) {
 }
 
 // TestBSSCI_2_5_02_reject_malformed_values verifies invalid field values are rejected
-// per BSSCI §2.5-02 (field value validation)
+// per BSSCI §4.5-02 (field value validation)
 func TestBSSCI_2_5_02_reject_malformed_values(t *testing.T) {
 	testLogger := logger.NewNop()
 
@@ -346,7 +346,7 @@ func TestBSSCI_2_5_02_reject_malformed_values(t *testing.T) {
 						}
 					}
 
-					require.NotNil(t, errorMsg, "Should send error for malformed value per §2.5-02")
+					require.NotNil(t, errorMsg, "Should send error for malformed value per §4.5-02")
 				}
 			})
 		}
@@ -354,7 +354,7 @@ func TestBSSCI_2_5_02_reject_malformed_values(t *testing.T) {
 }
 
 // TestBSSCI_2_5_03_numeric_field_types verifies numeric fields are properly typed
-// per BSSCI §2.5-03 (type enforcement)
+// per BSSCI §4.5-03 (type enforcement)
 func TestBSSCI_2_5_03_numeric_field_types(t *testing.T) {
 	for _, encoding := range []string{"json", "msgpack"} {
 		t.Run(encoding, func(t *testing.T) {
@@ -397,7 +397,7 @@ func TestBSSCI_2_5_03_numeric_field_types(t *testing.T) {
 			err := server.CallHandleStatusResponse(session, msg, data)
 
 			// Should not return error for properly typed fields
-			assert.NoError(t, err, "Properly typed fields should be accepted per §2.5-03")
+			assert.NoError(t, err, "Properly typed fields should be accepted per §4.5-03")
 
 			// Should send completion, not error
 			var errorMsg map[string]interface{}
@@ -449,8 +449,9 @@ func TestNormalizationSentinelErrors(t *testing.T) {
 
 		// statusRsp missing mandatory "code" field
 		data := map[string]interface{}{
-			"message": "operational",
-			"time":    time.Now().UnixNano(),
+			"message":   "operational",
+			"time":      time.Now().UnixNano(),
+			"dutyCycle": float64(0.02),
 			// "code" field intentionally omitted - triggers ErrMandatoryFieldMissing
 		}
 
@@ -491,9 +492,10 @@ func TestNormalizationSentinelErrors(t *testing.T) {
 
 		// statusRsp with string "code" instead of int64
 		data := map[string]interface{}{
-			"code":    "not_a_number", // Wrong type - triggers ErrInvalidFieldType
-			"message": "operational",
-			"time":    time.Now().UnixNano(),
+			"code":      "not_a_number", // Wrong type - triggers ErrInvalidFieldType
+			"message":   "operational",
+			"time":      time.Now().UnixNano(),
+			"dutyCycle": float64(0.02),
 		}
 
 		msg := &bssci.Message{
@@ -879,7 +881,7 @@ func TestTypeBytesIntegration(t *testing.T) {
 	}
 }
 
-// TestNormalizeResponseCommandsWithUnknownFields verifies BSSCI §2.4 forward compatibility.
+// TestNormalizeResponseCommandsWithUnknownFields verifies BSSCI §4.4 forward compatibility.
 // Only BS->SC and bidirectional commands should be normalized.
 // SC->BS responses are our own outbound messages and should NOT be normalized.
 func TestNormalizeResponseCommandsWithUnknownFields(t *testing.T) {
@@ -897,7 +899,7 @@ func TestNormalizeResponseCommandsWithUnknownFields(t *testing.T) {
 			desc: "Ping response with unknown fields",
 		},
 		// Note: CmdDLDataResultResponse and CmdDLRxStatusResponse are DirectionSCtoBS
-		// (SC's own responses), so they should NOT be normalized per BSSCI §2.4.
+		// (SC's own responses), so they should NOT be normalized per BSSCI §4.4.
 		// Only BS→SC and bidirectional inbound messages should be normalized.
 	}
 
@@ -937,7 +939,7 @@ func TestNormalizeResponseCommandsWithUnknownFields(t *testing.T) {
 				err := server.CallHandleMessage(session, msg, tt.payload)
 
 				// Handler should NOT return error for unknown fields (forward compatibility)
-				assert.NoError(t, err, "%s should not error on unknown fields per §2.4-01", tt.desc)
+				assert.NoError(t, err, "%s should not error on unknown fields per §4.4-01", tt.desc)
 
 				// Verify no error message was sent
 				for _, sentMsg := range mockConn.sentMessages {

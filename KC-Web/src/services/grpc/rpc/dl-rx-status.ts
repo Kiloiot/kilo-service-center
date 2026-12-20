@@ -1,5 +1,5 @@
 /**
- * DL RX status RPCs (CoreService, BSSCI §3.15): the statuses an end point
+ * DL RX status RPCs (CoreService, BSSCI §5.15): the statuses an end point
  * reported, the queries sent for them, and a new query.
  */
 

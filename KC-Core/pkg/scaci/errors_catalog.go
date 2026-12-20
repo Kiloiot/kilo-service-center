@@ -53,10 +53,6 @@ const (
 	ErrMissingAcEui            = errMissingAcEui // Exported for service layer
 	errSnAcUUIDZero            = "scaci.error.sn_ac_uuid_zero"
 	ErrSnAcUUIDZero            = errSnAcUUIDZero // Exported for service layer
-	errSnScOpIdRequired        = "scaci.error.sn_sc_op_id_required"
-	ErrSnScOpIdRequired        = errSnScOpIdRequired // Exported for service layer
-	errSnAcOpIdRequired        = "scaci.error.sn_ac_op_id_required"
-	ErrSnAcOpIdRequired        = errSnAcOpIdRequired // Exported for service layer
 	errInvalidVersionFormat    = "scaci.error.invalid_version_format"
 	ErrInvalidVersionFormat    = errInvalidVersionFormat // Exported for service layer
 	errMajorVersionUnsupported = "scaci.error.major_version_unsupported"
@@ -148,7 +144,7 @@ const (
 	ErrCntDependPacketCntOmit = errCntDependPacketCntOmit
 	// ErrNonCntDependMultiPayload indicates multiple payloads with counter-independent mode (SCACI §3.10.3).
 	ErrNonCntDependMultiPayload = errNonCntDependMultiPayload
-	// ErrFailedPersistDownlink indicates a database persistence failure for downlink (SCACI §3.10.5).
+	// ErrFailedPersistDownlink indicates a database persistence failure for downlink (SCACI §3.10).
 	ErrFailedPersistDownlink = errFailedPersistDownlink
 	// ErrEndpointNotBidirectional refuses a downlink for an endpoint that opens no downlink window.
 	ErrEndpointNotBidirectional = errEndpointNotBidirectional
@@ -446,18 +442,6 @@ var errorDefinitions = map[string]ErrorDefinition{
 	errSnAcUUIDZero: {
 		Token:       "scaci.error.sn_ac_uuid_zero",
 		Message:     "snAcUuid cannot be zero",
-		SpecSection: "§3.3.1",
-		Severity:    "error",
-	},
-	errSnScOpIdRequired: {
-		Token:       "scaci.error.sn_sc_op_id_required",
-		Message:     "snScOpId required when snAcOpId is present",
-		SpecSection: "§3.3.1",
-		Severity:    "error",
-	},
-	errSnAcOpIdRequired: {
-		Token:       "scaci.error.sn_ac_op_id_required",
-		Message:     "snAcOpId required when snScOpId is present",
 		SpecSection: "§3.3.1",
 		Severity:    "error",
 	},

@@ -255,7 +255,6 @@ const (
 	FieldRestoredScOpID        = pkglogger.FieldRestoredScOpID
 	FieldRestoredBsOpID        = pkglogger.FieldRestoredBsOpID
 	FieldResponseExp           = pkglogger.FieldResponseExp
-	FieldRequiredBytes         = pkglogger.FieldRequiredBytes
 	FieldRequiredBsOpID        = pkglogger.FieldRequiredBsOpID
 	FieldRequestVersion        = pkglogger.FieldRequestVersion
 	FieldRequestsPerMin        = pkglogger.FieldRequestsPerMin

@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// DLRXStatus represents a DL reception status report from an endpoint (BSSCI §3.15)
+// DLRXStatus represents a DL reception status report from an endpoint (BSSCI §5.15)
 type DLRXStatus struct {
 	ID             int64      `db:"id"`
 	TenantID       int64      `db:"tenant_id"`

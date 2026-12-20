@@ -111,7 +111,7 @@ func TestMQTTAdapter_PublishUplink_CarriesEveryUplinkField(t *testing.T) {
 	mock := &mockDeviceEventPublisher{}
 	adapter := NewMQTTAdapter(mock)
 	eqSnr, rxDuration, format := 19.8, int64(250000000), uint8(3)
-	profile, mode, dup := "eu868", "ulp", true
+	profile, mode, dup := "DC927W", "ulp", true
 	dlRxSnr, dlRxRssi := 12.5, -90.25
 	subpackets := &mioty.Subpackets{SNR: []float64{20, 21}, RSSI: []float64{-45, -46}, Frequency: []int64{868180000, 868220000}}
 
@@ -134,7 +134,7 @@ func TestMQTTAdapter_PublishUplink_CarriesEveryUplinkField(t *testing.T) {
 	assert.Equal(t, "70b3d56770111505", payload["epEui"])
 	assert.InDelta(t, 19.8, payload["eqSnr"], 0.001)
 	assert.Equal(t, float64(250000000), payload["rxDuration"])
-	assert.Equal(t, "eu868", payload["profile"])
+	assert.Equal(t, "DC927W", payload["profile"])
 	assert.Equal(t, "ulp", payload["mode"])
 	assert.Equal(t, float64(3), payload["format"])
 	assert.Equal(t, true, payload["duplicate"])
@@ -148,6 +148,7 @@ func TestMQTTAdapter_PublishUplink_CarriesEveryUplinkField(t *testing.T) {
 	require.Len(t, stations, 2, "every receiving station is published")
 	first := stations[0].(map[string]interface{})
 	assert.Equal(t, "70b3d59cd00009e6", first["bsEui"])
+	assert.Equal(t, "DC927W", first["profile"])
 	assert.InDelta(t, 12.5, first["dlRxSnr"], 0.001)
 	assert.InDelta(t, -90.25, first["dlRxRssi"], 0.001)
 	assert.Equal(t, "70b3d59cd00009bb", stations[1].(map[string]interface{})["bsEui"])

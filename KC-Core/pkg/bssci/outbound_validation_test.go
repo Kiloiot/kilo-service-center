@@ -186,7 +186,7 @@ func TestValidationMissingCommand(t *testing.T) {
 	}
 }
 
-// TestValidationMissingOpId verifies that opId is mandatory per MIOTY §2.5.1
+// TestValidationMissingOpId verifies that opId is mandatory per BSSCI §5.2
 // validateOutboundMessage enforces opId presence and type validation
 func TestValidationMissingOpId(t *testing.T) {
 	logger := logger.NewNop()
@@ -232,7 +232,7 @@ func TestValidationMissingOpId(t *testing.T) {
 		t.Errorf("Validation should pass when opId is present: %v", err)
 	}
 
-	// Message with opId=0 should pass (valid for conCmp per BSSCI §3.3)
+	// Message with opId=0 should pass (valid for conCmp per BSSCI §5.3)
 	msgWithOpIDZero := map[string]interface{}{
 		"command": mioty.CmdPingResponse,
 		"opId":    int64(0),

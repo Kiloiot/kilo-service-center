@@ -50,7 +50,7 @@ func TestOpIdZeroRejectedForStatus(t *testing.T) {
 	assertOpIDZeroError(t, conn, "status")
 }
 
-// TestOpIdZeroRejectedForULData verifies ulData with opId=0 is rejected per §3.3.2.
+// TestOpIdZeroRejectedForULData verifies ulData with opId=0 is rejected (§3.2).
 func TestOpIdZeroRejectedForULData(t *testing.T) {
 	conn := &captureConn{}
 	s := &Server{clock: clock.SystemClock{}, logger: testLogger(), commands: mustTestCommandRegistry(), codec: testFrameCodec}

@@ -35,7 +35,7 @@ func TestResumeOpIDConflict(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			reason := ResumeOpIDConflict(tc.snAcOpID, tc.snScOpID, stored)
+			reason := ResumeOpIDConflict(&tc.snAcOpID, &tc.snScOpID, stored)
 			assert.Equal(t, tc.resumable, reason == "", reason)
 		})
 	}

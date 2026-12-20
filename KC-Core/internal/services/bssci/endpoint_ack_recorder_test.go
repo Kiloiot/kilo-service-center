@@ -76,7 +76,7 @@ func newAckRecorder(t *testing.T, store EndpointAckStore, events DownlinkAckEven
 	return recorder
 }
 
-// TestRecordEndpointAck_AcknowledgesThePreviousWindow pins BSSCI §3.10.1:
+// TestRecordEndpointAck_AcknowledgesThePreviousWindow pins BSSCI §5.10.1:
 // dlAck on the uplink with packet counter N acknowledges the downlink the
 // owner tenant transmitted in the window of N - 1; the mark queues its
 // publication for the uplink that carried it, and the owner's events record

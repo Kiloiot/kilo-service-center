@@ -77,7 +77,7 @@ func TestManyFloodingStationsKeepTheTableBoundedAndOpenToANewStation(t *testing.
 func TestStationEventVolumePerWindowIsBoundedAndHeldBackDropsCarry(t *testing.T) {
 	var reports droppedUplinkReports
 	emitted := 0
-	for ep := uint64(0); ep < 200; ep++ {
+	for ep := uint64(0); ep < 4*maxDroppedUplinkEventsPerStation; ep++ {
 		emitted += len(reports.note(droppedUplinkKey{1, ep}, droppedTestStart).reports)
 	}
 	assert.Equal(t, maxDroppedUplinkEventsPerStation, emitted)
@@ -178,7 +178,7 @@ func TestAForgottenStationNamesTheDiscardsItStillHeld(t *testing.T) {
 	next++
 	require.Empty(t, reports.note(droppedUplinkKey{1, next}, droppedTestStart.Add(time.Minute)).discarded)
 	for ep := range reports.stations[1].pairs {
-		reports.stations[1].pairs[ep].count = 0
+		*reports.stations[1].pairs[ep] = droppedUplinkTally{}
 	}
 	emptyStation(&reports, 1, droppedTestStart.Add(time.Minute))
 

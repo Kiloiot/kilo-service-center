@@ -43,6 +43,7 @@ func TestSCInitiatedOperationsFinalizeAfterCmp(t *testing.T) {
 		name     string
 		opType   string
 		respCmd  string
+		cmpCmd   string
 		endpoint []byte
 		metadata map[string]interface{}
 		setup    func(s *Server)
@@ -52,6 +53,7 @@ func TestSCInitiatedOperationsFinalizeAfterCmp(t *testing.T) {
 			name:    "status",
 			opType:  mioty.CmdStatus,
 			respCmd: mioty.CmdStatusResponse,
+			cmpCmd:  mioty.CmdStatusComplete,
 			invoke: func(s *Server, sess *Session, msg *Message, data map[string]interface{}) error {
 				return s.handleStatusResponse(sess, msg, data)
 			},
@@ -60,6 +62,7 @@ func TestSCInitiatedOperationsFinalizeAfterCmp(t *testing.T) {
 			name:     "dlDataQue",
 			opType:   mioty.CmdDLDataQueue,
 			respCmd:  mioty.CmdDLDataQueueResponse,
+			cmpCmd:   mioty.CmdDLDataQueueComplete,
 			endpoint: []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77},
 			metadata: map[string]interface{}{"queId": int64(42), "tenantID": "1"},
 			invoke: func(s *Server, sess *Session, msg *Message, data map[string]interface{}) error {
@@ -70,6 +73,7 @@ func TestSCInitiatedOperationsFinalizeAfterCmp(t *testing.T) {
 			name:     "dlDataRev",
 			opType:   mioty.CmdDLDataRevoke,
 			respCmd:  mioty.CmdDLDataRevokeResponse,
+			cmpCmd:   mioty.CmdDLDataRevokeComplete,
 			endpoint: []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77},
 			metadata: map[string]interface{}{"queId": int64(42), "tenantID": "1"},
 			setup: func(s *Server) {
@@ -83,8 +87,19 @@ func TestSCInitiatedOperationsFinalizeAfterCmp(t *testing.T) {
 			name:    "dlRxStatQry",
 			opType:  mioty.CmdDLRxStatusQuery,
 			respCmd: mioty.CmdDLRxStatusQueryResponse,
+			cmpCmd:  mioty.CmdDLRxStatusQueryComplete,
 			invoke: func(s *Server, sess *Session, msg *Message, data map[string]interface{}) error {
 				return s.handleDLRXStatusQueryResponse(sess, msg, data)
+			},
+		},
+		{
+			name:     "ulDataTx",
+			opType:   mioty.CmdULDataTransmit,
+			respCmd:  mioty.CmdULDataTransmitResponse,
+			cmpCmd:   mioty.CmdULDataTransmitComplete,
+			endpoint: []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77},
+			invoke: func(s *Server, sess *Session, msg *Message, data map[string]interface{}) error {
+				return s.handleULDataTxResponse(sess, msg, data)
 			},
 		},
 	}
@@ -115,15 +130,21 @@ func TestSCInitiatedOperationsFinalizeAfterCmp(t *testing.T) {
 				"command": tc.respCmd,
 				"opId":    opID,
 				// status response mandatory fields (ignored by the others)
-				"code":    int64(0),
-				"message": "ok",
-				"time":    time.Now().UnixNano(),
+				"code":      int64(0),
+				"message":   "ok",
+				"time":      time.Now().UnixNano(),
+				"dutyCycle": float64(0.02),
 			}
 			msg := &Message{Command: tc.respCmd, OpId: opID, Data: data}
 			require.NoError(t, tc.invoke(server, session, msg, data))
 
 			_, err = statusSvc.GetPendingOperation(session, opID)
 			assert.Error(t, err, "pending op must be removed after the SC sends its completion")
+			conn, ok := session.Conn.(*bsscitest.TestConn)
+			require.True(t, ok)
+			require.Len(t, conn.SentMessages, 1)
+			assert.Equal(t, tc.cmpCmd, conn.SentMessages[0]["command"])
+			assert.EqualValues(t, opID, conn.SentMessages[0]["opId"])
 		})
 	}
 }

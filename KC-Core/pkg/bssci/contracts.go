@@ -86,7 +86,7 @@ type SessionService interface {
 	// Called during disconnect cleanup per BSSCI §3 session lifecycle
 	TerminateSession(ctx context.Context, session *Session) error
 
-	// UpdateEncoding persists negotiated message encoding to database (BSSCI Section 1)
+	// UpdateEncoding persists negotiated message encoding to database (BSSCI Section 3)
 	// Called when encoding is detected on first message; tenant-scoped
 	UpdateEncoding(ctx context.Context, tenantID, sessionID int64, encoding string) error
 
@@ -115,23 +115,23 @@ type DownlinkService interface {
 	ProcessDLDataResult(ctx context.Context, session *Session, result *mioty.DLDataResult) (responseMsg map[string]interface{}, err error)
 
 	// ProcessRevokeResponse records a base station's dlDataRevRsp (BSSCI
-	// §3.13) and returns the dlDataRevCmp to send; revoked is false for a
+	// §5.13) and returns the dlDataRevCmp to send; revoked is false for a
 	// downlink that expired, being revoked for its lifetime, and for one that
 	// had already ended, which keeps its outcome.
 	ProcessRevokeResponse(ctx context.Context, session *Session, opId int64, queueID int64, endpointEUI uint64) (responseMsg map[string]interface{}, revoked bool, err error)
 
 	// ProcessRevokeRefusal records a base station's error answer to a
-	// dlDataRev (BSSCI §3.17). A refusal saying the station does not hold the
+	// dlDataRev (BSSCI §5.17). A refusal saying the station does not hold the
 	// downlink ends it as a confirmed revoke would; any other refusal leaves
 	// it in flight. revoked reports whether it ended revoked.
 	ProcessRevokeRefusal(ctx context.Context, session *Session, refusal RevokeRefusal) (revoked bool, err error)
 
 	// ProcessQueueAck records the base station that answered a dlDataQue
-	// with dlDataQueRsp as the holder of the downlink (BSSCI §3.12).
+	// with dlDataQueRsp as the holder of the downlink (BSSCI §5.12).
 	ProcessQueueAck(ctx context.Context, session *Session, ack QueueAcknowledgement) error
 
 	// ProcessQueueError fails a downlink whose dlDataQue the base station
-	// answered with error (BSSCI §3.17) and reports it discarded (SCACI §3.12).
+	// answered with error (BSSCI §5.17) and reports it discarded (SCACI §3.12).
 	ProcessQueueError(ctx context.Context, session *Session, rejection QueueRejection) error
 }
 
@@ -226,7 +226,7 @@ type PersistedOperation struct {
 
 // AbandonedSessionReconciler hands the sessions a previous process of this
 // service center left active back resumable, so a base station can resume
-// after a crash (BSSCI §3.3). It runs once when the server starts, before any
+// after a crash (BSSCI §5.3). It runs once when the server starts, before any
 // connection is accepted.
 type AbandonedSessionReconciler interface {
 	ReconcileAbandonedSessions(ctx context.Context) error
@@ -425,7 +425,7 @@ type PingCommander interface {
 //
 // Spec References:
 //   - §5.12: DL Data Queue Complete message format
-//   - §5.13: DL Data Result Response message format
+//   - §5.14.2: DL Data Result Response message format
 //   - §5.14: DL Data Result Complete message format
 type QueueSerializer interface {
 	// BuildDLDataQueueComplete constructs dlDataQueCmp response per BSSCI §5.12
@@ -435,7 +435,7 @@ type QueueSerializer interface {
 	//   - opId: Operation ID from original dlDataQue request
 	BuildDLDataQueueComplete(opId int64) map[string]interface{}
 
-	// BuildDLDataResultResponse constructs dlDataResRsp response per BSSCI §5.13
+	// BuildDLDataResultResponse constructs dlDataResRsp response per BSSCI §5.14.2
 	//
 	// Returns map with:
 	//   - command: dlDataResRsp
@@ -633,7 +633,7 @@ type UplinkIngestOptions struct {
 // Fields are the parsed, validated values extracted from the BSSCI ulData frame
 // or the equivalent fields from a federation RelayedUplink.
 type UplinkPayload struct {
-	// OpID is the base station's ulData operation ID (BSSCI §3.2, §3.10.1).
+	// OpID is the base station's ulData operation ID (BSSCI §5.2, §5.10.1).
 	OpID        int64
 	EpEUI       uint64
 	BsEUI       uint64
@@ -801,14 +801,14 @@ type DownlinkReclaimer interface {
 
 	// ReclaimDiscardedQueue returns to pending every downlink queued at a
 	// base station whose new session is not resumed and so discarded them
-	// (BSSCI §1), and ends expired the overdue ones it was asked to drop; it
+	// (BSSCI §3), and ends expired the overdue ones it was asked to drop; it
 	// counts those returned to pending.
 	ReclaimDiscardedQueue(ctx context.Context, bsEUI uint64) (released int64, err error)
 
 	// ReclaimEndpointQueue returns to pending the owner tenant's downlinks
 	// for the endpoint that were queued at the base station by the time an
 	// attach propagate for the endpoint was issued: the station discards them
-	// when it takes the attachment (BSSCI §3.8).
+	// when it takes the attachment (BSSCI §5.8).
 	ReclaimEndpointQueue(ctx context.Context, ownerTenantID int64, epEUI, bsEUI uint64, propagatedAt time.Time) (released int64, err error)
 
 	// ReclaimRelocated returns to pending the owner tenant's downlink queID
@@ -823,7 +823,7 @@ type DownlinkReclaimer interface {
 // and applies them to raw payload bytes to extract typed field values.
 //
 // Spec References:
-//   - MIOTY Application Layer Specification v1.0.0
+//   - MIOTY Application Layer Specification v1.1.0
 //   - Blueprint JSON schema (version, typeEui, uplink[], downlink[])
 //
 // Implementation: KC-Core/internal/services/bssci/blueprint/decoder_service.go
@@ -857,7 +857,7 @@ type BlueprintDecoder interface {
 // enabling proper separation and testability.
 //
 // Spec References:
-//   - MIOTY Application Layer Specification v1.0.0
+//   - MIOTY Application Layer Specification v1.1.0
 //   - Blueprint device model association (TypeEUI precedence rule)
 //
 // Implementation: KC-Core/internal/services/bssci/blueprint/resolver.go
@@ -910,7 +910,7 @@ type ProtocolMessageStore interface {
 }
 
 // DLRXStatusStore owns dlRxStatQry correlation rows and dlRxStat reports
-// (BSSCI rev1 §5.15-§5.16 / classic §3.15-§3.16). Satisfied structurally by
+// (BSSCI rev1 §5.15-§5.16). Satisfied structurally by
 // the DL RX status repository.
 type DLRXStatusStore interface {
 	CreateDLRXStatus(ctx context.Context, status *mioty.DLRXStatus) error
@@ -920,7 +920,7 @@ type DLRXStatusStore interface {
 }
 
 // BaseStationStatusStore records base station status history rows (BSSCI
-// rev1 §5.5 / classic §3.5). Satisfied structurally by the status repository.
+// rev1 §5.5). Satisfied structurally by the status repository.
 type BaseStationStatusStore interface {
 	Create(ctx context.Context, status *mioty.BaseStationStatusRecord) error
 }
@@ -1007,7 +1007,7 @@ type EventStore interface {
 }
 
 // AttachSessionRecord carries the attach-transaction inputs for the endpoint
-// attachment persister (BSSCI rev1 §5.7 / classic §3.7).
+// attachment persister (BSSCI rev1 §5.6).
 type AttachSessionRecord struct {
 	// TenantID is the endpoint owner tenant used for the endpoint update and
 	// the session row.
@@ -1044,8 +1044,8 @@ type PropagatedAttachmentStore interface {
 }
 
 // NetworkSessionKeySource yields the network session key an endpoint currently
-// operates on, the key an attach propagate hands to the base stations (radio
-// spec §3.7.1.2-§3.7.1.3).
+// operates on, the key an attach propagate hands to the base stations
+// (radio protocol §3.7.1.2-§3.7.1.3).
 type NetworkSessionKeySource interface {
 	NetworkSessionKey(ctx context.Context, endpoint *models.EndPoint) ([]byte, error)
 }

@@ -35,7 +35,7 @@ func (snapshotOnlyOff) IsSnapshotOnly(context.Context, int64) (bool, error) { re
 func TestUplinkIngest_SnapshotWithoutSourceWritesNoBlueprintReference(t *testing.T) {
 	snapshot, err := json.Marshal(models.BlueprintSnapshot{
 		SpecJSON: json.RawMessage(`{"version":"2.1","typeEui":"70B3D59CD00000A1",
-			"uplink":[{"id":0,"payload":[{"name":"t","size":8,"type":"uint"}]}]}`),
+			"uplink":[{"id":0,"payload":[{"name":"t","size":24,"type":"uint"}]}]}`),
 		Version:   "2.1",
 		TypeEUI:   "70B3D59CD00000A1",
 		AdoptedAt: time.Now().UTC(),

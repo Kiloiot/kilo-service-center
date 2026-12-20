@@ -7,7 +7,7 @@ import (
 
 // ParseTLSMinVersion converts config string to tls.VersionTLS* constant.
 // Blank string defaults to TLS 1.2 for backward compatibility.
-// Per MIOTY Security Guide and BSSCI §1 requirements.
+// Per MIOTY Security Guide and BSSCI §3 requirements.
 //
 // Supported values:
 //   - "" (blank) → TLS 1.2 (default for existing installs)

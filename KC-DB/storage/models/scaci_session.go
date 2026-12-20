@@ -140,7 +140,7 @@ type SCACISessionResumptionInfo struct {
 	SessionID            int64   `json:"session_id,omitempty"`
 	LastKnownAcOpId      int64   `json:"last_known_ac_op_id,omitempty"`
 	LastKnownScOpId      int64   `json:"last_known_sc_op_id,omitempty"`
-	NegotiatedVersion    string  `json:"negotiated_version,omitempty"` // Protocol version from original connect (§2.1-2.3)
+	NegotiatedVersion    string  `json:"negotiated_version,omitempty"` // Protocol version from original connect (SCACI §2.1-2.3)
 	SessionAgeHours      float64 `json:"session_age_hours,omitempty"`
 	ReasonIfNotResumable string  `json:"reason_if_not_resumable,omitempty"`
 }

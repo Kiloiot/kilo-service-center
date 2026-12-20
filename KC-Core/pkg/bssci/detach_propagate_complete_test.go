@@ -443,7 +443,7 @@ func detPrpAccepted(opID int64) (*bssci.Message, map[string]interface{}) {
 	return &bssci.Message{Command: mioty.CmdDetachPropagateResponse, OpId: opID, Data: data}, data
 }
 
-// An accepted detPrp completes (BSSCI §3.9.3) and clears its recovery record;
+// An accepted detPrp completes (BSSCI §5.9.3) and clears its recovery record;
 // the detachment was recorded when it was decided, so completion stores no
 // message row, rewrites no endpoint and raises no event.
 func TestDetachPropagateCompletionIntegration_RecordsNothing(t *testing.T) {
@@ -490,7 +490,7 @@ func TestDetachPropagateCompletionIntegration_NoPendingOp(t *testing.T) {
 }
 
 // An attPrpRsp carrying the opId of a detPrp in flight answers another
-// operation type (BSSCI §3.2): accepted or rejected, it sends nothing, raises
+// operation type (BSSCI §5.2): accepted or rejected, it sends nothing, raises
 // no event and leaves the detPrp's recovery record for its own answer.
 func TestPropagateResponseOfAnotherTypeLeavesTheRecord(t *testing.T) {
 	t.Parallel()
@@ -605,11 +605,11 @@ func TestHandleDetachPropagateResponse_Rejected(t *testing.T) {
 	require.NoError(t, msgpack.Unmarshal(frames[0][mioty.FrameHeaderSize:], &wireResp), "payload must be msgpack-decodable")
 	assert.Equal(t, mioty.CmdError, wireResp["command"], "rejected propagate must reply with mioty.CmdError")
 	assert.Equal(t, testOpId, testInt64(t, wireResp["opId"]), "response opId must echo the request")
-	assert.Equal(t, int64(bssci.POSIX_EPROTO), testInt64(t, wireResp["code"]), "POSIX code must be EPROTO per BSSCI-4-01")
+	assert.Equal(t, int64(bssci.POSIX_EPROTO), testInt64(t, wireResp["code"]), "POSIX code must be EPROTO per BSSCI-R1-2.1-01")
 	assert.Equal(t, wireMsgDetachPropagateFailed, wireResp["message"],
 		"wire message must be the cataloged detach-propagate failure text")
 
-	// The rejection resolves the operation (BSSCI §3.17): its recovery record is removed, not kept as failed.
+	// The rejection resolves the operation (BSSCI §5.17): its recovery record is removed, not kept as failed.
 	remaining, err := statusSvc.GetPendingOperation(session, testOpId)
 	assert.True(t, err != nil || remaining == nil, "a rejected propagate leaves no recovery record")
 

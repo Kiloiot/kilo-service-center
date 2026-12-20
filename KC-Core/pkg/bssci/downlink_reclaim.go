@@ -11,7 +11,7 @@ import (
 
 // reclaimStationReservations returns to pending the downlinks the base
 // station holds that this session cannot complete. A session that is not
-// resumed discards the previous session's state (BSSCI §1): the station no
+// resumed discards the previous session's state (BSSCI §3): the station no
 // longer holds the downlinks it had queued, and only the rows behind the
 // dlDataQue operations reissued on resume can still be confirmed by a
 // dlDataQueRsp.
@@ -34,7 +34,7 @@ func (s *Server) reclaimStationReservations(ctx context.Context, session *Sessio
 // reclaimEndpointQueue returns to pending the owner's downlinks for the
 // endpoint that the base station held when it took the attach propagate
 // issued at propagatedAt: the station discards them with the attachment the
-// propagate replaces (BSSCI §3.8), so they are dispatched again at the
+// propagate replaces (BSSCI §5.8), so they are dispatched again at the
 // endpoint's next downlink window.
 func (s *Server) reclaimEndpointQueue(ctx context.Context, session *Session, ownerTenantID int64, epEUI uint64, propagatedAt time.Time) {
 	if _, err := s.downlinkReclaimer.ReclaimEndpointQueue(ctx, ownerTenantID, epEUI, session.BaseStationEUI, propagatedAt); err != nil {

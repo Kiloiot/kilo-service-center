@@ -85,7 +85,7 @@ func (m *MockHandshakeService) ResolveResume(
 	ac ApplicationCenter,
 	acUUID []byte,
 	scUUID []byte,
-	acOpId, scOpId int64,
+	acOpId, scOpId *int64,
 	requestVersion string,
 ) (bool, string) {
 	args := m.Called(ctx, ac, acUUID, scUUID, acOpId, scOpId, requestVersion)

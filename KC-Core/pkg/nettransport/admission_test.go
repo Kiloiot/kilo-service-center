@@ -184,7 +184,13 @@ func TestClientCertificateIsTheLeafFingerprint(t *testing.T) {
 }
 
 func TestAdmissionLimitsValid(t *testing.T) {
-	assert.True(t, AdmissionLimits{MaxPending: 4, HandshakeTimeout: time.Second}.valid())
-	assert.False(t, AdmissionLimits{MaxPending: 0, HandshakeTimeout: time.Second}.valid())
-	assert.False(t, AdmissionLimits{MaxPending: 4}.valid())
+	assert.True(t, AdmissionLimits{MaxPending: testMaxPending, HandshakeTimeout: time.Second}.valid())
+	assert.False(t, AdmissionLimits{HandshakeTimeout: time.Second}.valid())
+	assert.False(t, AdmissionLimits{MaxPending: testMaxPending}.valid())
+}
+
+func (t *admissionTable) len() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.byAge.Len()
 }

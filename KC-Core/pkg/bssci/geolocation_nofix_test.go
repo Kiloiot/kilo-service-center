@@ -46,6 +46,7 @@ func statusWithoutFix(t *testing.T, geoLocation []interface{}, stored *string) (
 		"code":        0,
 		"message":     "ok",
 		"time":        int64(1672531200000000000),
+		"dutyCycle":   float64(0.02),
 		"geoLocation": geoLocation,
 	}
 	require.NoError(t, server.CallHandleStatusResponse(session, &bssci.Message{Command: mioty.CmdStatusResponse, OpId: -1, Data: data}, data))

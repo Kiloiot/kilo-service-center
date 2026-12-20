@@ -259,7 +259,7 @@ func (s *Server) revokeEndpointDownlinks(ctx context.Context, owner ApplicationC
 	}
 
 	// The revoke path revokes a downlink still in the queue there and one a
-	// base station holds at that station with dlDataRev (BSSCI §3.13).
+	// base station holds at that station with dlDataRev (BSSCI §5.13).
 	var failed, revokedCount int
 	for _, dl := range downlinks {
 		errToken := ErrDownlinkNotFound

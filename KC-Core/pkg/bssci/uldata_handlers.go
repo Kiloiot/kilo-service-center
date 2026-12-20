@@ -24,6 +24,17 @@ func (s *Server) handleULData(session *Session, msg *Message, data map[string]in
 		return fmt.Errorf("%s", ResolveErrorMessage(errMissingEpEui))
 	}
 
+	// The size limit holds for every uplink, whichever endpoint owner it is routed to
+	var userData []byte
+	if userDataRaw, ok := data["userData"]; ok {
+		userData = s.normalizeUserDataField(userDataRaw)
+	} else {
+		userData = []byte{} // Empty payload is valid per spec
+	}
+	if len(userData) > mioty.MaxULUserDataBytes {
+		return s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errULUserDataTooLong))
+	}
+
 	// Route by endpoint ownership before committing to ingest
 	if s.dispositionResolver != nil {
 		disposition, dispErr := s.dispositionResolver.Resolve(ctx, epEUI)
@@ -61,18 +72,7 @@ func (s *Server) handleULData(session *Session, msg *Message, data map[string]in
 		return fmt.Errorf("%s", ResolveErrorMessage(errMissingPacketCnt))
 	}
 
-	// Handle userData using the normalized helper
-	var userData []byte
-	if userDataRaw, ok := data["userData"]; ok {
-		userData = s.normalizeUserDataField(userDataRaw)
-	} else {
-		userData = []byte{} // Empty payload is valid per spec
-	}
-	if len(userData) > mioty.MaxULUserDataBytes {
-		return s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errULUserDataTooLong))
-	}
-
-	// Validate mandatory signal quality metrics per BSSCI 3.10.1
+	// Validate mandatory signal quality metrics per BSSCI 5.10.1
 	snr, snrValid := getFloatFieldValidated(data, "snr")
 	if !snrValid {
 		return s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errInvalidSnrValue))
@@ -83,13 +83,13 @@ func (s *Server) handleULData(session *Session, msg *Message, data map[string]in
 		return s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errInvalidRssiValue))
 	}
 
-	// Optional eqSnr (BSSCI §3.10.1); a pointer keeps "absent" apart from 0 dB
+	// Optional eqSnr (BSSCI §5.10.1); a pointer keeps "absent" apart from 0 dB
 	var eqSnrPtr *float64
 	if eqSnr, hasEqSnr := getFloatFieldValidated(data, "eqSnr"); hasEqSnr {
 		eqSnrPtr = &eqSnr
 	}
 
-	// Validate rxTime as mandatory field before dedup (BSSCI 3.10.1)
+	// Validate rxTime as mandatory field before dedup (BSSCI 5.10.1)
 	// Must validate before CheckAndRecord to prevent invalid packets from poisoning dedup cache
 	rxTimeValue, hasRxTime := data["rxTime"]
 	if !hasRxTime {
@@ -119,7 +119,7 @@ func (s *Server) handleULData(session *Session, msg *Message, data map[string]in
 		return s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errInvalidRxTimeValue))
 	}
 
-	// Optional radio fields (BSSCI §3.8.1)
+	// Optional radio fields (BSSCI §5.10.1)
 	var rxDurationPtr *int64
 	if rxDuration, ok := getNumericField(data, "rxDuration"); ok {
 		rxDurationPtr = &rxDuration

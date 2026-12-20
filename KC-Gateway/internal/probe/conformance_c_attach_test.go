@@ -25,7 +25,7 @@ func otaAttach(t *testing.T, bs *simBS, ep testEndpoint, attachCnt uint32, nonce
 	return rsp
 }
 
-// C1 BSSCI §3.6.1 l.364-385: att mandatory fields are checked; a missing nonce
+// C1 BSSCI §5.6.1: att mandatory fields are checked; a missing nonce
 // is a protocol error.
 func TestConformanceC1_AttachMandatoryFields(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -52,7 +52,7 @@ func TestConformanceC4_StaleAttachCounter(t *testing.T) {
 	requireProtocolError(t, bs.request(t, attMsg(t, ep, firstAttachCnt, randomBytes(t, nonceLen))))
 }
 
-// C5 BSSCI §3.6.2 l.393, RADIO §3.7.1.3 Fig. 3-16: attRsp.nwkSnKey is the
+// C5 BSSCI §5.6.2, RADIO §3.7.1.3 Fig. 3-16: attRsp.nwkSnKey is the
 // Numeric[16] session key AES-128-ECB(pre-shared key, EUI | nonce | sign).
 func TestConformanceC5_AttachSessionKey(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -67,7 +67,7 @@ func TestConformanceC5_AttachSessionKey(t *testing.T) {
 	require.Equal(t, specSessionKey(t, ep.eui, nonce, sign, ep.key), key)
 }
 
-// C6 BSSCI §3.6.1 l.381, §3.6.2 l.394: when the station assigned the short
+// C6 BSSCI §5.6.1, §5.6.2: when the station assigned the short
 // address, attRsp carries none.
 func TestConformanceC6_AttachStationAssignedShAddr(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -179,7 +179,7 @@ func TestConformanceC12_RoamingAttach(t *testing.T) {
 	ac.awaitCommand(t, from, cmdEPStat, forEndpoint(ep.eui))
 }
 
-// C13 BSSCI §3.7.1 l.410-425: det mandatory fields are checked; a missing sign
+// C13 BSSCI §5.7.1: det mandatory fields are checked; a missing sign
 // is a protocol error.
 func TestConformanceC13_DetachMandatoryFields(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -190,7 +190,7 @@ func TestConformanceC13_DetachMandatoryFields(t *testing.T) {
 	requireProtocolError(t, bs.request(t, msg))
 }
 
-// C14 BSSCI §3.7.2 l.428-433: det is answered by detRsp carrying a 4-byte
+// C14 BSSCI §5.7.2: det is answered by detRsp carrying a 4-byte
 // sign. The spec leaves the construction open; the matrix's documented pass
 // condition is an echo of the endpoint's sign.
 func TestConformanceC14_DetachResponseSign(t *testing.T) {
@@ -224,7 +224,7 @@ func TestConformanceC15_DetachPropagates(t *testing.T) {
 	bsB.awaitCommand(t, fromB, cmdDetPrp, forEndpoint(ep.eui))
 }
 
-// C17 BSSCI §3.9.1 l.491-496: detPrp carries only command, opId and epEui.
+// C17 BSSCI §5.9.1: detPrp carries only command, opId and epEui.
 func TestConformanceC17_DetachPropagateFields(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
 	ac := newAC(t)
@@ -251,7 +251,7 @@ func keysOf(m map[string]interface{}) []string {
 	return keys
 }
 
-// C18 BSSCI §3.8, §1 (decision 2026-09-27): a connecting station is sent the
+// C18 BSSCI §5.8, §3 (decision 2026-09-27): a connecting station is sent the
 // endpoints the service center holds attached, and nothing for one registered
 // without Pre-Attachment.
 func TestConformanceC18_ConnectSendsAttachedEndpointsOnly(t *testing.T) {

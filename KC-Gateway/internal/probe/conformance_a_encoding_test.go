@@ -16,7 +16,7 @@ const (
 	prioHigh       = 0.9
 )
 
-// A1 BSSCI §2.5 l.186-192: across a full session the SC adds no field beyond
+// A1 BSSCI §4.5: across a full session the SC adds no field beyond
 // the spec table of any command it sends to the station.
 func TestConformanceA1_NoExtraFieldsInSCFrames(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)
@@ -58,7 +58,7 @@ func TestConformanceA1_NoExtraFieldsInSCFrames(t *testing.T) {
 	}
 }
 
-// A2 BSSCI §2.4 l.178-184: an unknown field is ignored; a missing mandatory
+// A2 BSSCI §4.4: an unknown field is ignored; a missing mandatory
 // field is a protocol error.
 func TestConformanceA2_MessageInterpretation(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)

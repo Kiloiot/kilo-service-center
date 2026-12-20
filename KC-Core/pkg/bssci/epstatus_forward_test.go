@@ -403,7 +403,7 @@ func TestHandleAttachComplete_BroadcastsEPStatus_FullTelemetry(t *testing.T) {
 			"nonce": []byte{0x01, 0x02, 0x03, 0x04},
 			"sign":  []byte{0xAA, 0xBB, 0xCC, 0xDD},
 			"eqSnr": eqSnr,
-			// Subpackets object as the att carried it (BSSCI §3.10.1)
+			// Subpackets object as the att carried it (BSSCI §5.10.1)
 			"subpackets": map[string]interface{}{
 				"snr":       []interface{}{10.0, 11.0},
 				"rssi":      []interface{}{-70.0, -72.0},

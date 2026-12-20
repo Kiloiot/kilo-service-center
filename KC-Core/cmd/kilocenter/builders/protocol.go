@@ -73,7 +73,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 	cfg := infra.Config
 	var cleanups []func()
 
-	// Validate BSSCI configuration (BSSCI §1 enforcement)
+	// Validate BSSCI configuration (BSSCI §3 enforcement)
 	if err := pkgconfig.ValidateServiceCenterConfig(&cfg.Protocol); err != nil {
 		return nil, fmt.Errorf("%s: %w", errMsgBSSCIConfigurationInvalid, err)
 	}

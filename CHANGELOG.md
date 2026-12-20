@@ -33,8 +33,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the subject, and only while the account is active, so it cannot undo a deactivation made at
   the same time.
 
+### Changed
+
+- **Blueprints are read as the MIOTY Application Layer Specification 1.1.0 defines them.** Virtual
+  values, 16-bit floats, `size: -1`, hidden components, the full set of operators and functions,
+  hexadecimal, octal and exponent literals, the constants `pi` and `e`, the variable `size` and
+  little-endian components that are not whole bytes now work. A component whose condition is not
+  met no longer takes bits of the payload, and functions and conditions use the values as sent.
+  A payload longer than its blueprint describes is now reported as not decoded
+  (`blueprint.error.payload_size_mismatch`) instead of being decoded in part.
+- **Protected payloads are no longer shown as decoded values.** A payload whose blueprint declares
+  application layer cryptography is reported with `blueprint.error.protected_payload_requires_ac`
+  and delivered unchanged to the application center.
+- **An uplink can carry up to 245 bytes of payload** instead of 200. A longer one is refused whichever
+  service center the endpoint belongs to.
+- **`blueprint_input` refuses a specification the decoder could not use**: an unknown component type
+  or size, a missing format id, an unknown crypto mode, or an invalid or repeated component name.
+- **A base station must report its duty cycle.** BSSCI §5.5.2 makes `dutyCycle` mandatory in
+  `statusRsp`. An answer without it is refused with a protocol error, as one without `code`,
+  `message` or `time` already was, and none of its readings are stored.
+
 ### Fixed
 
+- **An application center can resume with one operation counter.** SCACI §3.3.1 makes `snAcOpId` and
+  `snScOpId` optional separately; a `con` that carried only one of them was refused.
+- **A detach without `eqSnr` is stored without one.** The `snr` was copied into it and shown as if
+  the base station had measured it.
+- **A float between -1 and 1 no longer drops the base station's connection.** Decoding such a 32- or
+  64-bit value stopped the connection handler of the base station that delivered the uplink.
 - **The Events and Audit logs open again when they hold events from before an upgrade.** Events
   stored before migration 000185 carry no stored time, which failed the whole page. They are
   listed again. The live event stream, which such events kept from starting, works again too and

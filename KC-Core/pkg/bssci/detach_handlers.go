@@ -19,7 +19,7 @@ import (
 	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
 )
 
-// handleDetach handles detach operations per BSSCI 3.7
+// handleDetach handles detach operations per BSSCI 5.7
 func (s *Server) handleDetach(session *Session, msg *Message, data map[string]interface{}) error {
 	// Extract and validate mandatory epEui field (full-range unsigned EUI-64)
 	epEUI, hasEpEUI := getUint64Field(data, "epEui")
@@ -27,15 +27,15 @@ func (s *Server) handleDetach(session *Session, msg *Message, data map[string]in
 		return s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errMissingEpEui))
 	}
 
-	// Extract and validate ALL mandatory fields per BSSCI 3.7.1
+	// Extract and validate ALL mandatory fields per BSSCI 5.7.1
 	rxTime, hasRxTime := getNumericField(data, "rxTime")          // Unix UTC center of last subpacket (ns)
 	packetCnt, hasPacketCnt := getNumericField(data, "packetCnt") // EP packet counter
 
-	// Extract and validate mandatory SNR/RSSI fields per BSSCI 3.7.1
+	// Extract and validate mandatory SNR/RSSI fields per BSSCI 5.7.1
 	snr, hasValidSnr := getFloatFieldValidated(data, "snr")    // Signal-to-noise ratio in dB
 	rssi, hasValidRssi := getFloatFieldValidated(data, "rssi") // Signal strength in dBm
 
-	// Validate mandatory field presence per BSSCI 3.7.1 and clause 2.4
+	// Validate mandatory field presence per BSSCI 5.7.1 and clause 4.4
 	if !hasRxTime {
 		return s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errMissingRxTime))
 	}
@@ -51,10 +51,10 @@ func (s *Server) handleDetach(session *Session, msg *Message, data map[string]in
 
 	// Extract optional fields with validation
 	var eqSnr *float64
-	if _, exists := data[wireFieldEqSnr]; exists {
+	if rawEqSnr, exists := data[wireFieldEqSnr]; exists && rawEqSnr != nil {
 		reported, valid := getFloatFieldValidated(data, wireFieldEqSnr)
 		if !valid {
-			// Present optional field with invalid value (BSSCI 2.4)
+			// Present optional field with invalid value (BSSCI 4.4)
 			return s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errInvalidEqSnrValue))
 		}
 		eqSnr = &reported
@@ -62,7 +62,7 @@ func (s *Server) handleDetach(session *Session, msg *Message, data map[string]in
 	rxDuration, _ := getNumericField(data, "rxDuration") // First to last subpacket center (ns)
 	profile := getStringField(data, "profile", "")       // MIOTY profile (e.g., "eu1")
 
-	// Extract and validate signature format using validateByteArray helper (mandatory per BSSCI 3.7.1)
+	// Extract and validate signature format using validateByteArray helper (mandatory per BSSCI 5.7.1)
 	// Cryptographic validation happens later after endpoint lookup (see below)
 	// Radio spec §3.7.1 says signature is "analogous to attach" but MIOTY spec TBD: SC signature derivation method unclear
 	sign, errToken := validateByteArray(data["sign"], "sign", dbconfig.AttachSignSize)
@@ -364,7 +364,7 @@ func (s *Server) handleDetach(session *Session, msg *Message, data map[string]in
 		}
 	}
 
-	// Build detach response per BSSCI 3.7.2
+	// Build detach response per BSSCI 5.7.2
 	// Convert signature to Numeric[4] array format (sign is guaranteed to be 4 bytes here)
 	numericSign := make([]interface{}, dbconfig.AttachSignSize)
 	for i := 0; i < dbconfig.AttachSignSize; i++ {
@@ -374,13 +374,13 @@ func (s *Server) handleDetach(session *Session, msg *Message, data map[string]in
 	response := map[string]interface{}{
 		"command": mioty.CmdDetachResponse,
 		"opId":    msg.OpId,
-		"sign":    numericSign, // Numeric[4] format per BSSCI 3.7.2
+		"sign":    numericSign, // Numeric[4] format per BSSCI 5.7.2
 	}
 
 	return s.sendMessage(session, response)
 }
 
-// handleDetachComplete handles detach complete operations per BSSCI 3.7.3
+// handleDetachComplete handles detach complete operations per BSSCI 5.7.3
 func (s *Server) handleDetachComplete(session *Session, msg *Message, data map[string]interface{}) error {
 	// Retrieve the pending detach operation
 	// StatusService is the single path for pending operation persistence

@@ -36,7 +36,7 @@ func anyBytes(v interface{}) ([]byte, bool) {
 	return numericArray(v)
 }
 
-// B1 BSSCI §3.10.1: every ulData mandatory field is required; a missing one is
+// B1 BSSCI §5.10.1: every ulData mandatory field is required; a missing one is
 // a protocol error and nothing is stored, the complete frame is answered.
 func TestConformanceB1_ULDataMandatoryFields(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -53,7 +53,7 @@ func TestConformanceB1_ULDataMandatoryFields(t *testing.T) {
 	requireRsp(t, bs.request(t, ulDataMsg(ep, uint32(len(mandatory)+1), []byte{0x01})), cmdULData)
 }
 
-// B2 BSSCI §3.10 l.513, §3.10.1 l.535: empty userData is valid and reaches the
+// B2 BSSCI §5.10, §5.10.1: empty userData is valid and reaches the
 // AC as empty user data.
 func TestConformanceB2_EmptyUserData(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -67,7 +67,7 @@ func TestConformanceB2_EmptyUserData(t *testing.T) {
 	require.Empty(t, data)
 }
 
-// B3 BSSCI §3.10.1 l.538 (and SCACI §3.8.1 l.415, E4): responseExp requires
+// B3 BSSCI §5.10.1 (and SCACI §3.8.1 l.415, E4): responseExp requires
 // dlOpen; the combination is a protocol error and is not stored.
 func TestConformanceB3_ResponseExpRequiresDlOpen(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -78,7 +78,7 @@ func TestConformanceB3_ResponseExpRequiresDlOpen(t *testing.T) {
 	require.Empty(t, storedMessages(t, tenantPrimary, ep.eui))
 }
 
-// B4 BSSCI §3.10.1 l.536 and H8 APP §2.1: format is an 8-bit identifier; a
+// B4 BSSCI §5.10.1 and H8 APP §2.1: format is an 8-bit identifier; a
 // value that does not fit is a protocol error, a valid one reaches the AC.
 func TestConformanceB4H8_ULFormat(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -98,7 +98,7 @@ func TestConformanceB4H8_ULFormat(t *testing.T) {
 	require.EqualValues(t, formatMPFBusy, format)
 }
 
-// B5 BSSCI §3.10.1, SCACI §3.8.1 l.428: a present eqSnr is stored and reaches
+// B5 BSSCI §5.10.1, SCACI §3.8.1 l.428: a present eqSnr is stored and reaches
 // baseStations[].eqSnr unchanged, fractional part included.
 func TestConformanceB5_EqSnrCarried(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -122,7 +122,7 @@ func TestConformanceB5_EqSnrCarried(t *testing.T) {
 	require.InDelta(t, eqSnrFractional, eqSnr, 1e-9)
 }
 
-// B6 BSSCI §2.4, §3.10.1: a present subpackets object with invalid content
+// B6 BSSCI §4.4, §5.10.1: a present subpackets object with invalid content
 // (arrays of unequal length) is a protocol error.
 func TestConformanceB6_InvalidSubpackets(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -134,7 +134,7 @@ func TestConformanceB6_InvalidSubpackets(t *testing.T) {
 	requireProtocolError(t, bs.request(t, msg))
 }
 
-// B7 BSSCI §3.10.1 l.522: rxTime is a 64-bit ns Unix time; 0 is not one.
+// B7 BSSCI §5.10.1: rxTime is a 64-bit ns Unix time; 0 is not one.
 func TestConformanceB7_RxTimeRequired(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
 	bs := connectStation(t, stationA)
@@ -143,7 +143,7 @@ func TestConformanceB7_RxTimeRequired(t *testing.T) {
 	requireProtocolError(t, bs.request(t, msg))
 }
 
-// B8 BSSCI §3.10.1 l.528, RADIO §3.6.5.3: packetCnt is a 32-bit counter; values
+// B8 BSSCI §5.10.1, RADIO §3.6.5.3: packetCnt is a 32-bit counter; values
 // from 2^31 on are valid and stored.
 func TestConformanceB8H3_PacketCounter32Bit(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -153,7 +153,7 @@ func TestConformanceB8H3_PacketCounter32Bit(t *testing.T) {
 		"uplink with counter 2^31 not stored")
 }
 
-// B10 BSSCI §3.10, SCACI §3.8.1 l.417: one telegram received by two stations is
+// B10 BSSCI §5.10, SCACI §3.8.1 l.417: one telegram received by two stations is
 // one message with two receptions and one SCACI ulData.
 func TestConformanceB10_MultiStationDuplicate(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -175,13 +175,20 @@ func TestConformanceB10_MultiStationDuplicate(t *testing.T) {
 		"exactly one SCACI ulData")
 }
 
-// B12 RADIO §3.6.5.5 l.802 (H2): a UL MAC payload is at most 200 bytes, so a
-// longer userData cannot be genuine and is refused.
+// B12 BS CVT rev1.0.0 Table 6 (H2): the longest telegram carries 245 bytes of
+// userData, so a longer one cannot be genuine and is refused.
 func TestConformanceB12H2_ULPayloadLimit(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
 	bs := connectStation(t, stationA)
-	requireProtocolError(t, bs.request(t, ulDataMsg(ep, 1, make([]byte, oversizedRadioLen))))
+	requireProtocolError(t, bs.request(t, ulDataMsg(ep, 1, make([]byte, oversizedULLen))))
 	require.Empty(t, storedMessages(t, tenantPrimary, ep.eui))
+	for counter, size := range map[uint32]int{2: maxDLPayload + 1, 3: maxULPayload} {
+		payload := randomBytes(t, size)
+		requireRsp(t, bs.request(t, ulDataMsg(ep, counter, payload)), cmdULData)
+		stored := messageWithCounter(storedMessages(t, tenantPrimary, ep.eui), counter)
+		require.NotNil(t, stored, "uplink of %d bytes", size)
+		require.Equal(t, payload, stored.GetPayload())
+	}
 }
 
 // B13 roaming (CLAUDE.md), RADIO §3.7.1: an uplink of a tenant-1 endpoint at a

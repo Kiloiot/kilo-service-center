@@ -235,7 +235,10 @@ func TestRelocateHeldDownlink(t *testing.T) {
 		require.NoError(t, sqlxDB.Get(&r, `SELECT status, bs_eui, attempts FROM downlink_queue WHERE que_id = $1`, queID))
 		return r
 	}
-	assert.Equal(t, row{Status: "pending", Attempts: 1}, read(850001))
+	relocated := read(850001)
+	assert.Equal(t, "pending", relocated.Status)
+	assert.Empty(t, relocated.Holder)
+	assert.Equal(t, 1, relocated.Attempts)
 	assert.Equal(t, row{Status: "queued", Holder: serving}, read(850002))
 	assert.Equal(t, row{Status: "reserved", Holder: holder}, read(850003))
 	assert.Equal(t, row{Status: "queued", Holder: holder}, read(850004))

@@ -55,7 +55,7 @@ func TestExpireRevokedDownlink_EndsOnlyTheHoldersRevokingDownlink(t *testing.T) 
 }
 
 // TestRevokingDownlink_ASentResultWins: a dlDataRes "sent" for a downlink
-// being revoked is its outcome (BSSCI §3.14.1); the station's revoke answer
+// being revoked is its outcome (BSSCI §5.14.1); the station's revoke answer
 // that follows ends nothing, and neither its confirmation nor a refusal
 // revokes it.
 func TestRevokingDownlink_ASentResultWins(t *testing.T) {

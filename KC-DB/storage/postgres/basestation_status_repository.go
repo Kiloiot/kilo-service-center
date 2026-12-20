@@ -23,7 +23,7 @@ func NewBaseStationStatusRepository(db *sqlx.DB, clk clock.Clock) *BaseStationSt
 	return &BaseStationStatusRepository{clock: clk, db: db}
 }
 
-// Create stores a new base station status record per BSSCI §3.5.2
+// Create stores a new base station status record per BSSCI §5.5.2
 func (r *BaseStationStatusRepository) Create(ctx context.Context, status *mioty.BaseStationStatusRecord) error {
 	// Set timestamp if not already set
 	if status.ReceivedAt.IsZero() {

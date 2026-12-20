@@ -25,6 +25,10 @@ const (
 	readerTiedIDFmt = "00000000-0000-4000-8000-%012d"
 	// readerTiePage pages one uplink at a time, so every page boundary falls inside the tie.
 	readerTiePage = 1
+	// readerProfile is a Regional Radio Profiles 1.1.4 name.
+	readerProfile      = "DC927W"
+	readerOtherProfile = "US915W"
+	readerProfilePart  = "DC927"
 )
 
 // TestListULDataMessages_CarriesTheReusedCounterFlag: a listed uplink says
@@ -117,4 +121,45 @@ func TestListULDataMessages_PagesUplinksSharingAReceptionTimeByID(t *testing.T) 
 		got = append(got, page[0].ID)
 	}
 	assert.Equal(t, want, got)
+}
+
+// TestListULDataMessages_FindsARegionalProfileExactly: the profile a station
+// reports is stored as it was sent, for the uplink and for its receptions,
+// and the filter matches the whole string within the owner's uplinks.
+func TestListULDataMessages_FindsARegionalProfileExactly(t *testing.T) {
+	f := newUplinkStoreFixture(t)
+	repo := NewMessageRepository(f.db, clock.SystemClock{}, logger.Get())
+	ctx := testutil.TestContext()
+	received := readerProfile
+	req := uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiOne, readerPacketCnt, []byte{readerReusedPayload}, models.DeliveryChannelSCACI)
+	req.Message.Profile = &received
+	req.Message.BaseStations[0].Profile = &received
+	_, err := f.store.Persist(ctx, req)
+	require.NoError(t, err)
+
+	tests := map[string]struct {
+		tenant  int64
+		profile string
+		want    int64
+	}{
+		"exact profile":        {uplinkStoreTenantA, readerProfile, 1},
+		"another profile":      {uplinkStoreTenantA, readerOtherProfile, 0},
+		"part of the profile":  {uplinkStoreTenantA, readerProfilePart, 0},
+		"another organization": {uplinkStoreTenantB, readerProfile, 0},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			listed, total, err := repo.ListULDataMessages(ctx, mioty.ULDataMessageFilter{TenantID: tt.tenant, Profile: &tt.profile, Limit: uplinkStoreTestLimit})
+			require.NoError(t, err)
+			require.Equal(t, tt.want, total)
+			require.Len(t, listed, int(tt.want))
+			for _, msg := range listed {
+				require.NotNil(t, msg.Profile)
+				assert.Equal(t, readerProfile, *msg.Profile)
+				require.Len(t, msg.BaseStations, 1)
+				require.NotNil(t, msg.BaseStations[0].Profile)
+				assert.Equal(t, readerProfile, *msg.BaseStations[0].Profile)
+			}
+		})
+	}
 }

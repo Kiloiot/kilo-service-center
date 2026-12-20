@@ -11,13 +11,14 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
-// statusReport is a base station's statusRsp (BSSCI v1.0.0 §3.5.2): the
-// mandatory code, message and time, and the optional readings it reported.
+// statusReport is a base station's statusRsp (BSSCI v1.0.0 §5.5.2): the
+// mandatory code, message, time and duty cycle, and the optional readings it
+// reported.
 type statusReport struct {
 	code          int64
 	message       string
 	systemTime    int64
-	dutyCycle     *float64
+	dutyCycle     float64
 	uptimeSeconds *int64
 	temperature   *float64
 	cpuLoad       *float64
@@ -27,7 +28,7 @@ type statusReport struct {
 	fix           geoFix
 }
 
-// handleStatusResponse handles statusRsp from base station per MIOTY BSSCI v1.0.0 Section 3.5.2
+// handleStatusResponse handles statusRsp from base station per MIOTY BSSCI v1.0.0 Section 5.5.2
 func (s *Server) handleStatusResponse(session *Session, msg *Message, data map[string]interface{}) error {
 	answeredAt := s.clock.Now()
 	if session == nil {
@@ -49,7 +50,7 @@ func (s *Server) handleStatusResponse(session *Session, msg *Message, data map[s
 	return s.completeStatusOperation(session, msg.OpId)
 }
 
-// readStatusReport validates the mandatory fields (BSSCI §3.17) of a payload
+// readStatusReport validates the mandatory fields (BSSCI §5.17) of a payload
 // handleMessage has normalized, refusing the operation on the first one
 // missing or mistyped, and reads the optional ones.
 func (s *Server) readStatusReport(session *Session, opID int64, data map[string]interface{}) (statusReport, error) {
@@ -65,11 +66,15 @@ func (s *Server) readStatusReport(session *Session, opID int64, data map[string]
 	if err != nil {
 		return statusReport{}, err
 	}
+	dutyCycle, err := s.statusFraction(session, opID, data[wireFieldDutyCycle], errMissingStatusDutyCycle, errFmtDutyCycleFieldUnexpectedType)
+	if err != nil {
+		return statusReport{}, err
+	}
 	report := statusReport{
 		code:          code,
 		message:       message,
 		systemTime:    systemTime,
-		dutyCycle:     optionalReading[float64](data, "dutyCycle"),
+		dutyCycle:     dutyCycle,
 		uptimeSeconds: optionalReading[int64](data, "uptime"),
 		temperature:   optionalReading[float64](data, "temp"),
 		cpuLoad:       optionalReading[float64](data, "cpuLoad"),
@@ -94,6 +99,18 @@ func (s *Server) statusInteger(session *Session, opID int64, value interface{}, 
 	}
 }
 
+// statusFraction reads a mandatory numeric field the normalizer has coerced to float64.
+func (s *Server) statusFraction(session *Session, opID int64, value interface{}, missing, wrongTypeFmt string) (float64, error) {
+	if value == nil {
+		return 0, s.refuseStatus(session, opID, ResolveErrorMessage(missing))
+	}
+	fraction, ok := value.(float64)
+	if !ok {
+		return 0, s.refuseStatus(session, opID, fmt.Sprintf(wrongTypeFmt, ResolveErrorMessage(errInvalidFieldType), value))
+	}
+	return fraction, nil
+}
+
 // statusMessage reads the mandatory message field.
 func (s *Server) statusMessage(session *Session, opID int64, value interface{}) (string, error) {
 	if value == nil {
@@ -107,7 +124,7 @@ func (s *Server) statusMessage(session *Session, opID int64, value interface{}) 
 }
 
 // refuseStatus answers a malformed statusRsp with a protocol error (BSSCI
-// §2.4); the refusal is returned whether or not the error frame was written.
+// §4.4); the refusal is returned whether or not the error frame was written.
 func (s *Server) refuseStatus(session *Session, opID int64, errMsg string) error {
 	if err := s.sendError(session, opID, POSIX_EPROTO, errMsg); err != nil {
 		s.logger.WarnContext(s.sessionContext(session), LogBSSCIFailedToSendErrorResponse, logger.FieldError, err)
@@ -177,8 +194,8 @@ func (s *Server) statusUpdates(report statusReport, baseStation *models.BaseStat
 		"status_code":    report.code,
 		"status_message": report.message,
 		"system_time":    report.systemTime,
+		"duty_cycle":     report.dutyCycle,
 	}
-	setReading(updates, "duty_cycle", report.dutyCycle)
 	setReading(updates, "uptime_seconds", report.uptimeSeconds)
 	setReading(updates, "temperature_celsius", report.temperature)
 	setReading(updates, "cpu_load", report.cpuLoad)
@@ -201,7 +218,7 @@ func setReading[T float64 | int64](updates map[string]interface{}, column string
 	}
 }
 
-// recordStatusHistory persists the report in the station's status history (BSSCI §3.5.2 BSSCI-3.5-HIST).
+// recordStatusHistory persists the report in the station's status history (BSSCI §5.5.2 BSSCI-3.5-HIST).
 func (s *Server) recordStatusHistory(ctx context.Context, tenantID, baseStationID int64, euiBytes []byte, opID int64, report statusReport) {
 	if s.bsStatusStore == nil {
 		return
@@ -214,7 +231,7 @@ func (s *Server) recordStatusHistory(ctx context.Context, tenantID, baseStationI
 		StatusCode:     int(report.code),
 		StatusMessage:  report.message,
 		SystemTime:     report.systemTime,
-		DutyCycle:      report.dutyCycle,
+		DutyCycle:      &report.dutyCycle,
 		UptimeSeconds:  report.uptimeSeconds,
 		Temperature:    report.temperature,
 		CPULoad:        report.cpuLoad,
@@ -230,7 +247,7 @@ func (s *Server) recordStatusHistory(ctx context.Context, tenantID, baseStationI
 }
 
 // completeStatusOperation sends statusCmp and finalizes the pending operation
-// (BSSCI §3.5). The service center completes its own operation, so a
+// (BSSCI §5.5). The service center completes its own operation, so a
 // spec-compliant base station never returns statusCmp and the pending row
 // must be removed here or it leaks; a failed remove keeps it for recovery.
 func (s *Server) completeStatusOperation(session *Session, opID int64) error {

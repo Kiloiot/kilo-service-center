@@ -23,6 +23,9 @@ func inputSnapshot(ep *pb.EndPoint, adoptedAt time.Time) (json.RawMessage, error
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintInputConflict))
 	}
 	parsed, err := pkgblueprint.ParseAndValidate(spec)
+	if err == nil {
+		err = parsed.CheckDefinition()
+	}
 	if err != nil {
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintInputSpecInvalid),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintInputSpecInvalid)+": "+err.Error())

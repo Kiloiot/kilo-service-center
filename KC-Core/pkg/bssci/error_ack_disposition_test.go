@@ -13,7 +13,7 @@ import (
 
 // newErrorAckFixture builds a server + session with one live pending SC
 // operation recorded at opID, for exercising the errorAck disposition rules
-// (BSSCI rev1 §5.17 / classic §3.17).
+// (BSSCI rev1 §5.17).
 func newErrorAckFixture(t *testing.T, opID int64) (*Server, StatusService, *Session) {
 	t.Helper()
 	log := newRecordingLogger()

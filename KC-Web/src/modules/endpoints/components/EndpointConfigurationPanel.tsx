@@ -1,5 +1,5 @@
 /**
- * Read-only MIOTY configuration of an endpoint (BSSCI §3.8.1) and how it is
+ * Read-only MIOTY configuration of an endpoint (BSSCI §5.8.1) and how it is
  * heard: the base station serving it and its latest reception.
  */
 

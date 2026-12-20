@@ -16,13 +16,14 @@ import (
 // looked up as the connecting application center's - its organization and
 // acEui - so any other application center presenting the snAcUuid finds none
 // and starts a session of its own, like every other refused resume. A stored
-// session of another tenant fails the connect closed.
+// session of another tenant fails the connect closed. A connect without any
+// operation ID asks for no resume.
 func (hs *handshakeService) resumedSession(ctx context.Context, req *scaci.Connect, tenantID int64, orgID uuid.UUID) (*scaci.Session, string) {
-	if req.SnAcOpId == nil || req.SnScOpId == nil {
+	if req.SnAcOpId == nil && req.SnScOpId == nil {
 		return nil, ""
 	}
 	ac := scaci.ApplicationCenter{TenantID: tenantID, OrganizationID: orgID, AcEui: req.AcEui}
-	resumable, errToken := hs.ResolveResume(ctx, ac, req.SnAcUUID[:], nil, *req.SnAcOpId, *req.SnScOpId, req.Version)
+	resumable, errToken := hs.ResolveResume(ctx, ac, req.SnAcUUID[:], nil, req.SnAcOpId, req.SnScOpId, req.Version)
 	if errToken != "" {
 		hs.logger.WarnContext(ctx, scaci.LogSCACIResumeFailed,
 			logger.FieldAcEui, mioty.FormatEUI64(req.AcEui),
@@ -46,7 +47,9 @@ func (hs *handshakeService) resumedSession(ctx context.Context, req *scaci.Conne
 
 	stored := scaci.RestoreSession(row)
 	stored.Resumed = true
-	stored.OpenReissueWindow(*req.SnAcOpId)
+	if req.SnAcOpId != nil {
+		stored.OpenReissueWindow(*req.SnAcOpId)
+	}
 	hs.logger.InfoContext(ctx, scaci.LogSCACISessionResumed,
 		logger.FieldAcEui, mioty.FormatEUI64(req.AcEui),
 		logger.FieldSnAcUUID, scaci.FormatUUID(req.SnAcUUID))
@@ -57,8 +60,8 @@ func (hs *handshakeService) resumedSession(ctx context.Context, req *scaci.Conne
 //
 // Validates session resumption per SCACI §1, §3.3.1 and §§2.1-2.3: the
 // session store reports whether the session can still be resumed and the
-// operation ID counters and version it stored; the application center's
-// operation IDs must agree with those counters (scaci.ResumeOpIDConflict) and
+// operation ID counters and version it stored; the operation IDs the
+// application center reports must agree with those counters (scaci.ResumeOpIDConflict) and
 // its version with the negotiated one.
 //
 // Parameters:
@@ -66,8 +69,8 @@ func (hs *handshakeService) resumedSession(ctx context.Context, req *scaci.Conne
 //   - ac: The Application Center whose session is looked up
 //   - acUUID: AC session UUID (snAcUuid from Connect)
 //   - scUUID: SC session UUID (optional, not used for lookup)
-//   - acOpId: Last AC operation ID
-//   - scOpId: Last SC operation ID
+//   - acOpId: Minimum AC operation ID the SC must know, nil when not reported
+//   - scOpId: Maximum SC operation ID the AC knows, nil when not reported
 //   - requestVersion: Protocol version from Connect message (must match stored negotiated_version)
 //
 // Returns:
@@ -78,7 +81,7 @@ func (hs *handshakeService) ResolveResume(
 	ac scaci.ApplicationCenter,
 	acUUID []byte,
 	_ []byte, // scUUID not used for lookup
-	acOpId, scOpId int64,
+	acOpId, scOpId *int64,
 	requestVersion string,
 ) (bool, string) {
 	// Convert acUUID to [16]byte for repository call
@@ -120,7 +123,7 @@ func (hs *handshakeService) ResolveResume(
 
 // resumeRefusal is why the stored session cannot be resumed with the
 // application center's operation IDs, or "" when it can (SCACI §1, §3.3.1).
-func resumeRefusal(info *models.SCACISessionResumptionInfo, acOpId, scOpId int64) string {
+func resumeRefusal(info *models.SCACISessionResumptionInfo, acOpId, scOpId *int64) string {
 	if !info.CanResume {
 		return info.ReasonIfNotResumable
 	}

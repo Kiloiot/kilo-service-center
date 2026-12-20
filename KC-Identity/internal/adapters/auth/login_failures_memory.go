@@ -157,9 +157,3 @@ func (a *accountAttempts) prune(now time.Time) {
 		}
 	}
 }
-
-func (s *MemoryLoginFailureStore) len() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.byUse.Len()
-}

@@ -46,13 +46,13 @@ func NewBaseStationSessionRepository(db *sqlx.DB, clk clock.Clock, log logger.Lo
 		log: log, clock: clk, db: db}
 }
 
-// CreateSession creates a new Base Station session per MIOTY BSSCI 3.3
+// CreateSession creates a new Base Station session per MIOTY BSSCI 5.3
 func (r *BaseStationSessionRepository) CreateSession(ctx context.Context, req *models.BaseStationSessionCreateRequest) (*models.BaseStationSession, error) {
 	if req == nil {
 		return nil, errTextCreateRequestCannotBeNil
 	}
 
-	// Default encoding to msgpack if not specified (BSSCI Section 1)
+	// Default encoding to msgpack if not specified (BSSCI Section 3)
 	encoding := req.Encoding
 	if encoding == "" {
 		encoding = mioty.EncodingMessagePack
@@ -261,7 +261,7 @@ func buildSessionUpdateClauses(req *models.BaseStationSessionUpdateRequest) (*up
 }
 
 // UpdateOperationIDs advances both Base Station and Service Center operation
-// IDs atomically. Counters only move forward (BSSCI §3.2: base station IDs
+// IDs atomically. Counters only move forward (BSSCI §5.2: base station IDs
 // rise, service center IDs fall), so a snapshot written out of order never
 // lowers what a later one stored.
 func (r *BaseStationSessionRepository) UpdateOperationIDs(ctx context.Context, tenantID, sessionID int64, bsOpId, scOpId int64) error {
@@ -290,7 +290,7 @@ func (r *BaseStationSessionRepository) UpdateOperationIDs(ctx context.Context, t
 }
 
 // UpdateEncoding updates the message encoding for a session
-// This is called when encoding is negotiated on first message per BSSCI Section 1
+// This is called when encoding is negotiated on first message per BSSCI Section 3
 func (r *BaseStationSessionRepository) UpdateEncoding(ctx context.Context, tenantID, sessionID int64, encoding string) error {
 	// Validate encoding value
 	if encoding != mioty.EncodingJSON && encoding != mioty.EncodingMessagePack {

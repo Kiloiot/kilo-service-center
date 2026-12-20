@@ -121,7 +121,7 @@ func revokingSession() *bssci.Session {
 	return &bssci.Session{ProtocolSessionState: bssci.ProtocolSessionState{BaseStationEUI: revokingStation}}
 }
 
-// BSSCI §3.13, §3.14 over PostgreSQL: a downlink the station holds past its
+// BSSCI §5.13, §5.14 over PostgreSQL: a downlink the station holds past its
 // lifetime is not reported expired by the sweep; the station is asked to drop
 // it and the downlink stays revoking. Its confirmation then ends it expired,
 // reported once; a repeated confirmation changes nothing.
@@ -154,7 +154,7 @@ func TestRevokingDownlink_ExpiresOnlyWhenTheStationConfirms(t *testing.T) {
 	assert.Equal(t, mioty.ResultExpired, published[0].Result)
 }
 
-// BSSCI §3.14.1 over PostgreSQL: a dlDataRes "sent" that arrives while the
+// BSSCI §5.14.1 over PostgreSQL: a dlDataRes "sent" that arrives while the
 // downlink is being revoked is recorded and reported as sent; the station's
 // revoke confirmation and refusal that follow report nothing, and a repeated
 // result changes nothing.
@@ -218,7 +218,7 @@ func TestRevokingDownlink_SurvivesARestart(t *testing.T) {
 	assert.Equal(t, mioty.ResultExpired, published[0].Result)
 }
 
-// BSSCI §1 over PostgreSQL: a station unreachable when the downlink's lifetime
+// BSSCI §3 over PostgreSQL: a station unreachable when the downlink's lifetime
 // ended leaves it revoking. A session of that station that is not resumed
 // discarded it, so it ends expired and is reported; the queued downlinks of
 // the station return to pending as before.
@@ -246,7 +246,7 @@ func TestRevokingDownlink_AFreshSessionOfTheHolderExpiresIt(t *testing.T) {
 	assert.Equal(t, mioty.ResultExpired, published[0].Result)
 }
 
-// BSSCI §3.13, §3.17 over PostgreSQL: a connected holder that refused the
+// BSSCI §5.13, §5.17 over PostgreSQL: a connected holder that refused the
 // revoke with a code that proves nothing is asked again once its last ask is
 // a sweep interval old, and not before; the downlink stays revoking and
 // nothing is reported, however often it is asked.

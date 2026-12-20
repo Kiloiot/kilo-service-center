@@ -168,7 +168,7 @@ mosquitto_sub -h localhost -p 1883 \
 - `responseExp` is `true` when the endpoint expects a response in that window.
 - `dlAck` is `true` when the endpoint acknowledges the downlink it received in its previous window.
 - `duplicate` is `true` when the endpoint reused a packet counter, with `packetCntReused` when that happened outside the duplicate window.
-- `decodeStatus` is `success`, `failed`, `skipped` (no blueprint) or `pending`. On success `decodedPayload` holds the decoded values and `blueprintTypeEui` names the blueprint's device type; on failure `decodeErrorCode` names the reason.
+- `decodeStatus` is `success`, `failed`, `skipped` (no blueprint) or `pending`. On success `decodedPayload` holds the decoded values and `blueprintTypeEui` names the blueprint's device type; on failure `decodeErrorCode` names the reason, for example `blueprint.error.protected_payload_requires_ac` for a payload that only your application center can decode, or `blueprint.error.payload_size_mismatch` for a payload that does not have the length the blueprint describes. `data` always holds the payload as it was received.
 
 ### `event/attach`
 
@@ -354,7 +354,7 @@ Validation rules:
 
 - the downlink was still in the service center queue when its deadline passed, so no station ever held it;
 - the holding station confirmed that it dropped the downlink, or answered that it does not hold it (`protocol.downlink_expiry.revoke_not_held_codes`);
-- the holding station opened a new session that is not a resumed one, which discards everything the previous session held, a pending result included (BSSCI §1);
+- the holding station opened a new session that is not a resumed one, which discards everything the previous session held, a pending result included (BSSCI §3);
 Until one of these happens nothing is published, also while the station is offline or keeps refusing the revoke with another code; a connected station is asked again once per `protocol.downlink_expiry.sweep_interval`, and an offline one when it reconnects. Time passing alone never ends a downlink a connected station holds. When the station that held a downlink reports `sent` after it was reported `expired`, it contradicts the report: the result stays `expired`, nothing is published again, and the service center logs a warning and records one `dl_data_sent_after_expiry` event for the endpoint, however often the station repeats it.
 
 **Deleting a base station ends every downlink it held as `expired`**, before or after its deadline: the ones it holds queued, the ones reserved for it and the ones it is asked to drop. Its session is closed first, and a deleted station never connects again, so it can no longer report what became of them, and none is returned to the queue, where the endpoint could receive it a second time from another station. A station that is still powered may nevertheless transmit what it held after it was deleted, so the endpoint may receive a downlink reported `expired`. To avoid that, power the station off, or wait until no downlink is queued at it, before you delete it.

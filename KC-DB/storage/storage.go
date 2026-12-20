@@ -102,14 +102,14 @@ type DownlinkMessage struct {
 	TenantID              string
 	OrganizationID        *uuid.UUID // Organization UUID from SCACI session for audit trail
 	Payload               []byte
-	Priority              float32 // MIOTY BSSCI §3.12.1: single precision float (>= 0.0)
+	Priority              float32 // MIOTY BSSCI §5.12.1: single precision float (>= 0.0)
 	Status                mioty.DLQueueStatus
 	Attempts              int32
 	MaxAttempts           int32
 	CreatedAt             time.Time
 	ScheduledAt           *time.Time
 	SentAt                *time.Time
-	QueID                 int64      // Service center queue ID, the one base stations see (BSSCI 3.12.1)
+	QueID                 int64      // Service center queue ID, the one base stations see (BSSCI 5.12.1)
 	ACQueID               *uint64    // Queue ID the Application Center assigned (SCACI 3.10.1); nil when enqueued without one
 	ACEUI                 *uint64    // EUI of the Application Center that queued it, told its result (SCACI 3.12); nil when none did
 	Ref                   string     // Correlation ref of the MQTT command that queued it, echoed with its results; empty when none
@@ -124,18 +124,18 @@ type DownlinkMessage struct {
 	DlRxStatQry           bool       // SCACI §3.10.1: True to query DL RX status from endpoint
 	Result                string     // "sent", "expired", "invalid" per MIOTY spec
 	BsEui                 uint64     // Base Station holding the downlink or reporting its result; zero when none
-	TxTime                int64      // Unix UTC time of transmission (BSSCI §3.14.1)
-	TransmissionPacketCnt int64      // End Point packet counter when transmitted (BSSCI §3.14.1)
+	TxTime                int64      // Unix UTC time of transmission (BSSCI §5.14.1)
+	TransmissionPacketCnt int64      // End Point packet counter when transmitted (BSSCI §5.14.1)
 	UpdatedAt             time.Time
 	UserData              [][]byte // Canonical MIOTY DLDataQueue.UserData field for counter-dependent messages
-	// EndpointAckedAt is when an uplink with dlAck acknowledged the transmitted downlink (BSSCI §3.10.1).
+	// EndpointAckedAt is when an uplink with dlAck acknowledged the transmitted downlink (BSSCI §5.10.1).
 	EndpointAckedAt *time.Time
-	// AcceptedAt is when BsEui accepted the downlink with dlDataQueRsp (BSSCI §3.12); nil until then.
+	// AcceptedAt is when BsEui accepted the downlink with dlDataQueRsp (BSSCI §5.12); nil until then.
 	AcceptedAt *time.Time
 }
 
 // Outcome is the downlink's result as its originators see it: the result a
-// base station reported (BSSCI §3.14.1), or revoked, which no station
+// base station reported (BSSCI §5.14.1), or revoked, which no station
 // reports; empty while the downlink is in flight.
 func (m *DownlinkMessage) Outcome() string {
 	if m.Status != mioty.DLQueueStatusRevoked {
@@ -184,7 +184,7 @@ type HeldDownlink struct {
 // DownlinkRevocation revokes the tenant's downlink named by its service center
 // queue id where it waits. Without a station it is a revoke in the service
 // center's queue, which ends only a downlink no base station holds yet. With
-// one it is that base station's answer to dlDataRev (BSSCI §3.13, §3.17),
+// one it is that base station's answer to dlDataRev (BSSCI §5.13, §5.17),
 // which ends only the in-flight downlink the station holds. A set
 // organization and endpoint narrow it to the downlink that organization
 // queued for that endpoint, so another owner's queue id revokes nothing.

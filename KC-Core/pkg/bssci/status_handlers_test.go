@@ -110,7 +110,7 @@ func (m *statusMockConn) GetLastErrorCode() int {
 	return m.lastErrorCode
 }
 
-// TestStatusResponseSendsCompletion verifies BSSCI §3.5.3:
+// TestStatusResponseSendsCompletion verifies BSSCI §5.5.3:
 // After receiving statusRsp, the SC MUST send statusCmp
 func TestStatusResponseSendsCompletion(t *testing.T) {
 	logger := logger.NewNop()
@@ -133,9 +133,10 @@ func TestStatusResponseSendsCompletion(t *testing.T) {
 		Command: "statusRsp",
 		OpId:    -1,
 		Data: map[string]interface{}{
-			"code":    0,
-			"message": "ok",
-			"time":    int64(1672531200000000000), // 2023-01-01 00:00:00 UTC
+			"code":      0,
+			"message":   "ok",
+			"time":      int64(1672531200000000000), // 2023-01-01 00:00:00 UTC
+			"dutyCycle": float64(0.02),
 		},
 	}
 
@@ -151,7 +152,7 @@ func TestStatusResponseSendsCompletion(t *testing.T) {
 	assert.Equal(t, int64(-1), completionMsg["opId"], "statusCmp should echo opId from request")
 }
 
-// TestStatusMandatoryFieldValidation verifies BSSCI §3.5.2:
+// TestStatusMandatoryFieldValidation verifies BSSCI §5.5.2:
 // The SC MUST validate all mandatory fields in statusRsp
 func TestStatusMandatoryFieldValidation(t *testing.T) {
 	logger := logger.NewNop()
@@ -165,9 +166,10 @@ func TestStatusMandatoryFieldValidation(t *testing.T) {
 		{
 			name: "All mandatory fields present",
 			data: map[string]interface{}{
-				"code":    0,
-				"message": "ok",
-				"time":    int64(1672531200000000000),
+				"code":      0,
+				"message":   "ok",
+				"time":      int64(1672531200000000000),
+				"dutyCycle": float64(0.02),
 			},
 			expectError: false,
 		},
@@ -192,11 +194,33 @@ func TestStatusMandatoryFieldValidation(t *testing.T) {
 		{
 			name: "Missing time field",
 			data: map[string]interface{}{
-				"code":    0,
-				"message": "ok",
+				"code":      0,
+				"message":   "ok",
+				"dutyCycle": float64(0),
 			},
 			expectError:   true,
 			errorContains: "time",
+		},
+		{
+			name: "Missing dutyCycle field",
+			data: map[string]interface{}{
+				"code":    0,
+				"message": "ok",
+				"time":    int64(1672531200000000000),
+			},
+			expectError:   true,
+			errorContains: "dutyCycle",
+		},
+		{
+			name: "dutyCycle of another type",
+			data: map[string]interface{}{
+				"code":      0,
+				"message":   "ok",
+				"time":      int64(1672531200000000000),
+				"dutyCycle": "low",
+			},
+			expectError:   true,
+			errorContains: "dutyCycle",
 		},
 	}
 
@@ -225,7 +249,7 @@ func TestStatusMandatoryFieldValidation(t *testing.T) {
 			_ = server.CallHandleStatusResponse(session, statusMsg, tt.data)
 
 			if tt.expectError {
-				// Should have sent error frame to base station per BSSCI §3.17 (not Go error)
+				// Should have sent error frame to base station per BSSCI §5.17 (not Go error)
 				assert.True(t, mockConn.errorSent, "Should send error frame when validation fails")
 				if tt.errorContains != "" {
 					// Verify error frame contains reference to missing field
@@ -239,7 +263,7 @@ func TestStatusMandatoryFieldValidation(t *testing.T) {
 	}
 }
 
-// TestStatusOptionalFieldHandling verifies BSSCI §3.5.2:
+// TestStatusOptionalFieldHandling verifies BSSCI §5.5.2:
 // Optional fields should be accepted gracefully when omitted
 func TestStatusOptionalFieldHandling(t *testing.T) {
 	logger := logger.NewNop()
@@ -262,9 +286,10 @@ func TestStatusOptionalFieldHandling(t *testing.T) {
 		Command: "statusRsp",
 		OpId:    -1,
 		Data: map[string]interface{}{
-			"code":    0,
-			"message": "ok",
-			"time":    int64(1672531200000000000),
+			"code":      0,
+			"message":   "ok",
+			"time":      int64(1672531200000000000),
+			"dutyCycle": float64(0.02),
 		},
 	}
 
@@ -403,7 +428,7 @@ func (m *tenantTrackingBaseStationRepo) ListAllLocations(_ context.Context) ([]*
 // resolved tenant ID rather than the server's default tenant ID.
 // This is critical for multi-tenant deployments where base stations may serve multiple tenants.
 //
-// Validates BSSCI §3.5 tenant isolation requirement:
+// Validates BSSCI §5.5 tenant isolation requirement:
 // - GetByEUI must use resolvedTenant(session, s.tenantID)
 // - Update must use resolvedTenant(session, s.tenantID)
 func TestStatusResponseRespectsTenantIsolation(t *testing.T) {
@@ -438,9 +463,10 @@ func TestStatusResponseRespectsTenantIsolation(t *testing.T) {
 		Command: "statusRsp",
 		OpId:    -1,
 		Data: map[string]interface{}{
-			"code":    0,
-			"message": "ok",
-			"time":    int64(1672531200000000000),
+			"code":      0,
+			"message":   "ok",
+			"time":      int64(1672531200000000000),
+			"dutyCycle": float64(0.02),
 		},
 	}
 
@@ -543,7 +569,7 @@ func (m *geoLocationTrackingRepo) ListAllLocations(_ context.Context) ([]*models
 // TestStatusResponsePersistsGeoLocation verifies that geoLocation data from statusRsp
 // is correctly parsed and persisted to the database.
 //
-// Validates BSSCI §3.5.2 optional geoLocation field:
+// Validates BSSCI §5.5.2 optional geoLocation field:
 // - Array format [latitude, longitude, altitude] should be parsed
 // - Map/struct format {lat, lon, alt} should be parsed
 // - All three values must be persisted via Update call
@@ -609,9 +635,10 @@ func TestStatusResponsePersistsGeoLocation(t *testing.T) {
 
 			// Create statusRsp with mandatory fields and geoLocation
 			data := map[string]interface{}{
-				"code":    0,
-				"message": "ok",
-				"time":    int64(1672531200000000000),
+				"code":      0,
+				"message":   "ok",
+				"time":      int64(1672531200000000000),
+				"dutyCycle": float64(0.02),
 			}
 			if tt.geoLocation != nil {
 				data["geoLocation"] = tt.geoLocation
@@ -879,7 +906,7 @@ func (m *mockStorageWithHistory) Close() error                 { return nil }
 
 // ========== Database Error Path Tests ==========
 
-// TestStatusGetByEUIFailure verifies BSSCI §3.5.3 lines 1124-1156:
+// TestStatusGetByEUIFailure verifies BSSCI §5.5.3:
 // GetByEUI database errors should be logged but NOT prevent statusCmp delivery.
 // This ensures three-way handshake completion regardless of persistence failures.
 //
@@ -910,9 +937,10 @@ func TestStatusGetByEUIFailure(t *testing.T) {
 		Command: "statusRsp",
 		OpId:    -1,
 		Data: map[string]interface{}{
-			"code":    0,
-			"message": "ok",
-			"time":    int64(1672531200000000000),
+			"code":      0,
+			"message":   "ok",
+			"time":      int64(1672531200000000000),
+			"dutyCycle": float64(0.02),
 		},
 	}
 
@@ -920,7 +948,7 @@ func TestStatusGetByEUIFailure(t *testing.T) {
 	err := server.CallHandleStatusResponse(session, statusMsg, data)
 	require.NoError(t, err, "Handler should not return error for DB failure")
 
-	// CRITICAL: statusCmp must be sent despite GetByEUI failure per BSSCI §3.5.3
+	// CRITICAL: statusCmp must be sent despite GetByEUI failure per BSSCI §5.5.3
 	require.Len(t, mockConn.sentMessages, 1, "Must send statusCmp despite GetByEUI error")
 	assert.Equal(t, "statusCmp", mockConn.sentMessages[0]["command"], "Must send statusCmp")
 	assert.False(t, mockConn.errorSent, "Must not send error frame for DB failure")
@@ -929,7 +957,7 @@ func TestStatusGetByEUIFailure(t *testing.T) {
 	assert.False(t, errorRepo.updateCalled, "Update should not be called after GetByEUI failure")
 }
 
-// TestStatusUpdateFailure verifies BSSCI §3.5.3 lines 1124-1156:
+// TestStatusUpdateFailure verifies BSSCI §5.5.3:
 // Update database errors should be logged but NOT prevent statusCmp delivery.
 // History persistence should be skipped when Update fails (else block at line 216).
 //
@@ -970,7 +998,7 @@ func TestStatusUpdateFailure(t *testing.T) {
 	err := server.CallHandleStatusResponse(session, statusMsg, data)
 	require.NoError(t, err, "Handler should not return error for Update failure")
 
-	// CRITICAL: statusCmp must be sent despite Update failure per BSSCI §3.5.3
+	// CRITICAL: statusCmp must be sent despite Update failure per BSSCI §5.5.3
 	require.Len(t, mockConn.sentMessages, 1, "Must send statusCmp despite Update error")
 	assert.Equal(t, "statusCmp", mockConn.sentMessages[0]["command"], "Must send statusCmp")
 	assert.False(t, mockConn.errorSent, "Must not send error frame for DB failure")
@@ -978,7 +1006,7 @@ func TestStatusUpdateFailure(t *testing.T) {
 	assert.True(t, errorRepo.updateCalled, "Update should have been attempted")
 }
 
-// TestStatusHistoryPersistenceFailure verifies BSSCI §3.5.2 lines 905-930:
+// TestStatusHistoryPersistenceFailure verifies BSSCI §5.5.2:
 // History persistence errors (MIOTYBaseStationStatus().Create) should be logged but
 // NOT prevent statusCmp delivery. History is best-effort.
 //
@@ -1010,6 +1038,7 @@ func TestStatusHistoryPersistenceFailure(t *testing.T) {
 			"code":        0,
 			"message":     "ok",
 			"time":        int64(1672531200000000000),
+			"dutyCycle":   float64(0.02),
 			"geoLocation": []interface{}{float64(52.52), float64(13.405), float64(34.0)},
 		},
 	}
@@ -1030,7 +1059,7 @@ func TestStatusHistoryPersistenceFailure(t *testing.T) {
 	err := server.CallHandleStatusResponse(session, statusMsg, data)
 	require.NoError(t, err, "Handler should not return error for history failure")
 
-	// CRITICAL: statusCmp must be sent despite history Create failure per BSSCI §3.5.2
+	// CRITICAL: statusCmp must be sent despite history Create failure per BSSCI §5.5.2
 	require.Len(t, mockConn.sentMessages, 1, "Must send statusCmp despite history error")
 	assert.Equal(t, "statusCmp", mockConn.sentMessages[0]["command"], "Must send statusCmp")
 	assert.False(t, mockConn.errorSent, "Must not send error frame for history failure")
@@ -1050,7 +1079,7 @@ func TestStatusHistoryPersistenceFailure(t *testing.T) {
 
 // ========== GeoLocation Edge Case Tests ==========
 
-// TestStatusGeoLocationStringFormat verifies BSSCI §3.5.2 lines 820-844:
+// TestStatusGeoLocationStringFormat verifies BSSCI §5.5.2:
 // geoLocation field should gracefully handle string format (invalid per spec).
 // Handler should skip geoLocation parsing without failing the entire statusRsp.
 //
@@ -1081,6 +1110,7 @@ func TestStatusGeoLocationStringFormat(t *testing.T) {
 			"code":        0,
 			"message":     "ok",
 			"time":        int64(1672531200000000000),
+			"dutyCycle":   float64(0.02),
 			"geoLocation": "52.5200,13.4050,34.0", // String format - invalid per spec
 		},
 	}
@@ -1099,7 +1129,7 @@ func TestStatusGeoLocationStringFormat(t *testing.T) {
 	assert.NotContains(t, trackingRepo.updatesMap, "altitude", "Altitude should not be persisted from invalid format")
 }
 
-// TestStatusGeoLocationPartialArray verifies BSSCI §3.5.2 lines 820-844:
+// TestStatusGeoLocationPartialArray verifies BSSCI §5.5.2:
 // geoLocation array with fewer than 3 elements should be handled gracefully.
 // Only complete [lat, lon, alt] arrays should be persisted.
 //
@@ -1130,6 +1160,7 @@ func TestStatusGeoLocationPartialArray(t *testing.T) {
 			"code":        0,
 			"message":     "ok",
 			"time":        int64(1672531200000000000),
+			"dutyCycle":   float64(0.02),
 			"geoLocation": []interface{}{float64(52.5200), float64(13.4050)}, // Only 2 elements (missing altitude)
 		},
 	}
@@ -1148,7 +1179,7 @@ func TestStatusGeoLocationPartialArray(t *testing.T) {
 	assert.NotContains(t, trackingRepo.updatesMap, "altitude", "Altitude should not be persisted from partial array")
 }
 
-// TestStatusGeoLocationNonNumericArray verifies BSSCI §3.5.2 lines 820-844:
+// TestStatusGeoLocationNonNumericArray verifies BSSCI §5.5.2:
 // geoLocation array with non-numeric values should be handled gracefully.
 // Only valid numeric arrays should be persisted.
 //
@@ -1179,6 +1210,7 @@ func TestStatusGeoLocationNonNumericArray(t *testing.T) {
 			"code":        0,
 			"message":     "ok",
 			"time":        int64(1672531200000000000),
+			"dutyCycle":   float64(0.02),
 			"geoLocation": []interface{}{"52.5200", "13.4050", "34.0"}, // Strings instead of numbers
 		},
 	}
@@ -1197,7 +1229,7 @@ func TestStatusGeoLocationNonNumericArray(t *testing.T) {
 	assert.NotContains(t, trackingRepo.updatesMap, "altitude", "Altitude should not be persisted from non-numeric array")
 }
 
-// TestStatusGeoLocationNestedObject verifies BSSCI §3.5.2 lines 820-844:
+// TestStatusGeoLocationNestedObject verifies BSSCI §5.5.2:
 // geoLocation with nested object structure should be handled gracefully.
 // Only the Numeric[3] array form is parsed.
 //
@@ -1225,9 +1257,10 @@ func TestStatusGeoLocationNestedObject(t *testing.T) {
 		Command: "statusRsp",
 		OpId:    -13,
 		Data: map[string]interface{}{
-			"code":    0,
-			"message": "ok",
-			"time":    int64(1672531200000000000),
+			"code":      0,
+			"message":   "ok",
+			"time":      int64(1672531200000000000),
+			"dutyCycle": float64(0.02),
 			"geoLocation": map[string]interface{}{ // Nested structure - unexpected
 				"coordinates": map[string]interface{}{
 					"lat": float64(52.5200),
@@ -1254,7 +1287,7 @@ func TestStatusGeoLocationNestedObject(t *testing.T) {
 
 // ========== POSIX Short-Circuit Tests ==========
 
-// TestStatusMissingCodeFieldShortCircuits verifies BSSCI §3.5.2 + §3.17 lines 710-730:
+// TestStatusMissingCodeFieldShortCircuits verifies BSSCI §5.5.2 + §5.17:
 // Missing mandatory 'code' field should trigger POSIX_EPROTO error frame and
 // prevent statusCmp delivery (validation short-circuits before completion).
 //
@@ -1306,7 +1339,7 @@ func TestStatusMissingCodeFieldShortCircuits(t *testing.T) {
 	assert.Equal(t, bssci.POSIX_EPROTO, mockConn.lastErrorCode, "Error code should be POSIX_EPROTO (71)")
 }
 
-// TestStatusInvalidMessageTypeShortCircuits verifies BSSCI §3.5.2 + §3.17:
+// TestStatusInvalidMessageTypeShortCircuits verifies BSSCI §5.5.2 + §5.17:
 // Invalid 'message' field type (non-string) should trigger POSIX_EPROTO error frame
 // and prevent statusCmp delivery.
 //
@@ -1341,9 +1374,10 @@ func TestStatusInvalidMessageTypeShortCircuits(t *testing.T) {
 		Command: "statusRsp",
 		OpId:    -21,
 		Data: map[string]interface{}{
-			"code":    0,
-			"message": 123, // Integer instead of string - type violation
-			"time":    int64(1672531200000000000),
+			"code":      0,
+			"message":   123, // Integer instead of string - type violation
+			"time":      int64(1672531200000000000),
+			"dutyCycle": float64(0.02),
 		},
 	}
 
@@ -1358,7 +1392,7 @@ func TestStatusInvalidMessageTypeShortCircuits(t *testing.T) {
 	assert.Equal(t, bssci.POSIX_EPROTO, mockConn.lastErrorCode, "Error code should be POSIX_EPROTO (71)")
 }
 
-// TestStatusInvalidTimeTypeShortCircuits verifies BSSCI §3.5.2 + §3.17:
+// TestStatusInvalidTimeTypeShortCircuits verifies BSSCI §5.5.2 + §5.17:
 // Invalid 'time' field type (non-integer) should trigger POSIX_EPROTO error frame
 // and prevent statusCmp delivery.
 //
@@ -1393,9 +1427,10 @@ func TestStatusInvalidTimeTypeShortCircuits(t *testing.T) {
 		Command: "statusRsp",
 		OpId:    -22,
 		Data: map[string]interface{}{
-			"code":    0,
-			"message": "ok",
-			"time":    "2023-01-01T00:00:00Z", // String instead of int64 - type violation
+			"code":      0,
+			"message":   "ok",
+			"time":      "2023-01-01T00:00:00Z", // String instead of int64 - type violation
+			"dutyCycle": float64(0.02),
 		},
 	}
 
@@ -1425,7 +1460,7 @@ func (m *tenantTrackingHistoryRepo) Create(_ context.Context, record *mioty.Base
 	return m.createError
 }
 
-// TestStatusTenantIsolationUnderUpdateFailure verifies BSSCI §3.5.3 tenant isolation:
+// TestStatusTenantIsolationUnderUpdateFailure verifies BSSCI §5.5.3 tenant isolation:
 // Even when Update fails, history persistence should still use the correct resolved tenant ID.
 // This regression test ensures error paths don't fall back to server default tenant.
 //
@@ -1470,9 +1505,10 @@ func TestStatusTenantIsolationUnderUpdateFailure(t *testing.T) {
 		Command: "statusRsp",
 		OpId:    -30,
 		Data: map[string]interface{}{
-			"code":    0,
-			"message": "ok",
-			"time":    int64(1672531200000000000),
+			"code":      0,
+			"message":   "ok",
+			"time":      int64(1672531200000000000),
+			"dutyCycle": float64(0.02),
 		},
 	}
 
@@ -1496,7 +1532,7 @@ func TestStatusTenantIsolationUnderUpdateFailure(t *testing.T) {
 	assert.Equal(t, "statusCmp", mockConn.sentMessages[0]["command"], "Should send statusCmp")
 }
 
-// TestStatusTenantIsolationUnderHistoryFailure verifies BSSCI §3.5.3 tenant isolation:
+// TestStatusTenantIsolationUnderHistoryFailure verifies BSSCI §5.5.3 tenant isolation:
 // When history persistence fails, the operation should still use the correct resolved tenant ID
 // throughout the entire flow (GetByEUI → Update → Create history).
 //
@@ -1541,9 +1577,10 @@ func TestStatusTenantIsolationUnderHistoryFailure(t *testing.T) {
 		Command: "statusRsp",
 		OpId:    -31,
 		Data: map[string]interface{}{
-			"code":    0,
-			"message": "ok",
-			"time":    int64(1672531200000000000),
+			"code":      0,
+			"message":   "ok",
+			"time":      int64(1672531200000000000),
+			"dutyCycle": float64(0.02),
 		},
 	}
 
@@ -1563,7 +1600,7 @@ func TestStatusTenantIsolationUnderHistoryFailure(t *testing.T) {
 
 // ========== History Success Path Tests ==========
 
-// TestStatusHistoryPersistenceSuccess verifies BSSCI §3.5.2 lines 905-930:
+// TestStatusHistoryPersistenceSuccess verifies BSSCI §5.5.2:
 // When Update succeeds AND postgres.NewRepositories(storage).BaseStationStatus returns a valid repo,
 // history should be persisted successfully with all fields populated correctly.
 //
@@ -1649,7 +1686,7 @@ func TestStatusHistoryPersistenceSuccess(t *testing.T) {
 	assert.Equal(t, "statusCmp", mockConn.sentMessages[0]["command"], "Should send statusCmp")
 }
 
-// TestStatusHistorySkippedWhenStorageNil verifies BSSCI §3.5.2 lines 905-930:
+// TestStatusHistorySkippedWhenStorageNil verifies BSSCI §5.5.2:
 // When storage is nil OR postgres.NewRepositories(storage).BaseStationStatus returns nil,
 // history persistence should be gracefully skipped without errors.
 //
@@ -1685,9 +1722,10 @@ func TestStatusHistorySkippedWhenStorageNil(t *testing.T) {
 		Command: "statusRsp",
 		OpId:    -41,
 		Data: map[string]interface{}{
-			"code":    0,
-			"message": "ok",
-			"time":    int64(1672531200000000000),
+			"code":      0,
+			"message":   "ok",
+			"time":      int64(1672531200000000000),
+			"dutyCycle": float64(0.02),
 		},
 	}
 
@@ -1835,7 +1873,7 @@ func (m *threadSafeHistoryRepo) GetOperationIDs() []int64 {
 	return result
 }
 
-// TestStatusResponseConcurrentUpdates verifies BSSCI §3.5.3 thread safety:
+// TestStatusResponseConcurrentUpdates verifies BSSCI §5.5.3 thread safety:
 // Multiple concurrent status responses for the same session should be handled safely.
 // session.mu guards should prevent race conditions on session state.
 //
@@ -1968,7 +2006,7 @@ func TestStatusResponseConcurrentUpdates(t *testing.T) {
 	// The important thing is that no races occurred and all calls completed successfully
 }
 
-// TestStatusHandler_ValidGeoLocation_SetsGPSSource verifies BSSCI §3.5.2:
+// TestStatusHandler_ValidGeoLocation_SetsGPSSource verifies BSSCI §5.5.2:
 // When all three geoLocation values are valid and in range, the handler must set
 // location_source to "gps" and location_updated_at to a recent timestamp.
 func TestStatusHandler_ValidGeoLocation_SetsGPSSource(t *testing.T) {
@@ -1999,6 +2037,7 @@ func TestStatusHandler_ValidGeoLocation_SetsGPSSource(t *testing.T) {
 			"code":        0,
 			"message":     "ok",
 			"time":        int64(1672531200000000000),
+			"dutyCycle":   float64(0.02),
 			"geoLocation": []interface{}{float64(52.5200), float64(13.4050), float64(34.0)},
 		},
 	}
@@ -2026,7 +2065,7 @@ func TestStatusHandler_ValidGeoLocation_SetsGPSSource(t *testing.T) {
 	assert.Equal(t, float64(34.0), trackingRepo.updatesMap["altitude"])
 }
 
-// TestStatusHandler_OutOfRangeLatLon_SkipsAll verifies BSSCI §3.5.2:
+// TestStatusHandler_OutOfRangeLatLon_SkipsAll verifies BSSCI §5.5.2:
 // When latitude exceeds valid range [-90, 90], the handler must skip all location fields.
 func TestStatusHandler_OutOfRangeLatLon_SkipsAll(t *testing.T) {
 	logger := logger.NewNop()
@@ -2078,6 +2117,7 @@ func TestStatusHandler_OutOfRangeLatLon_SkipsAll(t *testing.T) {
 					"code":        0,
 					"message":     "ok",
 					"time":        int64(1672531200000000000),
+					"dutyCycle":   float64(0.02),
 					"geoLocation": tt.geoLocation,
 				},
 			}
@@ -2130,6 +2170,7 @@ func TestStatusHandler_ZeroGeoLocation_SkipsAll(t *testing.T) {
 			"code":        0,
 			"message":     "ok",
 			"time":        int64(1672531200000000000),
+			"dutyCycle":   float64(0.02),
 			"geoLocation": []interface{}{float64(0), float64(0), float64(0)},
 		},
 	}
@@ -2147,7 +2188,7 @@ func TestStatusHandler_ZeroGeoLocation_SkipsAll(t *testing.T) {
 	assert.Equal(t, models.LocationSourceGPS, trackingRepo.updatesMap["location_source"], "a station without a location reports GPS without a fix")
 }
 
-// TestStatusHandler_PartialTriple_SkipsAll verifies BSSCI §3.5.2:
+// TestStatusHandler_PartialTriple_SkipsAll verifies BSSCI §5.5.2:
 // When only 2 of 3 geoLocation values successfully parse (e.g., one element is not numeric),
 // all location fields must be skipped.
 func TestStatusHandler_PartialTriple_SkipsAll(t *testing.T) {
@@ -2204,6 +2245,7 @@ func TestStatusHandler_PartialTriple_SkipsAll(t *testing.T) {
 					"code":        0,
 					"message":     "ok",
 					"time":        int64(1672531200000000000),
+					"dutyCycle":   float64(0.02),
 					"geoLocation": tt.geoLocation,
 				},
 			}

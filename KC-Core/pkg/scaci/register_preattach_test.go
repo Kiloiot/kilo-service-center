@@ -50,7 +50,7 @@ func preAttachedEndpoint() *models.EndPoint {
 
 // SCACI §3.6: regCmp of a pre-attached endpoint has the endpoint service
 // attach it when the registration completes, which announces the change
-// (SCACI §3.13), and the propagation follows (BSSCI §3.8).
+// (SCACI §3.13), and the propagation follows (BSSCI §5.8).
 func TestRegisterCompleteAttachesAPreAttachedEndpoint(t *testing.T) {
 	server, endpoints, propagations := preAttachServer(t)
 	registering := &Session{ID: preAttachSessionID, TenantID: preAttachTenant, State: StateActive}

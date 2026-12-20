@@ -14,6 +14,7 @@ import {
 } from "@mui/material";
 
 import { formatDecodedPayload } from "@utils/formatters";
+import { formatDecodeFailure } from "@utils/uplink-summary";
 import { BLUEPRINT_LABELS } from "@constants/messages";
 import { CheckCircleIcon } from "@theme/icons";
 import { componentSpacing } from "@theme/index";
@@ -106,13 +107,8 @@ const BlueprintDecodePreviewCard: React.FC<BlueprintDecodePreviewCardProps> = ({
           ) : (
             <>
               <Typography variant="body2" gutterBottom>
-                {BLUEPRINT_LABELS.DECODE_FAILED}
+                {formatDecodeFailure(decodeResult.errorCode)}
               </Typography>
-              {decodeResult.errorCode && (
-                <Typography variant="body2">
-                  {BLUEPRINT_LABELS.ERROR_CODE_PREFIX} {decodeResult.errorCode}
-                </Typography>
-              )}
               {decodeResult.errorDetail && (
                 <Typography variant="body2">
                   {decodeResult.errorDetail}

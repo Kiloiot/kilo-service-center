@@ -210,14 +210,15 @@ func (s *droppedUplinkStation) flushDiscards(now time.Time, outcome *droppedUpli
 // the budget spent the drops stay on the pair for its next report.
 func (s *droppedUplinkStation) report(epEUI uint64, tally *droppedUplinkTally, now time.Time) (droppedUplinkReport, bool) {
 	if now.Sub(s.windowStart) >= droppedUplinkReportWindow {
-		s.windowStart, s.events = now, 0
+		s.windowStart = now
+		s.events = 0
 	}
 	if s.events >= maxDroppedUplinkEventsPerStation {
 		return droppedUplinkReport{}, false
 	}
 	s.events++
 	report := droppedUplinkReport{key: droppedUplinkKey{s.bsEUI, epEUI}, count: tally.count, firstSeen: tally.firstSeen, lastSeen: tally.lastSeen}
-	tally.reportedAt, tally.count = now, 0
+	*tally = droppedUplinkTally{reportedAt: now}
 	return report, true
 }
 

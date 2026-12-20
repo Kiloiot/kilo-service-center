@@ -50,7 +50,7 @@ func NormalizeSubpackets(raw map[string]interface{}) (*mioty.Subpackets, error) 
 	return sp, nil
 }
 
-// parseSubpackets reads a present subpackets object (BSSCI §3.10.1): snr, rssi
+// parseSubpackets reads a present subpackets object (BSSCI §5.10.1): snr, rssi
 // and frequency are Numeric[m] of one length, phase is optional of the same length.
 func parseSubpackets(raw interface{}) (*mioty.Subpackets, bool) {
 	fields, ok := raw.(map[string]interface{})
@@ -79,12 +79,12 @@ func normalizeAttPrpMessage(msg map[string]interface{}) map[string]interface{} {
 		normalized["command"] = cmd
 	}
 
-	// opId must be int64 per BSSCI 3.2 (supports full 64-bit range)
+	// opId must be int64 per BSSCI 5.2 (supports full 64-bit range)
 	if opId, ok := msg["opId"].(float64); ok {
 		normalized["opId"] = int64(opId)
 	}
 
-	// epEui must be uint64 per BSSCI 3.8.1
+	// epEui must be uint64 per BSSCI 5.8.1
 	if epEui, ok := msg["epEui"].(float64); ok {
 		normalized["epEui"] = uint64(epEui)
 	}

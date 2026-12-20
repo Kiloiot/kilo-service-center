@@ -10,7 +10,7 @@ var (
 	errSCACITLSMustBeEnabled = errors.New("protocol.scaci_tls.enabled must be true (SCACI requires mutual TLS)")
 	errSCACIHostRequired     = errors.New("protocol.scaci_host required when SCACI enabled (SCACI §1 fixed network location)")
 	errBSSCITLSMustBeEnabled = errors.New("protocol.bsci_tls.enabled must be true (BSSCI requires mutual TLS)")
-	errBSSCIHostRequired     = errors.New("protocol.bsci_host required for BSSCI §1 compliance (non-empty string)")
+	errBSSCIHostRequired     = errors.New("protocol.bsci_host required for BSSCI §3 compliance (non-empty string)")
 )
 
 // Error format strings shared by this package's failure paths; verbs are filled at the point of failure.

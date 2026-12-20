@@ -5,7 +5,7 @@ import "fmt"
 // MaxPayloadDepth bounds container nesting; MIOTY messages nest a few levels at most.
 const MaxPayloadDepth = 32
 
-// MaxPayloadElements bounds array items plus map entries per frame: 4.3x a full ulData (6,344, BSSCI §3.10.1) and a 320-payload dlDataQue batch (SCACI §3.10.1).
+// MaxPayloadElements bounds array items plus map entries per frame: 4.3x a full ulData (6,344, BSSCI §5.10.1) and a 320-payload dlDataQue batch (SCACI §3.10.1).
 const MaxPayloadElements = 1 << 16
 
 // MaxPayloadHeavyValues bounds containers plus nils per frame, the values that decode into a heap object each; a dlDataQue batch of m payloads needs m+3.

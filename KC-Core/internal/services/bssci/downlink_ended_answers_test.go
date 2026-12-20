@@ -145,7 +145,7 @@ func (a *answeredRevocations) RevokeDownlink(_ context.Context, revocation stora
 }
 
 // TestRevokeAnswers_NameTheAnsweringStation: the confirmation of a dlDataRev
-// (BSSCI §3.13) and its refusal (§3.17) both revoke only what the answering
+// (BSSCI §5.13) and its refusal (§5.17) both revoke only what the answering
 // station holds, under the downlink's owner tenant.
 func TestRevokeAnswers_NameTheAnsweringStation(t *testing.T) {
 	resolver := NewTenantResolver(nil)

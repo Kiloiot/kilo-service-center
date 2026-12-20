@@ -72,7 +72,7 @@ func (s *Server) InitiatePing(ctx context.Context, baseStationEUI uint64, tenant
 		return 0, err
 	}
 
-	// Durable order (BSSCI rev1 §5.2 / classic §3.2): allocate the ID and
+	// Durable order (BSSCI rev1 §5.2): allocate the ID and
 	// persist the counter before the frame is written; never roll back. Ping
 	// is idempotent liveness traffic, so no pending record is persisted.
 	opId, err := s.pendingOps.begin(s.sessionContext(session), session)

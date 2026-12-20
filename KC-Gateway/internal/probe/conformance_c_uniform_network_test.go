@@ -21,7 +21,7 @@ const (
 
 func euiBytes(eui uint64) []byte { return binary.BigEndian.AppendUint64(nil, eui) }
 
-// C19 BSSCI §3.8, RADIO §3.7.1.2: all base stations of a service center form
+// C19 BSSCI §5.8, RADIO §3.7.1.2: all base stations of a service center form
 // one radio network, so a station of another tenant connecting is sent the
 // attachment of a pre-attached endpoint; the endpoint's uplink through it is
 // stored for the owner only, the owner's endpoint names that station as the

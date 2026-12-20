@@ -13,21 +13,21 @@ import (
 func TestMessageSpecCoverage(t *testing.T) {
 	// All 56 BSSCI v1.0.0 commands from types.go
 	allCommands := []string{
-		// Connection (§3.1)
+		// Connection (§5.3)
 		mioty.CmdConnect, mioty.CmdConnectResponse, mioty.CmdConnectComplete,
-		// Ping (§3.2)
+		// Ping (§5.4)
 		mioty.CmdPing, mioty.CmdPingResponse, mioty.CmdPingComplete,
-		// Status (§5.8)
+		// Status (§5.5)
 		mioty.CmdStatus, mioty.CmdStatusResponse, mioty.CmdStatusComplete,
 		// Attach (§5.6)
 		mioty.CmdAttach, mioty.CmdAttachResponse, mioty.CmdAttachComplete,
 		// Detach (§5.7)
 		mioty.CmdDetach, mioty.CmdDetachResponse, mioty.CmdDetachComplete,
-		// Attach Propagate (§5.9)
+		// Attach Propagate (§5.8)
 		mioty.CmdAttachPropagate, mioty.CmdAttachPropagateResponse, mioty.CmdAttachPropagateComplete,
-		// Detach Propagate (§5.10)
+		// Detach Propagate (§5.9)
 		mioty.CmdDetachPropagate, mioty.CmdDetachPropagateResponse, mioty.CmdDetachPropagateComplete,
-		// UL Data (§5.11)
+		// UL Data (§5.10)
 		mioty.CmdULData, mioty.CmdULDataResponse, mioty.CmdULDataComplete,
 		// UL Data Transmit (§5.11)
 		mioty.CmdULDataTransmit, mioty.CmdULDataTransmitResponse, mioty.CmdULDataTransmitComplete,
@@ -41,9 +41,9 @@ func TestMessageSpecCoverage(t *testing.T) {
 		mioty.CmdDLRxStatus, mioty.CmdDLRxStatusResponse, mioty.CmdDLRxStatusComplete,
 		// DL RX Status Query (§5.16)
 		mioty.CmdDLRxStatusQuery, mioty.CmdDLRxStatusQueryResponse, mioty.CmdDLRxStatusQueryComplete,
-		// Error Handling (§4)
+		// Errors (§5.17)
 		mioty.CmdError, mioty.CmdErrorAck,
-		// VM Operations (§5.17-5.20)
+		// VM Operations (VM attachment 1.0.0 §3.2-3.6)
 		mioty.CmdVMActivate, mioty.CmdVMActivateResponse, mioty.CmdVMActivateComplete,
 		mioty.CmdVMDeactivate, mioty.CmdVMDeactivateResponse, mioty.CmdVMDeactivateComplete,
 		mioty.CmdVMStatus, mioty.CmdVMStatusResponse, mioty.CmdVMStatusComplete,
@@ -86,29 +86,29 @@ func TestMessageSpecFieldCompleteness(t *testing.T) {
 		description  string
 	}{
 		// BS→SC requests (observed OTA data)
-		mioty.CmdConnect: {4, 8, "BSSCI §3.1 - BS session metadata"},
+		mioty.CmdConnect: {4, 8, "BSSCI §5.3 - BS session metadata"},
 		mioty.CmdAttach:  {11, 5, "BSSCI §5.6 - OTA attach with crypto"},
 		mioty.CmdDetach:  {6, 4, "BSSCI §5.7 - OTA detach with signature"},
-		mioty.CmdULData:  {9, 6, "BSSCI §5.11 - Uplink user data"},
+		mioty.CmdULData:  {9, 6, "BSSCI §5.10 - Uplink user data"},
 
 		// BS→SC status reports
-		mioty.CmdStatusResponse: {3, 7, "BSSCI §5.8 - BS operational status"},
+		mioty.CmdStatusResponse: {4, 6, "BSSCI §5.5 - BS operational status"},
 		mioty.CmdDLDataResult:   {3, 2, "BSSCI §5.14 - Downlink transmission result"},
 		mioty.CmdDLRxStatus:     {5, 0, "BSSCI §5.15 - EP downlink reception metrics"},
 
 		// SC→BS commands (queue operations)
-		mioty.CmdAttachPropagate: {9, 0, "BSSCI §5.9 - SC-initiated attach"},
-		mioty.CmdDetachPropagate: {2, 0, "BSSCI §5.10 - SC-initiated detach"},
+		mioty.CmdAttachPropagate: {9, 0, "BSSCI §5.8 - SC-initiated attach"},
+		mioty.CmdDetachPropagate: {2, 0, "BSSCI §5.9 - SC-initiated detach"},
 		mioty.CmdDLDataQueue:     {4, 7, "BSSCI §5.12 - Queue downlink data"},
 		mioty.CmdDLDataRevoke:    {2, 0, "BSSCI §5.13 - Cancel queued downlink"},
 		mioty.CmdULDataTransmit:  {5, 2, "BSSCI §5.11 - Command uplink transmission"},
 		mioty.CmdDLRxStatusQuery: {1, 4, "BSSCI §5.16 - Query EP downlink metrics"},
 
 		// VM Operations
-		mioty.CmdVMActivate:   {2, 0, "BSSCI §5.17 - Activate VM mode"},
-		mioty.CmdVMDeactivate: {2, 0, "BSSCI §5.18 - Deactivate VM mode"},
-		mioty.CmdVMStatus:     {1, 0, "BSSCI §5.19 - Query VM status"},
-		mioty.CmdVMDLData:     {3, 1, "BSSCI §5.20 - VM downlink data"},
+		mioty.CmdVMActivate:   {2, 0, "VM attachment 1.0.0 §3.2 - Activate VM mode"},
+		mioty.CmdVMDeactivate: {2, 0, "VM attachment 1.0.0 §3.3 - Deactivate VM mode"},
+		mioty.CmdVMStatus:     {1, 0, "VM attachment 1.0.0 §3.4 - Query VM status"},
+		mioty.CmdVMDLData:     {3, 1, "VM attachment 1.0.0 §3.6 - VM downlink data"},
 	}
 
 	for cmd, reqs := range commandsRequiringFields {
@@ -241,13 +241,13 @@ func TestCommandDirectionConsistency(t *testing.T) {
 func TestMessageSpecDirectionPopulated(t *testing.T) {
 	// All 56 BSSCI v1.0.0 commands as defined in commandDirectionMap
 	expectedCommands := []string{
-		// Connection (§3.1)
+		// Connection (§5.3)
 		mioty.CmdConnect, mioty.CmdConnectResponse, mioty.CmdConnectComplete,
 
-		// Ping (§3.2)
+		// Ping (§5.4)
 		mioty.CmdPing, mioty.CmdPingResponse, mioty.CmdPingComplete,
 
-		// Status (§5.8)
+		// Status (§5.5)
 		mioty.CmdStatus, mioty.CmdStatusResponse, mioty.CmdStatusComplete,
 
 		// Attach (§5.6)
@@ -256,13 +256,13 @@ func TestMessageSpecDirectionPopulated(t *testing.T) {
 		// Detach (§5.7)
 		mioty.CmdDetach, mioty.CmdDetachResponse, mioty.CmdDetachComplete,
 
-		// Attach Propagate (§5.9)
+		// Attach Propagate (§5.8)
 		mioty.CmdAttachPropagate, mioty.CmdAttachPropagateResponse, mioty.CmdAttachPropagateComplete,
 
-		// Detach Propagate (§5.10)
+		// Detach Propagate (§5.9)
 		mioty.CmdDetachPropagate, mioty.CmdDetachPropagateResponse, mioty.CmdDetachPropagateComplete,
 
-		// UL Data (§5.11)
+		// UL Data (§5.10)
 		mioty.CmdULData, mioty.CmdULDataResponse, mioty.CmdULDataComplete,
 
 		// UL Data Transmit (§5.11)
@@ -283,10 +283,10 @@ func TestMessageSpecDirectionPopulated(t *testing.T) {
 		// DL RX Status Query (§5.16)
 		mioty.CmdDLRxStatusQuery, mioty.CmdDLRxStatusQueryResponse, mioty.CmdDLRxStatusQueryComplete,
 
-		// Error Handling (§4)
+		// Errors (§5.17)
 		mioty.CmdError, mioty.CmdErrorAck,
 
-		// VM Operations (§5.17-5.20)
+		// VM Operations (VM attachment 1.0.0 §3.2-3.6)
 		mioty.CmdVMActivate, mioty.CmdVMActivateResponse, mioty.CmdVMActivateComplete,
 		mioty.CmdVMDeactivate, mioty.CmdVMDeactivateResponse, mioty.CmdVMDeactivateComplete,
 		mioty.CmdVMStatus, mioty.CmdVMStatusResponse, mioty.CmdVMStatusComplete,

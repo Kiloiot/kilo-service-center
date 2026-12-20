@@ -15,7 +15,7 @@ func newSequencingTestServer() *Server {
 	return NewTestServerWithMemoryStatusService(logger.NewNop(), nil, nil, 1)
 }
 
-// TestSCOperationIDMustBeNegative verifies BSSCI §3.2-02: a response to a
+// TestSCOperationIDMustBeNegative verifies BSSCI §5.2-02: a response to a
 // service-center operation carries that operation's negative ID.
 func TestSCOperationIDMustBeNegative(t *testing.T) {
 	tests := []struct {
@@ -61,7 +61,7 @@ func TestSCOperationIDStrictDecrement(t *testing.T) {
 	}
 }
 
-// TestBSOperationIDMustBePositive verifies BSSCI §3.2-01: the base station
+// TestBSOperationIDMustBePositive verifies BSSCI §5.2-01: the base station
 // starts its operations with positive IDs; 0 belongs to connect.
 func TestBSOperationIDMustBePositive(t *testing.T) {
 	tests := []struct {
@@ -83,7 +83,7 @@ func TestBSOperationIDMustBePositive(t *testing.T) {
 	}
 }
 
-// TestBSOperationIDStrictIncrement verifies BSSCI §3.2-01: a new operation
+// TestBSOperationIDStrictIncrement verifies BSSCI §5.2-01: a new operation
 // needs an ID above every earlier one; an open operation may be initiated
 // again with its own ID.
 func TestBSOperationIDStrictIncrement(t *testing.T) {

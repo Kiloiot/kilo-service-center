@@ -393,7 +393,7 @@ func TestListenerClosesAStationsStalePendingConnectionForItsReconnect(t *testing
 func pastTLSCount(table *admissionTable) int {
 	table.mu.Lock()
 	defer table.mu.Unlock()
-	count := 0
+	var count int
 	for _, queue := range table.byCert {
 		count += queue.Len()
 	}

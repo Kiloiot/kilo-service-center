@@ -22,7 +22,10 @@ type steppingClock struct{ now *time.Time }
 
 func (c steppingClock) Now() time.Time { return *c.now }
 
-const droppedTestEndpoint = uint64(0x0000000000000007)
+const (
+	droppedTestEndpoint = uint64(0x0000000000000007)
+	droppedTestSpacing  = 5 * time.Second
+)
 
 func droppedUplinkFrame(opID int64, packetCnt uint32) map[string]interface{} {
 	return map[string]interface{}{
@@ -49,7 +52,7 @@ func TestUplinksFromAnUnregisteredEndpointAreAnsweredAndReportedOncePerWindow(t 
 			for i := int64(1); i <= uplinks; i++ {
 				frame := droppedUplinkFrame(i, uint32(i))
 				require.NoError(t, server.handleULData(session, &Message{Command: mioty.CmdULData, OpId: i, Data: frame}, frame))
-				now = now.Add(5 * time.Second)
+				now = now.Add(droppedTestSpacing)
 			}
 			now = now.Add(droppedUplinkReportWindow)
 			frame := droppedUplinkFrame(uplinks+1, uplinks+1)
@@ -73,6 +76,25 @@ func TestUplinksFromAnUnregisteredEndpointAreAnsweredAndReportedOncePerWindow(t 
 			assert.Equal(t, 1, first.data[models.EventDetailKeyCount])
 			assert.Equal(t, uplinks, second.data[models.EventDetailKeyCount],
 				"the second report counts every uplink dropped since the first")
+		})
+	}
+}
+
+// An uplink no radio can carry is refused before it is dropped or relayed.
+func TestOversizedUplinkIsRefusedOnEveryRoute(t *testing.T) {
+	for name, disposition := range map[string]IngressDisposition{"no owner": DispositionDrop, "relay": DispositionRelay} {
+		t.Run(name, func(t *testing.T) {
+			events := &stationEventLog{}
+			server, session, conn := newPingServer(t, events)
+			server.SetDispositionResolver(fixedDisposition(disposition))
+			frame := droppedUplinkFrame(1, 1)
+			frame["userData"] = make([]byte, mioty.MaxULUserDataBytes+1)
+
+			require.NoError(t, server.handleULData(session, &Message{Command: mioty.CmdULData, OpId: 1, Data: frame}, frame))
+
+			require.Equal(t, 1, conn.MessageCount())
+			assert.Equal(t, mioty.CmdError, frameCommand(conn.GetMessage(0)))
+			assert.Empty(t, events.events)
 		})
 	}
 }

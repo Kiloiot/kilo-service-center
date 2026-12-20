@@ -202,8 +202,8 @@ func TestPersistAttachSession_CreatesSessionAndCommits(t *testing.T) {
 }
 
 // TestPersistAttachSession_RestartsThePacketCounter: an over-the-air attach
-// restarts the endpoint packet counter inside the attach transaction (radio
-// protocol §3.6.5.3), so the restarted sequence is classified as new data.
+// restarts the endpoint packet counter inside the attach transaction
+// (radio protocol §3.6.5.3), so the restarted sequence is classified as new data.
 func TestPersistAttachSession_RestartsThePacketCounter(t *testing.T) {
 	st, tx := newPersistFixture()
 	p := newTestAttachmentPersistence(t, st)

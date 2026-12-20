@@ -28,7 +28,7 @@ func tenantEndpoint(id int64, tenantID int64, eui uint64, epStatus string) *mode
 	return &models.EndPoint{ID: id, TenantID: tenantID, EUI: models.EUI(mioty.EUI64(eui).ToBytes()), EpStatus: epStatus, Bidi: true}
 }
 
-// RADIO §3.7.1.2, BSSCI §3.8: a new session of a station is sent the attached
+// RADIO §3.7.1.2, BSSCI §5.8: a new session of a station is sent the attached
 // endpoints of every tenant; detached and never attached ones stay off it.
 func TestReconcileSendsANewStationTheAttachedEndpointsOfEveryTenant(t *testing.T) {
 	env := newPropagationTestEnv(t,
@@ -46,7 +46,7 @@ func TestReconcileSendsANewStationTheAttachedEndpointsOfEveryTenant(t *testing.T
 	assert.Empty(t, env.sender.detaches, "a new session holds nothing to detach")
 }
 
-// BSSCI §1, §3.8, §3.9: a resumed station is sent the attachments and
+// BSSCI §3, §5.8, §5.9: a resumed station is sent the attachments and
 // detachments of every tenant decided while it was away, and nothing decided
 // before it left.
 func TestReconcileSendsAResumedStationTheChangesOfEveryTenantSinceItLeft(t *testing.T) {
@@ -72,7 +72,7 @@ func TestReconcileSendsAResumedStationTheChangesOfEveryTenantSinceItLeft(t *test
 	assert.Equal(t, uint64(0x70B3D56770111614), env.sender.detaches[0].endpointEUI)
 }
 
-// BSSCI §3.8, RADIO §3.7.1.2: an endpoint attached at one station is sent to
+// BSSCI §5.8, RADIO §3.7.1.2: an endpoint attached at one station is sent to
 // every connected station, whichever tenant registered it.
 func TestTriggerEndpointPropagateSendsEveryConnectedStation(t *testing.T) {
 	ep := tenantEndpoint(1001, foreignTenant, 0x70B3D56770111621, pkgbssci.EndpointStatusAttached)

@@ -48,6 +48,18 @@ KiloCenter sends an attached endpoint to every connected base station and to eve
 
 The model's default blueprint decodes every uplink received from then on; earlier uplinks keep the decode status they were stored with. Each uplink in the endpoint's **Activity** tab shows its decoded values, or why it was not decoded, below its payload.
 
+KiloCenter reads blueprints as the MIOTY Application Layer Specification 1.1.0 defines them:
+
+- Component types are `int` and `uint` (up to 64 bits), `float` (16, 32 or 64 bits), `bool`, `string` and `binary`. The last `string` or `binary` can have the size `-1` and takes the rest of the payload.
+- A component whose `condition` is not met takes no bits of the payload. The variable `size` in a condition is the payload size in bytes.
+- `func` and `condition` use the values as they were sent, before any `func` is applied. `log` is the natural logarithm, the same as `ln`.
+- `hidden` components are not shown, but functions, conditions and virtual values can use them.
+- A value without a result, such as a division by zero, is left out.
+- The payload must be exactly as long as the blueprint describes. A longer or shorter payload is reported as not decoded.
+- A payload the blueprint marks as protected (`crypto` other than `0`) is not decoded. It is delivered unchanged, so your application center, which holds the key, can decode it.
+
+An uplink carries up to 245 bytes of payload.
+
 When an administrator has turned on snapshot-only decoding for your tenant, an endpoint decodes only with the blueprint pinned to it. Registering an endpoint, or changing its model, then needs a model with a default blueprint, or a blueprint of that model chosen explicitly; see [Snapshot-only decoding](../04-Integrations/02-api.md#what-does-snapshot-only-decoding-change).
 
 ## Optional MIOTY Profile Fields (Enterprise Edition)

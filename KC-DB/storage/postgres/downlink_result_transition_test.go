@@ -21,7 +21,7 @@ const (
 )
 
 // TestUpdateDownlinkResult_EndsTheDownlinkInItsResultsStatus pins the queue
-// status each BSSCI §3.14.1 result a station reports stores the downlink as;
+// status each BSSCI §5.14.1 result a station reports stores the downlink as;
 // only a sent downlink records when it was transmitted.
 func TestUpdateDownlinkResult_EndsTheDownlinkInItsResultsStatus(t *testing.T) {
 	if testing.Short() {

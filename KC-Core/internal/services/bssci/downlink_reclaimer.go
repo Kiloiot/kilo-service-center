@@ -108,7 +108,7 @@ func NewDownlinkReclaimer(deps DownlinkReclaimerDeps) (*DownlinkReclaimer, error
 // ReclaimReservations returns to pending every downlink the base station
 // holds reserved except the rows behind the reissued dlDataQue operations:
 // a session that is not resumed discards the previous session's state (BSSCI
-// §1), so no other reservation of the station can still be confirmed.
+// §3), so no other reservation of the station can still be confirmed.
 func (d *DownlinkReclaimer) ReclaimReservations(ctx context.Context, bsEUI uint64, reissuedQueIDs []int64) (int64, error) {
 	released, err := d.store.ReleaseStationReservations(ctx, bsEUI, reissuedQueIDs)
 	if err != nil {
@@ -118,7 +118,7 @@ func (d *DownlinkReclaimer) ReclaimReservations(ctx context.Context, bsEUI uint6
 }
 
 // ReclaimDiscardedQueue settles the downlinks a base station whose new
-// session is not resumed discarded with the previous session (BSSCI §1): the
+// session is not resumed discarded with the previous session (BSSCI §3): the
 // queued ones return to pending and are dispatched again at the endpoint's
 // next downlink window, and the ones it was asked to drop because their
 // lifetime ended will never be transmitted, so they end expired and are
@@ -170,7 +170,7 @@ func (d *DownlinkReclaimer) endedAtStation(ctx context.Context, bsEUI uint64, ex
 // ReclaimEndpointQueue returns to pending the owner tenant's downlinks for the
 // endpoint that were queued at the base station by the time an attach
 // propagate for the endpoint was issued: the station discards them when it
-// takes the attachment (BSSCI §3.8), so they are dispatched again at the
+// takes the attachment (BSSCI §5.8), so they are dispatched again at the
 // endpoint's next downlink window. A row still reserved, or sent to the
 // station after the propagate was issued, may reach it behind the propagate
 // and stay queued there, so it keeps its state.
@@ -183,7 +183,7 @@ func (d *DownlinkReclaimer) ReclaimEndpointQueue(ctx context.Context, ownerTenan
 }
 
 // ReclaimRelocated returns to pending the owner tenant's downlink queID that
-// its holding station gave up on a relocation dlDataRev (BSSCI §3.13), and
+// its holding station gave up on a relocation dlDataRev (BSSCI §5.13), and
 // returns it for dispatch to the endpoint's serving station; nothing when the
 // row reached another outcome first.
 func (d *DownlinkReclaimer) ReclaimRelocated(ctx context.Context, ownerTenantID, queID int64, bsEUI uint64) ([]storage.PendingDownlink, error) {

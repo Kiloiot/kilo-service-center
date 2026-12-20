@@ -75,7 +75,7 @@ func (r decisionRoute) decide(t *testing.T, tenantID, endpointID int64, status s
 func (r decisionRoute) sent(command string) int {
 	r.conn.Mu.Lock()
 	defer r.conn.Mu.Unlock()
-	count := 0
+	var count int
 	for _, frame := range r.conn.SentMessages {
 		if frame["command"] == command {
 			count++
@@ -84,7 +84,7 @@ func (r decisionRoute) sent(command string) int {
 	return count
 }
 
-// BSSCI §3.8: an attPrp carries the attachment decision it was read under and
+// BSSCI §5.8: an attPrp carries the attachment decision it was read under and
 // is sent only while that decision stands, so a reconcile that read the
 // endpoint attached before it was detached sends nothing stale.
 func TestAttachPropagateOfASupersededDecisionIsNotSent(t *testing.T) {
@@ -105,7 +105,7 @@ func TestAttachPropagateOfASupersededDecisionIsNotSent(t *testing.T) {
 	assert.Equal(t, 1, r.sent(mioty.CmdAttachPropagate), "the standing attachment is sent")
 }
 
-// BSSCI §3.9: a detPrp is sent only while the EUI was not attached again after
+// BSSCI §5.9: a detPrp is sent only while the EUI was not attached again after
 // the detachment it carries: not after a detach and reattach, not when a
 // resumed station's reconcile read a detachment that a reattach overtook, and
 // not for a deleted endpoint whose EUI another tenant registered and attached.

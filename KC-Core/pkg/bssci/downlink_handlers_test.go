@@ -33,7 +33,7 @@ func TestDLDataResultCanonicalTypes(t *testing.T) {
 }
 
 // =============================================================================
-// §3.11 DL Data Revoke - SendDLDataRevoke and RevokeDownlink Tests
+// BSSCI §5.13 DL Data Revoke - SendDLDataRevoke and RevokeDownlink Tests
 // =============================================================================
 
 // TestSendDLDataRevoke_BuildsMessage_PersistsMetadata verifies that SendDLDataRevoke

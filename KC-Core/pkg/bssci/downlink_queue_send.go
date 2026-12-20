@@ -14,7 +14,7 @@ import (
 )
 
 // dlDataQueueRequest is one dlDataQue the service center sends (BSSCI
-// §3.12.1): the rows of its table plus the tenant and organization that own
+// §5.12.1): the rows of its table plus the tenant and organization that own
 // the downlink. It carries the SendDLDataQueue arguments through the steps.
 type dlDataQueueRequest struct {
 	epEui        uint64
@@ -48,9 +48,9 @@ type pendingFrame struct {
 }
 
 // SendDLDataQueue queues downlink data for an endpoint at the session's base
-// station (BSSCI §3.12), a single payload or counter-dependent ones. When
+// station (BSSCI §5.12), a single payload or counter-dependent ones. When
 // dlRxStatQry is true (the SCACI §3.10.1 hint), a BSSCI dlRxStatQry
-// operation (rev1 §5.16 / classic §3.16) is paired with the queue: both
+// operation (rev1 §5.16) is paired with the queue: both
 // operations are durably persisted together before either frame is written,
 // and the query frame precedes the queue frame so the DL RX status query is
 // scheduled for the queued downlink's transmission.
@@ -84,7 +84,7 @@ func (s *Server) SendDLDataQueue(sessionID string, epEui uint64, payloads [][]by
 }
 
 // queueingSession is the session a dlDataQue is sent over: connected
-// (BSSCI §3.3) and bidirectional.
+// (BSSCI §5.3) and bidirectional.
 func (s *Server) queueingSession(sessionID string) (*Session, error) {
 	session, exists := s.sessions.get(sessionID)
 	if !exists {
@@ -103,7 +103,7 @@ func (s *Server) queueingSession(sessionID string) (*Session, error) {
 	return session, nil
 }
 
-// validateQueuedUserData checks userData against BSSCI §3.12.1: one entry
+// validateQueuedUserData checks userData against BSSCI §5.12.1: one entry
 // per packet counter when counter-dependent, at most one otherwise (none
 // queues a pure acknowledgement), each within the radio payload limit.
 func validateQueuedUserData(payloads [][]byte, cntDepend bool, packetCnt []int64) error {
@@ -118,7 +118,7 @@ func validateQueuedUserData(payloads [][]byte, cntDepend bool, packetCnt []int64
 }
 
 // persistDLDataQueue allocates the operation ids and durably records the
-// operations before any frame is written (BSSCI rev1 §5.2 / classic §3.2):
+// operations before any frame is written (BSSCI rev1 §5.2):
 // the counter once for the whole pair, then the pending records. IDs are
 // never rolled back. The query id is allocated first so its pending row
 // precedes the queue row in reissue order.
@@ -204,7 +204,7 @@ func (s *Server) settleUnsentFrame(session *Session, failedOpID int64, err error
 	}
 }
 
-// dlDataQueueMessage is the dlDataQue frame (BSSCI §3.12.1): cntDepend is
+// dlDataQueueMessage is the dlDataQue frame (BSSCI §5.12.1): cntDepend is
 // always present, packetCnt only with it, and the optional fields only when
 // set.
 func dlDataQueueMessage(opID int64, req dlDataQueueRequest) map[string]interface{} {

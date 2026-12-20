@@ -623,7 +623,7 @@ func TestResolveResume_InvalidUUIDLength(t *testing.T) {
 	// Invalid UUID (only 8 bytes instead of 16)
 	acUUID := []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08}
 
-	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, 1, -1, "1.0.0")
+	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, new(int64(1)), new(int64(-1)), "1.0.0")
 
 	if canResume {
 		t.Error("expected resume to fail with invalid UUID length")
@@ -655,7 +655,7 @@ func TestResolveResume_ZeroUUID(t *testing.T) {
 	// All-zeros UUID (16 bytes of zeros) - valid length but non-existent
 	acUUID := make([]byte, 16)
 
-	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, 1, -1, scaci.ProtocolVersionString)
+	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, new(int64(1)), new(int64(-1)), scaci.ProtocolVersionString)
 
 	if canResume {
 		t.Error("expected resume to fail with zero UUID")
@@ -694,7 +694,7 @@ func TestResolveResume_SessionNotResumable(t *testing.T) {
 		0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
 	}
 
-	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, 1, -1, "1.0.0")
+	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, new(int64(1)), new(int64(-1)), "1.0.0")
 
 	if canResume {
 		t.Error("expected resume to fail when session is not resumable")
@@ -731,7 +731,7 @@ func TestResolveResume_SuccessfulResume(t *testing.T) {
 		0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
 	}
 
-	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, 10, -10, "1.0.0")
+	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, new(int64(10)), new(int64(-10)), "1.0.0")
 
 	if !canResume {
 		t.Error("expected resume to succeed")
@@ -787,7 +787,7 @@ func TestResolveResume_OperationIDsAgainstTheStoredCounters(t *testing.T) {
 				0x1122334455667788, "KiloCenter", "KC-1000", "test-sc", "1.0.0", scaci.NewSessionFactory(clock.SystemClock{}),
 			).(*handshakeService)
 
-			canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, tc.acOpID, tc.scOpID, "1.0.0")
+			canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, &tc.acOpID, &tc.scOpID, "1.0.0")
 
 			assert.Equal(t, tc.resumable, canResume)
 			if tc.resumable {
@@ -833,7 +833,7 @@ func TestResolveResume_VersionMismatch(t *testing.T) {
 	}
 
 	// Attempt resume with different version (1.1.0 vs stored 1.0.0)
-	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, 100, -100, "1.1.0")
+	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, new(int64(100)), new(int64(-100)), "1.1.0")
 
 	if canResume {
 		t.Error("expected resume to fail when version mismatches stored negotiated version")
@@ -872,7 +872,7 @@ func TestResolveResume_VersionMatch(t *testing.T) {
 	}
 
 	// Resume with matching version
-	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, 100, -100, "1.0.0")
+	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, new(int64(100)), new(int64(-100)), "1.0.0")
 
 	if !canResume {
 		t.Error("expected resume to succeed when version matches stored negotiated version")
@@ -913,7 +913,7 @@ func TestResolveResume_PatchDifferentAllowsResume(t *testing.T) {
 
 	// Resume with different patch version (1.0.5 vs stored 1.0.0)
 	// Per SCACI §2.3: patch version MUST be ignored
-	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, 100, -100, "1.0.5")
+	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, new(int64(100)), new(int64(-100)), "1.0.5")
 
 	if !canResume {
 		t.Error("expected resume to succeed when only patch version differs (§2.3 requires patch ignored)")
@@ -953,7 +953,7 @@ func TestResolveResume_MinorDifferentRejects(t *testing.T) {
 	}
 
 	// Resume with different minor version (1.1.0 vs stored 1.0.0)
-	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, 100, -100, "1.1.0")
+	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, new(int64(100)), new(int64(-100)), "1.1.0")
 
 	if canResume {
 		t.Error("expected resume to fail when minor version differs")
@@ -993,7 +993,7 @@ func TestResolveResume_MajorDifferentRejects(t *testing.T) {
 	}
 
 	// Resume with different major version (2.0.0 vs stored 1.0.0)
-	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, 100, -100, "2.0.0")
+	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, new(int64(100)), new(int64(-100)), "2.0.0")
 
 	if canResume {
 		t.Error("expected resume to fail when major version differs")
@@ -1033,7 +1033,7 @@ func TestResolveResume_EmptyStoredVersionAllowsResume(t *testing.T) {
 	}
 
 	// Resume with any version when stored is empty (backwards compatibility)
-	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, 50, -50, "1.0.0")
+	canResume, errToken := svc.ResolveResume(testutil.TestContext(), scaci.ApplicationCenter{TenantID: 1}, acUUID, nil, new(int64(50)), new(int64(-50)), "1.0.0")
 
 	if !canResume {
 		t.Error("expected resume to succeed when stored version is empty (previous session)")
@@ -1255,6 +1255,61 @@ func TestValidateConnect_ResumeOpensReissueWindow(t *testing.T) {
 	require.NotNil(t, session)
 	assert.NoError(t, session.AcceptAcOpId(snAcOpID+1), "the application center reissues an operation the service center already saw")
 	assert.Error(t, session.AcceptAcOpId(snAcOpID), "operations the application center saw completed are not reissued")
+}
+
+// Each resume counter is optional (SCACI §3.3.1): the one the application
+// center sent is checked against the stored counters, the absent one is not.
+func TestValidateConnect_ResumeWithOneCounter(t *testing.T) {
+	const knownAcOpID, issuedScOpID = int64(10), int64(-4)
+	acUUID := [16]byte{0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40}
+	cases := []struct {
+		name     string
+		snAcOpID *int64
+		snScOpID *int64
+		resumed  bool
+		reissue  bool
+	}{
+		{name: "snAcOpId the service center knows", snAcOpID: new(knownAcOpID - 1), resumed: true, reissue: true},
+		{name: "snAcOpId the service center lost", snAcOpID: new(knownAcOpID + 1)},
+		{name: "snScOpId the service center issued", snScOpID: new(issuedScOpID), resumed: true},
+		{name: "snScOpId the service center never issued", snScOpID: new(issuedScOpID - 1)},
+		{name: "no counter starts a new session"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sessionRepo := &mockSCACISessionRepository{
+				checkSessionResumableFunc: func(_ context.Context, _ models.SCACIApplicationCenter, _ [16]byte) (*models.SCACISessionResumptionInfo, error) {
+					return &models.SCACISessionResumptionInfo{
+						CanResume: true, LastKnownAcOpId: knownAcOpID, LastKnownScOpId: issuedScOpID,
+						NegotiatedVersion: scaci.ProtocolVersionString,
+					}, nil
+				},
+				getSessionByAcUUIDFunc: func(_ context.Context, _ models.SCACIApplicationCenter, _ [16]byte) (*models.SCACISession, error) {
+					return &models.SCACISession{ID: 1, TenantID: 1, SnAcUUID: acUUID, LastOpIDAc: knownAcOpID, LastOpIDSc: issuedScOpID}, nil
+				},
+			}
+			orgResolver := &mockOrgResolver{resolveCertFunc: func(_ context.Context, _ *x509.Certificate) (uuid.UUID, int64, error) {
+				return uuid.Nil, 1, nil
+			}}
+			certVerifier := &mockCertificateVerifier{verifyCertificateFunc: func(_ *x509.Certificate) string { return "" }}
+			svc := NewHandshakeService(sessionRepo, logger.NewNop(), orgResolver, 1, false, certVerifier,
+				0x1122334455667788, "KiloCenter", "KC-1000", "test-sc", scaci.ProtocolVersionString, scaci.NewSessionFactory(clock.SystemClock{}))
+
+			session, resp, errToken := svc.ValidateConnect(testutil.TestContext(), &scaci.Connect{
+				Version: scaci.ProtocolVersionString, AcEui: 0xAABBCCDDEEFF1122, SnAcUUID: scaci.UUID16(acUUID),
+				SnAcOpId: tc.snAcOpID, SnScOpId: tc.snScOpID,
+			}, createValidTestCert("tenant-1"))
+
+			require.Empty(t, errToken)
+			require.NotNil(t, session)
+			require.NotNil(t, resp)
+			assert.Equal(t, tc.resumed, resp.SnResume)
+			if tc.resumed {
+				assert.Equal(t, tc.reissue, session.AcceptAcOpId(knownAcOpID) == nil,
+					"only a reported snAcOpId opens the reissue of operations the service center knows")
+			}
+		})
+	}
 }
 
 // ============================================================================

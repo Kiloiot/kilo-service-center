@@ -39,7 +39,7 @@ func refuseRevoke(t *testing.T, server *Server, session *Session, revoke func() 
 	assert.Error(t, err, "the error finalizes the dlDataRev")
 }
 
-// BSSCI §3.13, §3.17: a station's error answer to a dlDataRev reaches the
+// BSSCI §5.13, §5.17: a station's error answer to a dlDataRev reaches the
 // downlink service with its code and message; when the service ends the
 // downlink revoked, the revocation is recorded as a confirmed one is.
 func TestRevokeRefusedByTheStationRevokesTheDownlink(t *testing.T) {

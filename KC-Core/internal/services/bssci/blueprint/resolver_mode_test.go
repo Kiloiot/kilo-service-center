@@ -97,8 +97,10 @@ func TestResolveBlueprintForEndpoint_SnapshotOnlyMode(t *testing.T) {
 	}
 }
 
+const switchedOn = true
+
 func TestCachedSnapshotOnlyModes_ReadsTheStoreAtMostOncePerMinute(t *testing.T) {
-	source := &countingModeSource{enabled: true}
+	source := &countingModeSource{enabled: switchedOn}
 	now := time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)
 	modes := NewCachedSnapshotOnlyModes(source, func() time.Time { return now })
 	ctx := testutil.TestContext()
@@ -115,8 +117,8 @@ func TestCachedSnapshotOnlyModes_ReadsTheStoreAtMostOncePerMinute(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, 2, source.reads, "each tenant has its own entry")
 
-	now = now.Add(2 * time.Second)
-	source.enabled = false
+	now = now.Add(SnapshotOnlyModeCacheTTL)
+	source.enabled = !switchedOn
 	on, err = modes.IsSnapshotOnly(ctx, 7)
 	require.NoError(t, err)
 	assert.False(t, on, "an expired value is read again")

@@ -252,7 +252,7 @@ func (s *Server) propagationSnapshot(excluded string) []propagation.BaseStationS
 }
 
 // selectBidirectionalSession picks the bidirectional session of the tenant's
-// own base station a UL data transmission goes through (BSSCI §3.11, SCACI
+// own base station a UL data transmission goes through (BSSCI §5.11, SCACI
 // §3.9.1): the requested station's, or the tenant's lowest-EUI one when none
 // is requested. A requested station of another tenant is refused with
 // ErrBaseStationTenantMismatch.
@@ -305,7 +305,7 @@ func (s *Server) selectBidirectionalSession(tenantID int64, targetBsEui *uint64)
 // "All base stations on a server form a shared RF mesh. Any station accepts traffic from any endpoint."
 //
 // Validates:
-//   - HandshakeComplete (BSSCI §3.3 requirement)
+//   - HandshakeComplete (BSSCI §5.3 requirement)
 //   - Bidirectional capability (DL operation requirement)
 //   - Session exists
 //
@@ -317,7 +317,7 @@ func (s *Server) FindSessionForEndpointAttachment(bsEui uint64) (sessionID strin
 	for _, session := range s.sessions.snapshot() {
 		sid := session.ID
 		if session.BaseStationEUI == bsEui {
-			// Validate session handshake is complete per BSSCI §3.3
+			// Validate session handshake is complete per BSSCI §5.3
 			if !session.HandshakeComplete {
 				ctx := s.sessionContext(session)
 				s.logger.WarnContext(ctx, LogBSSCISessionNotReady,

@@ -242,7 +242,7 @@ func TestCreateSession_WithEmptyEncoding(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, session)
 
-	// Verify defaults to MessagePack per BSSCI Section 1
+	// Verify defaults to MessagePack per BSSCI Section 3
 	assert.Equal(t, mioty.EncodingMessagePack, session.Encoding, "Empty encoding should default to MessagePack")
 
 	// Verify by re-reading from database

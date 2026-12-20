@@ -44,7 +44,7 @@ type ExpiryReporter interface {
 }
 
 // StationRevoker asks the base station holding a downlink whose lifetime
-// ended to drop it (BSSCI §3.13), and names the stations connected now.
+// ended to drop it (BSSCI §5.13), and names the stations connected now.
 type StationRevoker interface {
 	RevokeHeldDownlink(ctx context.Context, downlink *storage.DownlinkMessage) error
 	ConnectedStations() []uint64
@@ -195,7 +195,7 @@ func (w *Worker) reportAtStation(ctx context.Context, downlink *storage.Downlink
 	w.deps.Reporter.ReportExpiredAtStation(ctx, downlink)
 }
 
-// revoke asks the station holding the downlink to drop it (BSSCI §3.13). A
+// revoke asks the station holding the downlink to drop it (BSSCI §5.13). A
 // station that cannot be reached is asked again when it connects; the
 // downlink stays revoking meanwhile.
 func (w *Worker) revoke(ctx context.Context, downlink *storage.DownlinkMessage) {

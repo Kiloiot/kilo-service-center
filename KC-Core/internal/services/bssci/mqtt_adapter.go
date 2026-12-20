@@ -114,7 +114,7 @@ func (a *MQTTAdapter) publishDownlinkResultEvent(ctx context.Context, orgUUID st
 	return a.pub.PublishDeviceEvent(ctx, orgUUID, mioty.FormatEUI64Lower(epEUI), mqtt.DeviceEventDownlinkResult, payload)
 }
 
-// addTransmission adds where and when a sent downlink went out (BSSCI §3.14.1).
+// addTransmission adds where and when a sent downlink went out (BSSCI §5.14.1).
 func addTransmission(event map[string]interface{}, result *mioty.DLDataResult) {
 	if result.BsEui != nil {
 		event[mqttKeyBsEui] = mioty.FormatEUI64Lower(*result.BsEui)

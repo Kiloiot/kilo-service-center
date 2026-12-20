@@ -146,8 +146,8 @@ type HandshakeService interface {
 	//   - ac: The Application Center whose session is looked up
 	//   - acUUID: Application Center session UUID (snAcUuid from Connect)
 	//   - scUUID: Service Center session UUID (snScUuid from Connect, optional for resume)
-	//   - acOpId: Last AC operation ID (from snAcOpId field)
-	//   - scOpId: Last SC operation ID (from snScOpId field)
+	//   - acOpId: snAcOpId of the Connect, nil when not reported
+	//   - scOpId: snScOpId of the Connect, nil when not reported
 	//   - requestVersion: Protocol version from Connect message (must match stored negotiated_version)
 	//
 	// Returns:
@@ -156,7 +156,7 @@ type HandshakeService interface {
 	//     - ErrVersionMismatchOnResume if requestVersion != stored negotiated_version
 	//
 	// Spec Reference: §3.3 session resumption flow, §§2.1-2.3 version consistency
-	ResolveResume(ctx context.Context, ac ApplicationCenter, acUUID []byte, scUUID []byte, acOpId, scOpId int64, requestVersion string) (canResume bool, errToken string)
+	ResolveResume(ctx context.Context, ac ApplicationCenter, acUUID []byte, scUUID []byte, acOpId, scOpId *int64, requestVersion string) (canResume bool, errToken string)
 }
 
 // EndpointService manages endpoint register/deregister per MIOTY §3.6-3.7
@@ -296,7 +296,7 @@ type ULService interface {
 	//   - bsEui: Base station EUI selected for transmission
 	//   - errToken: Error token if scheduling fails, "" on success
 	//
-	// Spec Reference: §3.9 UL Data Transmit operation
+	// Spec Reference: SCACI §3.9 UL Data Transmit operation
 	//
 	// Example Usage:
 	//   opId, bsEui, errToken := svc.ScheduleULTransmit(ctx, &req, tenantID)
@@ -316,7 +316,7 @@ type ULService interface {
 //
 // Queue ID Semantics:
 //   - Every downlink is persisted under a service center queue ID, the only
-//     ID a base station ever sees (BSSCI §3.12)
+//     ID a base station ever sees (BSSCI §5.12)
 //   - An Application Center's own queue ID (SCACI §3.10.1) is stored beside
 //     it, unique among its organization's downlinks in flight, and is the
 //     ID dlDataRes reports back
@@ -348,7 +348,7 @@ type DLService interface {
 	//   - outcome: queue ID and the delivering base station EUI (zero when deferred)
 	//   - errToken: Error token if queueing fails, "" on success
 	//
-	// Spec Reference: §3.10 DL Data Queue operation
+	// Spec Reference: SCACI §3.10 DL Data Queue operation
 	QueueDownlink(ctx context.Context, req *mioty.DLDataQueue, tenantID int64, organizationID uuid.UUID) (outcome DownlinkQueueOutcome, errToken string)
 
 	// RevokeDownlink revokes the downlink the reference names per SCACI §3.11:

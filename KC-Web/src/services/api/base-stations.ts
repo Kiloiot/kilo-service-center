@@ -166,7 +166,7 @@ export const baseStationsApi = {
     await baseStationsRpc.deleteBaseStation(eui);
   },
 
-  /** Asks a connected base station for its status now (BSSCI §3.5). */
+  /** Asks a connected base station for its status now (BSSCI §5.5). */
   requestStatus(eui: string): Promise<BaseStationStatusRequestResult> {
     return baseStationStatusRpc.requestBaseStationStatus(eui);
   },

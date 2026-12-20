@@ -262,7 +262,7 @@ func (d *DownlinkUserData) UnmarshalJSON(data []byte) error {
 }
 
 // MarshalJSON marshals the SessionUUID as an array of integers [1,2,3,...] instead of base64
-// BSSCI §4-4.5 requires UUIDs to be marshaled as arrays of integers, not base64 strings
+// BSSCI §5.17-4.5 requires UUIDs to be marshaled as arrays of integers, not base64 strings
 func (u SessionUUID) MarshalJSON() ([]byte, error) {
 	arr := make([]int, 16)
 	for i, b := range u {

@@ -172,7 +172,7 @@ func (f *uniformFixture) eventsNamingTheEndpoint() []string {
 // The base stations of a service center form one radio network (RADIO
 // §3.7.1.2), so every station that completed its handshake is a propagation
 // target whichever tenant it serves; only the station an over-the-air
-// operation was heard at is left out (BSSCI §3.8).
+// operation was heard at is left out (BSSCI §5.8).
 func TestEveryStationOfEveryTenantIsAPropagationTarget(t *testing.T) {
 	f := newUniformFixture(t, false)
 	f.connect("station-of-the-owner", TestBsEui01, uniformOwnerTenant, true, true)
@@ -205,7 +205,7 @@ func TestPropagatesReachTheStationsOfEveryTenant(t *testing.T) {
 	}
 }
 
-// A propagate only informs the station (BSSCI §3.8, §3.9): completing one at
+// A propagate only informs the station (BSSCI §5.8, §5.9): completing one at
 // a station of another tenant marks the attachment propagated for the owner
 // without making that station the serving one, writes no counter, key or
 // session, and names the endpoint in no event of any tenant.
@@ -232,7 +232,7 @@ func TestPropagateToAnotherTenantsStationOnlyMarksTheOwnersAttachment(t *testing
 }
 
 // A unidirectional station still receives a bidirectional endpoint's uplinks,
-// so it is sent the attachment (BSSCI §3.8.1 bidi describes the endpoint).
+// so it is sent the attachment (BSSCI §5.8.1 bidi describes the endpoint).
 func TestUnidirectionalStationIsSentABidirectionalEndpointsAttachment(t *testing.T) {
 	f := newUniformFixture(t, true)
 	session, conn := f.connect("unidirectional-station", TestBsEui02, uniformStationTenant, false, true)
@@ -285,7 +285,7 @@ func TestAttachPropagateWithoutAnOwnerIsRefused(t *testing.T) {
 	assert.False(t, conn.SeenCommand(mioty.CmdAttachPropagate))
 }
 
-// A deleted endpoint's key is still revoked at every station (BSSCI §3.9.1);
+// A deleted endpoint's key is still revoked at every station (BSSCI §5.9.1);
 // its recovery record names no tenant rather than the station's.
 func TestDetachPropagateOfADeletedEndpointIsSentWithoutAnOwner(t *testing.T) {
 	f := newUniformFixture(t, false)
@@ -336,7 +336,7 @@ func TestPropagateRejectedByAnotherTenantsStationIsReportedToTheOwnerOnly(t *tes
 }
 
 // A ulDataTx leaves only through the caller's own stations and only for an
-// endpoint the caller owns (BSSCI §3.11): another tenant's station is refused
+// endpoint the caller owns (BSSCI §5.11): another tenant's station is refused
 // when named and never picked, and another tenant's endpoint is refused.
 func TestULDataTransmitStaysWithinTheCallersTenant(t *testing.T) {
 	f := newUniformFixture(t, true)
@@ -378,7 +378,7 @@ func (p *sessionRecordingPropagation) TriggerEndpointPropagate(_ context.Context
 }
 
 // After a completed over-the-air attach the attachment is sent to the other
-// stations of every tenant (BSSCI §3.8, §5.8.2); the station that heard the
+// stations of every tenant (BSSCI §5.8, §5.8.2); the station that heard the
 // attach already holds it.
 func TestOverTheAirAttachIsPropagatedToTheOtherStationsOfEveryTenant(t *testing.T) {
 	f := newAttachRoamingFixture(t, nil)

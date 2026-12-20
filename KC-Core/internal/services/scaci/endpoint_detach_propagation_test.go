@@ -90,7 +90,7 @@ func TestPropagateDetachToAllSendsTheOwnersEndpoint(t *testing.T) {
 		"the detPrp names the endpoint's owner")
 }
 
-// SCACI §3.7.3, BSSCI §3.9: an endpoint attached again after its
+// SCACI §3.7.3, BSSCI §5.9: an endpoint attached again after its
 // deregistration completed holds that attachment, so its deregistration's
 // detPrp is sent to no base station.
 func TestPropagateDetachToAllSkipsAnEndpointAttachedAgain(t *testing.T) {

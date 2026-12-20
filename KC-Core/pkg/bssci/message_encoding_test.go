@@ -11,7 +11,7 @@ import (
 	"github.com/vmihailenco/msgpack/v5"
 )
 
-// TestMessageOpIdFieldCasing verifies BSSCI §2.5 wire format:
+// TestMessageOpIdFieldCasing verifies BSSCI §4.5 wire format:
 // The Message struct's OpId field must serialize to "opId" (lowercase 'd')
 // in both JSON and MessagePack formats.
 func TestMessageOpIdFieldCasing(t *testing.T) {
@@ -62,20 +62,20 @@ func TestMessageOpIdFieldCasing(t *testing.T) {
 	t.Run("StructTagsMatchBSSCISpec", func(t *testing.T) {
 		// Use reflection to verify the struct tags are correct
 		msgType := reflect.TypeOf(Message{})
-		opIdField, found := msgType.FieldByName("OpId") //nolint:revive // BSSCI §2.5 requires lowercase 'd'
+		opIdField, found := msgType.FieldByName("OpId") //nolint:revive // BSSCI §4.5 requires lowercase 'd'
 		require.True(t, found, "Message struct must have OpId field")
 
 		jsonTag := opIdField.Tag.Get("json")
 		msgpackTag := opIdField.Tag.Get("msgpack")
 
 		// Both tags must specify lowercase 'd'
-		assert.Equal(t, "opId", jsonTag, "JSON tag must be 'opId' per BSSCI §2.5")
-		assert.Equal(t, "opId", msgpackTag, "MessagePack tag must be 'opId' per BSSCI §2.5")
+		assert.Equal(t, "opId", jsonTag, "JSON tag must be 'opId' per BSSCI §4.5")
+		assert.Equal(t, "opId", msgpackTag, "MessagePack tag must be 'opId' per BSSCI §4.5")
 	})
 }
 
 // TestMessageIntegrationWithBothEncodings verifies that the Message struct
-// correctly handles both JSON and MessagePack encoding as required by BSSCI Section 1.
+// correctly handles both JSON and MessagePack encoding as required by BSSCI Section 3.
 func TestMessageIntegrationWithBothEncodings(t *testing.T) {
 	testCases := []struct {
 		name string
@@ -130,7 +130,7 @@ func TestMessageIntegrationWithBothEncodings(t *testing.T) {
 			require.NoError(t, err)
 
 			// Check that opId key exists (lowercase d)
-			opIdValue, exists := rawMap["opId"] //nolint:revive // BSSCI §2.5 requires lowercase 'd'
+			opIdValue, exists := rawMap["opId"] //nolint:revive // BSSCI §4.5 requires lowercase 'd'
 			assert.True(t, exists, "JSON must contain 'opId' key")
 			assert.NotNil(t, opIdValue, "opId value must not be nil")
 
@@ -208,15 +208,15 @@ func TestBSSCIAntiDriftGuard(t *testing.T) {
 		field, found := msgType.FieldByName("OpId")
 		require.True(t, found, "Message.OpId field must exist")
 
-		// Critical: tags must use lowercase 'd' per BSSCI §2.5
+		// Critical: tags must use lowercase 'd' per BSSCI §4.5
 		jsonTag := field.Tag.Get("json")
 		msgpackTag := field.Tag.Get("msgpack")
 
 		// These assertions protect against accidental changes
 		assert.Equal(t, "opId", jsonTag,
-			"BSSCI §2.5 violation: OpId JSON tag must be 'opId' (lowercase 'd'), not '%s'", jsonTag)
+			"BSSCI §4.5 violation: OpId JSON tag must be 'opId' (lowercase 'd'), not '%s'", jsonTag)
 		assert.Equal(t, "opId", msgpackTag,
-			"BSSCI §2.5 violation: OpId msgpack tag must be 'opId' (lowercase 'd'), not '%s'", msgpackTag)
+			"BSSCI §4.5 violation: OpId msgpack tag must be 'opId' (lowercase 'd'), not '%s'", msgpackTag)
 
 		// Verify tags don't contain uppercase variations
 		assert.False(t, strings.Contains(jsonTag, "opID"), "JSON tag must not use 'opID'")

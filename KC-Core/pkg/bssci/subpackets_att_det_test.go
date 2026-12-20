@@ -11,7 +11,7 @@ import (
 
 const subpacketsTestDetachOpID = int64(616)
 
-// malformedSubpackets are subpackets objects BSSCI §3.10.1 does not define:
+// malformedSubpackets are subpackets objects BSSCI §5.10.1 does not define:
 // arrays of different lengths, or no object at all.
 func malformedSubpackets() map[string]interface{} {
 	return map[string]interface{}{
@@ -22,7 +22,7 @@ func malformedSubpackets() map[string]interface{} {
 	}
 }
 
-// BSSCI §2.4, §3.6.1: an att whose subpackets object is not the one §3.10.1
+// BSSCI §4.4, §5.6.1: an att whose subpackets object is not the one §5.10.1
 // defines is a protocol error, as it is for ulData.
 func TestAttachRefusesMalformedSubpackets(t *testing.T) {
 	for name, subpackets := range malformedSubpackets() {
@@ -39,7 +39,7 @@ func TestAttachRefusesMalformedSubpackets(t *testing.T) {
 	}
 }
 
-// BSSCI §2.4, §3.7.1: a det whose subpackets object is not the one §3.10.1
+// BSSCI §4.4, §5.7.1: a det whose subpackets object is not the one §5.10.1
 // defines is a protocol error.
 func TestDetachRefusesMalformedSubpackets(t *testing.T) {
 	for name, subpackets := range malformedSubpackets() {

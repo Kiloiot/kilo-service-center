@@ -88,7 +88,7 @@ func (s *Server) recordRevocation(ctx context.Context, session *Session, target 
 }
 
 // recordRevokeRefusal hands the base station's error answer to a dlDataRev
-// (BSSCI §3.17) to the downlink service, which decides by its code whether it
+// (BSSCI §5.17) to the downlink service, which decides by its code whether it
 // says the station does not hold the downlink; a revocation it ends is
 // recorded as a confirmed one is. The station's free-text message decides
 // nothing and is not passed on.

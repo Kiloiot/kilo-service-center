@@ -36,7 +36,7 @@ func NewPropagationService(
 
 // TriggerEndpointPropagate sends the endpoint's attachment to every station
 // session it is given, whichever tenant each serves: the base stations of the
-// service center form one radio network (RADIO §3.7.1.2, BSSCI §3.8).
+// service center form one radio network (RADIO §3.7.1.2, BSSCI §5.8).
 // Context must already carry the endpoint owner's tenant and organization.
 func (s *propagationService) TriggerEndpointPropagate(
 	ctx context.Context,
@@ -74,10 +74,10 @@ func (s *propagationService) TriggerEndpointPropagate(
 
 // ReconcileBaseStation sends a connecting base station attPrp for the
 // endpoints of every tenant the service center holds attached, bidirectional
-// and unidirectional alike (BSSCI §3.8, RADIO §3.7.1.2). A station that
-// resumed its session kept the endpoints it held (BSSCI §1): it is sent attPrp
+// and unidirectional alike (BSSCI §5.8, RADIO §3.7.1.2). A station that
+// resumed its session kept the endpoints it held (BSSCI §3): it is sent attPrp
 // only for the attachments it missed and detPrp for every endpoint detached
-// while it was away (BSSCI §3.9). Endpoints are read a page at a time, and an
+// while it was away (BSSCI §5.9). Endpoints are read a page at a time, and an
 // attachment or detachment superseded after its page was read is not sent.
 // At most maxConcurrentReconciles reconciliations read pages at once.
 func (s *propagationService) ReconcileBaseStation(

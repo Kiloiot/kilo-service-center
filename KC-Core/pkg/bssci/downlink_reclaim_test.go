@@ -75,7 +75,7 @@ func dlDataQueReissueOp(opID int64, queID int64) *PendingOperation {
 }
 
 // TestConnectComplete_FreshSessionReclaimsStationReservations: a session that
-// is not resumed discards the previous session's state (BSSCI §1), so every
+// is not resumed discards the previous session's state (BSSCI §3), so every
 // downlink the base station held reserved returns to pending.
 func TestConnectComplete_FreshSessionReclaimsStationReservations(t *testing.T) {
 	server := newResumeReissueServer(t)

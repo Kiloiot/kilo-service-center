@@ -756,6 +756,13 @@ export const DECODE_STATUS = {
   SKIPPED: "skipped",
 } as const;
 
+/** Blueprint error tokens (KC-Core pkg/blueprint) that have a text of their own. */
+export const DECODE_ERROR_CODE = {
+  PROTECTED_PAYLOAD: "blueprint.error.protected_payload_requires_ac",
+  PAYLOAD_SIZE_MISMATCH: "blueprint.error.payload_size_mismatch",
+  PAYLOAD_TOO_SHORT: "blueprint.error.payload_too_short",
+} as const;
+
 /** Hex characters of an uplink payload an Activity caption shows before it is cut short. */
 export const UPLINK_CAPTION_PAYLOAD_HEX_CHARS = 64;
 
@@ -1178,7 +1185,7 @@ export type EndpointAttachStatus =
   (typeof ENDPOINT_ATTACH_STATUS)[keyof typeof ENDPOINT_ATTACH_STATUS];
 
 /**
- * MIOTY protocol validation constants per BSSCI v1.0.0 §3.8.1 and SCACI §3.6.1.
+ * MIOTY protocol validation constants per BSSCI v1.0.0 §5.8.1 and SCACI §3.6.1.
  * Shared across Add/Edit endpoint dialogs.
  */
 /** Sizes of the text encodings the UI reads and writes. */

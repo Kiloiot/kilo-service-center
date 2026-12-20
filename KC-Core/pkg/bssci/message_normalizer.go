@@ -1,13 +1,13 @@
-// Package bssci provides BSSCI v1.0.0 message normalization per §2.4
+// Package bssci provides BSSCI v1.0.0 message normalization per §4.4
 //
-// Implements BSSCI §2.4 requirements for:
+// Implements BSSCI §4.4 requirements for:
 // - Forward compatibility: silently ignore unknown fields
 // - Optional field defaults: apply spec-mandated defaults when fields absent
 // - Mandatory field validation: ensure required fields present and correctly typed
 // - Conditional rules: enforce context-dependent field requirements
 //
 // References:
-// - BSSCI §2.4: Message Interpretation
+// - BSSCI §4.4: Message Interpretation
 // - All log calls use *Context methods for structured context propagation
 package bssci
 
@@ -58,7 +58,7 @@ func precisionError(value interface{}) error {
 // Normalization Function
 // ============================================================================
 
-// normalizePayload applies BSSCI §2.4 message interpretation rules to incoming payloads
+// normalizePayload applies BSSCI §4.4 message interpretation rules to incoming payloads
 //
 // This function MUST be called before handler dispatch to ensure:
 // 1. All mandatory fields are present and correctly typed
@@ -86,8 +86,9 @@ func precisionError(value interface{}) error {
 //	    "code": 0,
 //	    "message": "ok",
 //	    "time": 1699564800000000000,
+//	    "dutyCycle": 0.02,
 //	    "unknownField": "future_feature",  // Unknown field
-//	    // dutyCycle absent (optional field)
+//	    // uptime absent (optional field)
 //	}
 //
 //	// After normalization
@@ -95,7 +96,8 @@ func precisionError(value interface{}) error {
 //	    "code": int64(0),          // Type-coerced to int64
 //	    "message": "ok",           // Validated string
 //	    "time": int64(1699564800000000000),
-//	    "dutyCycle": nil,          // Default applied (nil for pointer types)
+//	    "dutyCycle": float64(0.02),
+//	    "uptime": nil,             // Default applied (nil for pointer types)
 //	    // unknownField dropped + WARN log emitted
 //	}
 func normalizePayload(ctx context.Context, log logger.Logger, command string, data map[string]interface{}) (map[string]interface{}, error) {
@@ -162,25 +164,15 @@ func normalizePayload(ctx context.Context, log logger.Logger, command string, da
 
 			normalized[fieldSpec.Name] = coerced
 		} else {
-			// Optional field absent
-			// Special case: Detach eqSnr defaults to snr value when absent (BSSCI §5.7.1)
-			if command == mioty.CmdDetach && fieldSpec.Name == "eqSnr" {
-				// Copy snr value as eqSnr default
-				if snr, ok := normalized["snr"]; ok {
-					normalized["eqSnr"] = snr
-				}
-			} else {
-				// Always add optional field to map (even with nil value)
-				// This allows callers to distinguish "present but nil" from "never sent"
-				normalized[fieldSpec.Name] = fieldSpec.DefaultValue
-			}
+			// An absent optional field takes its specified default, nil when it has none (BSSCI §4.4)
+			normalized[fieldSpec.Name] = fieldSpec.DefaultValue
 		}
 
 		seenFields[fieldSpec.Name] = true
 	}
 
 	// ========================================================================
-	// Step 3: Detect and log unknown fields (forward compatibility per §2.4)
+	// Step 3: Detect and log unknown fields (forward compatibility per §4.4)
 	// ========================================================================
 
 	// BaseMessage fields (present in ALL messages) - not unknown
@@ -420,7 +412,7 @@ func jsonNumberToInt64(n json.Number) (int64, error) {
 // coerceInt64 converts wire numeric values to int64 with exact semantics:
 // unsigned overflow, non-integral floats, and float magnitudes beyond the
 // exact-integer range are rejected. Negative values are permitted (Service
-// Center operation IDs are negative per BSSCI §3.2).
+// Center operation IDs are negative per BSSCI §5.2).
 func coerceInt64(value interface{}) (int64, error) {
 	switch v := value.(type) {
 	case int64:

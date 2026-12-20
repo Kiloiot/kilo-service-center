@@ -17,7 +17,7 @@ import (
 )
 
 // ULTransmitHandlers serves SendULTransmit, the uplink transmission a
-// service center asks a base station for (BSSCI §3.11).
+// service center asks a base station for (BSSCI §5.11).
 type ULTransmitHandlers struct {
 	scheduler scheduler.ULTransmitScheduler
 	log       logger.Logger
@@ -119,7 +119,7 @@ func parseULTransmitTarget(tenantID int64, req *pb.SendULTransmitRequest) (ulTra
 
 // checkULTransmitIdentity refuses a network session key that is not one and
 // the zero short address. Empty user data is allowed: a control telegram
-// carries none (BSSCI §3.11.1).
+// carries none (BSSCI §5.11.1).
 func checkULTransmitIdentity(req *pb.SendULTransmitRequest) error {
 	token := ""
 	switch {

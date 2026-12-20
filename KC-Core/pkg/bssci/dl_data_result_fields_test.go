@@ -10,9 +10,9 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 )
 
-// TestDLDataResultCarriesOnlySpecFields pins BSSCI §3.14.1 (rev1 §5.14.1):
+// TestDLDataResultCarriesOnlySpecFields pins BSSCI §5.14.1 (rev1 §5.14.1):
 // dlDataRes has no bsEui, the session names the reporting station, so a
-// bsEui a station adds is an unknown field dropped under §2.4.
+// bsEui a station adds is an unknown field dropped under §4.4.
 func TestDLDataResultCarriesOnlySpecFields(t *testing.T) {
 	normalized, err := CallNormalizePayload(testutil.TestContext(), logger.NewNop(), "dlDataRes", map[string]interface{}{
 		"command":   "dlDataRes",

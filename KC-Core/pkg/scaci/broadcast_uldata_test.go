@@ -17,6 +17,7 @@ import (
 const (
 	broadcastULDataTestTenant    = int64(42)
 	broadcastULDataTestMessageID = "5b0d4c9e-7f1a-4c2b-9d3e-1a2b3c4d5e6f"
+	broadcastULDataTestProfile   = "DC927W"
 )
 
 var errBroadcastULDataTestWrite = errors.New("write failed")
@@ -126,4 +127,23 @@ func TestBroadcastULData_NoActiveSessionIsSuccess(t *testing.T) {
 	server := newBroadcastULDataServer(map[net.Conn]*Session{})
 
 	require.NoError(t, server.BroadcastULData(testutil.TestContext(), broadcastULDataTestTenant, broadcastULDataFixture()))
+}
+
+// SCACI §3.8.1: an Application Center receives the regional profile exactly
+// as the base station reported it.
+func TestBroadcastULData_CarriesTheRegionalProfile(t *testing.T) {
+	t.Parallel()
+	conn := &mockConn{}
+	server := newBroadcastULDataServer(map[net.Conn]*Session{conn: activeBroadcastSession(broadcastULDataTestTenant)})
+	uplink := broadcastULDataFixture()
+	profile := broadcastULDataTestProfile
+	uplink.BaseStations[0].Profile = &profile
+
+	require.NoError(t, server.BroadcastULData(testutil.TestContext(), broadcastULDataTestTenant, uplink))
+
+	var sent ULData
+	require.NoError(t, decodeResponse(conn.written, &sent))
+	require.Len(t, sent.BaseStations, 1)
+	require.NotNil(t, sent.BaseStations[0].Profile)
+	assert.Equal(t, broadcastULDataTestProfile, *sent.BaseStations[0].Profile)
 }

@@ -1,7 +1,6 @@
 package postgres
 
 import (
-	"context"
 	"database/sql"
 	"testing"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 	"github.com/Kiloiot/kilo-service-center/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/pkg/testutil"
 )
 
 const migrationNetworkWideSessions uint = 196
@@ -48,7 +48,7 @@ func (h *migrationHarness) insertPreviousReleaseSession(tenantID, basestationID 
 func TestMigration196ResumesOnlySessionsBegunNetworkWide(t *testing.T) {
 	h := newMigrationHarness(t)
 	h.migrateTo(migrationNetworkWideSessions - 1)
-	ctx := context.Background()
+	ctx := testutil.TestContext()
 	repo := NewBaseStationSessionRepository(sqlx.NewDb(h.db, "postgres"), clock.SystemClock{}, logger.Get())
 
 	tenantID, basestationID := h.seedTenantAndBaseStation("70b3d59cd0000196")

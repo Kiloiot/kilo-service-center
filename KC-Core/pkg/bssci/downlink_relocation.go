@@ -13,7 +13,7 @@ import (
 
 // relocateHeldDownlinks moves the owner's downlinks for the endpoint that a
 // station other than its serving one holds: each is revoked at its holder by
-// a relocation dlDataRev (BSSCI §3.13) and, once the holder gives it up, sent
+// a relocation dlDataRev (BSSCI §5.13) and, once the holder gives it up, sent
 // to the serving station. A holder that is not connected keeps its downlinks,
 // as does every holder while the serving station cannot take them, and a
 // downlink the holder is already asked to drop is not moved.
@@ -101,7 +101,7 @@ func (s *Server) completeRelocation(session *Session, opID, queueID int64) (hand
 }
 
 // refuseRelocation settles the holder's error answer to a relocation
-// dlDataRev (BSSCI §3.17). A code that says the holder does not hold the
+// dlDataRev (BSSCI §5.17). A code that says the holder does not hold the
 // downlink gives it up as a dlDataRevRsp would, and it returns to pending;
 // any other leaves it where it is, as the station may already have sent it,
 // for its dlDataRes to settle. handled is false when an owner turned the

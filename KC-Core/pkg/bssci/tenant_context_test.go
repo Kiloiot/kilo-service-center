@@ -81,7 +81,7 @@ func TestAttachPropagateTenantField(t *testing.T) {
 		MessageEncoding:                  EncodingJSON,
 	}, endpoint)
 	env.session.ResolvedTenantID = sessionTenant   // Override to simulate cross-tenant
-	env.session.HandshakeComplete = true           // Mark handshake complete (BSSCI-3.3-03)
+	env.session.HandshakeComplete = true           // Mark handshake complete (BSSCI-R1-5.3-03)
 	env.session.NegotiatedVersion = "BSSCI v1.0.0" // Set negotiated version
 
 	// Provide stub session service to avoid nil pointer panics

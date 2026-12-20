@@ -19,7 +19,7 @@ import (
 // record the live send path wrote: the owner's attachment is marked
 // propagated as it was decided, never under the station's tenant, without
 // making that station the endpoint's serving one, and the frame carries the
-// fields that were sent (BSSCI §3.8.1).
+// fields that were sent (BSSCI §5.8.1).
 func TestAttachPropagateCompletionMarksTheAttachmentThatWasSent(t *testing.T) {
 	const (
 		tenantID      = int64(100)

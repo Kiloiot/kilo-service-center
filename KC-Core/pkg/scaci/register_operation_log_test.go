@@ -27,7 +27,7 @@ func storedOperationData(t *testing.T, data map[string]interface{}) map[string]i
 	return stored
 }
 
-// SCACI §3.6.3, BSSCI §3.8: regCmp of a pre-attached endpoint propagates the
+// SCACI §3.6.3, BSSCI §5.8: regCmp of a pre-attached endpoint propagates the
 // EUI the reg named, also one beyond the integers a float64 holds exactly.
 func TestHandleRegisterComplete_PreAttachPropagatesTheRegisteredEUI(t *testing.T) {
 	const (

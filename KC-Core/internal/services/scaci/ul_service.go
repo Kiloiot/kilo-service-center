@@ -54,7 +54,7 @@ import (
 //  4. Encapsulate BS preference lookup (SCACI §3.9.1)
 type ulService struct {
 	ulScheduler scheduler.ULTransmitScheduler // BSSCI scheduler
-	statusSvc   scaci.StatusService           // For preference lookup (§3.9.1)
+	statusSvc   scaci.StatusService           // For preference lookup (SCACI §3.9.1)
 	logger      logger.Logger
 }
 
@@ -62,7 +62,7 @@ type ulService struct {
 //
 // Parameters:
 //   - ulScheduler: BSSCI ULTransmitScheduler interface (from pkg/scheduler)
-//   - statusSvc: StatusService for preference lookup (§3.9.1), may be nil
+//   - statusSvc: StatusService for preference lookup (SCACI §3.9.1), may be nil
 //   - logger: Structured logger
 //
 // Returns:

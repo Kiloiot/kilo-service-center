@@ -10,7 +10,7 @@ import (
 
 // A row must name how a base station's copy is sequenced: a row without a
 // role would let a new base-station command skip the operation ID rules of
-// rev1 §5.2 / classic §3.2, so the registry refuses it at startup.
+// rev1 §5.2, so the registry refuses it at startup.
 func TestCommandRegistryRefusesARowWithoutRole(t *testing.T) {
 	table := []CommandSpec{{Command: mioty.CmdPing, Handler: (*Server).handlePing}}
 

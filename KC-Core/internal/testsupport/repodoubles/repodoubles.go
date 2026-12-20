@@ -61,7 +61,7 @@ func (m *BaseStationSessionRepo) CreateSession(_ context.Context, req *models.Ba
 		ConnectionId:    req.ConnectionId,
 		RemoteAddr:      req.RemoteAddr,
 		CanResume:       req.CanResume,
-		Encoding:        req.Encoding,        // BSSCI Section 1: persist encoding
+		Encoding:        req.Encoding,        // BSSCI Section 3: persist encoding
 		ProtocolVersion: req.ProtocolVersion, // BSSCI §4-4.5: persist negotiated version
 		OrganizationID:  req.OrganizationID,
 		StartedAt:       time.Now(),

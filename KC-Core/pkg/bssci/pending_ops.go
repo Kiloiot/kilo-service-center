@@ -11,7 +11,7 @@ import (
 )
 
 // pendingOperationJournal records the service-center operations a session has
-// in flight so a resumed session can reissue them (BSSCI §3.3 / §5.2).
+// in flight so a resumed session can reissue them (BSSCI §5.3 / §5.2).
 type pendingOperationJournal struct {
 	status   StatusService
 	sessions SessionService

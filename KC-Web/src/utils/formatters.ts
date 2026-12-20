@@ -37,7 +37,7 @@ export const formatMeasurement = (value: number | undefined): string =>
     ? DATA_TABLE.NO_VALUE
     : value.toFixed(MEASUREMENT_FRACTION_DIGITS);
 
-/** A MIOTY short address as its four upper-case hex digits (BSSCI §3.8.1). */
+/** A MIOTY short address as its four upper-case hex digits (BSSCI §5.8.1). */
 export const formatShortAddress = (shAddr: number): string =>
   shAddr
     .toString(ENCODING.HEX_RADIX)

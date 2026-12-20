@@ -57,7 +57,7 @@ func newDecisionTestServer(t *testing.T) (*Server, *recordingDecider, *Session) 
 
 // An attach a base station completed is the owner's attachment decision,
 // reported with the station that heard it and the fields it reported
-// (BSSCI §3.6.3, SCACI §3.13.1).
+// (BSSCI §5.6.3, SCACI §3.13.1).
 func TestCompletedAttachIsAnOverTheAirAttachmentDecision(t *testing.T) {
 	server, decider, session := newDecisionTestServer(t)
 	const opID = int64(6402)

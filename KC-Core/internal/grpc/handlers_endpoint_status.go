@@ -98,7 +98,7 @@ func (s *EndpointHandlers) decideAttachment(ctx context.Context, tenantID int64,
 }
 
 // storeNewEndpoint stores a new endpoint; one created with pre-attachment is
-// stored attached together with its attachment, or not at all (BSSCI §3.8).
+// stored attached together with its attachment, or not at all (BSSCI §5.8).
 func (s *EndpointHandlers) storeNewEndpoint(ctx context.Context, endpoint *models.EndPoint, preAttach bool) (*models.EndPoint, error) {
 	store := s.endpointSvc.Create
 	if preAttach {

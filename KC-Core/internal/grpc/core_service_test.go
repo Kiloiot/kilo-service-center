@@ -498,7 +498,7 @@ func TestQueryDLRXStatus_SessionNotFound(t *testing.T) {
 }
 
 // TestQueryDLRXStatus_SessionNotReady verifies error handling when base station
-// session exists but handshake hasn't completed (BSSCI §3.3)
+// session exists but handshake hasn't completed (BSSCI §5.3)
 func TestQueryDLRXStatus_SessionNotReady(t *testing.T) {
 	mockMsgSvc := &mockMessageSvc{
 		getEndpointBSFunc: func(_ context.Context, _ int64, _ uint64) (uint64, error) {
@@ -1092,7 +1092,7 @@ func TestDetachEndPoint_Success(t *testing.T) {
 // ============================================================================
 
 // TestEndpointToProto_MapsAllFields verifies endpointToProto maps all MIOTY configuration
-// fields from models.EndPoint to proto EndPoint per BSSCI v1.0.0 §3.8.1
+// fields from models.EndPoint to proto EndPoint per BSSCI v1.0.0 §5.8.1
 func TestEndpointToProto_MapsAllFields(t *testing.T) {
 	svc := testCoreService(coreFields{log: &mockLogger{}})
 

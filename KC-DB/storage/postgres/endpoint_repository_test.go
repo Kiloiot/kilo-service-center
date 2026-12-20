@@ -912,7 +912,7 @@ func TestUpdateRadioMetricsSelective_MultiUpdatePreservesPriorData(t *testing.T)
 
 // TestUpdateRadioMetricsSelective_ConcurrentUpdates verifies that
 // database-level row locking prevents torn writes when concurrent attach/detach
-// messages arrive per BSSCI §3.6/3.7 multi-BS scenario requirements.
+// messages arrive per BSSCI §5.6/5.7 multi-BS scenario requirements.
 func TestUpdateRadioMetricsSelective_ConcurrentUpdates(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test")

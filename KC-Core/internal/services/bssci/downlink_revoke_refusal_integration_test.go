@@ -16,7 +16,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/testsupport/teststore"
 )
 
-// BSSCI §3.13, §3.17 over PostgreSQL: only a refusal whose code says the
+// BSSCI §5.13, §5.17 over PostgreSQL: only a refusal whose code says the
 // station does not hold the downlink ends it. A downlink still queued there
 // ends revoked; one the expiry sweep is revoking ends expired and is reported
 // once; one a dlDataRes already finished keeps its outcome. A refusal of any
@@ -101,7 +101,7 @@ func TestProcessRevokeRefusal_EndsOnlyADownlinkTheStationDoesNotHold(t *testing.
 	assert.Equal(t, uint64(2000012), f.mqtt.published[0].result.QueId)
 }
 
-// BSSCI §3.13, §3.17 over PostgreSQL: a base station's answer to a dlDataRev
+// BSSCI §5.13, §5.17 over PostgreSQL: a base station's answer to a dlDataRev
 // ends only the downlink it holds. A downlink dispatched to another station
 // since survives a late confirmation or refusal from the station that held it
 // before, and the station holding it now still ends it.

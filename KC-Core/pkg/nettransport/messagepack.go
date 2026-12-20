@@ -49,6 +49,7 @@ const (
 	mpFixstrLenMask     = 0x1f
 	mpExtTypeSize       = 1
 	mpMapEntrySize      = 2
+	mpLength16Width     = 2
 )
 
 // mpFixedSize: fixext sizes include the one-byte extension type.
@@ -167,7 +168,7 @@ func (v *mpValidator) readLength(width int) (int, error) {
 	switch width {
 	case 1:
 		return int(raw[0]), nil
-	case 2:
+	case mpLength16Width:
 		return int(binary.BigEndian.Uint16(raw)), nil
 	default:
 		return int(binary.BigEndian.Uint32(raw)), nil

@@ -24,7 +24,7 @@ func (s *Server) handleDLRXStatus(session *Session, msg *Message, data map[strin
 		return fmt.Errorf("%s", ResolveErrorMessage(errSessionNil))
 	}
 
-	// Unmarshal directly into canonical MIOTY type per BSSCI §3.15.1
+	// Unmarshal directly into canonical MIOTY type per BSSCI §5.15.1
 	var dlRxStatus mioty.DLRxStatus
 
 	// Convert map to msgpack bytes for proper unmarshalling
@@ -63,7 +63,7 @@ func (s *Server) handleDLRXStatus(session *Session, msg *Message, data map[strin
 		return nil
 	}
 
-	// Validate and extract mandatory packetCnt field per BSSCI §3.15.1
+	// Validate and extract mandatory packetCnt field per BSSCI §5.15.1
 	packetCnt, hasPacketCnt := getNumericField(data, "packetCnt")
 	if !hasPacketCnt {
 		if err := s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errMissingDlRxPacketCnt)); err != nil {
@@ -71,7 +71,7 @@ func (s *Server) handleDLRXStatus(session *Session, msg *Message, data map[strin
 		}
 		return nil
 	}
-	// Validate packetCnt is within uint32 range (BSSCI §3.15.1 defines as unsigned)
+	// Validate packetCnt is within uint32 range (BSSCI §5.15.1 defines as unsigned)
 	if packetCnt < 0 || packetCnt > math.MaxUint32 {
 		if err := s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errInvalidDlRxPacketCnt)); err != nil {
 			return fmt.Errorf("%s: %w", ResolveErrorMessage(errFailedToSendError), err)
@@ -80,7 +80,7 @@ func (s *Server) handleDLRXStatus(session *Session, msg *Message, data map[strin
 	}
 	dlRxStatus.PacketCnt = uint32(packetCnt)
 
-	// Validate and extract mandatory dlRxSnr field per BSSCI §3.15.1
+	// Validate and extract mandatory dlRxSnr field per BSSCI §5.15.1
 	dlRxSnr, hasSnr := getFloatFieldValidated(data, "dlRxSnr")
 	if !hasSnr {
 		if err := s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errMissingDlRxSnr)); err != nil {
@@ -101,7 +101,7 @@ func (s *Server) handleDLRXStatus(session *Session, msg *Message, data map[strin
 	}
 	dlRxStatus.DlRxSnr = dlRxSnr
 
-	// Validate and extract mandatory dlRxRssi field per BSSCI §3.15.1
+	// Validate and extract mandatory dlRxRssi field per BSSCI §5.15.1
 	dlRxRssi, hasRssi := getFloatFieldValidated(data, "dlRxRssi")
 	if !hasRssi {
 		if err := s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errMissingDlRxRssi)); err != nil {
@@ -268,7 +268,7 @@ func (s *Server) SendDLRXStatusQuery(sessionID string, epEui uint64) error {
 		return fmt.Errorf("%s: %s", ResolveErrorMessage(errSessionNotFound), sessionID)
 	}
 
-	// Durable order (BSSCI rev1 §5.2 / classic §3.2): allocate the ID, persist
+	// Durable order (BSSCI rev1 §5.2): allocate the ID, persist
 	// the counter, persist the correlation and recovery records, then write
 	// the frame. The counter is never rolled back.
 	opId, err := s.pendingOps.begin(s.sessionContext(session), session)
@@ -324,8 +324,8 @@ func (s *Server) SendDLRXStatusQuery(sessionID string, epEui uint64) error {
 }
 
 // persistDLRXQueryCorrelation durably records the dl_rx_status_queries
-// correlation row for an outgoing dlRxStatQry (BSSCI rev1 §5.16 / classic
-// §3.16) under the endpoint owner's tenant. Correlation persistence failure is
+// correlation row for an outgoing dlRxStatQry (BSSCI rev1 §5.16)
+// under the endpoint owner's tenant. Correlation persistence failure is
 // a pre-write failure: the caller must not put the query on the wire, because
 // the eventual dlRxStat report could not be attributed. Owner-organization
 // resolution failure alone stays non-fatal (nil org, backward compatible).
@@ -381,7 +381,7 @@ func (s *Server) handleDLRXStatusQueryResponse(session *Session, msg *Message, _
 		logger.FieldOpID, msg.OpId)
 
 	// The service center completes its own SC-initiated dlRxStatQry operation
-	// (BSSCI §3.16): it sends dlRxStatQryCmp and finalizes the pending
+	// (BSSCI §5.16): it sends dlRxStatQryCmp and finalizes the pending
 	// operation. A spec-compliant base station never returns dlRxStatQryCmp,
 	// so the pending row is removed here or it leaks.
 	complete := map[string]interface{}{

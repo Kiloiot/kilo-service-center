@@ -62,7 +62,7 @@ var commandDirectionMap = map[string]CommandDirection{
 	mioty.CmdDLDataRevokeResponse: DirectionBStoSC,
 	mioty.CmdDLDataRevokeComplete: DirectionSCtoBS,
 
-	// DL data result operations (BSSCI §3.14). Note: SCACI §3.12 uses different response/complete names.
+	// DL data result operations (BSSCI §5.14). Note: SCACI §3.12 uses different response/complete names.
 	mioty.CmdDLDataResult:              DirectionBStoSC,
 	mioty.CmdDLDataResultResponse:      DirectionSCtoBS,
 	mioty.CmdDLDataResultComplete:      DirectionBStoSC,
@@ -83,7 +83,7 @@ var commandDirectionMap = map[string]CommandDirection{
 	mioty.CmdError:    DirectionBidirectional,
 	mioty.CmdErrorAck: DirectionBidirectional,
 
-	// Variable MAC (VM) sublayer commands (BSSCI Attachment VM v0.4).
+	// Variable MAC (VM) sublayer commands (VM attachment 1.0.0 §3).
 	mioty.CmdVMActivate:           DirectionSCtoBS,
 	mioty.CmdVMActivateResponse:   DirectionBStoSC,
 	mioty.CmdVMActivateComplete:   DirectionBStoSC,

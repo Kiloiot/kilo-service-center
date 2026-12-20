@@ -218,7 +218,7 @@ export function buildChangedEndpointRequest(
   return changes;
 }
 
-/** The form fields base stations hold: the attach propagate parameters (BSSCI §3.8.1). */
+/** The form fields base stations hold: the attach propagate parameters (BSSCI §5.8.1). */
 const STATION_PROFILE_FIELDS: ReadonlyArray<{
   field: keyof EndpointFormValues;
   label: string;
@@ -233,7 +233,7 @@ const STATION_PROFILE_FIELDS: ReadonlyArray<{
   { field: "longBlkDist", label: ENDPOINT_FORM.LABEL_LONG_BLK_DIST },
 ];
 
-/** Labels of the station profile fields an edit changed, in §3.8.1 order. */
+/** Labels of the station profile fields an edit changed, in BSSCI §5.8.1 order. */
 export function changedStationProfileFields(
   formData: EndpointFormValues,
   originalData: EndpointFormValues,
@@ -245,7 +245,7 @@ export function changedStationProfileFields(
 
 /**
  * Builds the CreateEndpointRequest from validated form data. All MIOTY
- * protocol fields are required (BSSCI §3.8.1 / SCACI §3.6.1) and surfaced
+ * protocol fields are required (BSSCI §5.8.1 / SCACI §3.6.1) and surfaced
  * with explicit boolean values for radio flags; optional fields are
  * omitted when blank.
  */

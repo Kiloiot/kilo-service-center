@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
 
+	pb "github.com/Kiloiot/kilo-service-center/KC-Core/api/gen/kilocenter/v1"
 	grpcconst "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/grpc"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
@@ -19,20 +20,21 @@ import (
 const (
 	testDirectPeer      = "192.0.2.44"
 	testForwardedClient = "198.51.100.7"
+	testPeerPort        = 40000
 	testDirectPeerV6    = "2001:db8:5:6::9"
 	testDirectPeerV6Key = "2001:db8:5:6::/64"
 )
 
 // callFrom is a call from peer presenting the given metadata.
 func callFrom(peerIP string, pairs ...string) context.Context {
-	ctx := peer.NewContext(testutil.TestContext(), &peer.Peer{Addr: &net.TCPAddr{IP: net.ParseIP(peerIP), Port: 40000}})
+	ctx := peer.NewContext(testutil.TestContext(), &peer.Peer{Addr: &net.TCPAddr{IP: net.ParseIP(peerIP), Port: testPeerPort}})
 	return metadata.NewIncomingContext(ctx, metadata.Pairs(pairs...))
 }
 
 func clientAddressSeen(ctx context.Context, t *testing.T, interceptor *ClientAddressInterceptor) string {
 	t.Helper()
 	var seen string
-	_, err := interceptor.UnaryInterceptor()(ctx, nil, &grpc.UnaryServerInfo{FullMethod: "/kilocenter.api.v1.IdentityService/Login"},
+	_, err := interceptor.UnaryInterceptor()(ctx, nil, &grpc.UnaryServerInfo{FullMethod: pb.IdentityService_Login_FullMethodName},
 		func(ctx context.Context, _ interface{}) (interface{}, error) {
 			seen, _ = pkgcontext.GetClientAddress(ctx)
 			return nil, nil

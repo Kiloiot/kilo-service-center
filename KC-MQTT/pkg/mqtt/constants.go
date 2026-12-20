@@ -91,7 +91,7 @@ const (
 )
 
 // DownlinkResultAcknowledged is the event/downlink_result value reporting that
-// the endpoint acknowledged the downlink (BSSCI §3.10.1 dlAck), beside the
+// the endpoint acknowledged the downlink (BSSCI §5.10.1 dlAck), beside the
 // sent, expired and invalid results of SCACI §3.12.1.
 const DownlinkResultAcknowledged = "acknowledged"
 

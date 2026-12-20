@@ -151,7 +151,7 @@ func refusedResumeEvents(events *recordingEventStore) []*models.SystemEvent {
 }
 
 // A station that refuses a resuming conRsp holds a session the service center
-// cannot know (BSSCI §1: without agreement "a new session is started"), so
+// cannot know (BSSCI §3: without agreement "a new session is started"), so
 // its next connect must start a new session instead of offering the refused
 // resume again forever.
 func TestStationRefusedResumeStartsNewSessionOnReconnect(t *testing.T) {

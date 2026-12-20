@@ -410,7 +410,7 @@ func TestBroadcastDLDataResult_CallSiteDocumentation(t *testing.T) {
 	// 1. KC-Core/pkg/bssci/dlrx_handlers.go - After receiving DL RX status from base station
 	//
 	// The flow:
-	// 1. BS sends dlRxStatus (BSSCI §3.14) to SC
+	// 1. BS sends dlDataRes (BSSCI §5.14) to SC
 	// 2. SC processes and determines result (sent/expired/invalid)
 	// 3. SC broadcasts dlDataRes (SCACI §3.12.1) to all ACs for endpoint's tenant
 	// 4. Each AC responds with txDataResRsp (SCACI §3.12.2)

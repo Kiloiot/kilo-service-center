@@ -35,7 +35,7 @@ type DLRXStatusReader interface {
 }
 
 // DownlinkAckRecorder records the downlink an uplink's dlAck acknowledges
-// (BSSCI §3.10.1), whichever path delivered the uplink, against the stored
+// (BSSCI §5.10.1), whichever path delivered the uplink, against the stored
 // message that carried it.
 type DownlinkAckRecorder interface {
 	RecordEndpointAck(ctx context.Context, ownerTenantID int64, epEUI uint64, packetCnt uint32, messageID string) error

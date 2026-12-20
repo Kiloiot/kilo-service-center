@@ -13,7 +13,7 @@ import (
 // Spec References:
 //   - §3.3-02: Connect must use opId == 0 (validated in handler, not here)
 //   - §3.3.1-01: Mandatory fields (version, acEui, snAcUuid)
-//   - §3.3: Resume fields must be paired (both nil or both non-nil)
+//   - §3.3.1: snAcOpId and snScOpId are each optional, so neither is required
 type sessionValidator struct{}
 
 // NewSessionValidator creates a new session validator service
@@ -29,10 +29,6 @@ func NewSessionValidator() scaci.SessionValidator {
 //  1. Version field must not be empty (§3.3.1-01)
 //  2. AcEui must not be zero (§3.3.1-01)
 //  3. SnAcUUID must not be zero-valued (§3.3.1-01)
-//  4. Resume fields must be paired:
-//     - Fresh session: both SnAcOpID and SnScOpID must be nil
-//     - Resume session: both SnAcOpID and SnScOpID must be non-nil
-//     - Partial resume (one nil, one non-nil) is INVALID
 //
 // Parameters:
 //   - req: Connect message to validate
@@ -55,20 +51,6 @@ func (v *sessionValidator) ValidateConnectFields(req *scaci.Connect) string {
 	// Validation 3: SnAcUUID must not be zero-valued (§3.3.1-01)
 	if isUUIDZero(req.SnAcUUID) {
 		return scaci.ErrSnAcUUIDZero
-	}
-
-	// Validation 4: Resume fields must be paired (§3.3)
-	hasAcOpID := req.SnAcOpId != nil
-	hasScOpID := req.SnScOpId != nil
-
-	// Case 1: Fresh session (both nil) - OK
-	// Case 2: Resume session (both non-nil) - OK
-	// Case 3: Partial resume (one nil, one non-nil) - ERROR
-	if hasAcOpID && !hasScOpID {
-		return scaci.ErrSnScOpIdRequired
-	}
-	if !hasAcOpID && hasScOpID {
-		return scaci.ErrSnAcOpIdRequired
 	}
 
 	// All validations passed

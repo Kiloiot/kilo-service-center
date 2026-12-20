@@ -1,7 +1,7 @@
 // Package sessionreconcile hands the protocol sessions a previous process of
 // this service center left live back to the resumable disconnected state when
 // the service center starts: no connection holds them any more, and their
-// peers may still resume them (BSSCI §3.3, SCACI §1).
+// peers may still resume them (BSSCI §5.3, SCACI §1).
 package sessionreconcile
 
 import (

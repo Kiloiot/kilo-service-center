@@ -16,7 +16,7 @@ import (
 // format is plain "major.minor.patch" and a "v" prefix must be rejected.
 const testMalformedVersionVPrefix = "v1.0.0"
 
-// Wire tokens the version parser and negotiator emit (BSSCI section 2.1); the
+// Wire tokens the version parser and negotiator emit (BSSCI section 4.1); the
 // catalog keeps them private, so the tests pin the exact strings.
 const (
 	wireTokenInvalidVersionFormat = "bssci.error.invalid_version_format"
@@ -64,7 +64,7 @@ func TestNewVersionNegotiatorSetValidation(t *testing.T) {
 // TestNegotiateSelection verifies BSSCI rev1 §4.1-§4.3 and §5.3.2: the
 // selected version is always an exact member of the supported set, newer
 // minors negotiate down, lower minors and different majors are rejected.
-// Addresses BSSCI-2.1-01, BSSCI-2.2-01, BSSCI-2.2-02.
+// Addresses BSSCI-R1-4.1-01, BSSCI-R1-4.2-01, BSSCI-R1-4.2-02.
 func TestNegotiateSelection(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -109,7 +109,7 @@ func TestNegotiateSelection(t *testing.T) {
 }
 
 // TestNegotiatePatchIgnored verifies BSSCI §4.3: patch differences never
-// affect compatibility. Addresses BSSCI-2.3-01, BSSCI-2.3-02.
+// affect compatibility. Addresses BSSCI-R1-4.3-01, BSSCI-R1-4.3-02.
 func TestNegotiatePatchIgnored(t *testing.T) {
 	neg, err := NewVersionNegotiator([]string{mioty.MIOTYProtocolVersion}, &mockLogger{})
 	require.NoError(t, err)
@@ -121,7 +121,7 @@ func TestNegotiatePatchIgnored(t *testing.T) {
 		requested := fmt.Sprintf("%d.%d.%d", scMajor, scMinor, patch)
 		t.Run(fmt.Sprintf("patch_%d", patch), func(t *testing.T) {
 			selected, negErr := neg.Negotiate(testutil.TestContext(), requested)
-			require.NoError(t, negErr, "Patch diff should not cause incompatibility (BSSCI-2.3-01)")
+			require.NoError(t, negErr, "Patch diff should not cause incompatibility (BSSCI-R1-4.3-01)")
 			assert.Equal(t, mioty.MIOTYProtocolVersion, selected)
 		})
 	}

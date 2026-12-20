@@ -8,7 +8,7 @@ import (
 // BSSCI wire envelope keys for serialized response frames.
 const (
 	wireKeyCommand = "command"
-	wireKeyOpId    = "opId" //nolint:revive // BSSCI §2.5 requires lowercase 'd'
+	wireKeyOpId    = "opId" //nolint:revive // BSSCI §4.5 requires lowercase 'd'
 )
 
 // queueSerializer implements bssci.QueueSerializer interface
@@ -17,9 +17,9 @@ const (
 // All responses follow MessagePack encoding rules and match specification formats.
 //
 // Spec coverage:
-//   - §5.12: DL Data Queue Complete (dlDataQueCmp)
-//   - §5.13: DL Data Result Response (dlDataResRsp)
-//   - §5.14: DL Data Result Complete (dlDataResCmp)
+//   - §5.12.3: DL Data Queue Complete (dlDataQueCmp)
+//   - §5.14.2: DL Data Result Response (dlDataResRsp)
+//   - §5.14.3: DL Data Result Complete (dlDataResCmp)
 type queueSerializer struct{}
 
 // NewQueueSerializer creates a new queue serializer service

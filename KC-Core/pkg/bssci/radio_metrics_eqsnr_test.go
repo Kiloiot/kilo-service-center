@@ -9,7 +9,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
-// BSSCI §3.6.1: eqSnr is optional; an att without it records no eqSnr rather
+// BSSCI §5.6.1: eqSnr is optional; an att without it records no eqSnr rather
 // than the snr.
 func TestAttachWithoutEqSnrRecordsNoEqSnr(t *testing.T) {
 	fixture := newProfileTestFixture(t, "")
@@ -21,7 +21,7 @@ func TestAttachWithoutEqSnrRecordsNoEqSnr(t *testing.T) {
 	assert.Nil(t, update.EqSNR, "an absent eqSnr is not recorded as the snr")
 }
 
-// BSSCI §3.7.1: eqSnr is optional; a det without it records no eqSnr rather
+// BSSCI §5.7.1: eqSnr is optional; a det without it records no eqSnr rather
 // than the snr, and a det with it records the reported value.
 func TestDetachRecordsOnlyAReportedEqSnr(t *testing.T) {
 	reported := 7.5

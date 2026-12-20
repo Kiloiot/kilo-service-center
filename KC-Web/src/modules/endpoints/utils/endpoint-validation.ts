@@ -1,6 +1,6 @@
 /**
  * The one validator of the End Point form, shared by the Add and Edit dialogs
- * and by every field as it is edited (BSSCI §3.8.1, SCACI §3.6.1).
+ * and by every field as it is edited (BSSCI §5.8.1, SCACI §3.6.1).
  */
 
 import { validateEui, validateTypeEui } from "@utils/eui";

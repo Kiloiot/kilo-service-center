@@ -89,7 +89,7 @@ func (r *RangedUint[T]) Pointer() *T {
 }
 
 // ValidPriority reports a downlink priority the specifications admit: a
-// finite single-precision number (SCACI §3.10.1, BSSCI §3.12.1).
+// finite single-precision number (SCACI §3.10.1, BSSCI §5.12.1).
 func ValidPriority(prio float32) bool {
 	number := float64(prio)
 	return !math.IsNaN(number) && !math.IsInf(number, 0)

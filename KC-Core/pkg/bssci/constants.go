@@ -10,7 +10,7 @@ import (
 )
 
 // Message Encoding Constants
-// BSSCI Section 1 - Dual encoding support (JSON and MessagePack).
+// BSSCI Section 3 - Dual encoding support (JSON and MessagePack).
 // Canonical definitions live in KC-DB/storage/mioty; re-exported here so
 // existing bssci call sites remain unchanged.
 const (
@@ -186,7 +186,7 @@ const (
 	EventTypeAttachPropagateInitiated = "attach_propagate_initiated"
 
 	// EventTypeAttachPropagateCompleted indicates attach propagate three-way handshake completed
-	// BSSCI §3.8.3 Attach Propagate Complete
+	// BSSCI §5.8.3 Attach Propagate Complete
 	EventTypeAttachPropagateCompleted = "attach_propagate_completed"
 
 	// EventTypeDetachPropagateInitiated indicates service center initiated detach propagate to base station
@@ -328,10 +328,10 @@ const (
 	reasonHandshakeIncomplete = "handshake not complete"
 	// reasonNotConnected marks a base station absent from the connected-session map.
 	reasonNotConnected = "not in connected sessions"
-	// expectedEnvelopeFields names the mandatory response envelope keys per BSSCI §2.4.
+	// expectedEnvelopeFields names the mandatory response envelope keys per BSSCI §4.4.
 	expectedEnvelopeFields = "command,opId"
 	// specSectionNormalization is the BSSCI section governing unknown-field handling.
-	specSectionNormalization = "§2.4"
+	specSectionNormalization = "§4.4"
 )
 
 // geoLocationComponents is the length of a geoLocation Numeric[3] (rev1 §5.3.1).
@@ -370,7 +370,7 @@ const fallbackErrorMessage = "unknown error"
 // error where it is logged; the station chooses its length.
 const maxLoggedErrorMessageBytes = 256
 
-// Sublayer command prefixes (BSSCI-4-02): remote control and virtual machine.
+// Sublayer command prefixes (BSSCI-R1-2.1-02): remote control and virtual machine.
 const (
 	sublayerPrefixRC = "rc."
 	sublayerPrefixVM = "vm."
@@ -383,7 +383,9 @@ const (
 	wireFieldSnr   = "snr"
 	wireFieldEqSnr = "eqSnr"
 	wireFieldPhase = "phase"
-	// wireFieldSubpackets is the optional per-subpacket reception object (BSSCI §3.10.1).
+	// wireFieldDutyCycle is the mandatory transmit duty cycle of a statusRsp (BSSCI §5.5.2).
+	wireFieldDutyCycle = "dutyCycle"
+	// wireFieldSubpackets is the optional per-subpacket reception object (BSSCI §5.10.1).
 	wireFieldSubpackets = "subpackets"
 )
 

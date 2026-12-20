@@ -428,7 +428,7 @@ func TestConnectCompleteDefaultTenantUnchanged(t *testing.T) {
 	assert.False(t, mockConn.errorSent, "No error for registered base station")
 }
 
-// TestConnectHandler_ValidGeoLocation_PersistsToDB verifies BSSCI §3.3.1:
+// TestConnectHandler_ValidGeoLocation_PersistsToDB verifies BSSCI §5.3.1:
 // When conRsp includes a valid geoLocation array with in-range lat/lon, the connect
 // handshake must persist latitude, longitude, altitude, location_source, and location_updated_at.
 func TestConnectHandler_ValidGeoLocation_PersistsToDB(t *testing.T) {
@@ -501,7 +501,7 @@ func TestConnectHandler_ValidGeoLocation_PersistsToDB(t *testing.T) {
 	assert.False(t, updatedAt.Before(beforeComplete), "location_updated_at should be recent")
 }
 
-// TestConnectHandler_InvalidGeoLocation_NoPersistence verifies BSSCI §3.3.1:
+// TestConnectHandler_InvalidGeoLocation_NoPersistence verifies BSSCI §5.3.1:
 // When geoLocation cannot be parsed (wrong type), session.GeoLocation stays nil
 // and handleConnectComplete must not include location fields in the DB update.
 func TestConnectHandler_InvalidGeoLocation_NoPersistence(t *testing.T) {
@@ -561,7 +561,7 @@ func TestConnectHandler_InvalidGeoLocation_NoPersistence(t *testing.T) {
 	assert.NotContains(t, trackingRepo.updatesMap, "location_updated_at", "location_updated_at should not be in updates")
 }
 
-// TestConnectHandler_OutOfRangeGeoLocation_NoPersistence verifies BSSCI §3.3.1:
+// TestConnectHandler_OutOfRangeGeoLocation_NoPersistence verifies BSSCI §5.3.1:
 // When geoLocation has out-of-range coordinates (e.g., lat=200), session.GeoLocation
 // stays nil and no location fields are persisted.
 func TestConnectHandler_OutOfRangeGeoLocation_NoPersistence(t *testing.T) {

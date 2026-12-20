@@ -95,7 +95,7 @@ func NewDownlinkResultReporter(
 }
 
 // ReportStationResult reports the result a base station gave for the
-// downlink (BSSCI §3.14, or invalid for a queue it refused, §3.17); bsEui
+// downlink (BSSCI §5.14, or invalid for a queue it refused, §5.17); bsEui
 // names the station only for a sent result (SCACI §3.12.1).
 func (r *DownlinkResultReporter) ReportStationResult(ctx context.Context, downlink *storage.DownlinkMessage,
 	result mioty.DLDataResult, station *bssci.Session,
