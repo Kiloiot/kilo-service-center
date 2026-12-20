@@ -1,14 +1,14 @@
 {
-  "version": "v2.1.0+fb89f6be",
-  "buildTime": "2026-12-20T20:01:38Z",
-  "gitCommit": "fb89f6bef80a1b37efb7cc2c2b83a648f48fb4c8",
+  "version": "v2.1.0+f1a2d280",
+  "buildTime": "2026-12-20T20:47:36Z",
+  "gitCommit": "f1a2d280111017bbd07030dae292ddfc03f0c950",
   "gitBranch": "audit/dead-code-cleanup",
   "buildUser": "timkrav",
   "goVersion": "go1.27.5",
   "artifacts": {
     "kcCore": "KC-Core/bin/kilocenter"
   },
-  "schemaVersion": 197,
+  "schemaVersion": 198,
   "edition": "Community Edition",
   "editionCode": "ce",
   "licenseId": "AGPL-3.0-or-later",

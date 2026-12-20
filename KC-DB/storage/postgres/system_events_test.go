@@ -640,3 +640,42 @@ func TestGetEvents_ResolvesActorEmailsOfThePageOnly(t *testing.T) {
 	}
 	assert.Equal(t, []string{"Event 25", "Event 26", "Event 27", "Event 28", "Event 29"}, titles, "the page keeps its order")
 }
+
+// The deepest page of a tenant's events is cut from the order index alone,
+// without reading the table rows it skips.
+func TestGetEvents_DeepPageIsCutFromTheOrderIndex(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test")
+	}
+	db := setupSystemEventsTestDB(t)
+	const (
+		tenantID = 703
+		total    = 5000
+		pageSize = 25
+	)
+	createSystemEventsTestTenant(t, db, tenantID, "DeepPageFromIndex")
+	_, err := db.Exec(`INSERT INTO system_events (
+			tenant_id, event_type, event_category, severity, source_type, source_name,
+			title, description, data, status, occurred_at, recorded_at)
+		SELECT $1, 'endpoint.attached', 'endpoint', 'info', 'service_center', 'test',
+			'Event ' || n, repeat('x', 200), '{}'::jsonb, 'new',
+			NOW() - make_interval(secs => n), NOW()
+		FROM generate_series(1, $2::int) AS n`, tenantID, total)
+	require.NoError(t, err)
+	_, err = db.Exec(`VACUUM ANALYZE system_events`)
+	require.NoError(t, err)
+
+	query, args, err := eventListQuery(models.SystemEventFilter{TenantID: "703", Limit: pageSize, Offset: total - pageSize})
+	require.NoError(t, err)
+	var plan string
+	rows, err := db.Query("EXPLAIN "+query, args...)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, rows.Close()) }()
+	for rows.Next() {
+		var line string
+		require.NoError(t, rows.Scan(&line))
+		plan += line + "\n"
+	}
+	require.NoError(t, rows.Err())
+	assert.Contains(t, plan, "Index Only Scan using idx_system_events_tenant_order")
+}

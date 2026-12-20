@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+> **Upgrade note:** migration 000198 builds an index on the event log in its default order. It
+> builds without blocking writes, and on a large events table it takes a while. If the build fails,
+> the migration is left marked as failed with an unusable index: drop the index with
+> `DROP INDEX CONCURRENTLY IF EXISTS idx_system_events_tenant_order;`, run
+> `migrate -command=force -force=197`, then start the services again.
+
 ### Security
 
 - **A deactivated user can no longer renew a session or sign in with a provider.** Refreshing
@@ -93,9 +99,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stored before migration 000185 carry no stored time, which failed the whole page. They are
   listed again. The live event stream, which such events kept from starting, works again too and
   still delivers only events stored after it opened.
-- **The oldest pages of a large event log open in time.** The user behind an event is looked up only
-  for the events on the page, not for every event before it, so the last page of a log with hundreds
-  of thousands of events no longer runs into the request timeout.
+- **The oldest pages of a large event log open in time.** Two things made them slow. The user behind an
+  event is now looked up only for the events on the page, not for every event before it. The page is
+  also cut from a new index on the list's own order, so skipping to the last page of a log with
+  hundreds of thousands of events no longer reads the whole table and no longer runs into the
+  request timeout.
 - **Notices are readable in dark mode.** The text of success, info, warning and error notices uses the
   normal text color, so the reason a save was refused can be read. The warning notice of light mode
   is readable too.

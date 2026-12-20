@@ -223,14 +223,15 @@ const sqlActorEmail = `COALESCE((
 // leaves on events stored before it, which database/sql cannot scan into a time.
 const sqlStoredAtOrNull = `NULLIF(stored_at, '-infinity'::timestamptz)`
 
-// sqlSelectEventsFmt is the event listing's projection over one page of events,
-// which takes the filters and the order of the page, then that order again. The
-// page is cut before the projection: PostgreSQL evaluates a projection for every
-// row OFFSET skips, and the actor email is a lookup.
-const sqlSelectEventsFmt = `SELECT id, tenant_id, event_type, event_category, severity,
+// sqlSelectEventsFmt is the event listing's projection over one page of events.
+// The page is cut on ids alone, in the order of the list, which the order index
+// serves without reading a row; only then are the page's rows read and the actor
+// email looked up, so skipped rows cost neither.
+const sqlSelectEventsFmt = `SELECT system_events.id, system_events.tenant_id, event_type, event_category, severity,
 		source_type, source_id, source_name, user_id, ` + sqlActorEmail + `, title, description, data,
 		status, occurred_at, recorded_at, ` + sqlStoredAtOrNull + `
-		FROM (SELECT * FROM system_events WHERE 1=1%s ORDER BY %s LIMIT $%d OFFSET $%d) AS system_events
+		FROM (SELECT id AS page_id FROM system_events WHERE 1=1%s ORDER BY %s LIMIT $%d OFFSET $%d) AS page
+		JOIN system_events ON system_events.id = page.page_id
 		ORDER BY %s`
 
 // eventListQuery renders the query of one page of events and the values it binds.

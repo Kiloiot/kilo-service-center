@@ -141,6 +141,7 @@ var migrationValidators = map[int]func(*testing.T, *sql.DB){
 	195: validateEndpointAttachmentPaging,
 	196: validateBaseStationSessionNetworkWide,
 	197: validateCurrentBSSCIComments,
+	198: validateEventListOrderIndex,
 	// Additional validators can be added here as they are implemented
 	// 28: validateMiotyPersistentCompliance,
 	// 31: validateFoo,
