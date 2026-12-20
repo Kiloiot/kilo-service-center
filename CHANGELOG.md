@@ -39,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stored before migration 000185 carry no stored time, which failed the whole page. They are
   listed again. The live event stream, which such events kept from starting, works again too and
   still delivers only events stored after it opened.
+- **The oldest pages of a large event log open in time.** The user behind an event is looked up only
+  for the events on the page, not for every event before it, so the last page of a log with hundreds
+  of thousands of events no longer runs into the request timeout.
 
 ## [2.1.0] - 2026-10-23
 
