@@ -10,6 +10,8 @@ var (
 	ErrInvalidType = errors.New("invalid integration type")
 	// ErrInvalidStatus reports an unsupported integration status.
 	ErrInvalidStatus = errors.New("invalid integration status")
+	// ErrSettingsTooLarge reports a config or event filter over maxSettingsBytes.
+	ErrSettingsTooLarge = errors.New("integration settings are too large")
 )
 
 // Operation sentinels wrapping repository failures.

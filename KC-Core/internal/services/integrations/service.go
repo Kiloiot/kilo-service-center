@@ -3,14 +3,19 @@ package integrations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/jsonb"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
+
+// maxSettingsBytes is the largest config or event filter that can be saved.
+const maxSettingsBytes = 64 << 10
 
 // IntegrationStore persists integrations for a tenant.
 type IntegrationStore interface {
@@ -40,6 +45,10 @@ func (s *Service) Create(ctx context.Context, tenantID int64, req *grpcservices.
 	// Validate type
 	if !isValidType(req.Type) {
 		return nil, ErrInvalidType
+	}
+
+	if err := checkSettingsSize(req.Config, req.EventFilter); err != nil {
+		return nil, err
 	}
 
 	// Set default delivery format
@@ -93,6 +102,10 @@ func (s *Service) GetByID(ctx context.Context, tenantID int64, id int64) (*model
 
 // Update updates an existing integration
 func (s *Service) Update(ctx context.Context, tenantID int64, id int64, req *grpcservices.IntegrationUpdateRequest) (*models.Integration, error) {
+	if err := checkSettingsSize(req.Config, req.EventFilter); err != nil {
+		return nil, err
+	}
+
 	// Get existing integration
 	integration, err := s.repo.GetByID(ctx, id, tenantID)
 	if err != nil {
@@ -157,6 +170,15 @@ func (s *Service) List(ctx context.Context, tenantID int64, limit, offset int) (
 		return nil, 0, fmt.Errorf("%w: %w", ErrListIntegrations, err)
 	}
 	return integrations, count, nil
+}
+
+func checkSettingsSize(settings ...json.RawMessage) error {
+	for _, document := range settings {
+		if !jsonb.Fits(document, maxSettingsBytes) {
+			return ErrSettingsTooLarge
+		}
+	}
+	return nil
 }
 
 // isValidType checks if the integration type is valid

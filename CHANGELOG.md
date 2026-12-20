@@ -42,7 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   met no longer takes bits of the payload, and functions and conditions use the values as sent.
   A payload longer than its blueprint describes is now reported as not decoded
   (`blueprint.error.payload_size_mismatch`) instead of being decoded in part; so is one whose
-  component sizes do not add up to whole bytes. `$value`, `true` and `false` still work beside the
+  component sizes do not add up to whole bytes. A function that uses a calibration value the
+  blueprint and the endpoint do not have is reported too, instead of counting it as 1. A value is
+  left out when its function divides by zero, has no finite result or uses a component that is not
+  in the payload; before, such a component counted as 0. `$value`, `true` and `false` still work beside the
   specification's own names.
 - **Stored blueprints that contradict the specification no longer decode.** The uplinks are kept and
   delivered, and each is marked with the reason. This applies to a component name used twice in one
@@ -50,8 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   component, a reference to a component that is not defined, an invalid expression, an unknown
   `crypto` mode or one that is not written as a decimal or `0x` number, more than 65,536 characters
   of functions and conditions in one format, components that read the same payload bits more than
-  eight times the largest payload, and a stored blueprint over 256 KB. Run `migrate -command decode-history -tenant <id>` before and after the upgrade to
-  compare the decoding outcomes of one owner's uplinks. `"crypto": null` and `"crypto": ""` read as
+  eight times the largest payload, and a stored blueprint over 256 KB. Run
+  `migrate -command decode-history -tenant <id>` before and after the upgrade to compare the
+  decoding outcomes of one owner's uplinks. `"crypto": null` and `"crypto": ""` read as
   no protection, as before.
 - **Protected payloads are no longer shown as decoded values.** A payload whose blueprint declares
   application layer cryptography is reported with `blueprint.error.protected_payload_requires_ac`
@@ -64,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   length, because the database returns it written out. A larger one is refused with
   `KC-GRPC-ERR-0B5`. Before, a small blueprint with a few such numbers could take hundreds of
   megabytes of memory for every uplink.
+- **The config and the event filter of an integration can have 64 KB each**, counted the same way. A
+  larger one is refused with `KC-GRPC-ERR-413`.
 - **The functions and conditions of one payload format can have 65,536 characters in total**, where a
   shared function counts for every component that uses it. `blueprint_input` refuses more; a saved
   blueprint with more is reported when an uplink is decoded (`blueprint.error.expressions_too_long`).

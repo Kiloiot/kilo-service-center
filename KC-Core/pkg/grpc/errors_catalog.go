@@ -201,6 +201,7 @@ const (
 	ErrTokenConfigRequired              = "KC-GRPC-ERR-410"
 	ErrTokenInvalidIntegrationType      = "KC-GRPC-ERR-411"
 	ErrTokenInvalidIntegrationStatus    = "KC-GRPC-ERR-412"
+	ErrTokenIntegrationSettingsTooLarge = "KC-GRPC-ERR-413"
 
 	// Registry Provider Errors (KC-GRPC-ERR-420 to KC-GRPC-ERR-42F)
 	// Blueprint registry submission tokens
@@ -1135,6 +1136,11 @@ var errorCatalog = map[string]ErrorDefinition{
 	ErrTokenInvalidIntegrationStatus: {
 		Token:   ErrTokenInvalidIntegrationStatus,
 		Message: "integration status must be active, paused or disabled",
+		Code:    codes.InvalidArgument,
+	},
+	ErrTokenIntegrationSettingsTooLarge: {
+		Token:   ErrTokenIntegrationSettingsTooLarge,
+		Message: "integration config and event filter can have 64 KB each",
 		Code:    codes.InvalidArgument,
 	},
 	ErrTokenMissingOrgContext: {
