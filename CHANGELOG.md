@@ -104,6 +104,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A saved sign-in password no longer lands in a device key.** Browsers filled it into the Network Key
   of the Add End Point form, hidden behind dots. Key fields, and every field for a new password, now
   tell the browser to leave them empty.
+- **The web interface no longer opens as a blank page after an upgrade.** Browsers kept the start page
+  of the version before, whose files are gone. They now check the start page on every visit, and a
+  missing file answers 404 instead of the start page. An own web server in front of KC-Web should
+  pass its `Cache-Control` headers on.
 
 ## [2.1.0] - 2026-10-23
 
