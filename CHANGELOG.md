@@ -37,7 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The Events and Audit logs open again when they hold events from before an upgrade.** Events
   stored before migration 000185 carry no stored time, which failed the whole page. They are
-  listed again, and the live event stream still delivers only events stored after it opened.
+  listed again. The live event stream, which such events kept from starting, works again too and
+  still delivers only events stored after it opened.
 
 ## [2.1.0] - 2026-10-23
 
