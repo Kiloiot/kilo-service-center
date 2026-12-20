@@ -96,6 +96,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The oldest pages of a large event log open in time.** The user behind an event is looked up only
   for the events on the page, not for every event before it, so the last page of a log with hundreds
   of thousands of events no longer runs into the request timeout.
+- **Notices are readable in dark mode.** The text of success, info, warning and error notices uses the
+  normal text color, so the reason a save was refused can be read. The warning notice of light mode
+  is readable too.
+- **Test Decode shows values unrounded.** Decoded numbers keep every decimal, as in the traffic list,
+  instead of being cut to two, and lists are written out.
+- **A saved sign-in password no longer lands in a device key.** Browsers filled it into the Network Key
+  of the Add End Point form, hidden behind dots. Key fields, and every field for a new password, now
+  tell the browser to leave them empty.
 
 ## [2.1.0] - 2026-10-23
 

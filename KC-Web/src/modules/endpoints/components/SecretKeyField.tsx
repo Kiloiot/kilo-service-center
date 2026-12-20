@@ -12,6 +12,7 @@ import { Button, IconButton, InputAdornment, Tooltip } from "@mui/material";
 import { ConfirmDialog } from "@ui";
 
 import { useClipboard } from "@hooks/useClipboard";
+import { NEW_SECRET_AUTOCOMPLETE } from "@constants/app";
 import { ENDPOINT_FORM } from "@constants/messages";
 import {
   CheckCircleIcon,
@@ -112,7 +113,10 @@ export const SecretKeyField: React.FC<SecretKeyFieldProps> = ({
         value={displayed}
         placeholder={placeholder}
         type={shown ? "text" : "password"}
-        inputProps={{ autoComplete: "off", spellCheck: false }}
+        inputProps={{
+          autoComplete: NEW_SECRET_AUTOCOMPLETE,
+          spellCheck: false,
+        }}
         InputProps={{
           readOnly: showsStored,
           endAdornment: (

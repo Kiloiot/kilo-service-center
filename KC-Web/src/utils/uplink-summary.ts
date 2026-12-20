@@ -48,10 +48,10 @@ const decodedValue = (value: unknown): string =>
   typeof value === "object" ? JSON.stringify(value) : String(value);
 
 /** The blueprint-decoded values as "key value · key value", when there are any. */
-export const formatDecodedValues = ({
-  decodedPayload,
-}: UplinkUI): string | undefined => {
-  const entries = Object.entries(decodedPayload ?? {});
+export const formatDecodedValues = (
+  decoded: Record<string, unknown> | undefined,
+): string | undefined => {
+  const entries = Object.entries(decoded ?? {});
   if (entries.length === 0) return undefined;
   return entries
     .map(
@@ -62,7 +62,7 @@ export const formatDecodedValues = ({
 };
 
 const decodedLine = (uplink: UplinkUI): string | undefined => {
-  const fields = formatDecodedValues(uplink);
+  const fields = formatDecodedValues(uplink.decodedPayload);
   return fields && `${ACTIVITY_TABLE.DECODED_PREFIX}${fields}`;
 };
 

@@ -125,6 +125,9 @@ export const TAB_A11Y_ID = {
 /** Id of the index.html element the app mounts into. */
 export const APP_ROOT_ELEMENT_ID = "root";
 
+/** Browsers ignore "off" on password inputs and fill in the saved sign-in; this value stops them. */
+export const NEW_SECRET_AUTOCOMPLETE = "new-password";
+
 // UI Configuration
 export const DRAWER_WIDTH = 240;
 
@@ -549,7 +552,6 @@ export const FRACTION_DIGITS = {
   COORDINATE: 6,
   COMPACT_COUNT: 1,
   DOWNLINK_PRIORITY: 2,
-  DECODED_VALUE: 2,
 } as const;
 
 /** Thresholds and divisors of compact counts (1.2K, 3.4M). */

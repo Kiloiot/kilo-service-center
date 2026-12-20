@@ -13,8 +13,10 @@ import {
   Typography,
 } from "@mui/material";
 
-import { formatDecodedPayload } from "@utils/formatters";
-import { formatDecodeFailure } from "@utils/uplink-summary";
+import {
+  formatDecodedValues,
+  formatDecodeFailure,
+} from "@utils/uplink-summary";
 import { BLUEPRINT_LABELS } from "@constants/messages";
 import { CheckCircleIcon } from "@theme/icons";
 import { componentSpacing } from "@theme/index";
@@ -99,9 +101,8 @@ const BlueprintDecodePreviewCard: React.FC<BlueprintDecodePreviewCardProps> = ({
                 </Typography>
               </Box>
               <Typography component="pre" sx={{ whiteSpace: "pre-wrap" }}>
-                {decodeResult.decodedData
-                  ? formatDecodedPayload(decodeResult.decodedData)
-                  : BLUEPRINT_LABELS.NO_DECODE_RESULT}
+                {formatDecodedValues(decodeResult.decodedData) ??
+                  BLUEPRINT_LABELS.NO_DECODE_RESULT}
               </Typography>
             </>
           ) : (

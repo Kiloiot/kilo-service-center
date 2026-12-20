@@ -9,6 +9,7 @@ import React from "react";
 import { usePasswordRule } from "@hooks";
 import { TextField } from "@mui/material";
 
+import { NEW_SECRET_AUTOCOMPLETE } from "@constants/app";
 import { PASSWORD_RULES } from "@constants/messages";
 
 interface NewPasswordFieldsProps {
@@ -54,6 +55,7 @@ export const NewPasswordFields: React.FC<NewPasswordFieldsProps> = ({
       <TextField
         label={passwordLabel}
         type="password"
+        autoComplete={NEW_SECRET_AUTOCOMPLETE}
         value={password}
         onChange={(e) => onPasswordChange(e.target.value)}
         error={!!passwordError}
@@ -66,6 +68,7 @@ export const NewPasswordFields: React.FC<NewPasswordFieldsProps> = ({
       <TextField
         label={confirmationLabel}
         type="password"
+        autoComplete={NEW_SECRET_AUTOCOMPLETE}
         value={confirmation}
         onChange={(e) => onConfirmationChange(e.target.value)}
         error={!!confirmationHelp}

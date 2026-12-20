@@ -21,6 +21,7 @@ import {
   AUTH_LAYOUT,
   DEFAULT_ORG_NAME,
   FEATURE_FLAG,
+  NEW_SECRET_AUTOCOMPLETE,
   ROUTES,
   STORAGE_KEYS,
 } from "@constants/app";
@@ -218,6 +219,7 @@ const Register: React.FC = () => {
           <TextField
             label={AUTH_PASSWORD_LABEL}
             type="password"
+            autoComplete={NEW_SECRET_AUTOCOMPLETE}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             error={!!fieldErrors.password}
@@ -229,6 +231,7 @@ const Register: React.FC = () => {
           <TextField
             label={LABEL_CONFIRM_PASSWORD}
             type="password"
+            autoComplete={NEW_SECRET_AUTOCOMPLETE}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             error={!!fieldErrors.confirmPassword}
