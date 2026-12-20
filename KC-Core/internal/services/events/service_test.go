@@ -70,7 +70,7 @@ func (m *mockEventStore) add(events ...*models.SystemEvent) {
 
 // matching applies the inclusive time bounds, the storage bound and the
 // newest-first order the real store applies in SQL; ties keep the order they
-// were stored in.
+// were stored in, and an event without a stored time is before every bound.
 func (m *mockEventStore) matching(filter *EventFilter) []*models.SystemEvent {
 	if filter == nil {
 		filter = &EventFilter{}
@@ -83,7 +83,7 @@ func (m *mockEventStore) matching(filter *EventFilter) []*models.SystemEvent {
 		if filter.EndTime != nil && e.CreatedAt.After(*filter.EndTime) {
 			continue
 		}
-		if filter.StoredSince != nil && e.StoredAt.Before(*filter.StoredSince) {
+		if filter.StoredSince != nil && (e.StoredAt.IsZero() || e.StoredAt.Before(*filter.StoredSince)) {
 			continue
 		}
 		filtered = append(filtered, e)
@@ -280,6 +280,28 @@ func TestStream_EmitsOnlyEventsStoredAfterOpen(t *testing.T) {
 	ch, err := svc.Stream(ctx, 1, nil)
 	require.NoError(t, err)
 	awaitReads(ctx, t, store, baselineReadsWithHistory)
+	store.add(&models.SystemEvent{ID: "new", TenantID: "1", EventType: testEventType, CreatedAt: now})
+
+	assert.Equal(t, map[string]int{"new": 1}, collectIDs(ch))
+}
+
+// Events from before the database kept their stored time carry none. They are
+// history to every stream, even when the store holds nothing else.
+func TestStream_NeverEmitsEventsWithoutAStoredTime(t *testing.T) {
+	store := newMockEventStore()
+	now := time.Now()
+	store.events = []*models.SystemEvent{
+		{ID: "legacy-1", TenantID: "1", EventType: testEventType, CreatedAt: now.Add(-time.Hour)},
+		{ID: "legacy-2", TenantID: "1", EventType: testEventType, CreatedAt: now.Add(-time.Minute)},
+	}
+
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	ctx, cancel := testutil.TestContextWithTimeout(testDedupStreamTimeout)
+	defer cancel()
+
+	ch, err := svc.Stream(ctx, 1, nil)
+	require.NoError(t, err)
+	awaitReads(ctx, t, store, baselineReadsEmpty)
 	store.add(&models.SystemEvent{ID: "new", TenantID: "1", EventType: testEventType, CreatedAt: now})
 
 	assert.Equal(t, map[string]int{"new": 1}, collectIDs(ch))

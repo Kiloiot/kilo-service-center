@@ -579,6 +579,7 @@ type SystemEvent struct {
 	UpdatedAt time.Time `json:"updated_at" db:"recorded_at"` // Maps to 'recorded_at' column
 	// StoredAt is when the database stored the event, or last moved it forward
 	// in time, by the database clock; the live event stream reads in this order.
+	// It is zero for an event stored before migration 000185.
 	StoredAt time.Time `json:"-" db:"stored_at"`
 }
 
