@@ -533,3 +533,42 @@ func TestGetEvents_ResolvesTheActorEmailWithinTheTenant(t *testing.T) {
 	assert.Empty(t, emails[foreigner.String()], "another tenant's user never reveals an email")
 	assert.Empty(t, emails[outsider.String()], "a user of no organization of the tenant never reveals an email")
 }
+
+// TestGetEvents_LegacyStoredAt verifies an event stored before migration 000185,
+// which keeps stored_at at -infinity, is listed instead of failing the page.
+func TestGetEvents_LegacyStoredAt(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test")
+	}
+
+	db := setupSystemEventsTestDB(t)
+	defer func() { _ = db.Close() }()
+
+	const tenantID = int64(701)
+	createSystemEventsTestTenant(t, db, tenantID, "LegacyStoredAt")
+
+	now := time.Now()
+	insertTestEvent(t, db, tenantID, "endpoint.attached", "endpoint", "Legacy", now.Add(-time.Hour), map[string]interface{}{})
+	insertTestEvent(t, db, tenantID, "endpoint.attached", "endpoint", "Current", now, map[string]interface{}{})
+	_, err := db.Exec(`UPDATE system_events SET stored_at = '-infinity' WHERE tenant_id = $1 AND title = 'Legacy'`, tenantID)
+	require.NoError(t, err)
+
+	store := NewSystemEventStore(db.DB, clock.SystemClock{}, logger.Get())
+	ctx, cancel := context.WithTimeout(testutil.TestContext(), testContextTimeout)
+	defer cancel()
+
+	events, err := store.GetEvents(ctx, models.SystemEventFilter{TenantID: "701", Limit: testEventQueryLimit})
+	require.NoError(t, err)
+	require.Len(t, events, 2)
+	assert.False(t, events[0].StoredAt.IsZero(), "a current event keeps its stored time")
+	assert.True(t, events[1].StoredAt.IsZero(), "a legacy event reports no stored time")
+
+	for _, since := range []time.Time{time.Unix(0, 0), events[1].StoredAt.Add(-time.Second)} {
+		stored, err := store.GetEvents(ctx, models.SystemEventFilter{
+			TenantID: "701", Limit: testEventQueryLimit, StoredSince: &since, OrderBy: models.EventOrderByStored,
+		})
+		require.NoError(t, err)
+		require.Len(t, stored, 1, "a legacy event is before every bound, %s included", since)
+		assert.Equal(t, "Current", stored[0].Title)
+	}
+}

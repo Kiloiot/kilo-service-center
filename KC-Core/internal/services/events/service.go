@@ -203,12 +203,19 @@ func (s *Service) Stream(ctx context.Context, tenantID int64, filters *grpcservi
 	}), nil
 }
 
+// storedEpoch is before every time the database has stored an event at, so it
+// leaves out only the events from before the database kept that time.
+var storedEpoch = time.Unix(0, 0)
+
 // fetchStored reads a page of a stream's events stored at or after since,
-// newest stored first.
+// newest stored first; without since it reads every event with a stored time.
 func (s *Service) fetchStored(ctx context.Context, tenantID int64, query *grpcservices.EventFilters, since *time.Time, offset int) ([]*grpcservices.Event, error) {
 	filter, err := convertFilters(query)
 	if err != nil {
 		return nil, err
+	}
+	if since == nil {
+		since = &storedEpoch
 	}
 	filter.StoredSince = since
 	filter.OrderBy = models.EventOrderByStored

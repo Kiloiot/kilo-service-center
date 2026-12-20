@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Linking an external identity no longer rewrites the account.** It updates only the identity
   and only while the account is active, so it cannot undo a deactivation made at the same time.
 
+### Fixed
+
+- **The Events and Audit logs open again when they hold events from before an upgrade.** Events
+  stored before migration 000185 carry no stored time, which failed the whole page. They are
+  listed again, and the live event stream still delivers only events stored after it opened.
+
 ## [2.1.0] - 2026-10-23
 
 > **Upgrade note:** migration 000192 adds the tenant setting `is_snapshot_only_decoding`, off for

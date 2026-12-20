@@ -219,10 +219,14 @@ const sqlActorEmail = `COALESCE((
 		WHERE u.id::text = system_events.user_id AND o.tenant_id = system_events.tenant_id
 		LIMIT 1), '')`
 
+// sqlStoredAtOrNull reads stored_at without the -infinity that migration 000185
+// leaves on events stored before it, which database/sql cannot scan into a time.
+const sqlStoredAtOrNull = `NULLIF(stored_at, '-infinity'::timestamptz)`
+
 // sqlSelectEvents is the event listing's projection; filters append to its WHERE.
 const sqlSelectEvents = `SELECT id, tenant_id, event_type, event_category, severity,
 		source_type, source_id, source_name, user_id, ` + sqlActorEmail + `, title, description, data,
-		status, occurred_at, recorded_at, stored_at
+		status, occurred_at, recorded_at, ` + sqlStoredAtOrNull + `
 		FROM system_events WHERE 1=1`
 
 // GetEvents retrieves events with filters
@@ -262,6 +266,7 @@ func (s *SystemEventStore) GetEvents(ctx context.Context, filter models.SystemEv
 		var sourceID sql.NullString
 		var userID sql.NullString
 		var status sql.NullString
+		var storedAt sql.NullTime
 
 		err := rows.Scan(
 			&e.ID,
@@ -280,11 +285,13 @@ func (s *SystemEventStore) GetEvents(ctx context.Context, filter models.SystemEv
 			&status,
 			&e.CreatedAt,
 			&e.UpdatedAt,
-			&e.StoredAt,
+			&storedAt,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", errWrapScanEvent, err)
 		}
+
+		e.StoredAt = storedAt.Time
 
 		// Convert tenantID int64 to string for model
 		e.TenantID = strconv.FormatInt(tenantID, 10)
