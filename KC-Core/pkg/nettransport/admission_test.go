@@ -32,6 +32,17 @@ func connFrom(ip string, port int) net.Conn {
 
 const tableHandshakeTimeout = time.Second
 
+const (
+	limitsPending       = 4
+	limitsPerSource     = 2
+	floodTablePending   = 8
+	floodTablePerSource = 3
+	stationPort         = 1
+	noPending           = 0
+	firstFloodPort      = 1
+	floodPorts          = 100
+)
+
 // testClock is a clock that moves only when a test moves it.
 type testClock struct{ at time.Time }
 
@@ -75,7 +86,7 @@ func pastTLS(t *testing.T, table *admissionTable, p *pendingConn, certificate st
 
 func TestAdmissionTableAdmitsEveryNewcomerWhenFull(t *testing.T) {
 	table := newTestTable(2)
-	first := admitted(t, table, connFrom("203.0.113.1", 1))
+	first := admitted(t, table, connFrom("203.0.113.1", stationPort))
 	admitted(t, table, connFrom("203.0.113.2", 1))
 
 	_, evicted := admitFrom(table, connFrom("203.0.113.3", 1))
@@ -94,7 +105,7 @@ func TestAdmissionTableClosesTheOldestWhateverItsStage(t *testing.T) {
 	idle := admitted(t, table, connFrom("198.51.100.7", 1))
 	pastTLS(t, table, idle, anotherCertificate)
 	handshake := admitted(t, table, connFrom("198.51.100.7", 2))
-	station := admitted(t, table, connFrom("203.0.113.1", 1))
+	station := admitted(t, table, connFrom("203.0.113.1", stationPort))
 
 	_, evicted := admitFrom(table, connFrom("198.51.100.7", 3))
 	assert.Equal(t, []net.Conn{idle.raw}, evicted, "the oldest entry goes although it completed TLS")
@@ -108,7 +119,7 @@ func TestAdmissionTableClosesTheOldestWhateverItsStage(t *testing.T) {
 // connection younger.
 func TestAdmissionTableAgeIsTheAcceptOrder(t *testing.T) {
 	table := newTestTable(2)
-	older := admitted(t, table, connFrom("203.0.113.1", 1))
+	older := admitted(t, table, connFrom("203.0.113.1", stationPort))
 	newer := admitted(t, table, connFrom("203.0.113.2", 1))
 	pastTLS(t, table, newer, anotherCertificate)
 	pastTLS(t, table, older, stationCertificate)
@@ -122,7 +133,7 @@ func TestAdmissionTableLetsAReconnectingStationReplaceItsStaleAttempt(t *testing
 	table, clock := newClockedTable(8)
 	other := admitted(t, table, connFrom("203.0.113.9", 1))
 	pastTLS(t, table, other, anotherCertificate)
-	stale := admitted(t, table, connFrom("203.0.113.1", 1))
+	stale := admitted(t, table, connFrom("203.0.113.1", stationPort))
 	pastTLS(t, table, stale, stationCertificate)
 	clock.advance(tableHandshakeTimeout + time.Millisecond)
 	reconnect := admitted(t, table, connFrom("203.0.113.1", 2))
@@ -138,7 +149,7 @@ func TestAdmissionTableLetsAReconnectingStationReplaceItsStaleAttempt(t *testing
 // is within a handshake timeout of its TLS handshake, whatever the order.
 func TestAdmissionTableKeepsConnectingPeersOfASharedCertificate(t *testing.T) {
 	table, clock := newClockedTable(8)
-	first := admitted(t, table, connFrom("203.0.113.1", 1))
+	first := admitted(t, table, connFrom("203.0.113.1", stationPort))
 	assert.Empty(t, pastTLS(t, table, first, stationCertificate))
 	clock.advance(tableHandshakeTimeout / 2)
 	second := admitted(t, table, connFrom("203.0.113.2", 1))
@@ -152,7 +163,7 @@ func TestAdmissionTableKeepsConnectingPeersOfASharedCertificate(t *testing.T) {
 
 func TestAdmissionTableReplacesEveryStaleAttemptOfTheCertificate(t *testing.T) {
 	table, clock := newClockedTable(8)
-	first := admitted(t, table, connFrom("203.0.113.1", 1))
+	first := admitted(t, table, connFrom("203.0.113.1", stationPort))
 	second := admitted(t, table, connFrom("203.0.113.1", 2))
 	pastTLS(t, table, first, stationCertificate)
 	clock.advance(tableHandshakeTimeout / 2)
@@ -169,7 +180,7 @@ func TestAdmissionTableReplacesEveryStaleAttemptOfTheCertificate(t *testing.T) {
 
 func TestAdmissionTableReleaseIsIdempotent(t *testing.T) {
 	table := newTestTable(2)
-	p := admitted(t, table, connFrom("203.0.113.1", 1))
+	p := admitted(t, table, connFrom("203.0.113.1", stationPort))
 	q := admitted(t, table, connFrom("203.0.113.1", 2))
 	pastTLS(t, table, q, stationCertificate)
 
@@ -189,10 +200,10 @@ func TestClientCertificateIsTheLeafFingerprint(t *testing.T) {
 }
 
 func TestAdmissionLimitsValid(t *testing.T) {
-	assert.True(t, AdmissionLimits{MaxPending: 4, HandshakeTimeout: time.Second, MaxPendingPerSource: 2}.valid())
-	assert.False(t, AdmissionLimits{MaxPending: 4, HandshakeTimeout: time.Second}.valid(), "a per-source share is required")
-	assert.False(t, AdmissionLimits{MaxPending: 0, HandshakeTimeout: time.Second, MaxPendingPerSource: 2}.valid())
-	assert.False(t, AdmissionLimits{MaxPending: 4, MaxPendingPerSource: 2}.valid())
+	assert.True(t, AdmissionLimits{MaxPending: limitsPending, HandshakeTimeout: time.Second, MaxPendingPerSource: limitsPerSource}.valid())
+	assert.False(t, AdmissionLimits{MaxPending: limitsPending, HandshakeTimeout: time.Second}.valid(), "a per-source share is required")
+	assert.False(t, AdmissionLimits{MaxPending: noPending, HandshakeTimeout: time.Second, MaxPendingPerSource: limitsPerSource}.valid())
+	assert.False(t, AdmissionLimits{MaxPending: limitsPending, MaxPendingPerSource: limitsPerSource}.valid())
 }
 
 func newSharedTable(maxPending, perSource int) *admissionTable {
@@ -201,10 +212,10 @@ func newSharedTable(maxPending, perSource int) *admissionTable {
 
 // One host opening connections it never completes only displaces its own.
 func TestAdmissionTableAFloodingHostDisplacesOnlyItself(t *testing.T) {
-	table := newSharedTable(8, 3)
-	station := admitted(t, table, connFrom("203.0.113.1", 1))
+	table := newSharedTable(floodTablePending, floodTablePerSource)
+	station := admitted(t, table, connFrom("203.0.113.1", stationPort))
 	var flood []*pendingConn
-	for port := 1; port <= 100; port++ {
+	for port := firstFloodPort; port <= floodPorts; port++ {
 		p, evicted := admitFrom(table, connFrom("198.51.100.7", port))
 		flood = append(flood, p)
 		for _, conn := range evicted {
@@ -219,7 +230,7 @@ func TestAdmissionTableAFloodingHostDisplacesOnlyItself(t *testing.T) {
 // A full table takes the slot from the address holding the most.
 func TestAdmissionTableFullClosesTheLargestSourcesOldest(t *testing.T) {
 	table := newSharedTable(4, 4)
-	station := admitted(t, table, connFrom("203.0.113.1", 1))
+	station := admitted(t, table, connFrom("203.0.113.1", stationPort))
 	busyOldest := admitted(t, table, connFrom("198.51.100.7", 1))
 	admitted(t, table, connFrom("198.51.100.7", 2))
 	admitted(t, table, connFrom("192.0.2.5", 1))

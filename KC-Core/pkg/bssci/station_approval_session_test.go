@@ -13,6 +13,9 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
+// sessionOrgEnforcement turns on per-organization tenant enforcement in this fixture.
+const sessionOrgEnforcement = true
+
 // endingSessions records the sessions terminated and dropped from the resume index.
 type endingSessions struct {
 	SessionService
@@ -167,7 +170,7 @@ func TestAdmissionReadsTheApprovalAfterBindingTheCertificate(t *testing.T) {
 // to the station.
 func TestAdmissionNeverBindsACertificateOfAnotherTenant(t *testing.T) {
 	server := newResumeReissueServer(t)
-	server.config.OrgEnforcementEnabled = true
+	server.config.OrgEnforcementEnabled = sessionOrgEnforcement
 	var steps []string
 	server.stationCertificates = orderRecordingBinder{StationCertificateBinder: server.stationCertificates, steps: &steps}
 	server.connectionRegistry = orderRecordingRegistry{BaseStationConnectionRegistry: server.connectionRegistry, steps: &steps}

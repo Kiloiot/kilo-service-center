@@ -37,6 +37,8 @@ const unattributed = ""
 // ipv6SourcePrefix is the prefix an IPv6 client is counted by: one site.
 const ipv6SourcePrefix = 64
 
+const bitsPerByte = 8
+
 // sourceOf names the client address a connection is counted by.
 func sourceOf(addr net.Addr) string {
 	tcp, ok := addr.(*net.TCPAddr)
@@ -46,7 +48,7 @@ func sourceOf(addr net.Addr) string {
 	if v4 := tcp.IP.To4(); v4 != nil {
 		return v4.String()
 	}
-	return tcp.IP.Mask(net.CIDRMask(ipv6SourcePrefix, net.IPv6len*8)).String()
+	return tcp.IP.Mask(net.CIDRMask(ipv6SourcePrefix, net.IPv6len*bitsPerByte)).String()
 }
 
 // pendingConn is one connection in the admission table.

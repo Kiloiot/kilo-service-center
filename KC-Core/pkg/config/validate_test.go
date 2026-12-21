@@ -297,9 +297,9 @@ func TestValidate_RedisEnabled(t *testing.T) {
 		wantErr string
 	}{
 		{name: "off with no host", redis: RedisConfig{}},
-		{name: "on with host and port", redis: RedisConfig{Enabled: true, Host: DefaultRedisHost, Port: DefaultRedisPort}},
-		{name: "on without host", redis: RedisConfig{Enabled: true, Port: DefaultRedisPort}, wantErr: MsgRedisHostRequired},
-		{name: "on with port zero", redis: RedisConfig{Enabled: true, Host: DefaultRedisHost}, wantErr: MsgRedisPortInvalid},
+		{name: "on with host and port", redis: RedisConfig{Enabled: flagEnabled, Host: DefaultRedisHost, Port: DefaultRedisPort}},
+		{name: "on without host", redis: RedisConfig{Enabled: flagEnabled, Port: DefaultRedisPort}, wantErr: MsgRedisHostRequired},
+		{name: "on with port zero", redis: RedisConfig{Enabled: flagEnabled, Host: DefaultRedisHost}, wantErr: MsgRedisPortInvalid},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

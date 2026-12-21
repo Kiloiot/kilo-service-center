@@ -16,11 +16,20 @@ import (
 // sessionTable names the session table in a query that reads it unaliased.
 const sessionTable = "basestation_sessions"
 
+// sessionAlias is the alias the resume lookup gives the session table.
+const sessionAlias = "s"
+
+const (
+	sessionNetworkWideCondition = ".is_network_wide = (SELECT b.is_network_approved FROM basestations b WHERE b.id = "
+	sessionBaseStationIDClose   = ".basestation_id)"
+	sessionCanResumeAndOpen     = "(can_resume AND "
+)
+
 // sessionReachStands is the condition that a session row, named by its table
 // or alias, began under its station's current network approval: a resumed
 // station keeps the attachments it held, so only such a session is resumed.
 func sessionReachStands(session string) string {
-	return session + ".is_network_wide = (SELECT b.is_network_approved FROM basestations b WHERE b.id = " + session + ".basestation_id)"
+	return session + sessionNetworkWideCondition + session + sessionBaseStationIDClose
 }
 
 // ActivateSessionIfResumable applies the resume activation only while the row
@@ -102,7 +111,7 @@ func (r *BaseStationSessionRepository) FindResumableSession(ctx context.Context,
 		  AND s.sn_bs_uuid = $3
 		  AND s.status = $4
 		  AND s.can_resume = true
-		  AND ` + sessionReachStands("s") + `
+		  AND ` + sessionReachStands(sessionAlias) + `
 		ORDER BY s.started_at DESC
 		LIMIT 1`
 

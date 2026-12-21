@@ -138,7 +138,7 @@ func (s *UserAdminService) Update(ctx context.Context, id uuid.UUID, req *grpcse
 // meanwhile is read again and req applied over it, so only the requested
 // fields change.
 func (s *UserAdminService) writeUpdate(ctx context.Context, id uuid.UUID, req *grpcservices.UserUpdateRequest) (*models.User, error) {
-	for attempt := 1; ; attempt++ {
+	for attempt := firstUpdateAttempt; ; attempt++ {
 		user, err := s.store.GetByID(ctx, id)
 		if err != nil {
 			if errors.Is(err, storage.ErrRecordNotFound) {
@@ -168,7 +168,10 @@ func (s *UserAdminService) writeUpdate(ctx context.Context, id uuid.UUID, req *g
 }
 
 // maxUpdateAttempts bounds the re-reads of a user that keeps changing under an edit.
-const maxUpdateAttempts = 3
+const (
+	firstUpdateAttempt = 1
+	maxUpdateAttempts  = 3
+)
 
 // deactivates reports whether req switches the user off.
 func deactivates(req *grpcservices.UserUpdateRequest) bool {

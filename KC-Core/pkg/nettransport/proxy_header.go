@@ -29,6 +29,23 @@ const (
 	proxyV2AddrLen6   = 36
 )
 
+const (
+	proxyV1Unknown = "UNKNOWN"
+	proxyV1TCP4    = "TCP4"
+	proxyV1TCP6    = "TCP6"
+)
+
+const (
+	proxyReasonV1Prefix        = "v1 prefix"
+	proxyReasonV1LineTooLong   = "v1 line too long"
+	proxyReasonV1Fields        = "v1 fields"
+	proxyReasonV1SourceAddress = "v1 source address"
+	proxyReasonV1SourcePort    = "v1 source port"
+	proxyReasonV2Signature     = "v2 signature"
+	proxyReasonV2VersionLength = "v2 version or length"
+	proxyReasonV2Command       = "v2 command"
+)
+
 var proxyV2Signature = []byte{0x0D, 0x0A, 0x0D, 0x0A, 0x00, 0x0D, 0x0A, 0x51, 0x55, 0x49, 0x54, 0x0A}
 
 // Errors of a malformed PROXY header.
@@ -116,7 +133,7 @@ func readProxyHeader(r *bufio.Reader) (net.Addr, error) {
 func readProxyV1(r *bufio.Reader) (net.Addr, error) {
 	prefix, err := r.Peek(len(proxyV1Prefix))
 	if err != nil || string(prefix) != proxyV1Prefix {
-		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, "v1 prefix")
+		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, proxyReasonV1Prefix)
 	}
 	line := make([]byte, 0, proxyV1MaxLen)
 	for len(line) < proxyV1MaxLen {
@@ -129,24 +146,24 @@ func readProxyV1(r *bufio.Reader) (net.Addr, error) {
 			return parseProxyV1(strings.TrimSuffix(string(line), "\r\n"))
 		}
 	}
-	return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, "v1 line too long")
+	return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, proxyReasonV1LineTooLong)
 }
 
 func parseProxyV1(line string) (net.Addr, error) {
 	fields := strings.Split(line, " ")
-	if len(fields) >= 2 && fields[1] == "UNKNOWN" {
+	if len(fields) >= 2 && fields[1] == proxyV1Unknown {
 		return nil, nil
 	}
-	if len(fields) != 6 || (fields[1] != "TCP4" && fields[1] != "TCP6") {
-		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, "v1 fields")
+	if len(fields) != 6 || (fields[1] != proxyV1TCP4 && fields[1] != proxyV1TCP6) {
+		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, proxyReasonV1Fields)
 	}
 	ip := net.ParseIP(fields[2])
-	if ip == nil || (fields[1] == "TCP4") != (ip.To4() != nil) {
-		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, "v1 source address")
+	if ip == nil || (fields[1] == proxyV1TCP4) != (ip.To4() != nil) {
+		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, proxyReasonV1SourceAddress)
 	}
 	port, err := strconv.ParseUint(fields[4], 10, 16)
 	if err != nil {
-		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, "v1 source port")
+		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, proxyReasonV1SourcePort)
 	}
 	return &net.TCPAddr{IP: ip, Port: int(port)}, nil
 }
@@ -154,12 +171,12 @@ func parseProxyV1(line string) (net.Addr, error) {
 func readProxyV2(r *bufio.Reader) (net.Addr, error) {
 	head, err := r.Peek(proxyV2HeaderLen)
 	if err != nil || !bytes.Equal(head[:len(proxyV2Signature)], proxyV2Signature) {
-		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, "v2 signature")
+		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, proxyReasonV2Signature)
 	}
 	verCmd, family := head[12], head[13]
 	length := int(binary.BigEndian.Uint16(head[14:16]))
 	if verCmd&0xF0 != proxyV2Version || length > proxyV2MaxBodyLen {
-		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, "v2 version or length")
+		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, proxyReasonV2VersionLength)
 	}
 	if _, err := r.Discard(proxyV2HeaderLen); err != nil {
 		return nil, err
@@ -173,7 +190,7 @@ func readProxyV2(r *bufio.Reader) (net.Addr, error) {
 		return nil, nil
 	case proxyV2CmdProxy:
 	default:
-		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, "v2 command")
+		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, proxyReasonV2Command)
 	}
 	switch {
 	case family == proxyV2FamTCP4 && length >= proxyV2AddrLen4:
