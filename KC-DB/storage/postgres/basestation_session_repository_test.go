@@ -46,7 +46,7 @@ func TestCreateSessionPersistsProtocolVersion(t *testing.T) {
             connection_id, remote_addr, can_resume,
             organization_id, encoding, protocol_version, connect_info, sc_eui, is_network_wide, started_at, created_at, updated_at
         ) VALUES (
-            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14, '{}'::jsonb), $15, true, NOW(), NOW(), NOW()
+            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14, '{}'::jsonb), $15, $16, NOW(), NOW(), NOW()
         )
         RETURNING id, started_at, created_at, updated_at`)
 
@@ -67,6 +67,7 @@ func TestCreateSessionPersistsProtocolVersion(t *testing.T) {
 			&protocolVersion,
 			(*map[string]interface{})(nil), // connect_info
 			scEUI[:],
+			true,
 		).
 		WillReturnRows(rows)
 
@@ -79,6 +80,7 @@ func TestCreateSessionPersistsProtocolVersion(t *testing.T) {
 		Encoding:        mioty.EncodingMessagePack,
 		ProtocolVersion: &protocolVersion,
 		ScEui:           scEUI,
+		IsNetworkWide:   true,
 	}
 
 	if _, err := repo.CreateSession(testutil.TestContext(), req); err != nil {

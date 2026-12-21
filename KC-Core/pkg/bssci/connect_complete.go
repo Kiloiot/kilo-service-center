@@ -110,7 +110,13 @@ func (s *Server) activateSession(ctx context.Context, session *Session, baseStat
 		return fmt.Errorf(errFmtConnectionRegistrationFailedAfterConCmp, err)
 	}
 
-	s.publishLiveSession(ctx, session)
+	if err := s.publishLiveSession(ctx, session); err != nil {
+		s.logger.WarnContext(ctx, LogBSSCIConnectRefusedApprovalChanged,
+			logger.FieldEui, session.BaseStationEUI,
+			logger.FieldSessionID, session.ID)
+		s.takeStationOffline(ctx, session)
+		return err
+	}
 	s.sessionSvc.StoreSessionByUUID(session)
 	return nil
 }

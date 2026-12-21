@@ -53,13 +53,15 @@ type EndpointAttachmentStore interface {
 }
 
 // EndpointDirectory reads the endpoints propagation sends a base station: one
-// endpoint of its owner, and the attachments of every tenant, since all base
-// stations of the service center form one radio network. The lists are pages
-// in ascending id after afterID, carrying no application key.
+// endpoint of its owner, and the attachments of every tenant for a station
+// approved for the shared network or of one tenant for any other. The lists
+// are pages in ascending id after afterID, carrying no application key.
 type EndpointDirectory interface {
 	GetByID(ctx context.Context, id int64, tenantID int64) (*models.EndPoint, error)
 	ListByStatus(ctx context.Context, status string, afterID int64, limit int) (models.EndpointPage, error)
 	ListAttachmentChangedSince(ctx context.Context, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error)
+	ListTenantByStatus(ctx context.Context, tenantID int64, status string, afterID int64, limit int) (models.EndpointPage, error)
+	ListTenantAttachmentChangedSince(ctx context.Context, tenantID int64, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error)
 }
 
 // PendingOperationPurger discards the pending operations of a retired session.

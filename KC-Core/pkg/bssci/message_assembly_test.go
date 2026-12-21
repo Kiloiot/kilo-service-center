@@ -383,6 +383,7 @@ func newAssemblySession(t *testing.T, encoding, sessionID string) (*bssci.Server
 			LastScOpId:        -1,
 			HandshakeComplete: true,
 			DbSessionID:       1,
+			ResolvedTenantID:  assemblyTestTenant,
 		},
 		Conn:          mockConn,
 		Bidirectional: true,

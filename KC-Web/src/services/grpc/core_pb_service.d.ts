@@ -131,6 +131,15 @@ type CoreServiceUpdateBaseStationEui = {
   readonly responseType: typeof core_pb.BaseStation;
 };
 
+type CoreServiceSetBaseStationNetworkApproval = {
+  readonly methodName: string;
+  readonly service: typeof CoreService;
+  readonly requestStream: false;
+  readonly responseStream: false;
+  readonly requestType: typeof core_pb.SetBaseStationNetworkApprovalRequest;
+  readonly responseType: typeof core_pb.BaseStation;
+};
+
 type CoreServiceGetBaseStationAvailability = {
   readonly methodName: string;
   readonly service: typeof CoreService;
@@ -912,6 +921,7 @@ export class CoreService {
   static readonly ListBaseStations: CoreServiceListBaseStations;
   static readonly GetBaseStationStats: CoreServiceGetBaseStationStats;
   static readonly UpdateBaseStationEui: CoreServiceUpdateBaseStationEui;
+  static readonly SetBaseStationNetworkApproval: CoreServiceSetBaseStationNetworkApproval;
   static readonly GetBaseStationAvailability: CoreServiceGetBaseStationAvailability;
   static readonly GetBaseStationMessagesReceived: CoreServiceGetBaseStationMessagesReceived;
   static readonly GetMessage: CoreServiceGetMessage;
@@ -1155,6 +1165,15 @@ export class CoreServiceClient {
   ): UnaryResponse;
   updateBaseStationEui(
     requestMessage: core_pb.UpdateBaseStationEuiRequest,
+    callback: (error: ServiceError|null, responseMessage: core_pb.BaseStation|null) => void
+  ): UnaryResponse;
+  setBaseStationNetworkApproval(
+    requestMessage: core_pb.SetBaseStationNetworkApprovalRequest,
+    metadata: grpc.Metadata,
+    callback: (error: ServiceError|null, responseMessage: core_pb.BaseStation|null) => void
+  ): UnaryResponse;
+  setBaseStationNetworkApproval(
+    requestMessage: core_pb.SetBaseStationNetworkApprovalRequest,
     callback: (error: ServiceError|null, responseMessage: core_pb.BaseStation|null) => void
   ): UnaryResponse;
   getBaseStationAvailability(

@@ -238,6 +238,14 @@ func (*ulTestEndpointRepo) ListAttachmentChangedSince(context.Context, string, *
 	return models.EndpointPage{}, nil
 }
 
+func (*ulTestEndpointRepo) ListTenantByStatus(context.Context, int64, string, int64, int) (models.EndpointPage, error) {
+	return models.EndpointPage{}, nil
+}
+
+func (*ulTestEndpointRepo) ListTenantAttachmentChangedSince(context.Context, int64, string, *time.Time, int64, int) (models.EndpointPage, error) {
+	return models.EndpointPage{}, nil
+}
+
 func (r *ulTestEndpointRepo) CreateWithStatus(ctx context.Context, ep *models.EndPoint, status string) error {
 	ep.EpStatus = status
 	return r.Create(ctx, ep)
