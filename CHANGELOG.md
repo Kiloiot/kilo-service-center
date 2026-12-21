@@ -29,9 +29,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   token of the same user that is not yet replaced, revoked or expired, so two simultaneous
   refreshes with the same token yield one new session, and a revocation also covers a token
   minted by a refresh that was still running.
-- **Linking an external identity no longer rewrites the account.** It updates only the provider
-  and the subject, and only while the account is active, so it cannot undo a deactivation made at
-  the same time.
+- **Linking an external identity no longer rewrites the account, and never takes one over.** It
+  updates only the provider and the subject, and the conditions are checked on the row it writes:
+  the account must be active, not an administrator and not bound to another identity. A local
+  account that has a password links by email only once its email is confirmed (**Email verified**
+  on); otherwise whoever registered it could be someone else and would keep signing in with that
+  password. The refusal answers `account cannot be linked to an external identity automatically`.
+  The link ends every session the account held before it.
+- **An administrator's edit of a user changes only what it asks to change.** It is written over the
+  version it read and read again when the user changed meanwhile, so it cannot undo a
+  deactivation, a password change or a provider link made at the same time.
+- **Signing in to an unknown or deactivated account takes as long as a wrong password**, so the
+  response time no longer tells which accounts exist.
+- **Sign-in lockout counters live in Redis whenever Redis is turned on.** The new setting
+  `redis.enabled` (`KILOCENTER_REDIS_ENABLED`) connects KC-Identity to Redis without OIDC or OAuth2;
+  the Docker Compose installation turns it on. Without Redis the counters stay in memory, where
+  more than 10,000 accounts tried at once push out the oldest counters.
+- **A failure to end old sessions is reported for what it is.** A password change that stored the
+  new password but could not sign out the old sessions answers `KC-GRPC-ERR-01D`
+  (`UNAVAILABLE`): the password did change. Deleting a user whose sessions could not be ended
+  answers that the delete failed, no longer that a password changed.
+- **The gateway keeps rate-limit budgets per limit class.** A flood of certificate requests with
+  made-up organizations can no longer push out the sign-in budgets of other clients.
+- **Reissuing a base station's certificate ends its live session.** The station reconnects at once
+  and has to present the new certificate, instead of keeping the old one until it next connects.
+- **One host can no longer keep base stations from connecting.** Connections that have not yet
+  completed their connect are counted per client address (an IPv6 client per /64): the new setting
+  `protocol.max_pending_per_source` (default 16, at most `protocol.max_pending_connections`)
+  bounds one address, its newest connection pushes out its own oldest, and a full table closes the
+  oldest connection of the address holding the most. Behind a load balancer, set
+  `protocol.proxy_trusted_proxies` to the CIDRs it connects from: a connection from them may open
+  with a PROXY protocol (v1 or v2) header naming the client, and a connection from them without one
+  is its own client. Empty by default, so no header is read.
+- **A station frame holds memory only for the bytes that arrived.** A frame that declares a large
+  payload and sends nothing holds at most 64 KiB, no longer the declared size.
 
 ## [2.1.0] - 2026-10-23
 

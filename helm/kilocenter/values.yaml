@@ -103,6 +103,10 @@ kcCore:
       socketWriteTimeout: 10000
       # Per listener: connections not yet past their connect; when full, the one accepted longest ago gives way.
       maxPendingConnections: 512
+      # Per client address (IPv6: per /64): its newest connection pushes out its own oldest.
+      maxPendingPerSource: 16
+      # CIDRs of a load balancer that opens each connection with a PROXY protocol header naming the client.
+      proxyTrustedProxies: []
       tlsHandshakeTimeout: 10000
       statusRequestInterval: 30
       statusRequestInitialDelay: 5

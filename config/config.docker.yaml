@@ -39,6 +39,10 @@ protocol:
   socket_write_timeout: 10000
   # Per listener: connections not yet past their connect; when full, the one accepted longest ago gives way.
   max_pending_connections: 512
+  # Per client address (IPv6: per /64): its newest connection pushes out its own oldest.
+  max_pending_per_source: 16
+  # CIDRs of a load balancer that opens each connection with a PROXY protocol header naming the client.
+  proxy_trusted_proxies: []
   tls_handshake_timeout: 10000
   status_request_interval: 30
   status_request_initial_delay: 5
