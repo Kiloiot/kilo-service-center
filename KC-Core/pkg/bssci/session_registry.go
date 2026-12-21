@@ -213,15 +213,18 @@ func (s *Server) CloseSessionByEUI(ctx context.Context, eui uint64) bool {
 
 // closeRetiredSession terminates an unpublished session's DB record, drops it
 // from the resume index, closes its connection and takes the station offline,
-// which the connection's own teardown skips for an unpublished session.
+// which the connection's own teardown skips for an unpublished session; it
+// runs in the station's own tenant, whoever closes the session.
 func (s *Server) closeRetiredSession(ctx context.Context, session *Session) {
 	s.logger.InfoContext(ctx, LogBSSCIClosingRetiredStationSession,
 		logger.FieldEui, session.BaseStationEUI,
 		logger.FieldSessionID, session.ID)
 
+	stationCtx, cancel := s.teardownContext(session)
+	defer cancel()
 	if session.DbSessionID != 0 && s.sessionSvc != nil {
-		if err := s.sessionSvc.TerminateSession(ctx, session); err != nil {
-			s.logger.WarnContext(ctx, LogBSSCIFailedToTerminateRetiredStationSession,
+		if err := s.sessionSvc.TerminateSession(stationCtx, session); err != nil {
+			s.logger.WarnContext(stationCtx, LogBSSCIFailedToTerminateRetiredStationSession,
 				logger.FieldError, err,
 				logger.FieldSessionID, session.DbSessionID)
 		}
@@ -231,12 +234,12 @@ func (s *Server) closeRetiredSession(ctx context.Context, session *Session) {
 	}
 	if session.Conn != nil {
 		if err := session.Conn.Close(); err != nil {
-			s.logger.WarnContext(ctx, LogBSSCIFailedToCloseRetiredStationConnection,
+			s.logger.WarnContext(stationCtx, LogBSSCIFailedToCloseRetiredStationConnection,
 				logger.FieldError, err,
 				logger.FieldSessionID, session.ID)
 		}
 	}
-	s.takeStationOffline(ctx, session)
+	s.takeStationOffline(stationCtx, session)
 }
 
 // takeStationOffline retires the online status a connection took, which its
