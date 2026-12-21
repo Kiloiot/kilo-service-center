@@ -15,32 +15,37 @@ import (
 // loaded machine cannot cross by noise.
 const minRefusalShareOfPasswordCheck = 0.5
 
-func fastestOf(runs int, login func()) time.Duration {
-	fastest := time.Duration(1<<63 - 1)
+// fastestOfEach times the logins in turns, so a burst of load lands on all
+// of them alike, and keeps each one's fastest run.
+func fastestOfEach(runs int, logins map[string]func()) map[string]time.Duration {
+	fastest := make(map[string]time.Duration, len(logins))
 	for range runs {
-		start := time.Now()
-		login()
-		if took := time.Since(start); took < fastest {
-			fastest = took
+		for name, login := range logins {
+			start := time.Now()
+			login()
+			if took, seen := time.Since(start), fastest[name]; seen == 0 || took < seen {
+				fastest[name] = took
+			}
 		}
 	}
 	return fastest
 }
 
 func TestLogin_RefusalsTakeAsLongAsAWrongPassword(t *testing.T) {
-	const runs = 3
+	const runs = 5
 	active := newAuthFixture(t, true)
 	inactive := newAuthFixture(t, false)
 	ctx := testutil.TestContext()
 
-	wrongPassword := fastestOf(runs, func() { _, _ = active.svc.Login(ctx, svcTestEmail, "not-the-password1") })
-	for name, refuse := range map[string]func(){
+	const wrongPassword = "wrong password"
+	took := fastestOfEach(runs, map[string]func(){
+		wrongPassword:      func() { _, _ = active.svc.Login(ctx, svcTestEmail, "not-the-password1") },
 		"unknown account":  func() { _, _ = active.svc.Login(ctx, "nobody@example.com", svcTestPassword) },
 		"disabled account": func() { _, _ = inactive.svc.Login(ctx, svcTestEmail, svcTestPassword) },
-	} {
-		took := fastestOf(runs, refuse)
-		assert.GreaterOrEqual(t, float64(took), minRefusalShareOfPasswordCheck*float64(wrongPassword),
-			"%s answered in %s, a wrong password in %s", name, took, wrongPassword)
+	})
+	for name, refusal := range took {
+		assert.GreaterOrEqual(t, float64(refusal), minRefusalShareOfPasswordCheck*float64(took[wrongPassword]),
+			"%s answered in %s, a wrong password in %s", name, refusal, took[wrongPassword])
 	}
 }
 
