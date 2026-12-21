@@ -40,15 +40,16 @@ func TestReadProxyHeader(t *testing.T) {
 		{name: "v1 too long", in: []byte("PROXY TCP4 " + strings.Repeat("1", proxyV1MaxLen) + "\r\n"), wantErr: true},
 		{name: "v2 tcp4", in: proxyV2(proxyV2CmdProxy, proxyV2FamTCP4, v4Body), wantAddr: "203.0.113.7:12345"},
 		{name: "v2 tcp6", in: proxyV2(proxyV2CmdProxy, proxyV2FamTCP6, v6Body), wantAddr: "[2001:db8::7]:4242"},
+		{name: "v2 tcp4 with a cloud endpoint TLV", in: proxyV2(proxyV2CmdProxy, proxyV2FamTCP4, append(append([]byte{}, v4Body...), 0xEA, 0x00, 0x05, 0x01, 'v', 'p', 'c', 'e')), wantAddr: "203.0.113.7:12345"},
 		{name: "v2 local", in: proxyV2(proxyV2CmdLocal, 0, nil)},
 		{name: "v2 short body for family", in: proxyV2(proxyV2CmdProxy, proxyV2FamTCP4, v4Body[:4])},
 		{name: "v2 unknown command", in: proxyV2(0x02, proxyV2FamTCP4, v4Body), wantErr: true},
-		{name: "v2 oversized length", in: proxyV2(proxyV2CmdProxy, proxyV2FamTCP4, make([]byte, proxyV2MaxAddrLen+1)), wantErr: true},
+		{name: "v2 oversized length", in: proxyV2(proxyV2CmdProxy, proxyV2FamTCP4, make([]byte, proxyV2MaxBodyLen+1)), wantErr: true},
 		{name: "no header, TLS first", in: []byte(tlsRecordStart)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			r := bufio.NewReaderSize(bytes.NewReader(append(tc.in, tlsRecordStart...)), proxyV2HeaderLen+proxyV2MaxAddrLen)
+			r := bufio.NewReaderSize(bytes.NewReader(append(tc.in, tlsRecordStart...)), proxyV2HeaderLen+proxyV2MaxBodyLen)
 			addr, err := readProxyHeader(r)
 			if tc.wantErr {
 				require.ErrorIs(t, err, ErrProxyHeaderMalformed)

@@ -361,6 +361,8 @@ type mockBaseStationRepo struct {
 	updateArgs  map[string]interface{}
 	ownerTenant int64
 	keyMu       sync.Mutex
+	// approvalWrites are the shared network approvals written, in order.
+	approvalWrites []bool
 }
 
 func (m *mockBaseStationRepo) Create(_ context.Context, _ *models.BaseStation) error {
@@ -433,8 +435,14 @@ func (m *mockBaseStationRepo) ListAllLocations(_ context.Context) ([]*models.Bas
 	return nil, nil
 }
 
-func (*mockBaseStationRepo) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
-	return nil, false, nil
+func (m *mockBaseStationRepo) SetNetworkApproval(_ context.Context, _ []byte, approved bool) (*models.BaseStation, bool, error) {
+	if m.bs == nil {
+		return nil, false, storage.ErrNotFound
+	}
+	changed := m.bs.IsNetworkApproved != approved
+	m.bs.IsNetworkApproved = approved
+	m.approvalWrites = append(m.approvalWrites, approved)
+	return m.bs, changed, nil
 }
 
 func TestRenewServerCertificates_FailsWhenCAFilesMissing(t *testing.T) {
@@ -817,6 +825,63 @@ func TestGenerateCertificate_EndsTheStationsLiveSession(t *testing.T) {
 	}
 	if len(sessions.closed) != 1 || sessions.closed[0] != 0xcafecafecafecafe {
 		t.Fatalf("closed sessions = %x, want the issued station's", sessions.closed)
+	}
+}
+
+// The approval was given to the station's old key; its tenant holds the new
+// one, so the new key reaches no other tenant's endpoints until an
+// administrator approves the station again, and the station's tenant sees why.
+func TestGenerateCertificate_WithdrawsTheApprovalOfAnApprovedStation(t *testing.T) {
+	repo := &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42, EUI: models.EUIFromString("cafecafecafecafe"), IsNetworkApproved: true}}
+	svc := newIssuanceTestService(t, repo)
+	disclosures := &captureDisclosures{}
+	svc.disclosures = disclosures
+
+	if _, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
+		BsEUI: "cafecafecafecafe", ValidityDays: 365, TenantID: 42,
+	}); err != nil {
+		t.Fatalf("issuance failed: %v", err)
+	}
+	if repo.bs.IsNetworkApproved {
+		t.Fatal("the reissued station is still approved for the shared network")
+	}
+	if len(disclosures.events) != 1 || disclosures.events[0].EventType != models.EventTypeBSNetworkApprovalChanged ||
+		disclosures.events[0].TenantID != 42 || disclosures.events[0].Details[models.EventDetailKeyNetworkApproved] != false {
+		t.Fatalf("recorded events = %+v, want the withdrawal under the station's tenant", disclosures.events)
+	}
+}
+
+func TestGenerateCertificate_LeavesAStationThatIsNotApprovedAlone(t *testing.T) {
+	repo := &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42}}
+	svc := newIssuanceTestService(t, repo)
+	disclosures := &captureDisclosures{}
+	svc.disclosures = disclosures
+
+	if _, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
+		BsEUI: "cafecafecafecafe", ValidityDays: 365, TenantID: 42,
+	}); err != nil {
+		t.Fatalf("issuance failed: %v", err)
+	}
+	if len(repo.approvalWrites) != 0 || len(disclosures.events) != 0 {
+		t.Fatalf("approval writes %v and events %+v for a station that was not approved", repo.approvalWrites, disclosures.events)
+	}
+}
+
+// Without the record of the withdrawal nothing is issued; the approval stays
+// withdrawn, which an administrator restores.
+func TestGenerateCertificate_IssuesNothingWhenTheWithdrawalIsNotRecorded(t *testing.T) {
+	repo := &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42, EUI: models.EUIFromString("cafecafecafecafe"), IsNetworkApproved: true}}
+	svc := newIssuanceTestService(t, repo)
+	svc.disclosures = &captureDisclosures{err: errRepoUnavailable}
+
+	_, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
+		BsEUI: "cafecafecafecafe", ValidityDays: 365, TenantID: 42,
+	})
+	if !errors.Is(err, ErrPersistenceFailed) {
+		t.Fatalf("err = %v, want ErrPersistenceFailed", err)
+	}
+	if repo.updateArgs != nil {
+		t.Fatal("the new certificate was stored")
 	}
 }
 

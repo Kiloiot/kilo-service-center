@@ -421,10 +421,14 @@ func TestExternalLogin_ALinkStoredWithoutItsProviderIsNeverDuplicated(t *testing
 	legacyOtherEmail.Email = completionOtherEmail
 	legacyAdmin := linkedAccount(legacyLink, completionSubject, true)
 	legacyAdmin.IsAdmin = true
+	legacyUnconfirmedPassword := linkedAccount(legacyLink, completionSubject, true)
+	unconfirmedHash := "pbkdf2-hash"
+	legacyUnconfirmedPassword.PasswordHash = &unconfirmedHash
 
 	for name, legacy := range map[string]models.User{
-		"another email than the provider asserts": legacyOtherEmail,
-		"an administrator":                        legacyAdmin,
+		"another email than the provider asserts":         legacyOtherEmail,
+		"an administrator":                                legacyAdmin,
+		"a password account whose email nobody confirmed": legacyUnconfirmedPassword,
 	} {
 		for _, provider := range providers() {
 			book := newAccountBook(legacy)

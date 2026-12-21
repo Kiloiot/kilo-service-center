@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   base station page (**Shared network** card) or with the new Admin-only API call
   `SetBaseStationNetworkApproval`; `BaseStation.is_network_approved` reports it. A change
   disconnects the station, and it reconnects with a new session instead of resuming the old one.
+  Issuing an approved station a new certificate withdraws its approval and records that in the
+  station's Activity table, since its organization holds the new key; approve it again once you
+  trust whoever holds that key. Any change to a station (approval, certificate, EUI, deletion)
+  also refuses a connect that was admitted before it.
 
 - **A deactivated user can no longer renew a session or sign in with a provider.** Refreshing
   tokens for a user whose **Is active** is off is refused and ends every session the user still
@@ -61,8 +65,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An administrator's edit of a user changes only what it asks to change.** It is written over the
   version it read and read again when the user changed meanwhile, so it cannot undo a
   deactivation, a password change or a provider link made at the same time.
-- **Signing in to an unknown or deactivated account takes as long as a wrong password**, so the
-  response time no longer tells which accounts exist.
+- **Signing in to an unknown or deactivated account takes as long as a wrong password, and counts
+  toward the lockout the same way**, so neither the response time nor the lockout tells which
+  accounts exist.
 - **Sign-in lockout counters live in Redis whenever Redis is turned on.** The new setting
   `redis.enabled` (`KILOCENTER_REDIS_ENABLED`) connects KC-Identity to Redis without OIDC or OAuth2;
   the Docker Compose installation turns it on. Without Redis the counters stay in memory, where
