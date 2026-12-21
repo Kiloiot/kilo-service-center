@@ -5,15 +5,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
-	"github.com/Kiloiot/kilo-service-center/pkg/clock"
-	"github.com/Kiloiot/kilo-service-center/pkg/logger"
-	"github.com/Kiloiot/kilo-service-center/pkg/testutil"
 )
 
 const migrationNetworkWideSessions uint = 196
@@ -42,67 +37,19 @@ func (h *migrationHarness) insertPreviousReleaseSession(tenantID, basestationID 
 	return id
 }
 
-// A station whose session began while it was sent only its own tenant's
-// attachments must start a new session, whichever process wrote the row and
-// whenever: a resumed session is never sent the attachments it missed.
-func TestMigration196ResumesOnlySessionsBegunNetworkWide(t *testing.T) {
+// Migration 000196 leaves out of the network-wide sessions every row written
+// before it and every row a previous release's process writes during the
+// upgrade; which of them resume is migration 000199's rule.
+func TestMigration196MarksPreviousReleaseSessionsNotNetworkWide(t *testing.T) {
 	h := newMigrationHarness(t)
 	h.migrateTo(migrationNetworkWideSessions - 1)
-	ctx := testutil.TestContext()
-	repo := NewBaseStationSessionRepository(sqlx.NewDb(h.db, "postgres"), clock.SystemClock{}, logger.Get())
-
 	tenantID, basestationID := h.seedTenantAndBaseStation("70b3d59cd0000196")
-	bsEUI := []byte{0x70, 0xb3, 0xd5, 0x9c, 0xd0, 0x00, 0x01, 0x96}
-	scEUI := models.EUI{0x70, 0xb3, 0xd5, 0x9c, 0xd0, 0x00, 0x0f, 0x96}
-	claim := "conn-claim"
-	claimReq := &models.BaseStationSessionUpdateRequest{ConnectionId: &claim}
-
-	before := uuid.New()
-	h.insertPreviousReleaseSession(tenantID, basestationID, models.SessionStatusDisconnected, before)
+	before := h.insertPreviousReleaseSession(tenantID, basestationID, models.SessionStatusDisconnected, uuid.New())
 
 	h.migrateTo(migrationNetworkWideSessions)
+	during := h.insertPreviousReleaseSession(tenantID, basestationID, models.SessionStatusActive, uuid.New())
 
-	_, err := repo.FindResumableSession(ctx, tenantID, bsEUI, before)
-	require.ErrorIs(t, err, storage.ErrNotFound, "a session from before the upgrade is not resumed")
-	info, err := repo.CheckSessionResumable(ctx, tenantID, before, 0)
-	require.NoError(t, err)
-	assert.False(t, info.CanResume, "nor reported as resumable")
-	resumable := true
-	listed, _, err := repo.ListSessions(ctx, &models.BaseStationSessionFilter{TenantID: tenantID, CanResume: &resumable})
-	require.NoError(t, err)
-	assert.Empty(t, listed, "nor listed as resumable")
-
-	duringUpgrade := uuid.New()
-	adoptedID := h.insertPreviousReleaseSession(tenantID, basestationID, models.SessionStatusActive, duringUpgrade)
-	adopted, err := repo.DisconnectAbandonedSessions(ctx, scEUI)
-	require.NoError(t, err)
-	require.Contains(t, adopted, adoptedID)
-	_, err = repo.FindResumableSession(ctx, tenantID, bsEUI, duringUpgrade)
-	require.ErrorIs(t, err, storage.ErrNotFound,
-		"a session the previous release began after the migration ran is not resumed either")
-	claimed, err := repo.ActivateSessionIfResumable(ctx, tenantID, adoptedID, claimReq)
-	require.NoError(t, err)
-	assert.False(t, claimed, "nor can a connect claim it")
-
-	after := uuid.New()
-	connID := "conn-196"
-	created, err := repo.CreateSession(ctx, &models.BaseStationSessionCreateRequest{
-		BaseStationID: basestationID,
-		TenantID:      tenantID,
-		SnBsUuid:      after,
-		SnScUuid:      uuid.New(),
-		ConnectionId:  &connID,
-		CanResume:     true,
-		ScEui:         scEUI,
-	})
-	require.NoError(t, err)
-	require.NoError(t, repo.MarkDisconnected(ctx, tenantID, created.ID, connID))
-	resumed, err := repo.FindResumableSession(ctx, tenantID, bsEUI, after)
-	require.NoError(t, err, "a session this release began resumes")
-	assert.Equal(t, created.ID, resumed.ID)
-	claimed, err = repo.ActivateSessionIfResumable(ctx, tenantID, created.ID, claimReq)
-	require.NoError(t, err)
-	assert.True(t, claimed)
+	assert.Zero(t, h.queryInt(`SELECT count(*) FROM basestation_sessions WHERE id IN ($1, $2) AND is_network_wide`, before, during))
 
 	h.stepDown()
 	assert.False(t, h.columnExists("basestation_sessions", "is_network_wide"))

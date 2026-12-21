@@ -35,7 +35,7 @@ func (s *Server) preAttachRegisteredEndpoint(session *Session, epEui uint64) {
 		logger.FieldEpEui, mioty.FormatEUI64(epEui),
 		logger.FieldEndpointIDCamel, endpoint.ID,
 		logger.FieldTenantIDCamel, tenantID)
-	s.propagatePreAttachment(tenantCtx, endpoint.ID)
+	s.propagatePreAttachment(tenantCtx, tenantID, endpoint.ID)
 }
 
 // tenantLifecycleContext carries the tenant and its default organization on
@@ -52,14 +52,14 @@ func (s *Server) tenantLifecycleContext(tenantID int64) context.Context {
 	return pkgcontext.WithOrganizationID(ctx, orgID)
 }
 
-// propagatePreAttachment sends the attached endpoint to the connected base
-// stations in the background.
-func (s *Server) propagatePreAttachment(tenantCtx context.Context, endpointID int64) {
+// propagatePreAttachment sends the tenant's attached endpoint to the
+// connected base stations whose reach includes it, in the background.
+func (s *Server) propagatePreAttachment(tenantCtx context.Context, tenantID, endpointID int64) {
 	if s.propagationSvc == nil || s.sessionSnapshotProvider == nil {
 		return
 	}
 	s.runTracked(func() {
-		activeSessions := s.sessionSnapshotProvider.ConnectedSessionsSnapshot()
+		activeSessions := s.sessionSnapshotProvider.ConnectedSessionsSnapshot(tenantID)
 		if err := s.propagationSvc.TriggerEndpointPropagate(tenantCtx, endpointID, activeSessions); err != nil {
 			s.logger.ErrorContext(tenantCtx, LogSCACIAttachPropagationErrors,
 				logger.FieldEndpointID, endpointID,

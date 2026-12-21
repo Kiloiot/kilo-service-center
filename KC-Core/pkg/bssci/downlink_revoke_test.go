@@ -72,6 +72,7 @@ func registerRoamingStation(server *Server) (*Session, *testConn) {
 			HandshakeComplete: true,
 			DbSessionID:       1,
 			ResolvedTenantID:  revokeStationTenant,
+			NetworkApproved:   true,
 		},
 		Conn:          conn,
 		Bidirectional: true,

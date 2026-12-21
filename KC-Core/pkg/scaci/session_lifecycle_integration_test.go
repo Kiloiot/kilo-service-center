@@ -113,7 +113,7 @@ func (c sessionCreations) Run(ctx context.Context, fn func(scaciservices.Session
 
 type noSnapshots struct{}
 
-func (noSnapshots) ConnectedSessionsSnapshot() []propagation.BaseStationSession { return nil }
+func (noSnapshots) ConnectedSessionsSnapshot(int64) []propagation.BaseStationSession { return nil }
 
 type noPropagation struct{}
 
@@ -257,8 +257,9 @@ func (h *scaciHarness) start(t *testing.T) {
 	cfg.PlatformTenantID = harnessTenant
 	if cfg.Admission.MaxPending == 0 {
 		cfg.Admission = nettransport.AdmissionLimits{
-			MaxPending:       config.DefaultProtocolMaxPendingConnections,
-			HandshakeTimeout: time.Duration(config.DefaultProtocolTLSHandshakeTimeout) * time.Millisecond,
+			MaxPending:          config.DefaultProtocolMaxPendingConnections,
+			HandshakeTimeout:    time.Duration(config.DefaultProtocolTLSHandshakeTimeout) * time.Millisecond,
+			MaxPendingPerSource: config.DefaultProtocolMaxPendingConnections,
 		}
 	}
 	if cfg.ConnectionEstablishmentTimeout == 0 {
@@ -633,8 +634,9 @@ func TestSCACIServer_SilentPeerBeforeTLSIsDisconnected(t *testing.T) {
 	h := newSCACIHarness(t, scaci.Config{
 		ConnectionEstablishmentTimeout: harnessEstablishmentTimeout,
 		Admission: nettransport.AdmissionLimits{
-			MaxPending:       config.DefaultProtocolMaxPendingConnections,
-			HandshakeTimeout: harnessEstablishmentTimeout,
+			MaxPending:          config.DefaultProtocolMaxPendingConnections,
+			HandshakeTimeout:    harnessEstablishmentTimeout,
+			MaxPendingPerSource: config.DefaultProtocolMaxPendingConnections,
 		},
 	})
 	conn, err := net.Dial("tcp", h.addr)

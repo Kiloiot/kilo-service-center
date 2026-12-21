@@ -753,8 +753,16 @@ const (
 	LogBSSCISessionNoPeerCertUsingDefaults = "BSSCI session no peer cert, using defaults"
 	// LogBSSCISessionOrgTenantResolved is logged when BSSCI session org/tenant resolved.
 	LogBSSCISessionOrgTenantResolved = "BSSCI session org/tenant resolved"
-	// LogBSSCIClosingRetiredStationSession is logged when the session of a base station whose EUI changed or that was deleted is closed.
-	LogBSSCIClosingRetiredStationSession = "Closing the BSSCI session of a base station whose EUI changed or that was deleted"
+	// LogBSSCIClosingRetiredStationSession is logged when the session of a base station whose EUI or network approval changed, or that was deleted, is closed.
+	LogBSSCIClosingRetiredStationSession = "Closing the BSSCI session of a base station whose EUI or network approval changed, or that was deleted"
+	// LogBSSCIConnectRefusedApprovalChanged is logged when a connect is refused because its station's network approval changed while it ran.
+	LogBSSCIConnectRefusedApprovalChanged = "Connect refused: the base station's network approval changed while it connected"
+	// LogBSSCIAttachOutsideStationReach is logged when a station not approved for the shared network hears another tenant's endpoint attach.
+	LogBSSCIAttachOutsideStationReach = "Attach refused: the base station is not approved for the shared network and the endpoint belongs to another tenant"
+	// LogBSSCIEndpointOutsideStationReach is logged when a station not approved for the shared network reports on another tenant's endpoint.
+	LogBSSCIEndpointOutsideStationReach = "Endpoint report ignored: the base station is not approved for the shared network and the endpoint belongs to another tenant"
+	// LogBSSCIDetachOutsideStationReach is logged when a station not approved for the shared network reports another tenant's endpoint detaching.
+	LogBSSCIDetachOutsideStationReach = "Detach handled as unknown: the base station is not approved for the shared network and the endpoint belongs to another tenant"
 	// LogBSSCIDetachFromUnknownEndpoint is logged when detach from unknown endpoint.
 	LogBSSCIDetachFromUnknownEndpoint = "Detach from unknown endpoint"
 	// LogBSSCIDetachOwnerLookupFailed is logged when the endpoint owner lookup fails on a detach.

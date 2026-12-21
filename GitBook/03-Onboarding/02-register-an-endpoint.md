@@ -38,7 +38,7 @@ These values come from the endpoint provisioning process. The EUI and network se
 
 A new endpoint appears in the **Endpoints** list as detached. It becomes attached when you create it with **Pre-Attachment**, when you attach it (the endpoint's **Attach** action or the `AttachEndPoint` API), when an application center registers it with `preAttach`, or when the endpoint attaches over the air.
 
-KiloCenter sends an attached endpoint to every connected base station and to every base station that connects later. An endpoint you detach, one an application center deregisters, and one that detaches over the air is detached at every connected base station. A base station that was away and resumes its session is sent the detachment when it reconnects; one that starts a new session is not sent the endpoint at all.
+KiloCenter sends an attached endpoint, with its network session key, to every connected base station that may serve it and to every such base station that connects later: the base stations of the endpoint's own tenant, and the base stations an administrator approved for the shared network (see [Which base stations receive the endpoints of other organizations?](../05-Security/01-security-and-tenant-isolation-basics.md#which-base-stations-receive-the-endpoints-of-other-organizations)). An endpoint you detach, one an application center deregisters, and one that detaches over the air is detached at every connected base station. A base station that was away and resumes its session is sent the detachment when it reconnects; one that starts a new session is not sent the endpoint at all.
 
 ## How Do I Decode an Endpoint's Uplinks with a Blueprint?
 

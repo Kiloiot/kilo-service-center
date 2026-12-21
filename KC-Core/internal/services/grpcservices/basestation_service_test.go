@@ -65,6 +65,12 @@ func (r *retiredStation) CloseSessionByEUI(_ context.Context, eui uint64) bool {
 	return true
 }
 
+func (r *retiredStation) EndSessionsForApproval(_ context.Context, eui uint64) bool {
+	*r.steps = append(*r.steps, stepSessionsEnded)
+	r.stations = append(r.stations, eui)
+	return true
+}
+
 func (r *retiredStation) EndDeletedStationDownlinks(_ context.Context, bsEUI uint64) {
 	*r.steps = append(*r.steps, stepDownlinksEnded)
 	r.stations = append(r.stations, bsEUI)
@@ -74,6 +80,8 @@ const (
 	stepDeleted        = "deleted"
 	stepSessionClosed  = "session closed"
 	stepDownlinksEnded = "downlinks ended"
+	stepSessionsEnded  = "sessions ended for approval"
+	stepApprovalSet    = "approval set"
 	deletedStationEUI  = "70B3D59CD000FF03"
 )
 
@@ -98,6 +106,59 @@ func TestDelete_ClosesTheSessionBeforeEndingTheDownlinks(t *testing.T) {
 	steps = nil
 	missing := NewBaseStationService(BaseStationServiceDeps{Store: &deletedStations{steps: &steps}, Sessions: retired, Downlinks: retired})
 	_, err = missing.Delete(testutil.TestContext(), eui[:], 1)
+	require.ErrorIs(t, err, storage.ErrNotFound)
+	assert.Empty(t, steps)
+}
+
+// approvalStations holds one station's shared network approval.
+type approvalStations struct {
+	BaseStationStore
+	station *models.BaseStation
+	steps   *[]string
+}
+
+func (s *approvalStations) SetNetworkApproval(_ context.Context, _ []byte, approved bool) (*models.BaseStation, bool, error) {
+	if s.station == nil {
+		return nil, false, storage.ErrNotFound
+	}
+	*s.steps = append(*s.steps, stepApprovalSet)
+	changed := s.station.IsNetworkApproved != approved
+	s.station.IsNetworkApproved = approved
+	return s.station, changed, nil
+}
+
+// A change of the approval ends the station's sessions after it is stored, so
+// the station reconnects into its new reach; setting the approval it already
+// has ends nothing.
+func TestSetNetworkApproval_EndsTheSessionsOnlyWhenTheApprovalChanges(t *testing.T) {
+	var steps []string
+	eui := models.EUIFromString(deletedStationEUI)
+	retired := &retiredStation{steps: &steps}
+	svc := NewBaseStationService(BaseStationServiceDeps{
+		Store: &approvalStations{station: &models.BaseStation{EUI: eui}, steps: &steps}, Sessions: retired, Downlinks: retired,
+	})
+
+	approved, changed, err := svc.SetNetworkApproval(testutil.TestContext(), eui[:], true)
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.True(t, approved.IsNetworkApproved)
+	assert.Equal(t, []string{stepApprovalSet, stepSessionsEnded}, steps)
+	assert.Equal(t, []uint64{eui.ToUint64()}, retired.stations)
+
+	steps = nil
+	_, changed, err = svc.SetNetworkApproval(testutil.TestContext(), eui[:], true)
+	require.NoError(t, err)
+	assert.False(t, changed)
+	assert.Equal(t, []string{stepApprovalSet}, steps, "an unchanged approval leaves the session alone")
+
+	steps = nil
+	_, _, err = svc.SetNetworkApproval(testutil.TestContext(), eui[:], false)
+	require.NoError(t, err)
+	assert.Equal(t, []string{stepApprovalSet, stepSessionsEnded}, steps)
+
+	steps = nil
+	missing := NewBaseStationService(BaseStationServiceDeps{Store: &approvalStations{steps: &steps}, Sessions: retired, Downlinks: retired})
+	_, _, err = missing.SetNetworkApproval(testutil.TestContext(), eui[:], true)
 	require.ErrorIs(t, err, storage.ErrNotFound)
 	assert.Empty(t, steps)
 }

@@ -128,3 +128,11 @@ func ValidatePassword(password string) error {
 	}
 	return nil
 }
+
+// hashAsLong spends the time a password check takes, so a refusal before
+// the check answers as slowly as a wrong password.
+func hashAsLong(password string) {
+	pbkdf2.Key([]byte(password), timingSalt[:], config.AuthPBKDF2Iterations, config.AuthPBKDF2KeyLength, sha512.New)
+}
+
+var timingSalt [config.AuthPBKDF2SaltLength]byte

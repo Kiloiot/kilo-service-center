@@ -59,6 +59,7 @@ const (
 	LogFailedToSendULTransmit                           = "Failed to send UL transmit"
 	LogFailedToUpdateBaseStation                        = "Failed to update base station"
 	LogFailedToUpdateBaseStationEUI                     = "Failed to update base station EUI"
+	LogFailedToSetNetworkApproval                       = "Failed to set base station shared network approval"
 	LogFailedToUpdateEndpoint                           = "Failed to update endpoint"
 	LogFailedToUpdateEndpointEUI                        = "Failed to update endpoint EUI"
 	LogFailedToVerifyBaseStationOwnership               = "Failed to verify base station ownership"

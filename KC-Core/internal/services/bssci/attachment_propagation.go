@@ -20,8 +20,9 @@ import (
 type AttachPropagateSender interface {
 	SendAttachPropagateToAll(p bssci.AttachPropagate) []error
 	SendDetachPropagateToAll(endpoint bssci.PropagatedEndpoint) []error
-	// GetConnectedSessionEUIs lists the connected base stations, counted in the operation events.
-	GetConnectedSessionEUIs() []string
+	// PropagationTargetCount counts the stations an endpoint the tenant owns is
+	// propagated to, which the operation events report.
+	PropagationTargetCount(endpointTenantID int64) int
 }
 
 // DecidedEndpointReader reads an endpoint with the attachment decision it
@@ -162,7 +163,7 @@ func (p *AttachmentPropagation) start(ctx context.Context, idPrefix, operationTy
 		tenantID:   tenantID,
 		endpointID: ep.ID,
 		epEUI:      ep.EUI.ToUint64(),
-		stations:   len(p.stations.GetConnectedSessionEUIs()),
+		stations:   p.stations.PropagationTargetCount(ep.TenantID),
 	}
 	p.recordStart(ctx, op, operationType)
 	return op

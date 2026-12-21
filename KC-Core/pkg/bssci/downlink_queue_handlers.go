@@ -186,7 +186,7 @@ func (s *Server) servingSession(ctx context.Context, tenantID int64, epEUI uint6
 		return nil, scheduler.ErrSchedulerNoResources
 	}
 	session := s.sessions.byEUI(bsEUI, func(session *Session) bool {
-		return session.HandshakeComplete && session.Bidirectional
+		return session.HandshakeComplete && session.Bidirectional && s.reachOf(session).Includes(tenantID)
 	})
 	if session == nil {
 		s.logger.DebugContext(ctx, LogBSSCIServingStationUnavailable,

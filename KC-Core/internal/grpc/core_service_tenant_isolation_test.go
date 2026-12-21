@@ -132,6 +132,10 @@ func (m *mockBasestationSvcIsolation) ListAllLocations(_ context.Context) ([]*mo
 	return nil, nil
 }
 
+func (*mockBasestationSvcIsolation) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
+}
+
 // ============================================================================
 // Tenant Isolation Mock: Message Listing Service
 // ============================================================================

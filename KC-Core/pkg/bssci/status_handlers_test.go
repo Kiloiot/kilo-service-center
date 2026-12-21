@@ -424,6 +424,10 @@ func (m *tenantTrackingBaseStationRepo) ListAllLocations(_ context.Context) ([]*
 	return nil, nil
 }
 
+func (*tenantTrackingBaseStationRepo) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
+}
+
 // TestStatusResponseRespectsTenantIsolation verifies that status updates use the session's
 // resolved tenant ID rather than the server's default tenant ID.
 // This is critical for multi-tenant deployments where base stations may serve multiple tenants.
@@ -564,6 +568,10 @@ func (m *geoLocationTrackingRepo) GetByEUIGlobal(_ context.Context, euiBytes []b
 
 func (m *geoLocationTrackingRepo) ListAllLocations(_ context.Context) ([]*models.BaseStation, error) {
 	return nil, nil
+}
+
+func (*geoLocationTrackingRepo) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
 }
 
 // TestStatusResponsePersistsGeoLocation verifies that geoLocation data from statusRsp
@@ -776,6 +784,10 @@ func (m *errorInjectingBaseStationRepo) ListAllLocations(_ context.Context) ([]*
 	return nil, nil
 }
 
+func (*errorInjectingBaseStationRepo) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
+}
+
 // mockStatusHistoryRepo is a mock for MIOTYBaseStationStatusRepository that tracks Create calls
 type mockStatusHistoryRepo struct {
 	createError  error
@@ -859,6 +871,10 @@ func (m *panicOnCallBaseStationRepo) GetByEUIGlobal(_ context.Context, _ []byte)
 
 func (m *panicOnCallBaseStationRepo) ListAllLocations(_ context.Context) ([]*models.BaseStation, error) {
 	return nil, nil
+}
+
+func (*panicOnCallBaseStationRepo) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
 }
 
 // mockStorageWithHistory is a minimal Storage implementation for history testing
@@ -1825,6 +1841,10 @@ func (m *concurrentTrackingRepo) GetByEUIGlobal(_ context.Context, euiBytes []by
 
 func (m *concurrentTrackingRepo) ListAllLocations(_ context.Context) ([]*models.BaseStation, error) {
 	return nil, nil
+}
+
+func (*concurrentTrackingRepo) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
 }
 
 // threadSafeHistoryRepo tracks all Create calls in a thread-safe manner

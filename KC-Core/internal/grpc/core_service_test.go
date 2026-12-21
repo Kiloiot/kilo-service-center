@@ -119,6 +119,10 @@ func (m *mockBasestationSvc) ListAllLocations(_ context.Context) ([]*models.Base
 	return nil, nil
 }
 
+func (*mockBasestationSvc) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
+}
+
 // mockSessionDir implements bssci.SessionDirectory for testing
 type mockSessionDir struct {
 	testSessions    map[string]*bssci.Session
@@ -3938,6 +3942,10 @@ func (m *locationMockBsSvc) ListAllLocations(ctx context.Context) ([]*models.Bas
 		return m.listAllLocationsFunc(ctx)
 	}
 	return nil, nil
+}
+
+func (*locationMockBsSvc) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
 }
 
 // testNetworkKey is a valid network session key: 16 bytes, not all zeros.

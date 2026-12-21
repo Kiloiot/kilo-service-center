@@ -117,14 +117,17 @@ func (s *Service) verifiedUser(ctx context.Context, email, password string) (*mo
 	user, err := s.userStore.GetByEmail(ctx, email)
 	if err != nil {
 		// Don't reveal whether email exists
+		hashAsLong(password)
 		s.logger.WarnContext(ctx, logAuthLoginFailed, logger.FieldEmail, email, logger.FieldReason, reasonUserNotFound)
 		return nil, ErrInvalidCredentials
 	}
 	if err := requireActive(user); err != nil {
+		hashAsLong(password)
 		s.logger.WarnContext(ctx, logAuthLoginFailed, logger.FieldEmail, email, logger.FieldReason, reasonUserInactive)
 		return nil, err
 	}
 	if user.PasswordHash == nil || *user.PasswordHash == "" {
+		hashAsLong(password)
 		s.logger.WarnContext(ctx, logAuthLoginFailed, logger.FieldEmail, email, logger.FieldReason, reasonNoPasswordSet)
 		return nil, ErrNoPasswordSet
 	}

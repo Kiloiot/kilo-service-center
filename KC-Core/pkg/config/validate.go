@@ -14,6 +14,7 @@ func (c *Config) Validate() error {
 		c.validateInternalTrust,
 		c.validateLocalAuth,
 		c.validateExternalAuth,
+		c.validateRedis,
 		c.validateCommunityEdition,
 		c.validateGatewayRateLimit,
 		c.validateCertificates,
@@ -78,6 +79,20 @@ func (c *Config) validateLocalAuth() error {
 		return errors.New(ErrLoginLockoutWindowPositive)
 	case localLogin && c.Auth.LoginLockout.KnownClientTTL <= 0:
 		return errors.New(ErrLoginLockoutKnownClientTTLPositive)
+	}
+	return nil
+}
+
+// validateRedis checks the Redis an installation turned on for itself.
+func (c *Config) validateRedis() error {
+	if !c.Redis.Enabled {
+		return nil
+	}
+	switch {
+	case c.Redis.Host == "":
+		return errors.New(MsgRedisHostRequired)
+	case c.Redis.Port <= 0 || c.Redis.Port > MaxPortNumber:
+		return errors.New(MsgRedisPortInvalid)
 	}
 	return nil
 }

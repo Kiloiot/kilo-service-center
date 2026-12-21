@@ -218,9 +218,13 @@ func (l *Listener) accept(ln net.Listener, tlsConfig *tls.Config) {
 			l.log.ErrorContext(l.ctx, LogAcceptFailed, logger.FieldComponent, l.cfg.Name, logger.FieldError, err)
 			continue
 		}
-		pending, evicted := l.pending.admit(raw)
-		if evicted != nil {
-			l.evict(evicted)
+		source := sourceOf(raw.RemoteAddr())
+		if l.cfg.Admission.Proxy.trusts(raw.RemoteAddr()) {
+			source = unattributed
+		}
+		pending, evicted := l.pending.admit(raw, source)
+		for _, conn := range evicted {
+			l.evict(conn)
 		}
 		l.wg.Add(1)
 		go l.serve(pending, tlsConfig)
@@ -233,14 +237,19 @@ func (l *Listener) accept(ln net.Listener, tlsConfig *tls.Config) {
 func (l *Listener) serve(pending *pendingConn, tlsConfig *tls.Config) {
 	defer l.wg.Done()
 	defer l.pending.release(pending)
-	conn := tls.Server(pending.raw, tlsConfig)
-	handshakeCtx, cancel := context.WithTimeout(l.ctx, l.cfg.Admission.HandshakeTimeout)
+	deadline := time.Now().Add(l.cfg.Admission.HandshakeTimeout)
+	client, ok := l.attribute(pending, deadline)
+	if !ok {
+		return
+	}
+	conn := tls.Server(client, tlsConfig)
+	handshakeCtx, cancel := context.WithDeadline(l.ctx, deadline)
 	err := conn.HandshakeContext(handshakeCtx)
 	cancel()
 	if err != nil {
 		l.closeRaw(pending.raw)
 		if !l.pending.evicted(pending) && l.ctx.Err() == nil {
-			l.handshakeFail.note(l.ctx, pending.raw.RemoteAddr().String(), err)
+			l.handshakeFail.note(l.ctx, client.RemoteAddr().String(), err)
 		}
 		return
 	}
@@ -253,6 +262,31 @@ func (l *Listener) serve(pending *pendingConn, tlsConfig *tls.Config) {
 		return
 	}
 	l.handle(conn, func() { l.pending.release(pending) })
+}
+
+// attribute reads the PROXY header a trusted load balancer opens the
+// connection with and counts it by the client the header names.
+func (l *Listener) attribute(pending *pendingConn, deadline time.Time) (net.Conn, bool) {
+	if pending.source != unattributed {
+		return pending.raw, true
+	}
+	client, addr, err := l.cfg.Admission.Proxy.acceptProxied(pending.raw, deadline)
+	if err != nil {
+		l.closeRaw(pending.raw)
+		if !l.pending.evicted(pending) && l.ctx.Err() == nil {
+			l.handshakeFail.note(l.ctx, pending.raw.RemoteAddr().String(), err)
+		}
+		return nil, false
+	}
+	attributed, displaced := l.pending.attribute(pending, sourceOf(addr))
+	for _, conn := range displaced {
+		l.evict(conn)
+	}
+	if !attributed {
+		l.closeRaw(pending.raw)
+		return nil, false
+	}
+	return client, true
 }
 
 // evict closes a connection whose admission slot a newer one took.

@@ -163,9 +163,18 @@ connections cost:
   has completed TLS but not its connect operation (BSSCI and SCACI §3.3: the peer sends `con`
   immediately after the connection is established).
 - `protocol.max_pending_connections` (default 512 per listener) bounds the connections in either
-  stage. When it is reached, a new connection is still accepted, and the connection accepted
-  longest ago is closed to make room, whether it is still in its TLS handshake or already awaiting
-  its connect.
+  stage, and `protocol.max_pending_per_source` (default 16) bounds those of one client address;
+  an IPv6 client counts per /64. A new connection is always accepted: one over its address's share
+  closes that address's oldest connection, and a full table closes the oldest connection of the
+  address holding the most, whether it is still in its TLS handshake or already awaiting its
+  connect.
+- Behind a load balancer every connection comes from the balancer's address, so the per-address
+  share needs the client's address. `protocol.proxy_trusted_proxies` lists the CIDRs the balancer
+  connects from; a connection from them may open with a PROXY protocol header (v1 or v2) naming
+  the client, and is counted under that client. A connection from them without a header is its own
+  client, so a peer inside the trusted network can still connect directly. A malformed header
+  closes the connection. The list is empty by default: no header is read, and none is accepted
+  from anywhere else.
 - A connection that completes TLS closes the connections of the same client certificate that have
   awaited their connect for longer than `protocol.tls_handshake_timeout`: a live peer sends `con`
   at once, so a station that reconnects does not leave its abandoned attempt holding a slot.
@@ -182,18 +191,20 @@ connections cost:
 A closed connection loses no message: both specifications have the peer reestablish a lost
 connection.
 
-**Why the oldest goes.** A base station completes TLS and its connect in well under a second:
-about 16 ms on a local network and about half a second over a link with 100 ms of delay each
-way. A station that is connecting is therefore always among the youngest connections, and closing
-the oldest one never picks it while fewer than `max_pending_connections` connections arrive during
-its handshake. A connection that completed TLS gets no precedence: every tenant can register a base
+**Why the oldest of the busiest address goes.** A base station completes TLS and its connect in
+well under a second: about 16 ms on a local network and about half a second over a link with
+100 ms of delay each way. One host that opens connections it never completes fills only its own
+share, and pushes out only its own connections; a station from another address keeps its slot. A
+flood from many addresses empties the busiest one first, and a connecting station is always among
+the youngest connections of its own address. A connection that completed TLS gets no precedence: every tenant can register a base
 station and download its certificate, so a completed handshake proves little.
 
 **Limits.**
 
-- A station can be kept out only by opening more than `max_pending_connections` connections
-  during its handshake: about 1000 connections per second at the defaults (512 slots, half a
-  second per station). In tests, 20 stations with half-second handshakes all connected while 512
+- One address alone can no longer keep a station of another address out. Many addresses can: a
+  station can be kept out by more than `max_pending_connections` connections from more addresses
+  than the table has slots, during its handshake: about 1000 connections per second at the
+  defaults (512 slots, half a second per station). In tests, 20 stations with half-second handshakes all connected while 512
   certificate holders kept the table full of idle connections and reopened every closed one at
   about 470 per second, and 30 stations sharing one certificate all connected during a flood of
   300 stalled handshakes per second. Above about 1000 per second a station's connection can be
@@ -217,6 +228,38 @@ station and download its certificate, so a completed handshake proves little.
 - On Kubernetes, give the LoadBalancer Service exposing BSSCI and SCACI
   `externalTrafficPolicy: Local` so the logs show the real source addresses.
 
+## Which base stations receive the endpoints of other organizations?
+
+A base station that serves an endpoint holds its network session key, so whoever controls the
+station can read and forge the endpoint's traffic. Any organization with a Base Station Manager can
+register a base station and download its certificate, so KiloCenter does not trust a station with
+another organization's keys until a system administrator approves it.
+
+- **Not approved** (every new base station, and every base station that existed before the upgrade
+  to this version): the station receives and serves only the endpoints of its own tenant. Attaches
+  and uplinks of another tenant's endpoints are answered as for an unknown endpoint, and the
+  station never carries their downlinks or downlink reception status queries.
+- **Approved for the shared network**: the station receives the endpoints of every tenant and
+  serves them when they roam to it.
+
+To approve a station, sign in as an administrator, open the base station and click **Approve** on
+the **Shared network** card; **Withdraw approval** takes it back. Base Station Managers see whether
+the station is approved; only administrators see the buttons. The API call is
+`SetBaseStationNetworkApproval` (Admin role); creating or updating a base station never changes the
+approval.
+
+A change disconnects the station at once, and it reconnects with a new session: its old session
+cannot be resumed, so the station keeps no endpoint it may no longer hold, and an approved station
+receives every endpoint in its new reach. Each change is recorded as a base station event of the
+station's tenant, in the station's Activity table.
+
+Detaching an endpoint that no tenant owns any longer, for example after its deletion, is sent to
+every connected station, approved or not: the detach carries no key, and it removes the endpoint
+wherever it is still held.
+
+KiloCenter applies a change to the stations connected to the KC-Core instance that made it. Run
+KC-Core as a single replica, which the Helm chart does by default.
+
 ## Hardening Checklist
 
 - [ ] Rotate all default credentials listed above
@@ -224,6 +267,7 @@ station and download its certificate, so a completed handshake proves little.
 - [ ] Store certificate private keys with restricted file permissions
 - [ ] Enable audit-level logging in production environments
 - [ ] Review `config.yaml` for any remaining development defaults
+- [ ] Approve for the shared network only the base stations you operate or trust
 
 ## Authentication and edition boundaries
 
@@ -257,8 +301,11 @@ Password guessing is limited in two places:
     attempt and every known address of the account: whoever signed in with the old password is an
     unknown address afterwards.
 
-An IPv6 client counts by its /64 network. With Redis configured the counters are shared by every
-KC-Identity instance; without it each instance keeps them in memory and a restart forgets them.
+An IPv6 client counts by its /64 network. With Redis turned on (`redis.enabled: true`, or OIDC or
+OAuth2 enabled) the counters are shared by every KC-Identity instance. Without it each instance
+keeps them in memory for at most 10,000 accounts, so a restart forgets them and a flood of attempts
+on other addresses can push an account's count out: turn Redis on for any installation reachable
+from the internet. The Docker Compose installation does.
 While Redis does not answer, sign-in is refused rather than allowed without counting.
 
 **Limits.** An attacker behind the same address as the owner (one office NAT) locks the owner too.

@@ -8,7 +8,7 @@ import (
 )
 
 // EndpointReader reads endpoint records by identity and by tenant, and lists
-// the attachments every base station is sent.
+// the attachments a base station is sent: every tenant's, or one tenant's.
 type EndpointReader interface {
 	Get(ctx context.Context, eui models.EUI) (*models.EndPoint, error)
 	GetByEUI(ctx context.Context, tenantID int64, eui []byte) (*models.EndPoint, error)
@@ -21,6 +21,10 @@ type EndpointReader interface {
 	// ListAttachmentChangedSince returns a page of the endpoints of every tenant whose status was
 	// changed to, or restated as, status after since, or every recorded one when since is nil.
 	ListAttachmentChangedSince(ctx context.Context, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error)
+	// ListTenantByStatus is ListByStatus over one tenant's endpoints.
+	ListTenantByStatus(ctx context.Context, tenantID int64, status string, afterID int64, limit int) (models.EndpointPage, error)
+	// ListTenantAttachmentChangedSince is ListAttachmentChangedSince over one tenant's endpoints.
+	ListTenantAttachmentChangedSince(ctx context.Context, tenantID int64, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error)
 }
 
 // EndpointWriter creates, updates and deletes endpoint records.

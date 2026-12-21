@@ -306,6 +306,7 @@ func (s *sessionService) PersistSession(ctx context.Context, session *bssci.Sess
 			ConnectInfo:     connectInfoNullJSON, // BSSCI §5.3: persist connect metadata
 			OrganizationID:  orgIDPtr,
 			ScEui:           s.scEUI,
+			IsNetworkWide:   session.NetworkApproved,
 		}
 
 		// Persist via repository

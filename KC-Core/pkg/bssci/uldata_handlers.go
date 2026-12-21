@@ -187,6 +187,7 @@ func (s *Server) handleULData(session *Session, msg *Message, data map[string]in
 		result, ingestErr := s.uplinkIngestSvc.Ingest(ctx, payload, UplinkIngestOptions{
 			Source:          UplinkSourceBSSCI,
 			ServingTenantID: resolvedTenant(session, s.tenantID),
+			Reach:           s.reachOf(session),
 		})
 		if ingestErr != nil {
 			s.logger.ErrorContext(ctx, LogBSSCIUplinkIngestFailed,

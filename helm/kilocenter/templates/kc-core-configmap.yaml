@@ -49,6 +49,8 @@ data:
       connection_establishment_timeout: {{ .Values.kcCore.config.protocol.connectionEstablishmentTimeout }}
       socket_write_timeout: {{ .Values.kcCore.config.protocol.socketWriteTimeout }}
       max_pending_connections: {{ .Values.kcCore.config.protocol.maxPendingConnections }}
+      max_pending_per_source: {{ .Values.kcCore.config.protocol.maxPendingPerSource }}
+      proxy_trusted_proxies: {{ .Values.kcCore.config.protocol.proxyTrustedProxies | toJson }}
       tls_handshake_timeout: {{ .Values.kcCore.config.protocol.tlsHandshakeTimeout }}
       status_request_interval: {{ .Values.kcCore.config.protocol.statusRequestInterval }}
       status_request_initial_delay: {{ .Values.kcCore.config.protocol.statusRequestInitialDelay }}

@@ -156,6 +156,14 @@ func (f *uniformFixture) connect(id string, bsEUI uint64, tenantID int64, bidi, 
 	return session, conn
 }
 
+// connectShared registers a station session of the tenant approved for the
+// shared network.
+func (f *uniformFixture) connectShared(id string, bsEUI uint64, tenantID int64, bidi, handshakeComplete bool) (*Session, *bsscitest.TestConn) {
+	session, conn := f.connect(id, bsEUI, tenantID, bidi, handshakeComplete)
+	session.NetworkApproved = true
+	return session, conn
+}
+
 // eventsNamingTheEndpoint returns the tenants of the events that name the
 // endpoint's EUI anywhere a tenant's operator reads it.
 func (f *uniformFixture) eventsNamingTheEndpoint() []string {
@@ -169,40 +177,69 @@ func (f *uniformFixture) eventsNamingTheEndpoint() []string {
 	return tenants
 }
 
-// The base stations of a service center form one radio network (RADIO
-// §3.7.1.2), so every station that completed its handshake is a propagation
-// target whichever tenant it serves; only the station an over-the-air
-// operation was heard at is left out (BSSCI §5.8).
-func TestEveryStationOfEveryTenantIsAPropagationTarget(t *testing.T) {
+// A station approved for the shared network is a propagation target of every
+// tenant's endpoint (RADIO §3.7.1.2); any other station only of its own
+// tenant's. A station in its handshake is no target, and the station an
+// over-the-air operation was heard at is left out (BSSCI §5.8).
+func TestPropagationTargetsAreTheStationsWhoseReachIncludesTheEndpoint(t *testing.T) {
 	f := newUniformFixture(t, false)
 	f.connect("station-of-the-owner", TestBsEui01, uniformOwnerTenant, true, true)
-	f.connect("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
-	f.connect("station-in-its-handshake", TestBsEui03, uniformStationTenant, true, false)
+	f.connectShared("approved-station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
+	f.connect("station-of-another-tenant", TestBsEui03, uniformStationTenant, true, true)
+	f.connectShared("approved-station-in-its-handshake", TestBsEui04, uniformStationTenant, true, false)
 
-	assert.ElementsMatch(t, []string{"station-of-the-owner", "station-of-another-tenant"}, f.server.propagationTargetIDs(noExcludedSession))
-	assert.ElementsMatch(t, []string{"station-of-another-tenant"}, f.server.propagationTargetIDs("station-of-the-owner"))
-	assert.ElementsMatch(t, []string{mioty.FormatEUI64(TestBsEui01), mioty.FormatEUI64(TestBsEui02)}, f.server.GetConnectedSessionEUIs())
+	ownersEndpoint := []string{"station-of-the-owner", "approved-station-of-another-tenant"}
+	assert.ElementsMatch(t, ownersEndpoint, f.server.propagationTargetIDs(noExcludedSession, attachmentAudience(uniformOwnerTenant)))
+	assert.ElementsMatch(t, []string{"approved-station-of-another-tenant"}, f.server.propagationTargetIDs("station-of-the-owner", attachmentAudience(uniformOwnerTenant)))
+	assert.Equal(t, len(ownersEndpoint), f.server.PropagationTargetCount(uniformOwnerTenant))
+	assert.ElementsMatch(t, []string{"approved-station-of-another-tenant", "station-of-another-tenant"},
+		f.server.propagationTargetIDs(noExcludedSession, attachmentAudience(uniformStationTenant)))
 
 	var snapshotIDs []string
-	for _, station := range f.server.ConnectedSessionsSnapshot() {
+	for _, station := range f.server.ConnectedSessionsSnapshot(uniformOwnerTenant) {
 		snapshotIDs = append(snapshotIDs, station.ID)
+		_, ownOnly := station.Reach.OwnTenant()
+		assert.Equal(t, station.ID == "station-of-the-owner", ownOnly, "%s carries its reach", station.ID)
 	}
-	assert.ElementsMatch(t, []string{"station-of-the-owner", "station-of-another-tenant"}, snapshotIDs)
+	assert.ElementsMatch(t, ownersEndpoint, snapshotIDs)
 }
 
-// Attach and detach propagates of an endpoint reach the stations of every tenant.
-func TestPropagatesReachTheStationsOfEveryTenant(t *testing.T) {
+// Attach and detach propagates of an endpoint reach the owner's stations and
+// the approved stations of every tenant, never another tenant's station that
+// is not approved: it would be handed the endpoint's session key.
+func TestPropagatesReachOnlyTheStationsWhoseReachIncludesTheEndpoint(t *testing.T) {
 	f := newUniformFixture(t, false)
 	_, ownConn := f.connect("station-of-the-owner", TestBsEui01, uniformOwnerTenant, true, true)
-	_, foreignConn := f.connect("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
+	_, approvedConn := f.connectShared("approved-station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
+	_, foreignConn := f.connect("station-of-another-tenant", TestBsEui03, uniformStationTenant, true, true)
 
 	assert.Empty(t, f.server.SendAttachPropagateToAll(f.attachment(false)))
 	assert.Empty(t, f.server.SendDetachPropagateToAll(f.attachment(false).Endpoint))
 
-	for name, conn := range map[string]*bsscitest.TestConn{"owner's station": ownConn, "another tenant's station": foreignConn} {
+	for name, conn := range map[string]*bsscitest.TestConn{"owner's station": ownConn, "approved station of another tenant": approvedConn} {
 		assert.True(t, conn.SeenCommand(mioty.CmdAttachPropagate), "%s gets the attPrp", name)
 		assert.True(t, conn.SeenCommand(mioty.CmdDetachPropagate), "%s gets the detPrp", name)
 	}
+	assert.Empty(t, foreignConn.SentMessages, "the station of another tenant that is not approved is sent nothing")
+}
+
+// A propagate addressed to one station is refused when the endpoint is outside
+// its reach, whichever sender asks: nothing reaches the station and nothing
+// is recorded.
+func TestPropagateToAStationOutsideTheEndpointsReachIsRefused(t *testing.T) {
+	f := newUniformFixture(t, true)
+	session, conn := f.connect("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
+
+	err := f.server.SendAttachPropagate(session.ID, f.attachment(true))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), ResolveErrorMessage(errPropagateOutsideReach))
+	err = f.server.SendDetachPropagate(session.ID, f.attachment(true).Endpoint)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), ResolveErrorMessage(errPropagateOutsideReach))
+
+	assert.Empty(t, conn.SentMessages)
+	assert.Empty(t, f.events.recorded())
+	assert.Empty(t, f.endpoints.propagatedMarks)
 }
 
 // A propagate only informs the station (BSSCI §5.8, §5.9): completing one at
@@ -211,7 +248,7 @@ func TestPropagatesReachTheStationsOfEveryTenant(t *testing.T) {
 // session, and names the endpoint in no event of any tenant.
 func TestPropagateToAnotherTenantsStationOnlyMarksTheOwnersAttachment(t *testing.T) {
 	f := newUniformFixture(t, true)
-	session, conn := f.connect("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
+	session, conn := f.connectShared("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
 
 	require.NoError(t, f.server.SendAttachPropagate(session.ID, f.attachment(true)))
 	f.respond(t, session, conn, mioty.CmdAttachPropagate, 0)
@@ -235,7 +272,7 @@ func TestPropagateToAnotherTenantsStationOnlyMarksTheOwnersAttachment(t *testing
 // so it is sent the attachment (BSSCI §5.8.1 bidi describes the endpoint).
 func TestUnidirectionalStationIsSentABidirectionalEndpointsAttachment(t *testing.T) {
 	f := newUniformFixture(t, true)
-	session, conn := f.connect("unidirectional-station", TestBsEui02, uniformStationTenant, false, true)
+	session, conn := f.connectShared("unidirectional-station", TestBsEui02, uniformStationTenant, false, true)
 
 	require.NoError(t, f.server.SendAttachPropagate(session.ID, f.attachment(true)))
 
@@ -258,7 +295,7 @@ func TestAttachPropagateOfAnAttachmentNoLongerStandingIsNotSent(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newUniformFixture(t, false)
-			session, conn := f.connect("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
+			session, conn := f.connectShared("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
 			change(f)
 
 			require.NoError(t, f.server.SendAttachPropagate(session.ID, f.attachment(false)))
@@ -274,7 +311,7 @@ func TestAttachPropagateOfAnAttachmentNoLongerStandingIsNotSent(t *testing.T) {
 // anything is sent, never filed under the station's tenant.
 func TestAttachPropagateWithoutAnOwnerIsRefused(t *testing.T) {
 	f := newUniformFixture(t, false)
-	session, conn := f.connect("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
+	session, conn := f.connectShared("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
 	orphan := f.attachment(false)
 	orphan.Endpoint = PropagatedEndpoint{EUI: TestEpEui01}
 
@@ -285,8 +322,9 @@ func TestAttachPropagateWithoutAnOwnerIsRefused(t *testing.T) {
 	assert.False(t, conn.SeenCommand(mioty.CmdAttachPropagate))
 }
 
-// A deleted endpoint's key is still revoked at every station (BSSCI §5.9.1);
-// its recovery record names no tenant rather than the station's.
+// A deleted endpoint's key is still revoked at every station, approved for
+// the shared network or not (BSSCI §5.9.1); its recovery record names no
+// tenant rather than the station's.
 func TestDetachPropagateOfADeletedEndpointIsSentWithoutAnOwner(t *testing.T) {
 	f := newUniformFixture(t, false)
 	delete(f.endpoints.endpoints, TestEpEui01)
@@ -312,7 +350,7 @@ func TestPropagateRejectedByAnotherTenantsStationIsReportedToTheOwnerOnly(t *tes
 	} {
 		t.Run(command, func(t *testing.T) {
 			f := newUniformFixture(t, true)
-			session, conn := f.connect("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
+			session, conn := f.connectShared("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
 			if command == mioty.CmdAttachPropagate {
 				require.NoError(t, f.server.SendAttachPropagate(session.ID, f.attachment(true)))
 			} else {
@@ -340,7 +378,7 @@ func TestPropagateRejectedByAnotherTenantsStationIsReportedToTheOwnerOnly(t *tes
 // when named and never picked, and another tenant's endpoint is refused.
 func TestULDataTransmitStaysWithinTheCallersTenant(t *testing.T) {
 	f := newUniformFixture(t, true)
-	_, foreignConn := f.connect("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
+	_, foreignConn := f.connectShared("station-of-another-tenant", TestBsEui02, uniformStationTenant, true, true)
 	transmit := &mioty.ULDataTransmit{EpEui: TestEpEui01, ShAddr: 0x1505, UserData: []byte{1}}
 	ctx := testutil.TestContext()
 

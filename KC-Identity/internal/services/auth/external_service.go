@@ -80,6 +80,8 @@ const (
 	reasonNoSubject        = "no_subject"
 	reasonAdminAccount     = "admin_account"
 	reasonEmailNotVerified = "email_not_verified"
+	reasonLocalUnconfirmed = "local_password_on_unconfirmed_email"
+	reasonChangedSinceRead = "account_changed_since_read"
 	reasonEmailMismatch    = "email_mismatch"
 )
 
@@ -556,7 +558,9 @@ func (s *ExternalAuthService) completeUnrecordedLink(ctx context.Context, user *
 }
 
 // linkExternalIdentity binds an account found by email; a matching email alone
-// never takes over an administrator, a bound account or an unverified address.
+// never takes over an administrator, a bound account, an unverified address,
+// or a password account whose email nobody confirmed: whoever registered it
+// could be someone else, and would keep signing in with that password.
 func (s *ExternalAuthService) linkExternalIdentity(ctx context.Context, user *models.User, identity externalIdentity) error {
 	switch {
 	case isLinkedTo(user, identity):
@@ -569,6 +573,8 @@ func (s *ExternalAuthService) linkExternalIdentity(ctx context.Context, user *mo
 		return s.refuseLink(ctx, identity, reasonAdminAccount, ErrExternalIdentityLinkRefused)
 	case !identity.emailVerified:
 		return s.refuseLink(ctx, identity, reasonEmailNotVerified, ErrEmailNotVerified)
+	case !user.EmailVerified && user.PasswordHash != nil:
+		return s.refuseLink(ctx, identity, reasonLocalUnconfirmed, ErrExternalIdentityLinkRefused)
 	}
 	return s.recordLink(ctx, user, identity)
 }
@@ -580,6 +586,9 @@ func (s *ExternalAuthService) recordLink(ctx context.Context, user *models.User,
 	if errors.Is(err, storage.ErrUserInactive) {
 		s.logger.WarnContext(ctx, logExternalAuthUserInactive, logger.FieldUserIDSnake, user.ID)
 		return ErrUserNotActive
+	}
+	if errors.Is(err, storage.ErrExternalLinkRefused) {
+		return s.refuseLink(ctx, identity, reasonChangedSinceRead, ErrExternalIdentityLinkRefused)
 	}
 	if err != nil {
 		s.logger.ErrorContext(ctx, logExternalAuthLinkFailed, logger.FieldError, err)

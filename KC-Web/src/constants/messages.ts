@@ -2182,6 +2182,28 @@ export const BS_OPERATIONS = {
   ERR_DOWNLOAD_CLIENT_NOT_STORED: `This service center holds no copy of this base station's client certificate. Use "${BASE_STATION_DETAILS.ACTION_REGENERATE_CERTS}" in its Edit dialog to issue new ones.`,
 } as const;
 
+export const BS_NETWORK_APPROVAL = {
+  TITLE: "Shared network",
+  LABEL: "Shared network",
+  APPROVED: "Approved",
+  NOT_APPROVED: "Not approved",
+  HINT_APPROVED:
+    "Serves the endpoints of every organization on this service center.",
+  HINT_NOT_APPROVED:
+    "Serves only the endpoints of its own organization.",
+  ACTION_APPROVE: "Approve",
+  ACTION_WITHDRAW: "Withdraw approval",
+  APPROVE_CONFIRM_TITLE: "Approve for the shared network?",
+  APPROVE_CONFIRM_TEXT:
+    "The base station will receive the session keys of every organization's endpoints and serve them. It disconnects now and reconnects with the new access.",
+  WITHDRAW_CONFIRM_TITLE: "Withdraw shared network approval?",
+  WITHDRAW_CONFIRM_TEXT:
+    "The base station will serve only its own organization's endpoints. It disconnects now and reconnects with the new access.",
+  APPROVED_DONE: "Base station approved for the shared network",
+  WITHDRAWN_DONE: "Shared network approval withdrawn",
+  ERR_CHANGE: "Failed to change the shared network approval",
+} as const;
+
 export const BRAND = {
   SOURCE: "Source Code",
   DOCUMENTATION: "Documentation",

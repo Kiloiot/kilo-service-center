@@ -128,7 +128,7 @@ func TestGetServerCertificateStatus_AnExpiredCertificateIsInvalid(t *testing.T) 
 func certificateStatusAt(t *testing.T, certsDir string, now time.Time) *pb.GetServerCertificateStatusResponse {
 	t.Helper()
 	cfg := &config.Config{Certificates: config.CertificateConfig{CertsDir: certsDir, TempDir: t.TempDir()}}
-	certSvc, err := certificates.New(testutil.TestContext(), cfg, logger.NewNop(), ownedCertStations{}, plainKeyEncryptor{}, certificates.ExecCertGen, fixedHandlerClock{now: now}, &captureAuditRecorder{})
+	certSvc, err := certificates.New(testutil.TestContext(), cfg, logger.NewNop(), ownedCertStations{}, plainKeyEncryptor{}, certificates.ExecCertGen, fixedHandlerClock{now: now}, &captureAuditRecorder{}, noStationSessions{})
 	require.NoError(t, err)
 	svc := testCoreService(coreFields{certSvc: certSvc, log: logger.NewNop()})
 	resp, err := svc.GetServerCertificateStatus(contextForTenant(testOwnerTenant), &pb.GetServerCertificateStatusRequest{})

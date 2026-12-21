@@ -718,9 +718,10 @@ type OrganizationDirectory interface {
 }
 
 // SessionSnapshotSource provides lightweight snapshots of the connected base
-// station sessions for propagation fan-out. Satisfied by the BSSCI server.
+// station sessions an endpoint the tenant owns is propagated to. Satisfied by
+// the BSSCI server.
 type SessionSnapshotSource interface {
-	ConnectedSessionsSnapshot() []propagation.BaseStationSession
+	ConnectedSessionsSnapshot(endpointTenantID int64) []propagation.BaseStationSession
 }
 
 // EndpointPropagator triggers attach propagation for an endpoint across the

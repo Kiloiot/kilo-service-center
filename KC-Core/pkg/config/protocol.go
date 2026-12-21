@@ -1,7 +1,11 @@
 // Package config provides configuration types for KiloCenter modules
 package config
 
-import "time"
+import (
+	"fmt"
+	"net"
+	"time"
+)
 
 // ProtocolConfig contains MIOTY protocol settings
 type ProtocolConfig struct {
@@ -40,13 +44,19 @@ type ProtocolConfig struct {
 	// completed their connect; when it is reached the oldest of them gives way.
 	MaxPendingConnections int `mapstructure:"max_pending_connections"`
 	// TLSHandshakeTimeout bounds the TLS handshake of an accepted connection, in milliseconds.
-	TLSHandshakeTimeout       int    `mapstructure:"tls_handshake_timeout"`
-	DuplicateWindow           int    `mapstructure:"duplicate_window"`             // seconds
-	MessageEncoding           string `mapstructure:"message_encoding"`             // json, msgpack
-	StatusRequestInterval     int    `mapstructure:"status_request_interval"`      // seconds
-	StatusRequestInitialDelay int    `mapstructure:"status_request_initial_delay"` // seconds
-	DLRXQueryTimeout          int    `mapstructure:"dlrx_query_timeout"`           // seconds
-	DLRXCleanupInterval       int    `mapstructure:"dlrx_cleanup_interval"`        // seconds
+	TLSHandshakeTimeout int `mapstructure:"tls_handshake_timeout"`
+	// MaxPendingPerSource bounds the pending connections of one client address
+	// (an IPv6 /64), so one host cannot displace the others.
+	MaxPendingPerSource int `mapstructure:"max_pending_per_source"`
+	// ProxyTrustedProxies are the peers, as CIDRs, whose connections may open
+	// with a PROXY protocol header naming the client: the load balancer path.
+	ProxyTrustedProxies       []string `mapstructure:"proxy_trusted_proxies"`
+	DuplicateWindow           int      `mapstructure:"duplicate_window"`             // seconds
+	MessageEncoding           string   `mapstructure:"message_encoding"`             // json, msgpack
+	StatusRequestInterval     int      `mapstructure:"status_request_interval"`      // seconds
+	StatusRequestInitialDelay int      `mapstructure:"status_request_initial_delay"` // seconds
+	DLRXQueryTimeout          int      `mapstructure:"dlrx_query_timeout"`           // seconds
+	DLRXCleanupInterval       int      `mapstructure:"dlrx_cleanup_interval"`        // seconds
 
 	// BSCICertificatePollInterval is the base station certificate change poll interval
 	BSCICertificatePollInterval time.Duration `mapstructure:"bsci_certificate_poll_interval"`
@@ -146,4 +156,17 @@ type FederationConfig struct {
 	RevocationPollInterval time.Duration `mapstructure:"revocation_poll_interval"`
 	// TLS configures mutual TLS for the CE→ECE relay transport (CE mode only).
 	TLS FederationTLSConfig `mapstructure:"tls"`
+}
+
+// ProxyTrustedNetworks parses ProxyTrustedProxies.
+func (p *ProtocolConfig) ProxyTrustedNetworks() ([]*net.IPNet, error) {
+	networks := make([]*net.IPNet, 0, len(p.ProxyTrustedProxies))
+	for _, cidr := range p.ProxyTrustedProxies {
+		_, network, err := net.ParseCIDR(cidr)
+		if err != nil {
+			return nil, fmt.Errorf(errFmtProxyTrustedProxyInvalid, cidr, err)
+		}
+		networks = append(networks, network)
+	}
+	return networks, nil
 }

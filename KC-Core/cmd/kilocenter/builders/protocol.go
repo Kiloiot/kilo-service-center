@@ -984,10 +984,17 @@ func syntheticBsEUI(configured string, log logger.Logger) uint64 {
 	return v
 }
 
-// pendingAdmission is the admission limit each protocol listener applies on its own.
+// pendingAdmission is the admission limit each protocol listener applies on
+// its own; Validate already parsed the trusted proxies.
 func pendingAdmission(cfg *pkgconfig.ProtocolConfig) nettransport.AdmissionLimits {
+	trusted, err := cfg.ProxyTrustedNetworks()
+	if err != nil {
+		logger.Get().Fatal(LogInvalidProxyTrustedProxies, logger.FieldError, err)
+	}
 	return nettransport.AdmissionLimits{
-		MaxPending:       cfg.MaxPendingConnections,
-		HandshakeTimeout: time.Duration(cfg.TLSHandshakeTimeout) * time.Millisecond,
+		MaxPending:          cfg.MaxPendingConnections,
+		HandshakeTimeout:    time.Duration(cfg.TLSHandshakeTimeout) * time.Millisecond,
+		MaxPendingPerSource: cfg.MaxPendingPerSource,
+		Proxy:               nettransport.ProxyProtocol{TrustedProxies: trusted},
 	}
 }

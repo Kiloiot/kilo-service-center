@@ -78,16 +78,15 @@ var errTestRevokeUnavailable = errors.New("refresh token store unavailable")
 func TestPasswordChange_IsAuditedWheneverTheNewPasswordIsStored(t *testing.T) {
 	actorID := uuid.New()
 	entries := []struct {
-		name      string
-		failToken string
-		change    func(*IdentityService, context.Context, error) error
+		name   string
+		change func(*IdentityService, context.Context, error) error
 	}{
-		{name: "self-service change", failToken: grpcerrors.ErrTokenChangePasswordFailed, change: func(svc *IdentityService, ctx context.Context, outcome error) error {
+		{name: "self-service change", change: func(svc *IdentityService, ctx context.Context, outcome error) error {
 			svc.WithAuthService(&mockAuthService{changePasswordFunc: func(context.Context, uuid.UUID, string, string) error { return outcome }})
 			_, err := svc.ChangePassword(ctx, &pb.ChangePasswordRequest{CurrentPassword: testNewPassword, NewPassword: testNewPassword})
 			return err
 		}},
-		{name: "admin reset", failToken: grpcerrors.ErrTokenUpdatePasswordFailed, change: func(svc *IdentityService, ctx context.Context, outcome error) error {
+		{name: "admin reset", change: func(svc *IdentityService, ctx context.Context, outcome error) error {
 			svc.WithAdminUserService(&mockAdminUserService{
 				getByIDFunc: func(_ context.Context, id uuid.UUID) (*models.User, error) {
 					return &models.User{ID: id, Email: testSubjectEmail, IsAdmin: id == actorID, IsActive: true}, nil
@@ -122,8 +121,9 @@ func TestPasswordChange_IsAuditedWheneverTheNewPasswordIsStored(t *testing.T) {
 				}
 				st, ok := status.FromError(err)
 				require.True(t, ok)
-				assert.Equal(t, grpcerrors.GetGRPCCode(entry.failToken), st.Code())
-				assert.Equal(t, grpcerrors.ResolveErrorMessage(entry.failToken), st.Message())
+				assert.Equal(t, grpcerrors.GetGRPCCode(grpcerrors.ErrTokenPasswordChangedSessionsKept), st.Code())
+				assert.Equal(t, grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenPasswordChangedSessionsKept), st.Message(),
+					"the caller learns the password changed, not that the change failed")
 			})
 		}
 	}

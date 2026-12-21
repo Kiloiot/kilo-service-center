@@ -36,6 +36,7 @@ func (s *Server) reconcileConnectedStation(ctx context.Context, session *Session
 		BaseStationEUI:    session.BaseStationEUI,
 		TenantID:          resolvedTenant(session, s.tenantID),
 		HandshakeComplete: true,
+		Reach:             s.reachOf(session),
 		Resumed:           session.IsResumed,
 		DisconnectedAt:    session.DisconnectedAt,
 	}
@@ -80,8 +81,11 @@ func (s *Server) servedDownlinks(ctx context.Context, session *Session) []storag
 }
 
 // stationServes reports whether the serving-station policy picks the station
-// for the tenant's endpoint.
+// for the tenant's endpoint and the endpoint is in the station's reach.
 func (s *Server) stationServes(ctx context.Context, session *Session, endpoint servedEndpoint) bool {
+	if !s.reachOf(session).Includes(endpoint.tenantID) {
+		return false
+	}
 	bsEUI, known, err := s.servingStations.ServingStation(ctx, endpoint.tenantID, endpoint.epEUI)
 	if err != nil {
 		s.logger.WarnContext(ctx, LogBSSCIServingStationLookupFailedOnConnect,

@@ -96,7 +96,7 @@ func (s *Server) sendAttachPropagate(ctx context.Context, sessionID string, p At
 	if !p.Endpoint.hasOwner() {
 		return fmt.Errorf("%s: %s", ResolveErrorMessage(errPropagateOwnerUnknown), mioty.FormatEUI64(p.Endpoint.EUI))
 	}
-	session, err := s.propagationSession(sessionID)
+	session, err := s.propagationSession(sessionID, attachmentAudience(p.Endpoint.TenantID))
 	if err != nil {
 		return err
 	}
@@ -155,15 +155,19 @@ func (s *Server) sendAttachPropagate(ctx context.Context, sessionID string, p At
 	return s.persistAndSendPropagate(session, opID, mioty.CmdAttachPropagate, message, sanitized, p.Endpoint.EUI, metadata)
 }
 
-// propagationSession returns the session a propagate may be sent on: one
-// that completed its handshake (BSSCI-R1-5.3-03).
-func (s *Server) propagationSession(sessionID string) (*Session, error) {
+// propagationSession returns the session a propagate may be sent on: one that
+// completed its handshake (BSSCI-R1-5.3-03) the audience admits, whoever asks
+// for the send.
+func (s *Server) propagationSession(sessionID string, admits audience) (*Session, error) {
 	session, exists := s.sessions.get(sessionID)
 	if !exists {
 		return nil, fmt.Errorf("%s: %s", ResolveErrorMessage(errSessionNotFound), sessionID)
 	}
 	if !session.HandshakeComplete {
 		return nil, fmt.Errorf(errFmtTokenForSession, ResolveErrorMessage(errHandshakeNotComplete), sessionID)
+	}
+	if !admits(s.reachOf(session)) {
+		return nil, fmt.Errorf(errFmtTokenForSession, ResolveErrorMessage(errPropagateOutsideReach), sessionID)
 	}
 	return session, nil
 }
@@ -378,7 +382,7 @@ func (s *Server) SendDetachPropagate(sessionID string, endpoint PropagatedEndpoi
 // newer attPrp at the station. It is sent whether or not the endpoint is
 // still stored, so a deleted endpoint's key is revoked at the station.
 func (s *Server) sendDetachPropagate(ctx context.Context, sessionID string, endpoint PropagatedEndpoint) error {
-	session, err := s.propagationSession(sessionID)
+	session, err := s.propagationSession(sessionID, detachmentAudience(endpoint.TenantID))
 	if err != nil {
 		return err
 	}

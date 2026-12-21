@@ -58,6 +58,9 @@ func (s *Service) GenerateCertificate(ctx context.Context, req *grpcservices.Cer
 		s.discardBundle(ctx, certDir)
 		return nil, fmt.Errorf("%w: %w", ErrPersistenceFailed, err)
 	}
+	if s.sessions.CloseSessionByEUI(ctx, binary.BigEndian.Uint64(target.eui)) {
+		s.logger.InfoContext(ctx, LogCertReissueEndedSession, logger.FieldBsEuiSnake, target.dashed)
+	}
 
 	expiresAt := s.clock.Now().Add(certDownloadWindow)
 	return &grpcservices.CertificateResponse{

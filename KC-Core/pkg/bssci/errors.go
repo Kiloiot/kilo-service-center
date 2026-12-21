@@ -23,6 +23,10 @@ var ErrDetachSignatureInvalid = errors.New("detach signature validation failed")
 // another attach of the endpoint with that counter was served first.
 var ErrAttachCounterStale = errors.New("attach counter does not advance the stored counter")
 
+// ErrStationApprovalChanged is returned when a connect would go live after its
+// station's approval for the shared network changed: it read the old approval.
+var ErrStationApprovalChanged = errors.New("base station network approval changed during the connect")
+
 // CatalogError wraps error catalog tokens for structured error handling
 // This enables services to return tokens that transports resolve via ResolveErrorMessage
 type CatalogError struct {

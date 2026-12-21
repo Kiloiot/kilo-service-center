@@ -9,6 +9,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/basestation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/endpoint"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -627,6 +628,9 @@ type UplinkIngestOptions struct {
 	// ServingTenantID is the tenant resolved for the serving connection (BSSCI session or federation source).
 	// Zero falls back to the ingest service's instance tenant (single-tenant CE default).
 	ServingTenantID int64
+	// Reach is the set of endpoints the serving station may report. A BSSCI
+	// uplink of an endpoint outside it is refused; the zero value admits none.
+	Reach propagation.Reach
 }
 
 // UplinkPayload is the canonical input to UplinkIngestService.

@@ -74,6 +74,7 @@ const (
 	errNoPendingAttachOperation     = "bssci.error.no_pending_attach_operation"
 	errAttachOwnerLookupFailed      = "bssci.error.attach_owner_lookup_failed"
 	errPropagateOwnerUnknown        = "bssci.error.propagate_owner_unknown"
+	errPropagateOutsideReach        = "bssci.error.propagate_outside_reach"
 	errAttachmentStandingUnknown    = "bssci.error.attachment_standing_unknown"
 	errDetachmentStandingUnknown    = "bssci.error.detachment_standing_unknown"
 	errPropagateTurnUnavailable     = "bssci.error.propagate_turn_unavailable"
@@ -658,6 +659,12 @@ var errorDefinitions = map[string]ErrorDefinition{
 	errPropagateOwnerUnknown: {
 		Token:       "bssci.error.propagate_owner_unknown",
 		Message:     "Attach propagate names no endpoint owner",
+		SpecSection: "§5.8",
+		Severity:    SeverityError,
+	},
+	errPropagateOutsideReach: {
+		Token:       "bssci.error.propagate_outside_reach",
+		Message:     "Base station is not approved for the shared network and the endpoint belongs to another tenant",
 		SpecSection: "§5.8",
 		Severity:    SeverityError,
 	},

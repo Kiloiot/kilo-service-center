@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
@@ -159,10 +160,8 @@ func oneUserStore(t *testing.T) (*mockUserStore, uuid.UUID) {
 }
 
 // applyStoredUpdate copies the columns UserRepository.Update writes; the
-// password hash is never among them.
+// password hash and the external identity are never among them.
 func applyStoredUpdate(stored, updated *models.User) {
-	stored.ExternalID = updated.ExternalID
-	stored.ExternalProviderType = updated.ExternalProviderType
 	stored.Email = updated.Email
 	stored.EmailVerified = updated.EmailVerified
 	stored.IsAdmin = updated.IsAdmin
@@ -522,4 +521,44 @@ func TestRefreshTokens_RefusesADeactivatedUserWithALiveToken(t *testing.T) {
 	_, err = login.RefreshTokens(ctx, session.Tokens.RefreshToken)
 
 	require.ErrorIs(t, err, auth.ErrUserNotActive)
+}
+
+func TestDelete_ASessionRevocationFailureIsADeleteFailure(t *testing.T) {
+	users, userID := oneUserStore(t)
+	tokens := newRefreshTokenMemory(users)
+	tokens.revokeErr = errSessionRevokeUnavailable
+	admin := NewUserAdminService(users, tokens, newLoginFailures(), newTestLogger())
+
+	err := admin.Delete(testutil.TestContext(), userID)
+	require.ErrorIs(t, err, ErrUserDeleteFailed)
+	require.NotErrorIs(t, err, auth.ErrPasswordChangedSessionsKept, "no password was changed")
+}
+
+// An edit that lost a race re-reads the user, so it never undoes a
+// deactivation made meanwhile.
+func TestUpdate_AnEditNeverUndoesAChangeMadeMeanwhile(t *testing.T) {
+	users, userID := oneUserStore(t)
+	update := users.updateFn
+	raced := false
+	users.updateFn = func(ctx context.Context, edited *models.User) error {
+		if !raced {
+			raced = true
+			deactivated := *edited
+			deactivated.IsActive = false
+			deactivated.Note = nil
+			if err := update(ctx, &deactivated); err != nil {
+				return err
+			}
+			return storage.ErrUserChangedConcurrently
+		}
+		return update(ctx, edited)
+	}
+	admin := NewUserAdminService(users, newRefreshTokenMemory(users), newLoginFailures(), newTestLogger())
+	note := "edited note"
+
+	got, err := admin.Update(testutil.TestContext(), userID, &grpcservices.UserUpdateRequest{Note: &note})
+	require.NoError(t, err)
+	assert.False(t, got.IsActive, "the deactivation made meanwhile stays")
+	require.NotNil(t, got.Note)
+	assert.Equal(t, note, *got.Note)
 }

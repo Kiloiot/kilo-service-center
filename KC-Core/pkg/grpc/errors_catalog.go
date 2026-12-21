@@ -36,6 +36,8 @@ const (
 	ErrTokenDeleteUserFailed        = "KC-GRPC-ERR-01A"
 	ErrTokenListUsersFailed         = "KC-GRPC-ERR-01B"
 	ErrTokenUpdatePasswordFailed    = "KC-GRPC-ERR-01C"
+	// ErrTokenPasswordChangedSessionsKept reports a stored password whose old sessions could not be ended.
+	ErrTokenPasswordChangedSessionsKept = "KC-GRPC-ERR-01D"
 
 	// Auth interceptor errors (KC-GRPC-ERR-151 to KC-GRPC-ERR-165)
 	// Auth interceptor tokens
@@ -440,6 +442,9 @@ const (
 	ErrTokenSnapshotOnlyReadFailed       = "KC-GRPC-ERR-0B2"
 	ErrTokenSnapshotOnlySetFailed        = "KC-GRPC-ERR-0B3"
 	ErrTokenPinBlueprintsFailed          = "KC-GRPC-ERR-0B4"
+
+	// Shared network approval of a base station
+	ErrTokenSetNetworkApprovalFailed = "KC-GRPC-ERR-0B6"
 )
 
 // ErrorDefinition maps error tokens to messages and gRPC codes
@@ -544,6 +549,11 @@ var errorCatalog = map[string]ErrorDefinition{
 		Token:   ErrTokenListUsersFailed,
 		Message: "failed to list users",
 		Code:    codes.Internal,
+	},
+	ErrTokenPasswordChangedSessionsKept: {
+		Token:   ErrTokenPasswordChangedSessionsKept,
+		Message: "the password was changed, but devices still signed in with the old one could not be signed out; try again to sign them out",
+		Code:    codes.Unavailable,
 	},
 	ErrTokenUpdatePasswordFailed: {
 		Token:   ErrTokenUpdatePasswordFailed,
@@ -2150,6 +2160,11 @@ var errorCatalog = map[string]ErrorDefinition{
 	ErrTokenPinBlueprintsFailed: {
 		Token:   ErrTokenPinBlueprintsFailed,
 		Message: "failed to pin current blueprints",
+		Code:    codes.Internal,
+	},
+	ErrTokenSetNetworkApprovalFailed: {
+		Token:   ErrTokenSetNetworkApprovalFailed,
+		Message: "failed to set the base station's shared network approval",
 		Code:    codes.Internal,
 	},
 }

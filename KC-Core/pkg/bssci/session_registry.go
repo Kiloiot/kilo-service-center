@@ -17,10 +17,37 @@ import (
 type sessionRegistry struct {
 	mu   sync.RWMutex
 	byID map[string]*Session
+	// approvals counts each station's network approval changes, so a connect
+	// that read the approval before a change never goes live after it.
+	approvals map[uint64]uint64
 }
 
 func newSessionRegistry() *sessionRegistry {
-	return &sessionRegistry{byID: make(map[string]*Session)}
+	return &sessionRegistry{byID: make(map[string]*Session), approvals: make(map[uint64]uint64)}
+}
+
+// approvalEpoch returns the station's current network approval epoch.
+func (r *sessionRegistry) approvalEpoch(bsEui uint64) uint64 {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.approvals[bsEui]
+}
+
+// retireForApproval starts a new approval epoch for the station and
+// unpublishes its sessions, returning them, in one critical section: no
+// session the old approval admitted stays or goes live afterwards.
+func (r *sessionRegistry) retireForApproval(bsEui uint64) []*Session {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.approvals[bsEui]++
+	var retired []*Session
+	for id, live := range r.byID {
+		if live.BaseStationEUI == bsEui {
+			retired = append(retired, live)
+			delete(r.byID, id)
+		}
+	}
+	return retired
 }
 
 func (r *sessionRegistry) get(id string) (*Session, bool) {
@@ -67,10 +94,14 @@ func (r *sessionRegistry) snapshot() []*Session {
 // displace publishes session as the only live session for its base station
 // and returns the sessions it evicted. Eviction and publication share one
 // critical section so a by-EUI lookup never resolves to the connection being
-// replaced.
-func (r *sessionRegistry) displace(session *Session) []*Session {
+// replaced. A session whose station's approval changed since its connect read
+// it is refused and nothing changes.
+func (r *sessionRegistry) displace(session *Session) ([]*Session, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.approvals[session.BaseStationEUI] != session.approvalEpoch {
+		return nil, false
+	}
 	var displaced []*Session
 	for id, live := range r.byID {
 		if id != session.ID && live.BaseStationEUI == session.BaseStationEUI {
@@ -79,18 +110,13 @@ func (r *sessionRegistry) displace(session *Session) []*Session {
 		}
 	}
 	r.byID[session.ID] = session
-	return displaced
+	return displaced, true
 }
 
-// GetConnectedSessionEUIs returns the EUIs of the propagation targets as hex
-// strings, which the attachment operation events name.
-func (s *Server) GetConnectedSessionEUIs() []string {
-	targets := s.propagationTargets(noExcludedSession)
-	euis := make([]string, 0, len(targets))
-	for _, session := range targets {
-		euis = append(euis, mioty.FormatEUI64(session.BaseStationEUI))
-	}
-	return euis
+// PropagationTargetCount counts the stations an endpoint the tenant owns is
+// propagated to, which the attachment operation events report.
+func (s *Server) PropagationTargetCount(endpointTenantID int64) int {
+	return len(s.propagationTargets(noExcludedSession, attachmentAudience(endpointTenantID)))
 }
 
 // Keys of the session snapshot GetConnectedSessions emits.
@@ -147,9 +173,14 @@ func (s *Server) GetSessionByEUI(bsEui uint64) interface{} {
 }
 
 // publishLiveSession makes session the only live session for its base station
-// and tears down the connections it displaced.
-func (s *Server) publishLiveSession(ctx context.Context, session *Session) {
-	for _, stale := range s.sessions.displace(session) {
+// and tears down the connections it displaced. It refuses a session whose
+// station's network approval changed since its connect read it.
+func (s *Server) publishLiveSession(ctx context.Context, session *Session) error {
+	displaced, published := s.sessions.displace(session)
+	if !published {
+		return ErrStationApprovalChanged
+	}
+	for _, stale := range displaced {
 		s.logger.WarnContext(ctx, LogBSSCIDisplacedLiveSessionForBaseStation,
 			logger.FieldEui, session.BaseStationEUI,
 			logger.FieldDisplacedSessionID, stale.ID,
@@ -163,6 +194,7 @@ func (s *Server) publishLiveSession(ctx context.Context, session *Session) {
 			}
 		}
 	}
+	return nil
 }
 
 // CloseSessionByEUI closes the live session of the base station with the
@@ -175,37 +207,63 @@ func (s *Server) CloseSessionByEUI(ctx context.Context, eui uint64) bool {
 	if targetSession == nil {
 		return false
 	}
+	s.sessions.remove(targetSession.ID)
+	s.closeRetiredSession(ctx, targetSession)
+	return true
+}
 
+// EndSessionsForApproval ends every session of the base station after its
+// approval for the shared network changed and reports whether it held one.
+// Each ended session is terminated, so the station's next connect starts a
+// new session under the new approval, and a connect still in progress is
+// refused before it goes live.
+func (s *Server) EndSessionsForApproval(ctx context.Context, eui uint64) bool {
+	retired := s.sessions.retireForApproval(eui)
+	for _, session := range retired {
+		s.closeRetiredSession(ctx, session)
+		s.takeStationOffline(ctx, session)
+	}
+	return len(retired) > 0
+}
+
+// closeRetiredSession terminates an unpublished session's DB record, drops it
+// from the resume index and closes its connection to trigger cleanup.
+func (s *Server) closeRetiredSession(ctx context.Context, session *Session) {
 	s.logger.InfoContext(ctx, LogBSSCIClosingRetiredStationSession,
-		logger.FieldEui, eui,
-		logger.FieldSessionID, targetSession.ID)
+		logger.FieldEui, session.BaseStationEUI,
+		logger.FieldSessionID, session.ID)
 
-	// Terminate DB session record
-	if targetSession.DbSessionID != 0 && s.sessionSvc != nil {
-		if err := s.sessionSvc.TerminateSession(ctx, targetSession); err != nil {
+	if session.DbSessionID != 0 && s.sessionSvc != nil {
+		if err := s.sessionSvc.TerminateSession(ctx, session); err != nil {
 			s.logger.WarnContext(ctx, LogBSSCIFailedToTerminateRetiredStationSession,
 				logger.FieldError, err,
-				logger.FieldSessionID, targetSession.DbSessionID)
+				logger.FieldSessionID, session.DbSessionID)
 		}
 	}
-
-	// Remove from SessionService's sessionsByUUID map to prevent stale resume
 	if s.sessionSvc != nil {
-		s.sessionSvc.RemoveSession(targetSession)
+		s.sessionSvc.RemoveSession(session)
 	}
-
-	s.sessions.remove(targetSession.ID)
-
-	// Close connection to trigger cleanup
-	if targetSession.Conn != nil {
-		if err := targetSession.Conn.Close(); err != nil {
+	if session.Conn != nil {
+		if err := session.Conn.Close(); err != nil {
 			s.logger.WarnContext(ctx, LogBSSCIFailedToCloseRetiredStationConnection,
 				logger.FieldError, err,
-				logger.FieldSessionID, targetSession.ID)
+				logger.FieldSessionID, session.ID)
 		}
 	}
+}
 
-	return true
+// takeStationOffline retires the online status a connection took, which its
+// own teardown no longer does once the session is unpublished.
+func (s *Server) takeStationOffline(ctx context.Context, session *Session) {
+	if s.connectionRegistry == nil {
+		return
+	}
+	euiBytes := mioty.EUI64(session.BaseStationEUI).ToBytes()
+	if err := s.connectionRegistry.DisconnectBaseStationIfCurrent(ctx, euiBytes, session.ID); err != nil {
+		s.logger.ErrorContext(ctx, LogBSSCIFailedToUpdateOfflineStatus,
+			logger.FieldEui, session.BaseStationEUI,
+			logger.FieldError, err)
+	}
 }
 
 // ConnectedStations lists the EUIs of the base stations with a completed
@@ -221,17 +279,17 @@ func (s *Server) ConnectedStations() []uint64 {
 	return stations
 }
 
-// ConnectedSessionsSnapshot returns snapshots of every propagation target,
-// which the SCACI pre-attachment sends its attPrp to (BSSCI §5.8-5.8.3).
-// Implements SessionSnapshotProvider.
-func (s *Server) ConnectedSessionsSnapshot() []propagation.BaseStationSession {
-	return s.propagationSnapshot(noExcludedSession)
+// ConnectedSessionsSnapshot returns snapshots of the propagation targets of
+// an endpoint the tenant owns, which the SCACI pre-attachment sends its attPrp
+// to (BSSCI §5.8-5.8.3). Implements SessionSnapshotProvider.
+func (s *Server) ConnectedSessionsSnapshot(endpointTenantID int64) []propagation.BaseStationSession {
+	return s.propagationSnapshot(noExcludedSession, endpointTenantID)
 }
 
-// propagationSnapshot returns snapshots of the propagation targets, leaving
-// out the excluded session.
-func (s *Server) propagationSnapshot(excluded string) []propagation.BaseStationSession {
-	targets := s.propagationTargets(excluded)
+// propagationSnapshot returns snapshots of the propagation targets of an
+// endpoint the tenant owns, leaving out the excluded session.
+func (s *Server) propagationSnapshot(excluded string, endpointTenantID int64) []propagation.BaseStationSession {
+	targets := s.propagationTargets(excluded, attachmentAudience(endpointTenantID))
 	snapshots := make([]propagation.BaseStationSession, 0, len(targets))
 	for _, session := range targets {
 		var orgIDStr *string
@@ -246,6 +304,7 @@ func (s *Server) propagationSnapshot(excluded string) []propagation.BaseStationS
 			TenantID:          session.ResolvedTenantID,
 			OrganizationID:    orgIDStr,
 			HandshakeComplete: session.HandshakeComplete,
+			Reach:             s.reachOf(session),
 		})
 	}
 	return snapshots

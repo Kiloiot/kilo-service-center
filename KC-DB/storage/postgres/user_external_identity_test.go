@@ -68,9 +68,10 @@ func TestUserRepository_KeepsTheProviderOfALinkAcrossReadsAndUpdates(t *testing.
 	stored, err := repo.GetByEmail(ctx, unrecorded.Email)
 	require.NoError(t, err)
 	assert.Nil(t, stored.ExternalProviderType)
-	provider := models.ExternalProviderOIDC
-	stored.ExternalProviderType = &provider
-	require.NoError(t, repo.Update(ctx, stored))
+	require.NoError(t, repo.LinkExternalIdentity(ctx, stored.ID, models.ExternalProviderOIDC, sharedSubject))
+	linked, err := repo.GetByID(ctx, stored.ID)
+	require.NoError(t, err)
+	require.NoError(t, repo.Update(ctx, linked), "an edit after the link keeps the provider")
 
 	found, err := repo.GetByExternalIdentity(ctx, models.ExternalProviderOIDC, sharedSubject)
 	require.NoError(t, err)

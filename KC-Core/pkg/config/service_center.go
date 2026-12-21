@@ -55,6 +55,14 @@ func ValidateServiceCenterConfig(cfg *ProtocolConfig) error {
 		return fmt.Errorf(errFmtTLSHandshakeTimeoutNotPositive, cfg.TLSHandshakeTimeout)
 	}
 
+	if cfg.MaxPendingPerSource <= 0 || cfg.MaxPendingPerSource > cfg.MaxPendingConnections {
+		return fmt.Errorf(errFmtPendingPerSourceOutOfRange, cfg.MaxPendingPerSource)
+	}
+
+	if _, err := cfg.ProxyTrustedNetworks(); err != nil {
+		return err
+	}
+
 	if cfg.StatusRequestInterval <= 0 {
 		return fmt.Errorf(errFmtStatusRequestIntervalNotPositive, cfg.StatusRequestInterval)
 	}

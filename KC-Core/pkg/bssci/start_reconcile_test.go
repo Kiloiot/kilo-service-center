@@ -44,7 +44,7 @@ func newFullyWiredServer(t *testing.T, reconciler AbandonedSessionReconciler) *S
 		TLSCACert:               filepath.Join(certDir, "ca.crt"),
 		CertificatePollInterval: time.Hour,
 		SocketWriteTimeout:      TestFrameWriteTimeout,
-		Admission:               nettransport.AdmissionLimits{MaxPending: reconcileTestMaxPending, HandshakeTimeout: time.Second},
+		Admission:               nettransport.AdmissionLimits{MaxPending: reconcileTestMaxPending, HandshakeTimeout: time.Second, MaxPendingPerSource: reconcileTestMaxPending},
 	}
 	server, err := NewServer(cfg, logger.NewNop(), Dependencies{
 		Clock: clock.SystemClock{},

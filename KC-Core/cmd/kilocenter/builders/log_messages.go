@@ -66,6 +66,7 @@ const (
 	LogIntegrationServiceWired                                  = "IntegrationService wired"
 	LogInvalidRbacRoleCacheTTLSecondsUsingDefault               = "Invalid rbac_role_cache_ttl_seconds, using default"
 	LogInvalidSyntheticBsEuiFormat                              = "Invalid synthetic_bs_eui format, using 0"
+	LogInvalidProxyTrustedProxies                               = "Invalid protocol.proxy_trusted_proxies"
 	LogMQTTClientConnected                                      = "MQTT client connected"
 	LogMQTTCommandDownSubscriberStarted                         = "MQTT command/down subscriber started"
 	LogDeliveryWorkerStarted                                    = "Message delivery worker started"

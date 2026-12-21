@@ -3,9 +3,12 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
+
+	"github.com/Kiloiot/kilo-service-center/KC-DB/internal/sqlcleanup"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -131,13 +134,15 @@ func (r *UserRepository) GetByUnrecordedExternalLink(ctx context.Context, subjec
 	return &user, nil
 }
 
-// Update modifies an existing user
+// Update writes the editable columns of user over the version it was read
+// as, so it never undoes a change made since; it fails with
+// storage.ErrUserChangedConcurrently when the row moved on and with
+// storage.ErrRecordNotFound when it is gone. The external identity is written
+// only by LinkExternalIdentity.
 func (r *UserRepository) Update(ctx context.Context, user *models.User) error {
 	query := `
 		UPDATE users
-		SET external_id = :external_id,
-			external_provider_type = :external_provider_type,
-			email = :email,
+		SET email = :email,
 			email_verified = :email_verified,
 			is_admin = :is_admin,
 			is_active = :is_active,
@@ -149,7 +154,7 @@ func (r *UserRepository) Update(ctx context.Context, user *models.User) error {
 			last_name = :last_name,
 			company_name = :company_name,
 			updated_at = NOW()
-		WHERE id = :id`
+		WHERE id = :id AND updated_at = :updated_at`
 
 	result, err := r.db.NamedExecContext(ctx, query, user)
 	if err != nil {
@@ -162,21 +167,45 @@ func (r *UserRepository) Update(ctx context.Context, user *models.User) error {
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf(errFmtUserNotFound, user.ID)
+		return r.updateMiss(ctx, user.ID)
 	}
 
 	return nil
 }
 
+func (r *UserRepository) updateMiss(ctx context.Context, id uuid.UUID) error {
+	var exists bool
+	if err := r.db.GetContext(ctx, &exists, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, id); err != nil {
+		return fmt.Errorf("%s: %w", errWrapUpdateUser, err)
+	}
+	if !exists {
+		return fmt.Errorf(errFmtUserNotFound+": %w", id, storage.ErrRecordNotFound)
+	}
+	return storage.ErrUserChangedConcurrently
+}
+
 // LinkExternalIdentity records the provider and subject of an active user's
-// external identity and touches no other column, so it cannot undo a
-// concurrent change such as a deactivation. It fails with
-// storage.ErrUserInactive when the user is missing or deactivated.
-func (r *UserRepository) LinkExternalIdentity(ctx context.Context, id uuid.UUID, provider, subject string) error {
-	result, err := r.db.ExecContext(ctx, `
+// external identity, touching no other column, and revokes the user's refresh
+// tokens in the same transaction. The conditions are checked on the row it
+// writes, so a change since the caller read it cannot be linked over: it fails
+// with storage.ErrUserInactive when the user is missing or deactivated and with
+// storage.ErrExternalLinkRefused when the user is an administrator, is bound
+// to another identity, or has a password on an email nobody confirmed.
+func (r *UserRepository) LinkExternalIdentity(ctx context.Context, id uuid.UUID, provider, subject string) (err error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("%s: %w", errWrapBeginLinkExternalIdentity, err)
+	}
+	defer sqlcleanup.RollbackUncommitted(tx, errWrapRollbackTransaction, &err)
+
+	result, err := tx.ExecContext(ctx, `
 		UPDATE users
 		SET external_provider_type = $2, external_id = $3, updated_at = NOW()
-		WHERE id = $1 AND is_active`, id, provider, subject)
+		WHERE id = $1 AND is_active AND NOT is_admin
+		  AND (
+		    (external_id = $3 AND external_provider_type IS NULL)
+		    OR ((external_id IS NULL OR external_id = '') AND (email_verified OR password_hash IS NULL))
+		  )`, id, provider, subject)
 	if err != nil {
 		return fmt.Errorf("%s: %w", errWrapLinkExternalIdentity, err)
 	}
@@ -185,9 +214,32 @@ func (r *UserRepository) LinkExternalIdentity(ctx context.Context, id uuid.UUID,
 		return fmt.Errorf("%s: %w", errWrapGetRowsAffected, err)
 	}
 	if rowsAffected == 0 {
-		return storage.ErrUserInactive
+		return linkRefusal(ctx, tx, id)
+	}
+	if _, err = tx.ExecContext(ctx, `
+		UPDATE refresh_tokens SET revoked_at = NOW()
+		WHERE user_id = $1 AND revoked_at IS NULL`, id); err != nil {
+		return fmt.Errorf("%s: %w", errWrapRevokeRefreshTokensForUser, err)
+	}
+	if err = tx.Commit(); err != nil {
+		return fmt.Errorf("%s: %w", errWrapCommitLinkIdentity, err)
 	}
 	return nil
+}
+
+func linkRefusal(ctx context.Context, tx *sqlx.Tx, id uuid.UUID) error {
+	var active bool
+	err := tx.GetContext(ctx, &active, `SELECT is_active FROM users WHERE id = $1`, id)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return storage.ErrUserInactive
+	case err != nil:
+		return fmt.Errorf("%s: %w", errWrapCheckLinkRefusal, err)
+	case !active:
+		return storage.ErrUserInactive
+	default:
+		return storage.ErrExternalLinkRefused
+	}
 }
 
 // SetPasswordHash updates only the password hash field

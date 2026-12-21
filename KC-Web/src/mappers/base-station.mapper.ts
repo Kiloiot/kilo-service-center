@@ -125,6 +125,7 @@ export function mapBaseStation(bs: BaseStationAPI): BaseStationUI {
     ...mapLocationFields(bs),
     certificateExpiryDate: bs.certificateExpiresAt,
     certificateFingerprint: bs.tlsCertFingerprint,
+    isNetworkApproved: bs.isNetworkApproved,
     version: isDetail ? detail.version : undefined,
     ...mapHealthStatus(bs, isDetail),
   };

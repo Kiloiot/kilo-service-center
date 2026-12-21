@@ -192,6 +192,8 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("protocol.socket_write_timeout", DefaultProtocolSocketWriteTimeout)
 	v.SetDefault("protocol.max_pending_connections", DefaultProtocolMaxPendingConnections)
 	v.SetDefault("protocol.tls_handshake_timeout", DefaultProtocolTLSHandshakeTimeout)
+	v.SetDefault("protocol.max_pending_per_source", DefaultProtocolMaxPendingPerSource)
+	v.SetDefault("protocol.proxy_trusted_proxies", []string{})
 	v.SetDefault("protocol.status_request_interval", DefaultProtocolStatusRequestInterval)
 	v.SetDefault("protocol.status_request_initial_delay", DefaultProtocolStatusRequestInitialDelay)
 	v.SetDefault("protocol.dlrx_query_timeout", DefaultProtocolDLRXQueryTimeout)
@@ -349,6 +351,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("auth.oauth2.email_claim", AuthDefaultEmailClaim)    // Existing constant
 
 	// Redis defaults (required when OIDC or OAuth2 enabled)
+	v.SetDefault("redis.enabled", false)
 	v.SetDefault("redis.host", DefaultRedisHost)
 	v.SetDefault("redis.port", DefaultRedisPort)
 	v.SetDefault("redis.password", DefaultRedisPassword)

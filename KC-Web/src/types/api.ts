@@ -82,6 +82,7 @@ export interface BaseStationAPI {
   tlsCertFingerprint?: string;
   // Last completed BSSCI connect handshake
   sessionStartedAt?: string;
+  isNetworkApproved?: boolean;
 }
 
 /** Outcome of an on-demand status request (RequestBaseStationStatus). */
@@ -336,6 +337,8 @@ export interface BaseStationUI {
   serviceCenterUrl: string;
   certificateExpiryDate?: string;
   certificateFingerprint?: string;
+  /** Approved for the shared network: receives every organization's endpoints. */
+  isNetworkApproved?: boolean;
   version?: string;
   // Geolocation
   latitude?: number;

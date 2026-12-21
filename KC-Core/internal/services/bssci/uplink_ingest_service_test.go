@@ -10,6 +10,7 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -226,10 +227,17 @@ func buildUplinkPayload() *bssci.UplinkPayload {
 	}
 }
 
+// ingestBSSCI ingests the uplink as heard by a station of the test tenant
+// that is not approved for the shared network.
 func ingestBSSCI(t *testing.T, f *ingestFixture, payload *bssci.UplinkPayload) (*bssci.IngestResult, error) {
 	t.Helper()
+	return ingestBSSCIWithin(t, f, payload, propagation.NewReach(false, uplinkIngestTestTenantID))
+}
+
+func ingestBSSCIWithin(t *testing.T, f *ingestFixture, payload *bssci.UplinkPayload, reach propagation.Reach) (*bssci.IngestResult, error) {
+	t.Helper()
 	return f.svc.Ingest(testutil.TestContextWithTenant(uplinkIngestTestTenantID), payload,
-		bssci.UplinkIngestOptions{Source: bssci.UplinkSourceBSSCI})
+		bssci.UplinkIngestOptions{Source: bssci.UplinkSourceBSSCI, Reach: reach})
 }
 
 func TestUplinkIngest_FirstReceptionQueuesEveryChannel(t *testing.T) {
@@ -351,13 +359,37 @@ func TestUplinkIngest_OwnerIsTheEndpointOwner(t *testing.T) {
 	f := newIngestFixture(t, map[int64]uuid.UUID{}, allChannels(), 0)
 	f.endpoints.endpoints[uplinkIngestTestEpEUI].OwnerTenantID = uplinkIngestTestOwnerTenantID
 
-	res, err := ingestBSSCI(t, f, buildUplinkPayload())
+	res, err := ingestBSSCIWithin(t, f, buildUplinkPayload(), propagation.NewReach(true, uplinkIngestTestTenantID))
 	require.NoError(t, err)
 
 	require.Len(t, f.store.requests, 1)
 	assert.Equal(t, uplinkIngestTestOwnerTenantID, f.store.requests[0].Message.TenantID,
 		"without roaming the owner comes from the same column the roaming resolver reads")
 	assert.Equal(t, uplinkIngestTestOwnerTenantID, res.OwnerTenantID)
+}
+
+// A station not approved for the shared network reports only its own
+// tenant's endpoints: another tenant's uplink is refused like an unknown
+// endpoint's and stored nowhere, and a BSSCI uplink without a reach admits
+// nothing.
+func TestUplinkIngest_AnEndpointOutsideTheStationsReachIsRefused(t *testing.T) {
+	t.Parallel()
+	for name, reach := range map[string]propagation.Reach{
+		"station of another tenant": propagation.NewReach(false, uplinkIngestTestTenantID),
+		"no reach":                  {},
+	} {
+		f := newIngestFixture(t, map[int64]uuid.UUID{}, allChannels(), 0)
+		f.endpoints.endpoints[uplinkIngestTestEpEUI].OwnerTenantID = uplinkIngestTestOwnerTenantID
+
+		res, err := ingestBSSCIWithin(t, f, buildUplinkPayload(), reach)
+
+		require.Error(t, err, name)
+		assert.Nil(t, res, name)
+		var catalogErr *bssci.CatalogError
+		assert.NotErrorAs(t, err, &catalogErr, "%s: answered as an unknown endpoint", name)
+		assert.Empty(t, f.store.requests, name)
+		assert.Empty(t, f.acks.acks, name)
+	}
 }
 
 func TestUplinkIngest_CarriesTheFrameOpID(t *testing.T) {
@@ -413,7 +445,7 @@ func TestUplinkIngest_RecordsTheEndpointAckOfEveryPath(t *testing.T) {
 		payload.DlAck = true
 
 		_, err := f.svc.Ingest(testutil.TestContextWithTenant(uplinkIngestTestTenantID), payload,
-			bssci.UplinkIngestOptions{Source: source})
+			bssci.UplinkIngestOptions{Source: source, Reach: propagation.NewReach(false, uplinkIngestTestTenantID)})
 		require.NoError(t, err)
 
 		require.Len(t, f.store.requests, 1)
