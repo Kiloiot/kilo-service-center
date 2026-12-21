@@ -188,12 +188,12 @@ func (r *BaseStationRepository) ListAllLocations(ctx context.Context) ([]*models
 }
 
 // baseStationUpdatableColumns are the base station columns Update may set:
-// every stored column except the row's identity, owner, EUI (UpdateEUI) and
-// timestamps.
+// every stored column except the row's identity, owner, EUI (UpdateEUI),
+// certificate (StoreIssuedCertificate, which withdraws the network approval)
+// and timestamps.
 var baseStationUpdatableColumns = newUpdatableColumns(
 	"name", "description", "connection_type", "service_center_url",
-	"tls_ca_certificate", "tls_certificate", "tls_key", "tls_auth_required", "tls_hostname_verification",
-	"tls_cert_fingerprint", "tls_cert_expires_at",
+	"tls_auth_required", "tls_hostname_verification",
 	"mqtt_broker_url", "mqtt_client_id", "mqtt_username", "mqtt_password_encrypted", "mqtt_topic_prefix",
 	"is_online", "last_seen_at", "session_uuid", "session_started_at",
 	"uptime", "status_code", "status_message", "tags", "bidi", "ul_load", "dl_load",

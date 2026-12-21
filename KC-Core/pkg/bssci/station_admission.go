@@ -12,20 +12,12 @@ import (
 // admitStation finds the registered base station a connect names and admits
 // it only when the client certificate belongs to that station, in every
 // edition, and its tenant settles. A refusal reads like an unregistered
-// station, so it never reveals that the EUI is registered. The station is read
-// after its admission epoch, so a change that lands in between keeps the
-// session from going live.
+// station, so it never reveals that the EUI is registered. Both reads follow
+// its admission epoch, so a change that lands in between keeps the session
+// from going live, and the approval is read after the certificate, so it is
+// never an approval a newer certificate's store already withdrew.
 func (s *Server) admitStation(ctx context.Context, session *Session) (*basestation.BaseStation, bool) {
 	session.admissionEpoch = s.sessions.admissionEpoch(session.BaseStationEUI)
-	euiBytes := mioty.EUI64(session.BaseStationEUI).ToBytes()
-	baseStation, err := s.connectionRegistry.GetBaseStationGlobal(ctx, euiBytes)
-	if err != nil || baseStation == nil {
-		s.logger.ErrorContext(ctx, LogBSSCIBaseStationNotFoundInDatabase,
-			logger.FieldEui, session.BaseStationEUI,
-			logger.FieldEuiHex, fmt.Sprintf("%X", euiBytes),
-			logger.FieldError, err)
-		return nil, false
-	}
 	claim := StationCertificateClaim{
 		BaseStationEUI: session.BaseStationEUI,
 		Certificate:    session.ClientCert,
@@ -34,6 +26,15 @@ func (s *Server) admitStation(ctx context.Context, session *Session) (*basestati
 	if err := s.stationCertificates.BindStationCertificate(ctx, claim); err != nil {
 		s.logger.WarnContext(ctx, LogBSSCIStationCertificateRefused,
 			logger.FieldEui, session.BaseStationEUI,
+			logger.FieldError, err)
+		return nil, false
+	}
+	euiBytes := mioty.EUI64(session.BaseStationEUI).ToBytes()
+	baseStation, err := s.connectionRegistry.GetBaseStationGlobal(ctx, euiBytes)
+	if err != nil || baseStation == nil {
+		s.logger.ErrorContext(ctx, LogBSSCIBaseStationNotFoundInDatabase,
+			logger.FieldEui, session.BaseStationEUI,
+			logger.FieldEuiHex, fmt.Sprintf("%X", euiBytes),
 			logger.FieldError, err)
 		return nil, false
 	}

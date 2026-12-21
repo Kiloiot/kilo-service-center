@@ -787,12 +787,12 @@ func TestGenerateCertificate_PersistsMatchingFingerprint(t *testing.T) {
 	if repo.issued == nil {
 		t.Fatal("certificate not persisted")
 	}
-	stored, ok := repo.issued.Fingerprint, repo.issued.Fingerprint != ""
-	if !ok || stored == "" {
+	stored := repo.issued.Fingerprint
+	if stored == "" {
 		t.Fatal("fingerprint not persisted")
 	}
-	certPEM, ok := repo.issued.Certificate, repo.issued.Certificate != ""
-	if !ok {
+	certPEM := repo.issued.Certificate
+	if certPEM == "" {
 		t.Fatal("certificate not persisted")
 	}
 	derived, err := crypto.CertFingerprintFromPEM([]byte(certPEM))
