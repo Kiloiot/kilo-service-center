@@ -60,6 +60,9 @@ var (
 	// the external identity: an administrator, one bound to another identity,
 	// or one whose email nobody confirmed while a password protects it.
 	ErrExternalLinkRefused = errors.New("external identity link refused")
+	// ErrUserChangedConcurrently reports a user changed since the caller read
+	// the version it tried to write.
+	ErrUserChangedConcurrently = errors.New("user changed concurrently")
 	// ErrUserCredentialsChanged reports a user whose password changed after
 	// the caller verified it.
 	ErrUserCredentialsChanged = errors.New("user credentials changed")

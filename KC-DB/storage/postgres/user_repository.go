@@ -134,13 +134,15 @@ func (r *UserRepository) GetByUnrecordedExternalLink(ctx context.Context, subjec
 	return &user, nil
 }
 
-// Update modifies an existing user
+// Update writes the editable columns of user over the version it was read
+// as, so it never undoes a change made since; it fails with
+// storage.ErrUserChangedConcurrently when the row moved on and with
+// storage.ErrRecordNotFound when it is gone. The external identity is written
+// only by LinkExternalIdentity.
 func (r *UserRepository) Update(ctx context.Context, user *models.User) error {
 	query := `
 		UPDATE users
-		SET external_id = :external_id,
-			external_provider_type = :external_provider_type,
-			email = :email,
+		SET email = :email,
 			email_verified = :email_verified,
 			is_admin = :is_admin,
 			is_active = :is_active,
@@ -152,7 +154,7 @@ func (r *UserRepository) Update(ctx context.Context, user *models.User) error {
 			last_name = :last_name,
 			company_name = :company_name,
 			updated_at = NOW()
-		WHERE id = :id`
+		WHERE id = :id AND updated_at = :updated_at`
 
 	result, err := r.db.NamedExecContext(ctx, query, user)
 	if err != nil {
@@ -165,10 +167,21 @@ func (r *UserRepository) Update(ctx context.Context, user *models.User) error {
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf(errFmtUserNotFound, user.ID)
+		return r.updateMiss(ctx, user.ID)
 	}
 
 	return nil
+}
+
+func (r *UserRepository) updateMiss(ctx context.Context, id uuid.UUID) error {
+	var exists bool
+	if err := r.db.GetContext(ctx, &exists, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, id); err != nil {
+		return fmt.Errorf("%s: %w", errWrapUpdateUser, err)
+	}
+	if !exists {
+		return fmt.Errorf(errFmtUserNotFound+": %w", id, storage.ErrRecordNotFound)
+	}
+	return storage.ErrUserChangedConcurrently
 }
 
 // LinkExternalIdentity records the provider and subject of an active user's

@@ -493,3 +493,35 @@ func TestUserRepository_LinkExternalIdentity_RefusesWhatItMayNotLinkAndEndsSessi
 		})
 	}
 }
+
+func TestUserRepository_Update_RefusesAStaleVersionAndKeepsTheIdentity(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test")
+	}
+	db := SetupTestDB(t)
+	repo := NewUserRepository(db, clock.SystemClock{})
+	ctx := testutil.TestContext()
+	id := uuid.New()
+	require.NoError(t, repo.Create(ctx, &models.User{ID: id, Email: "stale-" + id.String() + "@example.com", IsActive: true, EmailVerified: true}))
+	read, err := repo.GetByID(ctx, id)
+	require.NoError(t, err)
+	require.NoError(t, repo.LinkExternalIdentity(ctx, id, models.ExternalProviderOIDC, "subject-"+id.String()))
+
+	note := "edited from a stale read"
+	read.Note = &note
+	require.ErrorIs(t, repo.Update(ctx, read), storage.ErrUserChangedConcurrently)
+
+	fresh, err := repo.GetByID(ctx, id)
+	require.NoError(t, err)
+	fresh.Note = &note
+	fresh.ExternalID = nil
+	require.NoError(t, repo.Update(ctx, fresh))
+	got, err := repo.GetByID(ctx, id)
+	require.NoError(t, err)
+	require.NotNil(t, got.ExternalID, "an edit never writes the external identity")
+	assert.Equal(t, note, *got.Note)
+
+	gone := *got
+	gone.ID = uuid.New()
+	require.ErrorIs(t, repo.Update(ctx, &gone), storage.ErrRecordNotFound)
+}

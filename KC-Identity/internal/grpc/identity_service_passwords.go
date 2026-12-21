@@ -22,6 +22,8 @@ var passwordRefusalTokens = map[error]string{
 	auth.ErrUserPasswordWeak:     grpcerrors.ErrTokenWeakPassword,
 	auth.ErrInvalidCredentials:   grpcerrors.ErrTokenCurrentPasswordIncorrect,
 	auth.ErrTooManyLoginAttempts: grpcerrors.ErrTokenRateLimitExceeded,
+	// Never a plain failure: the user would keep believing the old password still works.
+	auth.ErrPasswordChangedSessionsKept: grpcerrors.ErrTokenPasswordChangedSessionsKept,
 }
 
 // passwordRefusal answers a refused password with its reason, or with the

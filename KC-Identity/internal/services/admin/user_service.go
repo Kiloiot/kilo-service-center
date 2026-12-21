@@ -117,23 +117,9 @@ func (s *UserAdminService) GetByID(ctx context.Context, id uuid.UUID) (*models.U
 // Update modifies an existing user. Deactivating a user ends every session
 // they hold.
 func (s *UserAdminService) Update(ctx context.Context, id uuid.UUID, req *grpcservices.UserUpdateRequest) (*models.User, error) {
-	user, err := s.store.GetByID(ctx, id)
+	user, err := s.writeUpdate(ctx, id, req)
 	if err != nil {
-		if errors.Is(err, storage.ErrRecordNotFound) {
-			return nil, ErrUserNotFound
-		}
-		s.logger.ErrorContext(ctx, LogUserGetForUpdateFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
-		return nil, fmt.Errorf("%s: %w", errOpGetUser, err)
-	}
-
-	if err := s.applyEmailChange(ctx, user, req); err != nil {
 		return nil, err
-	}
-	applyUserFields(user, req)
-
-	if err := s.store.Update(ctx, user); err != nil {
-		s.logger.ErrorContext(ctx, LogUserUpdateFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
-		return nil, fmt.Errorf("%s: %w", errOpUpdateUser, err)
 	}
 
 	// Revoked after the deactivation is stored, and on every deactivating request, so a retry repairs a failed revoke.
@@ -147,6 +133,42 @@ func (s *UserAdminService) Update(ctx context.Context, id uuid.UUID, req *grpcse
 	s.logger.InfoContext(ctx, LogUserUpdated, logger.FieldUserIDCamel, id)
 	return user, nil
 }
+
+// writeUpdate applies req to the current user and writes it; a change made
+// meanwhile is read again and req applied over it, so only the requested
+// fields change.
+func (s *UserAdminService) writeUpdate(ctx context.Context, id uuid.UUID, req *grpcservices.UserUpdateRequest) (*models.User, error) {
+	for attempt := 1; ; attempt++ {
+		user, err := s.store.GetByID(ctx, id)
+		if err != nil {
+			if errors.Is(err, storage.ErrRecordNotFound) {
+				return nil, ErrUserNotFound
+			}
+			s.logger.ErrorContext(ctx, LogUserGetForUpdateFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
+			return nil, fmt.Errorf("%s: %w", errOpGetUser, err)
+		}
+		if err := s.applyEmailChange(ctx, user, req); err != nil {
+			return nil, err
+		}
+		applyUserFields(user, req)
+
+		err = s.store.Update(ctx, user)
+		switch {
+		case err == nil:
+			return user, nil
+		case errors.Is(err, storage.ErrUserChangedConcurrently) && attempt < maxUpdateAttempts:
+			continue
+		case errors.Is(err, storage.ErrRecordNotFound):
+			return nil, ErrUserNotFound
+		default:
+			s.logger.ErrorContext(ctx, LogUserUpdateFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
+			return nil, fmt.Errorf("%s: %w", errOpUpdateUser, err)
+		}
+	}
+}
+
+// maxUpdateAttempts bounds the re-reads of a user that keeps changing under an edit.
+const maxUpdateAttempts = 3
 
 // deactivates reports whether req switches the user off.
 func deactivates(req *grpcservices.UserUpdateRequest) bool {
@@ -220,7 +242,7 @@ func (s *UserAdminService) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 
 	if err := s.revokeSessions(ctx, id); err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrUserDeleteFailed, err)
 	}
 	if err := s.store.Delete(ctx, id); err != nil {
 		s.logger.ErrorContext(ctx, LogUserDeleteFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
@@ -277,7 +299,7 @@ func (s *UserAdminService) UpdatePassword(ctx context.Context, id uuid.UUID, new
 
 	// Revoked after the new hash is stored, so no login with the old password can slip in between.
 	if err := s.revokeSessions(ctx, id); err != nil {
-		return err
+		return fmt.Errorf("%w: %w", auth.ErrPasswordChangedSessionsKept, err)
 	}
 	// The password is already changed and the sessions revoked, so a failed
 	// reset is only logged: the lock it leaves ends with its window.
@@ -293,7 +315,7 @@ func (s *UserAdminService) UpdatePassword(ctx context.Context, id uuid.UUID, new
 func (s *UserAdminService) revokeSessions(ctx context.Context, id uuid.UUID) error {
 	if err := s.sessions.RevokeByUserID(ctx, id); err != nil {
 		s.logger.ErrorContext(ctx, LogUserSessionsRevokeFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
-		return fmt.Errorf("%s: %w: %w", errOpRevokeSessions, auth.ErrPasswordChangedSessionsKept, err)
+		return fmt.Errorf("%s: %w", errOpRevokeSessions, err)
 	}
 	return nil
 }
