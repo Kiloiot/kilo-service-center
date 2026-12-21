@@ -1,7 +1,6 @@
 package postgres
 
 import (
-	"context"
 	"database/sql"
 	"testing"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 	"github.com/Kiloiot/kilo-service-center/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/pkg/testutil"
 )
 
 const migrationNetworkApproval uint = 199
@@ -52,7 +52,7 @@ type sessionResume struct {
 
 func (r sessionResume) resumes(snBsUUID uuid.UUID) bool {
 	r.t.Helper()
-	ctx := context.Background()
+	ctx := testutil.TestContext()
 	found, err := r.repo.FindResumableSession(ctx, r.tenantID, r.bsEUI, snBsUUID)
 	if err != nil {
 		require.ErrorIs(r.t, err, storage.ErrNotFound)
@@ -63,9 +63,9 @@ func (r sessionResume) resumes(snBsUUID uuid.UUID) bool {
 func (r sessionResume) listedResumable() int {
 	r.t.Helper()
 	resumable := true
-	_, listed, err := r.repo.ListSessions(context.Background(), &models.BaseStationSessionFilter{TenantID: r.tenantID, CanResume: &resumable})
+	_, listed, err := r.repo.ListSessions(testutil.TestContext(), &models.BaseStationSessionFilter{TenantID: r.tenantID, CanResume: &resumable})
 	require.NoError(r.t, err)
-	stats, err := r.repo.GetSessionStatistics(context.Background(), r.tenantID)
+	stats, err := r.repo.GetSessionStatistics(testutil.TestContext(), r.tenantID)
 	require.NoError(r.t, err)
 	assert.EqualValues(r.t, listed, stats.ResumableSessions, "the statistics count the listed sessions")
 	return int(listed)
@@ -77,7 +77,7 @@ func (r sessionResume) listedResumable() int {
 func TestMigration199ResumesOnlySessionsBegunUnderTheCurrentApproval(t *testing.T) {
 	h := newMigrationHarness(t)
 	h.migrateTo(migrationNetworkWideSessions)
-	ctx := context.Background()
+	ctx := testutil.TestContext()
 	db := sqlx.NewDb(h.db, "postgres")
 	sessions := NewBaseStationSessionRepository(db, clock.SystemClock{}, logger.Get())
 	stations := NewBaseStationRepository(db, clock.SystemClock{}, logger.Get())
