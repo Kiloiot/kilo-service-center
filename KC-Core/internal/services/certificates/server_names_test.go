@@ -63,8 +63,9 @@ func renewalArgs(t *testing.T, protocol config.ProtocolConfig, configured []stri
 	writeServerCert(t, dir, namesTestPublicHost, []string{namesTestPublicHost, namesTestLocalName}, []net.IP{net.ParseIP(namesTestBridgeIP)})
 	var args []string
 	svc := &Service{
-		clock:  clock.SystemClock{},
-		logger: &mockLogger{},
+		sessions: &recordingSessions{},
+		clock:    clock.SystemClock{},
+		logger:   &mockLogger{},
 		settings: settings{
 			certsDir:           dir,
 			serverValidityDays: 1,

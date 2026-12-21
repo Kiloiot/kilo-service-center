@@ -32,6 +32,7 @@ const (
 	LogCertPEMBlockParseFailed    = "Failed to parse PEM block"
 	LogCertParseFailed            = "Failed to parse certificate"
 	LogCertPersistenceSkipped     = "Certificate persistence skipped"
+	LogCertReissueEndedSession    = "Certificate issued: the station's live session was ended so it reconnects with the new certificate"
 	LogCertTempDirCreateFailed    = "Failed to create temp directory"
 	LogCertBundleKeyRemoveFailed  = "Failed to remove the private key file of a certificate bundle"
 	LogCertUnmarshalFailed        = "Failed to unmarshal certificate info"

@@ -32,7 +32,7 @@ func newStoredCertService(t *testing.T, repo *mockBaseStationRepo, caPEM string)
 		}
 	}
 	cfg := &config.Config{Certificates: config.CertificateConfig{CertsDir: certsDir, TempDir: t.TempDir()}}
-	svc, err := New(testutil.TestContext(), cfg, &mockLogger{}, repo, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{})
+	svc, err := New(testutil.TestContext(), cfg, &mockLogger{}, repo, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

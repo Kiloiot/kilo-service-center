@@ -40,7 +40,7 @@ func (c *captureDisclosures) RecordRequired(_ context.Context, ev audit.Event) e
 func keyedService(t *testing.T, repo *mockBaseStationRepo, disclosures *captureDisclosures) (*Service, string) {
 	t.Helper()
 	tempDir := t.TempDir()
-	svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: tempDir}}, &mockLogger{}, repo, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, disclosures)
+	svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: tempDir}}, &mockLogger{}, repo, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, disclosures, &recordingSessions{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
