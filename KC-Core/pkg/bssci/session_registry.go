@@ -10,6 +10,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger" // Shared MIOTY helpers (FormatEUI64, EPStatus)
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
 )
 
 // sessionRegistry is the live-session map keyed by session ID with its own
@@ -214,7 +215,7 @@ func (s *Server) CloseSessionByEUI(ctx context.Context, eui uint64) bool {
 // closeRetiredSession terminates an unpublished session's DB record, drops it
 // from the resume index, closes its connection and takes the station offline,
 // which the connection's own teardown skips for an unpublished session; it
-// runs in the station's own tenant, whoever closes the session.
+// runs in the station's own tenant, on behalf of whoever closes the session.
 func (s *Server) closeRetiredSession(ctx context.Context, session *Session) {
 	s.logger.InfoContext(ctx, LogBSSCIClosingRetiredStationSession,
 		logger.FieldEui, session.BaseStationEUI,
@@ -222,6 +223,9 @@ func (s *Server) closeRetiredSession(ctx context.Context, session *Session) {
 
 	stationCtx, cancel := s.teardownContext(session)
 	defer cancel()
+	if userID, err := pkgcontext.GetUserID(ctx); err == nil {
+		stationCtx = pkgcontext.WithUserID(stationCtx, userID)
+	}
 	if session.DbSessionID != 0 && s.sessionSvc != nil {
 		if err := s.sessionSvc.TerminateSession(stationCtx, session); err != nil {
 			s.logger.WarnContext(stationCtx, LogBSSCIFailedToTerminateRetiredStationSession,
