@@ -441,7 +441,7 @@ const (
 	ErrTokenPinBlueprintsFailed          = "KC-GRPC-ERR-0B4"
 
 	// Shared network approval of a base station
-	ErrTokenSetNetworkApprovalFailed = "KC-GRPC-ERR-0B5"
+	ErrTokenSetNetworkApprovalFailed = "KC-GRPC-ERR-0B6"
 )
 
 // ErrorDefinition maps error tokens to messages and gRPC codes
