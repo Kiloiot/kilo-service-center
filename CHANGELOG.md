@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+> **Upgrade note:** migration 000199 adds the base station setting `is_network_approved`, off for
+> every base station, existing ones included. After the upgrade a base station receives and
+> serves only the endpoints of its own tenant; endpoints that roam to a base station of another
+> tenant are served there again once an administrator approves that station for the shared
+> network. Approve the stations you operate before or right after the upgrade.
+
 ### Security
+
+- **A base station receives another organization's endpoint keys only when an administrator
+  approved it.** Any organization could register a base station, download its certificate and
+  receive the network session keys of every tenant's endpoints. Base stations now start not
+  approved for the shared network and receive and serve only their own tenant's endpoints;
+  attaches and uplinks of another tenant's endpoints are answered as for an unknown endpoint, and
+  such a station never carries their downlinks. An administrator approves a station, or withdraws the approval, on the
+  base station page (**Shared network** card) or with the new Admin-only API call
+  `SetBaseStationNetworkApproval`; `BaseStation.is_network_approved` reports it. A change
+  disconnects the station, and it reconnects with a new session instead of resuming the old one.
 
 - **A deactivated user can no longer renew a session or sign in with a provider.** Refreshing
   tokens for a user whose **Is active** is off is refused and ends every session the user still

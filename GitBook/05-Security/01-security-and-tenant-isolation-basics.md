@@ -217,6 +217,38 @@ station and download its certificate, so a completed handshake proves little.
 - On Kubernetes, give the LoadBalancer Service exposing BSSCI and SCACI
   `externalTrafficPolicy: Local` so the logs show the real source addresses.
 
+## Which base stations receive the endpoints of other organizations?
+
+A base station that serves an endpoint holds its network session key, so whoever controls the
+station can read and forge the endpoint's traffic. Any organization with a Base Station Manager can
+register a base station and download its certificate, so KiloCenter does not trust a station with
+another organization's keys until a system administrator approves it.
+
+- **Not approved** (every new base station, and every base station that existed before the upgrade
+  to this version): the station receives and serves only the endpoints of its own tenant. Attaches
+  and uplinks of another tenant's endpoints are answered as for an unknown endpoint, and the
+  station never carries their downlinks or downlink reception status queries.
+- **Approved for the shared network**: the station receives the endpoints of every tenant and
+  serves them when they roam to it.
+
+To approve a station, sign in as an administrator, open the base station and click **Approve** on
+the **Shared network** card; **Withdraw approval** takes it back. Base Station Managers see whether
+the station is approved; only administrators see the buttons. The API call is
+`SetBaseStationNetworkApproval` (Admin role); creating or updating a base station never changes the
+approval.
+
+A change disconnects the station at once, and it reconnects with a new session: its old session
+cannot be resumed, so the station keeps no endpoint it may no longer hold, and an approved station
+receives every endpoint in its new reach. Each change is recorded as a base station event of the
+station's tenant, in the station's Activity table.
+
+Detaching an endpoint that no tenant owns any longer, for example after its deletion, is sent to
+every connected station, approved or not: the detach carries no key, and it removes the endpoint
+wherever it is still held.
+
+KiloCenter applies a change to the stations connected to the KC-Core instance that made it. Run
+KC-Core as a single replica, which the Helm chart does by default.
+
 ## Hardening Checklist
 
 - [ ] Rotate all default credentials listed above
@@ -224,6 +256,7 @@ station and download its certificate, so a completed handshake proves little.
 - [ ] Store certificate private keys with restricted file permissions
 - [ ] Enable audit-level logging in production environments
 - [ ] Review `config.yaml` for any remaining development defaults
+- [ ] Approve for the shared network only the base stations you operate or trust
 
 ## Authentication and edition boundaries
 
