@@ -26,10 +26,9 @@ import (
 
 // issuanceTarget is the base station a client certificate is issued for.
 type issuanceTarget struct {
-	id       int64  // the base station's row id
-	eui      []byte // big-endian EUI, the storage key
-	dashed   string // canonical uppercase-dashed EUI, the certificate CN
-	approved bool   // approved for the shared network before this issuance
+	id     int64  // the base station's row id
+	eui    []byte // big-endian EUI, the storage key
+	dashed string // canonical uppercase-dashed EUI, the certificate CN
 }
 
 // GenerateCertificate issues a client certificate for a base station the
@@ -54,24 +53,20 @@ func (s *Service) GenerateCertificate(ctx context.Context, req *grpcservices.Cer
 		return nil, err
 	}
 
-	// A new key is not the one an administrator approved, and its tenant
-	// holds it: the approval is withdrawn before the key is stored.
-	if target.approved {
-		if err := s.withdrawApprovalForReissue(ctx, target); err != nil {
-			s.discardBundle(ctx, certDir)
-			return nil, fmt.Errorf("%w: %w", ErrPersistenceFailed, err)
-		}
-	}
-
 	// Persistence is part of issuance: a station never receives a
-	// certificate the service center did not record.
-	if err := s.persistCertsToBaseStation(ctx, certDir, target.id, req.TenantID, expiry); err != nil {
+	// certificate the service center did not record. Storing it withdraws the
+	// station's shared network approval, which was given to the old key.
+	wasApproved, err := s.persistCertsToBaseStation(ctx, certDir, target.id, req.TenantID, expiry)
+	if err != nil {
 		s.logger.ErrorContext(ctx, LogCertPersistenceSkipped, logger.FieldError, err)
 		s.discardBundle(ctx, certDir)
 		return nil, fmt.Errorf("%w: %w", ErrPersistenceFailed, err)
 	}
 	if s.sessions.CloseSessionByEUI(ctx, binary.BigEndian.Uint64(target.eui)) {
 		s.logger.InfoContext(ctx, LogCertReissueEndedSession, logger.FieldBsEuiSnake, target.dashed)
+	}
+	if wasApproved {
+		s.recordApprovalWithdrawn(ctx, req.TenantID, target)
 	}
 
 	expiresAt := s.clock.Now().Add(certDownloadWindow)
@@ -113,31 +108,23 @@ func (s *Service) authorizeIssuance(ctx context.Context, req *grpcservices.Certi
 			logger.FieldBsEuiSnake, req.BsEUI, logger.FieldTenantIDSnake, req.TenantID, logger.FieldError, err)
 		return issuanceTarget{}, fmt.Errorf("%w: %w", ErrBaseStationNotFound, err)
 	}
-	return issuanceTarget{id: station.ID, eui: euiBytes, dashed: mioty.FormatEUI64Dashed(euiValue), approved: station.IsNetworkApproved}, nil
+	return issuanceTarget{id: station.ID, eui: euiBytes, dashed: mioty.FormatEUI64Dashed(euiValue)}, nil
 }
 
-// withdrawApprovalForReissue withdraws target's shared network approval and
-// records the withdrawal in its tenant's activity.
-func (s *Service) withdrawApprovalForReissue(ctx context.Context, target issuanceTarget) error {
-	station, changed, err := s.bsRepo.SetNetworkApproval(ctx, target.eui, false)
-	if err != nil {
-		return err
-	}
-	if !changed {
-		return nil
-	}
-	if err := s.disclosures.RecordRequired(ctx, approvalWithdrawnEvent(station)); err != nil {
-		return err
-	}
+// recordApprovalWithdrawn tells the station's tenant why it no longer
+// serves other organizations' endpoints; the withdrawal stands either way.
+func (s *Service) recordApprovalWithdrawn(ctx context.Context, tenantID int64, target issuanceTarget) {
 	s.logger.InfoContext(ctx, LogCertReissueWithdrewApproval, logger.FieldBsEuiSnake, target.dashed)
-	return nil
+	if err := s.disclosures.RecordRequired(ctx, approvalWithdrawnEvent(tenantID, target)); err != nil {
+		s.logger.ErrorContext(ctx, LogCertApprovalWithdrawalNotRecorded, logger.FieldBsEuiSnake, target.dashed, logger.FieldError, err)
+	}
 }
 
-func approvalWithdrawnEvent(station *models.BaseStation) audit.Event {
-	bsEui := station.EUI.String()
-	stationID := station.ID
+func approvalWithdrawnEvent(tenantID int64, target issuanceTarget) audit.Event {
+	bsEui := mioty.FormatEUIBytes(target.eui)
+	stationID := target.id
 	return audit.Event{
-		TenantID:      station.TenantID,
+		TenantID:      tenantID,
 		Category:      models.EventCategoryBaseStation,
 		EventType:     models.EventTypeBSNetworkApprovalChanged,
 		Title:         models.EventTitleBSNetworkApprovalChanged,
@@ -273,45 +260,45 @@ func (s *Service) discardBundle(ctx context.Context, certDir string) {
 
 // persistCertsToBaseStation stores the generated certificate material and the
 // encrypted private key in the TLS fields of the base station with stationID.
-func (s *Service) persistCertsToBaseStation(ctx context.Context, certDir string, stationID, tenantID int64, expiryTime time.Time) error {
+func (s *Service) persistCertsToBaseStation(ctx context.Context, certDir string, stationID, tenantID int64, expiryTime time.Time) (bool, error) {
 	caCertData, err := os.ReadFile(filepath.Join(certDir, caCertFileName)) // #nosec G304 - path from UUID-based certDir
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogCertFileReadFailed, logger.FieldFile, caCertFileName, logger.FieldError, err)
-		return ErrCACertRead
+		return false, ErrCACertRead
 	}
 	clientCertData, err := os.ReadFile(filepath.Join(certDir, clientCertFileName)) // #nosec G304 - path from UUID-based certDir
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogCertFileReadFailed, logger.FieldFile, clientCertFileName, logger.FieldError, err)
-		return ErrGenerationFailed
+		return false, ErrGenerationFailed
 	}
 	clientKeyData, err := os.ReadFile(filepath.Join(certDir, clientKeyFileName)) // #nosec G304 - path from UUID-based certDir
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogCertFileReadFailed, logger.FieldFile, clientKeyFileName, logger.FieldError, err)
-		return ErrGenerationFailed
+		return false, ErrGenerationFailed
 	}
 
 	block, _ := pem.Decode(clientCertData)
 	if block == nil {
 		s.logger.ErrorContext(ctx, LogCertPEMBlockParseFailed, logger.FieldFile, clientCertFileName)
-		return ErrGenerationFailed
+		return false, ErrGenerationFailed
 	}
 	cert, err := x509.ParseCertificate(block.Bytes)
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogCertParseFailed, logger.FieldFile, clientCertFileName, logger.FieldError, err)
-		return ErrGenerationFailed
+		return false, ErrGenerationFailed
 	}
 
 	encrypted, err := s.keyEncryptor.EncryptKey(clientKeyData)
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogCertGenerationFailed, logger.FieldOperation, operationEncryptKey, logger.FieldError, err)
-		return ErrGenerationFailed
+		return false, ErrGenerationFailed
 	}
 
-	return s.bsRepo.Update(ctx, tenantID, stationID, map[string]interface{}{
-		"tls_ca_certificate":   string(caCertData),
-		"tls_certificate":      string(clientCertData),
-		"tls_key":              encrypted,
-		"tls_cert_fingerprint": crypto.CertFingerprintSHA256(cert.Raw),
-		"tls_cert_expires_at":  expiryTime,
+	return s.bsRepo.StoreIssuedCertificate(ctx, tenantID, stationID, models.IssuedCertificate{
+		CACertificate: string(caCertData),
+		Certificate:   string(clientCertData),
+		SealedKey:     encrypted,
+		Fingerprint:   crypto.CertFingerprintSHA256(cert.Raw),
+		ExpiresAt:     expiryTime,
 	})
 }

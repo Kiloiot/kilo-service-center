@@ -58,16 +58,12 @@ func (ownedCertStations) GetByEUI(_ context.Context, tenantID int64, eui []byte)
 	return bs, nil
 }
 
-func (ownedCertStations) Update(context.Context, int64, int64, map[string]interface{}) error {
-	return nil
+func (ownedCertStations) StoreIssuedCertificate(context.Context, int64, int64, models.IssuedCertificate) (bool, error) {
+	return false, nil
 }
 
 func (ownedCertStations) TakeTLSKey(context.Context, int64, []byte, func(string) error) error {
 	return storage.ErrNotFound
-}
-
-func (ownedCertStations) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
-	return nil, false, nil
 }
 
 type plainKeyEncryptor struct{}

@@ -245,8 +245,10 @@ another organization's keys until a system administrator approves it.
 **Approve only a station you trust with every organization's keys**: one you operate, or one of a
 partner you trust as much. The station's organization holds its certificate and private key, and
 whoever holds them receives every key the approved station receives, with the station or without
-it. Issuing the station a new certificate withdraws its approval, because the approval was given to
-the old key: approve the station again once you trust whoever holds the new one. Withdrawing an
+it. Issuing the station a new certificate withdraws its approval in the same step that stores the
+certificate, because the approval was given to the old key: approve the station again once you
+trust whoever holds the new one. A station that has no certificate yet cannot be approved: issue its
+certificate and let it connect once, so the approval belongs to that certificate. Withdrawing an
 approval stops further keys, but cannot take back the ones already sent: change the keys of the
 endpoints that were served there.
 

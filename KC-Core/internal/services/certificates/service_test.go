@@ -344,7 +344,7 @@ func TestPersistCertsToBaseStation_MissingCACert(t *testing.T) {
 	}
 
 	ctx := testutil.TestContext()
-	err := svc.persistCertsToBaseStation(ctx, tempDir, 1, 1, time.Now())
+	_, err := svc.persistCertsToBaseStation(ctx, tempDir, 1, 1, time.Now())
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -358,11 +358,9 @@ type mockBaseStationRepo struct {
 	getErr      error
 	updateErr   error
 	updateID    int64
-	updateArgs  map[string]interface{}
+	issued      *models.IssuedCertificate
 	ownerTenant int64
 	keyMu       sync.Mutex
-	// approvalWrites are the shared network approvals written, in order.
-	approvalWrites []bool
 }
 
 func (m *mockBaseStationRepo) Create(_ context.Context, _ *models.BaseStation) error {
@@ -383,10 +381,23 @@ func (m *mockBaseStationRepo) GetByEUI(_ context.Context, tenantID int64, _ []by
 	return m.bs, nil
 }
 
-func (m *mockBaseStationRepo) Update(_ context.Context, _ int64, id int64, updates map[string]interface{}) error {
+func (m *mockBaseStationRepo) Update(context.Context, int64, int64, map[string]interface{}) error {
+	return errNotImplemented
+}
+
+// StoreIssuedCertificate stores the certificate and withdraws the approval in
+// one step, as the repository's single write does.
+func (m *mockBaseStationRepo) StoreIssuedCertificate(_ context.Context, _, id int64, cert models.IssuedCertificate) (bool, error) {
+	if m.updateErr != nil {
+		return false, m.updateErr
+	}
 	m.updateID = id
-	m.updateArgs = updates
-	return m.updateErr
+	m.issued = &cert
+	wasApproved := m.bs != nil && m.bs.IsNetworkApproved
+	if m.bs != nil {
+		m.bs.IsNetworkApproved = false
+	}
+	return wasApproved, nil
 }
 
 // TakeTLSKey hands the stored key to its owner once and keeps it when open
@@ -435,14 +446,8 @@ func (m *mockBaseStationRepo) ListAllLocations(_ context.Context) ([]*models.Bas
 	return nil, nil
 }
 
-func (m *mockBaseStationRepo) SetNetworkApproval(_ context.Context, _ []byte, approved bool) (*models.BaseStation, bool, error) {
-	if m.bs == nil {
-		return nil, false, storage.ErrNotFound
-	}
-	changed := m.bs.IsNetworkApproved != approved
-	m.bs.IsNetworkApproved = approved
-	m.approvalWrites = append(m.approvalWrites, approved)
-	return m.bs, changed, nil
+func (*mockBaseStationRepo) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
 }
 
 func TestRenewServerCertificates_FailsWhenCAFilesMissing(t *testing.T) {
@@ -779,12 +784,15 @@ func TestGenerateCertificate_PersistsMatchingFingerprint(t *testing.T) {
 		t.Fatalf("issued for station %d, stored on %d, want %d", resp.BaseStationID, repo.updateID, repo.bs.ID)
 	}
 
-	stored, ok := repo.updateArgs["tls_cert_fingerprint"].(string)
-	if !ok || stored == "" {
-		t.Fatalf("fingerprint not persisted: %v", repo.updateArgs)
+	if repo.issued == nil {
+		t.Fatal("certificate not persisted")
 	}
-	certPEM, ok := repo.updateArgs["tls_certificate"].(string)
-	if !ok {
+	stored := repo.issued.Fingerprint
+	if stored == "" {
+		t.Fatal("fingerprint not persisted")
+	}
+	certPEM := repo.issued.Certificate
+	if certPEM == "" {
 		t.Fatal("certificate not persisted")
 	}
 	derived, err := crypto.CertFingerprintFromPEM([]byte(certPEM))
@@ -862,26 +870,27 @@ func TestGenerateCertificate_LeavesAStationThatIsNotApprovedAlone(t *testing.T) 
 	}); err != nil {
 		t.Fatalf("issuance failed: %v", err)
 	}
-	if len(repo.approvalWrites) != 0 || len(disclosures.events) != 0 {
-		t.Fatalf("approval writes %v and events %+v for a station that was not approved", repo.approvalWrites, disclosures.events)
+	if len(disclosures.events) != 0 {
+		t.Fatalf("events %+v for a station that was not approved", disclosures.events)
 	}
 }
 
-// Without the record of the withdrawal nothing is issued; the approval stays
-// withdrawn, which an administrator restores.
-func TestGenerateCertificate_IssuesNothingWhenTheWithdrawalIsNotRecorded(t *testing.T) {
+// The withdrawal is part of storing the certificate; failing to record it in
+// the station's activity does not give the approval back.
+func TestGenerateCertificate_WithdrawalStandsWhenItsRecordFails(t *testing.T) {
 	repo := &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42, EUI: models.EUIFromString("cafecafecafecafe"), IsNetworkApproved: true}}
 	svc := newIssuanceTestService(t, repo)
 	svc.disclosures = &captureDisclosures{err: errRepoUnavailable}
+	sessions := &recordingSessions{}
+	svc.sessions = sessions
 
-	_, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
+	if _, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
 		BsEUI: "cafecafecafecafe", ValidityDays: 365, TenantID: 42,
-	})
-	if !errors.Is(err, ErrPersistenceFailed) {
-		t.Fatalf("err = %v, want ErrPersistenceFailed", err)
+	}); err != nil {
+		t.Fatalf("issuance failed: %v", err)
 	}
-	if repo.updateArgs != nil {
-		t.Fatal("the new certificate was stored")
+	if repo.bs.IsNetworkApproved || len(sessions.closed) != 1 {
+		t.Fatalf("approved %v, sessions closed %x: want withdrawn and the session ended", repo.bs.IsNetworkApproved, sessions.closed)
 	}
 }
 

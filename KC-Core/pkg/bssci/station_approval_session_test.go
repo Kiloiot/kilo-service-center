@@ -123,3 +123,41 @@ func TestConnectThatReadTheStationDuringAnApprovalChangeIsRefused(t *testing.T) 
 	require.ErrorIs(t, err, ErrStationAdmissionChanged)
 	assert.Nil(t, server.GetSessionByEUI(TestBsEui01))
 }
+
+// orderRecordingBinder and orderRecordingRegistry note the order in which
+// admission binds the certificate and reads the station's approval.
+type orderRecordingBinder struct {
+	StationCertificateBinder
+	steps *[]string
+}
+
+func (b orderRecordingBinder) BindStationCertificate(ctx context.Context, claim StationCertificateClaim) error {
+	*b.steps = append(*b.steps, "bind certificate")
+	return b.StationCertificateBinder.BindStationCertificate(ctx, claim)
+}
+
+type orderRecordingRegistry struct {
+	BaseStationConnectionRegistry
+	steps *[]string
+}
+
+func (r orderRecordingRegistry) GetBaseStationGlobal(ctx context.Context, eui [8]byte) (*basestation.BaseStation, error) {
+	*r.steps = append(*r.steps, "read approval")
+	return r.BaseStationConnectionRegistry.GetBaseStationGlobal(ctx, eui)
+}
+
+// Storing a reissued certificate withdraws the approval in the same write, so
+// an approval read after the certificate was bound is never one the store of
+// that certificate already withdrew.
+func TestAdmissionReadsTheApprovalAfterBindingTheCertificate(t *testing.T) {
+	server := newResumeReissueServer(t)
+	var steps []string
+	server.stationCertificates = orderRecordingBinder{StationCertificateBinder: server.stationCertificates, steps: &steps}
+	server.connectionRegistry = orderRecordingRegistry{BaseStationConnectionRegistry: server.connectionRegistry, steps: &steps}
+	session := newActivationSession("bind-then-read", &countingConn{})
+
+	_, admitted := server.admitStation(testutil.TestContext(), session)
+
+	require.True(t, admitted)
+	assert.Equal(t, []string{"bind certificate", "read approval"}, steps)
+}

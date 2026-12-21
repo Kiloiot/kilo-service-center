@@ -30,10 +30,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   base station page (**Shared network** card) or with the new Admin-only API call
   `SetBaseStationNetworkApproval`; `BaseStation.is_network_approved` reports it. A change
   disconnects the station, and it reconnects with a new session instead of resuming the old one.
-  Issuing an approved station a new certificate withdraws its approval and records that in the
-  station's Activity table, since its organization holds the new key; approve it again once you
-  trust whoever holds that key. Any change to a station (approval, certificate, EUI, deletion)
-  also refuses a connect that was admitted before it.
+  Issuing an approved station a new certificate withdraws its approval in the same step and
+  records that in the station's Activity table, since its organization holds the new key; approve
+  it again once you trust whoever holds that key. A station without a certificate cannot be
+  approved (`KC-GRPC-ERR-0B7`, `FAILED_PRECONDITION`). Any change to a station (approval,
+  certificate, EUI, deletion) also refuses a connect that was admitted before it.
+
+- **Signing in with a provider to an account linked before the provider was recorded passes the
+  same checks as a new link.** Such an account is refused while it has a password and an email
+  nobody confirmed, until an administrator marks the email verified on the user.
 
 - **A deactivated user can no longer renew a session or sign in with a provider.** Refreshing
   tokens for a user whose **Is active** is off is refused and ends every session the user still

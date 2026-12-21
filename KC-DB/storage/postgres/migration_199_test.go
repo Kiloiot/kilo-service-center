@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
@@ -96,6 +97,12 @@ func TestMigration199ResumesOnlySessionsBegunUnderTheCurrentApproval(t *testing.
 	assert.True(t, resume.resumes(ownTenant), "a session begun with only its own tenant's attachments continues")
 	assert.Equal(t, 1, resume.listedResumable())
 
+	_, _, err = stations.SetNetworkApproval(ctx, bsEUI, true)
+	require.ErrorIs(t, err, storage.ErrStationCertificateMissing, "a station without a pinned certificate is not approved")
+	pinned, err := stations.UpdateTLSFingerprintIfBlank(ctx, tenantID, basestationID, "fingerprint-199")
+	require.NoError(t, err)
+	require.True(t, pinned)
+
 	approved, changed, err := stations.SetNetworkApproval(ctx, bsEUI, true)
 	require.NoError(t, err)
 	assert.True(t, changed)
@@ -128,6 +135,23 @@ func TestMigration199ResumesOnlySessionsBegunUnderTheCurrentApproval(t *testing.
 	claimed, err := sessions.ActivateSessionIfResumable(ctx, tenantID, created.ID, &models.BaseStationSessionUpdateRequest{ConnectionId: &claim})
 	require.NoError(t, err)
 	assert.False(t, claimed, "nor can a connect that found it earlier claim it")
+
+	_, _, err = stations.SetNetworkApproval(ctx, bsEUI, true)
+	require.NoError(t, err)
+	issued := models.IssuedCertificate{CACertificate: "ca", Certificate: "cert", SealedKey: "sealed", Fingerprint: "fingerprint-199-reissued", ExpiresAt: time.Now().Add(time.Hour)}
+	_, err = stations.StoreIssuedCertificate(ctx, tenantID+1, basestationID, issued)
+	require.ErrorIs(t, err, storage.ErrNotFound, "another tenant's issuance stores nothing")
+	wasApproved, err := stations.StoreIssuedCertificate(ctx, tenantID, basestationID, issued)
+	require.NoError(t, err)
+	assert.True(t, wasApproved)
+	reissued, err := stations.GetByEUIGlobal(ctx, bsEUI)
+	require.NoError(t, err)
+	assert.False(t, reissued.IsNetworkApproved, "a reissued certificate withdraws the approval in the same write")
+	require.NotNil(t, reissued.TLSCertFingerprint)
+	assert.Equal(t, issued.Fingerprint, *reissued.TLSCertFingerprint)
+	wasApproved, err = stations.StoreIssuedCertificate(ctx, tenantID, basestationID, issued)
+	require.NoError(t, err)
+	assert.False(t, wasApproved)
 
 	_, _, err = stations.SetNetworkApproval(ctx, []byte{0x70, 0xb3, 0xd5, 0x9c, 0xd0, 0x00, 0x09, 0x99}, true)
 	require.ErrorIs(t, err, storage.ErrNotFound)
