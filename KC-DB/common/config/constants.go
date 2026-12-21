@@ -19,11 +19,6 @@ const (
 	// Ping mechanism
 	PingInterval = 60 * time.Second
 
-	// BSSCI Session Management (Section 3.3)
-	// Maximum age for session resumption eligibility
-	// After this duration, Base Stations must initiate new sessions
-	MaxSessionResumptionAge = 24 * time.Hour
-
 	// Max message sizes
 	MaxMessageSize = 1024 * 1024 // 1MB
 

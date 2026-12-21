@@ -56,9 +56,6 @@ func (r sessionResume) resumes(snBsUUID uuid.UUID) bool {
 	if err != nil {
 		require.ErrorIs(r.t, err, storage.ErrNotFound)
 	}
-	info, err := r.repo.CheckSessionResumable(ctx, r.tenantID, snBsUUID, 1)
-	require.NoError(r.t, err)
-	assert.Equal(r.t, found != nil, info.CanResume, "the resumability check agrees with the lookup")
 	return found != nil
 }
 

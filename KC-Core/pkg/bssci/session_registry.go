@@ -17,29 +17,29 @@ import (
 type sessionRegistry struct {
 	mu   sync.RWMutex
 	byID map[string]*Session
-	// approvals counts each station's network approval changes, so a connect
-	// that read the approval before a change never goes live after it.
-	approvals map[uint64]uint64
+	// admissions counts the changes to what admitted each station (approval,
+	// certificate, identity), so a connect admitted before one never goes live.
+	admissions map[uint64]uint64
 }
 
 func newSessionRegistry() *sessionRegistry {
-	return &sessionRegistry{byID: make(map[string]*Session), approvals: make(map[uint64]uint64)}
+	return &sessionRegistry{byID: make(map[string]*Session), admissions: make(map[uint64]uint64)}
 }
 
-// approvalEpoch returns the station's current network approval epoch.
-func (r *sessionRegistry) approvalEpoch(bsEui uint64) uint64 {
+// admissionEpoch returns the station's current admission epoch.
+func (r *sessionRegistry) admissionEpoch(bsEui uint64) uint64 {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	return r.approvals[bsEui]
+	return r.admissions[bsEui]
 }
 
-// retireForApproval starts a new approval epoch for the station and
-// unpublishes its sessions, returning them, in one critical section: no
-// session the old approval admitted stays or goes live afterwards.
-func (r *sessionRegistry) retireForApproval(bsEui uint64) []*Session {
+// retireStation starts a new admission epoch for the station and unpublishes
+// its sessions, returning them, in one critical section: no session admitted
+// before stays or goes live afterwards.
+func (r *sessionRegistry) retireStation(bsEui uint64) []*Session {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.approvals[bsEui]++
+	r.admissions[bsEui]++
 	var retired []*Session
 	for id, live := range r.byID {
 		if live.BaseStationEUI == bsEui {
@@ -94,12 +94,12 @@ func (r *sessionRegistry) snapshot() []*Session {
 // displace publishes session as the only live session for its base station
 // and returns the sessions it evicted. Eviction and publication share one
 // critical section so a by-EUI lookup never resolves to the connection being
-// replaced. A session whose station's approval changed since its connect read
-// it is refused and nothing changes.
+// replaced. A session whose station changed since its connect admitted it is
+// refused and nothing changes.
 func (r *sessionRegistry) displace(session *Session) ([]*Session, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.approvals[session.BaseStationEUI] != session.approvalEpoch {
+	if r.admissions[session.BaseStationEUI] != session.admissionEpoch {
 		return nil, false
 	}
 	var displaced []*Session
@@ -174,11 +174,11 @@ func (s *Server) GetSessionByEUI(bsEui uint64) interface{} {
 
 // publishLiveSession makes session the only live session for its base station
 // and tears down the connections it displaced. It refuses a session whose
-// station's network approval changed since its connect read it.
+// station changed since its connect admitted it.
 func (s *Server) publishLiveSession(ctx context.Context, session *Session) error {
 	displaced, published := s.sessions.displace(session)
 	if !published {
-		return ErrStationApprovalChanged
+		return ErrStationAdmissionChanged
 	}
 	for _, stale := range displaced {
 		s.logger.WarnContext(ctx, LogBSSCIDisplacedLiveSessionForBaseStation,
@@ -197,37 +197,23 @@ func (s *Server) publishLiveSession(ctx context.Context, session *Session) error
 	return nil
 }
 
-// CloseSessionByEUI closes the live session of the base station with the
-// given EUI and reports whether it held one. It terminates the DB session,
-// removes the session from the live maps and closes the connection, so a
-// station whose EUI changed keeps no session under its old identity and a
-// deleted station keeps none at all.
-func (s *Server) CloseSessionByEUI(ctx context.Context, eui uint64) bool {
-	targetSession := s.sessions.byEUI(eui, nil)
-	if targetSession == nil {
-		return false
-	}
-	s.sessions.remove(targetSession.ID)
-	s.closeRetiredSession(ctx, targetSession)
-	return true
-}
-
-// EndSessionsForApproval ends every session of the base station after its
-// approval for the shared network changed and reports whether it held one.
-// Each ended session is terminated, so the station's next connect starts a
-// new session under the new approval, and a connect still in progress is
+// CloseSessionByEUI ends every session of the base station with the given
+// EUI after what admitted it changed (its approval, certificate or EUI, or
+// its deletion) and reports whether it held one. Each session is terminated,
+// closed and its station taken offline, so the next connect starts a new
+// session under the station as it is now, and a connect still in progress is
 // refused before it goes live.
-func (s *Server) EndSessionsForApproval(ctx context.Context, eui uint64) bool {
-	retired := s.sessions.retireForApproval(eui)
+func (s *Server) CloseSessionByEUI(ctx context.Context, eui uint64) bool {
+	retired := s.sessions.retireStation(eui)
 	for _, session := range retired {
 		s.closeRetiredSession(ctx, session)
-		s.takeStationOffline(ctx, session)
 	}
 	return len(retired) > 0
 }
 
 // closeRetiredSession terminates an unpublished session's DB record, drops it
-// from the resume index and closes its connection to trigger cleanup.
+// from the resume index, closes its connection and takes the station offline,
+// which the connection's own teardown skips for an unpublished session.
 func (s *Server) closeRetiredSession(ctx context.Context, session *Session) {
 	s.logger.InfoContext(ctx, LogBSSCIClosingRetiredStationSession,
 		logger.FieldEui, session.BaseStationEUI,
@@ -250,6 +236,7 @@ func (s *Server) closeRetiredSession(ctx context.Context, session *Session) {
 				logger.FieldSessionID, session.ID)
 		}
 	}
+	s.takeStationOffline(ctx, session)
 }
 
 // takeStationOffline retires the online status a connection took, which its

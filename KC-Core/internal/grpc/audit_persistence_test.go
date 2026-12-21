@@ -194,8 +194,6 @@ type noStationSessions struct{}
 
 func (noStationSessions) CloseSessionByEUI(context.Context, uint64) bool { return false }
 
-func (noStationSessions) EndSessionsForApproval(context.Context, uint64) bool { return false }
-
 func (noStationSessions) EndDeletedStationDownlinks(context.Context, uint64) {}
 
 func TestDeleteBaseStation_PersistsTheDeregistrationInTheDeletingTenantOnly(t *testing.T) {

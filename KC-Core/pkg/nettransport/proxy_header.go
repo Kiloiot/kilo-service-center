@@ -15,10 +15,11 @@ import (
 
 // PROXY protocol framing (haproxy.org/download/2.9/doc/proxy-protocol.txt).
 const (
-	proxyV1Prefix     = "PROXY "
-	proxyV1MaxLen     = 107
-	proxyV2HeaderLen  = 16
-	proxyV2MaxAddrLen = 216
+	proxyV1Prefix    = "PROXY "
+	proxyV1MaxLen    = 107
+	proxyV2HeaderLen = 16
+	// The address block plus the TLVs load balancers append (cloud endpoint ids, TLS details).
+	proxyV2MaxBodyLen = 1024
 	proxyV2Version    = 0x20
 	proxyV2CmdLocal   = 0x00
 	proxyV2CmdProxy   = 0x01
@@ -80,7 +81,7 @@ func (p ProxyProtocol) acceptProxied(raw net.Conn, deadline time.Time) (net.Conn
 	if err := raw.SetReadDeadline(deadline); err != nil {
 		return nil, nil, err
 	}
-	reader := bufio.NewReaderSize(raw, proxyV2HeaderLen+proxyV2MaxAddrLen)
+	reader := bufio.NewReaderSize(raw, proxyV2HeaderLen+proxyV2MaxBodyLen)
 	client, err := readProxyHeader(reader)
 	if err != nil {
 		return nil, nil, err
@@ -157,7 +158,7 @@ func readProxyV2(r *bufio.Reader) (net.Addr, error) {
 	}
 	verCmd, family := head[12], head[13]
 	length := int(binary.BigEndian.Uint16(head[14:16]))
-	if verCmd&0xF0 != proxyV2Version || length > proxyV2MaxAddrLen {
+	if verCmd&0xF0 != proxyV2Version || length > proxyV2MaxBodyLen {
 		return nil, fmt.Errorf(errFmtProxyHeader, ErrProxyHeaderMalformed, "v2 version or length")
 	}
 	if _, err := r.Discard(proxyV2HeaderLen); err != nil {

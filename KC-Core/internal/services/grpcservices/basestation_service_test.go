@@ -65,12 +65,6 @@ func (r *retiredStation) CloseSessionByEUI(_ context.Context, eui uint64) bool {
 	return true
 }
 
-func (r *retiredStation) EndSessionsForApproval(_ context.Context, eui uint64) bool {
-	*r.steps = append(*r.steps, stepSessionsEnded)
-	r.stations = append(r.stations, eui)
-	return true
-}
-
 func (r *retiredStation) EndDeletedStationDownlinks(_ context.Context, bsEUI uint64) {
 	*r.steps = append(*r.steps, stepDownlinksEnded)
 	r.stations = append(r.stations, bsEUI)
@@ -80,7 +74,6 @@ const (
 	stepDeleted        = "deleted"
 	stepSessionClosed  = "session closed"
 	stepDownlinksEnded = "downlinks ended"
-	stepSessionsEnded  = "sessions ended for approval"
 	stepApprovalSet    = "approval set"
 	deletedStationEUI  = "70B3D59CD000FF03"
 )
@@ -142,7 +135,7 @@ func TestSetNetworkApproval_EndsTheSessionsOnlyWhenTheApprovalChanges(t *testing
 	require.NoError(t, err)
 	assert.True(t, changed)
 	assert.True(t, approved.IsNetworkApproved)
-	assert.Equal(t, []string{stepApprovalSet, stepSessionsEnded}, steps)
+	assert.Equal(t, []string{stepApprovalSet, stepSessionClosed}, steps)
 	assert.Equal(t, []uint64{eui.ToUint64()}, retired.stations)
 
 	steps = nil
@@ -154,7 +147,7 @@ func TestSetNetworkApproval_EndsTheSessionsOnlyWhenTheApprovalChanges(t *testing
 	steps = nil
 	_, _, err = svc.SetNetworkApproval(testutil.TestContext(), eui[:], false)
 	require.NoError(t, err)
-	assert.Equal(t, []string{stepApprovalSet, stepSessionsEnded}, steps)
+	assert.Equal(t, []string{stepApprovalSet, stepSessionClosed}, steps)
 
 	steps = nil
 	missing := NewBaseStationService(BaseStationServiceDeps{Store: &approvalStations{steps: &steps}, Sessions: retired, Downlinks: retired})

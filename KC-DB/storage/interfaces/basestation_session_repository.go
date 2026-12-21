@@ -40,9 +40,6 @@ type BaseStationSessionRepository interface {
 	// GetSessionStatistics retrieves session statistics
 	GetSessionStatistics(ctx context.Context, tenantID int64) (*models.SessionStatistics, error)
 
-	// CheckSessionResumable determines if a session can be resumed per MIOTY spec
-	CheckSessionResumable(ctx context.Context, tenantID int64, snBsUuid [16]byte, bsOpId int64) (*models.SessionResumptionInfo, error) //nolint:revive // snBsUuid, bsOpId match BSSCI spec naming
-
 	// MarkDisconnected marks a session disconnected and resumable, but only
 	// while it is still active and the stored connection ID matches - a newer
 	// connection that replaced this one, or a session already terminated, is

@@ -185,9 +185,9 @@ type Session struct {
 	// pendingBaseStation caches the registration looked up during the connect
 	// request so connect-complete does not repeat the lookup
 	pendingBaseStation *basestation.BaseStation
-	// approvalEpoch is the station's approval epoch before the connect read
-	// its approval; the session goes live only while it is still current.
-	approvalEpoch uint64
+	// admissionEpoch is the station's admission epoch before the connect read
+	// its registration; the session goes live only while it is still current.
+	admissionEpoch uint64
 	// pendingErrorAcks tracks the operation IDs for which this service center
 	// has sent an error frame and awaits the base station's errorAck (BSSCI
 	// rev1 §5.17 / classic §3.17). The exchange is connection-scoped and never

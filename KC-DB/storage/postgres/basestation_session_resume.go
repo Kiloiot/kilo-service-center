@@ -9,7 +9,6 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/pkg/logger"
 
-	"github.com/Kiloiot/kilo-service-center/KC-DB/common/config"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
@@ -63,86 +62,6 @@ func (r *BaseStationSessionRepository) ActivateSessionIfResumable(ctx context.Co
 	}
 
 	return rowsAffected > 0, nil
-}
-
-// CheckSessionResumable determines if a session can be resumed per MIOTY spec
-func (r *BaseStationSessionRepository) CheckSessionResumable(ctx context.Context, tenantID int64, snBsUUID [16]byte, bsOpId int64) (*models.SessionResumptionInfo, error) {
-	query := `
-		SELECT
-			id,
-			sn_bs_op_id,
-			sn_sc_op_id,
-			status,
-			can_resume AND ` + sessionReachStands(sessionTable) + ` AS can_resume,
-			EXTRACT(EPOCH FROM (NOW() - started_at)) / 3600 as session_age_hours
-		FROM basestation_sessions
-		WHERE sn_bs_uuid = $1 AND tenant_id = $2
-		ORDER BY started_at DESC
-		LIMIT 1`
-
-	var (
-		sessionID  int64
-		lastBsOpId int64
-		lastScOpId int64
-		status     string
-		canResume  bool
-		sessionAge float64
-	)
-
-	err := r.db.QueryRowContext(ctx, query, snBsUUID[:], tenantID).Scan(
-		&sessionID,
-		&lastBsOpId,
-		&lastScOpId,
-		&status,
-		&canResume,
-		&sessionAge,
-	)
-
-	if err == sql.ErrNoRows {
-		return &models.SessionResumptionInfo{
-			CanResume:            false,
-			ReasonIfNotResumable: reasonNoExistingSession,
-		}, nil
-	}
-
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", errWrapCheckSessionResumability, err)
-	}
-
-	info := &models.SessionResumptionInfo{
-		SessionID:       sessionID,
-		LastKnownBsOpId: lastBsOpId,
-		LastKnownScOpId: lastScOpId,
-		SessionAge:      int64(sessionAge),
-	}
-
-	if !canResume {
-		info.CanResume = false
-		info.ReasonIfNotResumable = reasonSessionNonResumable
-		return info, nil
-	}
-
-	if status == string(models.SessionStatusTerminated) {
-		info.CanResume = false
-		info.ReasonIfNotResumable = reasonSessionTerminated
-		return info, nil
-	}
-
-	if bsOpId <= lastBsOpId {
-		info.CanResume = false
-		info.ReasonIfNotResumable = fmt.Sprintf(reasonFmtOpIDOutOfSequence, bsOpId, lastBsOpId)
-		return info, nil
-	}
-
-	maxAgeHours := config.MaxSessionResumptionAge.Hours()
-	if sessionAge > maxAgeHours {
-		info.CanResume = false
-		info.ReasonIfNotResumable = fmt.Sprintf(reasonFmtSessionTooOld, sessionAge, maxAgeHours)
-		return info, nil
-	}
-
-	info.CanResume = true
-	return info, nil
 }
 
 // MarkDisconnected marks an active session disconnected and resumable, guarded

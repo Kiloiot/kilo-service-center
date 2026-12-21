@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/basestation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
@@ -29,12 +30,14 @@ func (e *endingSessions) RemoveSession(session *Session) {
 	e.SessionService.RemoveSession(session)
 }
 
-// A change of a station's network approval ends its live session, so the
-// reach it was admitted with ends too: the session leaves the live map and
-// the resume index, its connection is closed, and nothing is left to end.
-func TestEndSessionsForApproval_EndsTheLiveSession(t *testing.T) {
+// A change of what admitted a station (its approval, certificate or EUI) ends
+// its live session: the session leaves the live map and the resume index, its
+// connection is closed, the station is shown offline, and nothing is left.
+func TestCloseSessionByEUI_EndsTheLiveSession(t *testing.T) {
 	server := newResumeReissueServer(t)
 	server.config.StatusRequestInitialDelay = time.Hour
+	registry := &offlineCountingRegistry{}
+	server.connectionRegistry = registry
 	conn := &countingConn{}
 	live := newActivationSession("approved-session", conn)
 	t.Cleanup(func() { stopSessionStatus(live) })
@@ -43,34 +46,35 @@ func TestEndSessionsForApproval_EndsTheLiveSession(t *testing.T) {
 	ending := &endingSessions{SessionService: server.sessionSvc}
 	server.sessionSvc = ending
 
-	assert.True(t, server.EndSessionsForApproval(testutil.TestContext(), TestBsEui01))
+	assert.True(t, server.CloseSessionByEUI(testutil.TestContext(), TestBsEui01))
 
 	assert.Nil(t, server.GetSessionByEUI(TestBsEui01), "the session is no longer live")
 	assert.Equal(t, []string{live.ID}, ending.terminated, "the session record is terminated, so it is never resumed")
 	assert.Equal(t, []string{live.ID}, ending.removed, "and it leaves the resume index")
 	assert.Positive(t, conn.closes, "the station is disconnected and reconnects")
-	assert.False(t, server.EndSessionsForApproval(testutil.TestContext(), TestBsEui01), "nothing left to end")
+	assert.Equal(t, int32(1), registry.offlineTransitions.Load(), "the station is shown offline until it reconnects")
+	assert.False(t, server.CloseSessionByEUI(testutil.TestContext(), TestBsEui01), "nothing left to end")
 }
 
-// A connect that read the station's approval before it changed never goes
-// live: it is refused at conCmp, while a connect admitted under the new
-// approval goes live as usual.
-func TestConnectAdmittedBeforeAnApprovalChangeIsRefused(t *testing.T) {
+// A connect admitted before the station changed (an approval change, a
+// certificate reissue) never goes live: it is refused at conCmp, while a
+// connect admitted afterwards goes live as usual.
+func TestConnectAdmittedBeforeTheStationChangedIsRefused(t *testing.T) {
 	server := newResumeReissueServer(t)
 	server.config.StatusRequestInitialDelay = time.Hour
 	stale := newActivationSession("admitted-before-the-change", &countingConn{})
 	t.Cleanup(func() { stopSessionStatus(stale) })
-	stale.approvalEpoch = server.sessions.approvalEpoch(TestBsEui01)
+	stale.admissionEpoch = server.sessions.admissionEpoch(TestBsEui01)
 
-	server.EndSessionsForApproval(testutil.TestContext(), TestBsEui01)
+	server.CloseSessionByEUI(testutil.TestContext(), TestBsEui01)
 
 	err := server.handleConnectComplete(stale, &Message{Command: mioty.CmdConnectComplete}, nil)
-	require.ErrorIs(t, err, ErrStationApprovalChanged)
+	require.ErrorIs(t, err, ErrStationAdmissionChanged)
 	assert.Nil(t, server.GetSessionByEUI(TestBsEui01), "the refused connect is not live")
 
 	fresh := newActivationSession("admitted-after-the-change", &countingConn{})
 	t.Cleanup(func() { stopSessionStatus(fresh) })
-	fresh.approvalEpoch = server.sessions.approvalEpoch(TestBsEui01)
+	fresh.admissionEpoch = server.sessions.admissionEpoch(TestBsEui01)
 	require.NoError(t, server.handleConnectComplete(fresh, &Message{Command: mioty.CmdConnectComplete}, nil))
 	live, ok := server.GetSessionByEUI(TestBsEui01).(*Session)
 	require.True(t, ok)
@@ -85,8 +89,37 @@ func TestApprovalChangeOfAnotherStationLeavesTheConnectAlone(t *testing.T) {
 	session := newActivationSession("other-station-changed", &countingConn{})
 	t.Cleanup(func() { stopSessionStatus(session) })
 
-	server.EndSessionsForApproval(testutil.TestContext(), TestBsEui02)
+	server.CloseSessionByEUI(testutil.TestContext(), TestBsEui02)
 
 	require.NoError(t, server.handleConnectComplete(session, &Message{Command: mioty.CmdConnectComplete}, nil))
 	assert.NotNil(t, server.GetSessionByEUI(TestBsEui01))
+}
+
+// approvalChangingRegistry changes the station's approval while its row is
+// being read, as an administrator's approval can land during a connect.
+type approvalChangingRegistry struct {
+	interopConnectionService
+	server *Server
+}
+
+func (r approvalChangingRegistry) GetBaseStationGlobal(ctx context.Context, eui [8]byte) (*basestation.BaseStation, error) {
+	r.server.CloseSessionByEUI(ctx, mioty.EUI64FromBytes(eui[:]))
+	return r.interopConnectionService.GetBaseStationGlobal(ctx, eui)
+}
+
+// A connect that read the station's row while its approval changed holds the
+// approval as it was before, so it never goes live.
+func TestConnectThatReadTheStationDuringAnApprovalChangeIsRefused(t *testing.T) {
+	server := newResumeReissueServer(t)
+	server.config.StatusRequestInitialDelay = time.Hour
+	server.connectionRegistry = approvalChangingRegistry{server: server}
+	session := newActivationSession("read-during-the-change", &countingConn{})
+	t.Cleanup(func() { stopSessionStatus(session) })
+
+	_, admitted := server.admitStation(testutil.TestContext(), session)
+	require.True(t, admitted)
+
+	err := server.handleConnectComplete(session, &Message{Command: mioty.CmdConnectComplete}, nil)
+	require.ErrorIs(t, err, ErrStationAdmissionChanged)
+	assert.Nil(t, server.GetSessionByEUI(TestBsEui01))
 }

@@ -29,15 +29,6 @@ var _ interfaces.BaseStationSessionRepository = (*BaseStationSessionRepository)(
 
 const setNullClauseFmt = "%s = NULL"
 
-// Reasons a BSSCI session cannot be resumed.
-const (
-	reasonNoExistingSession    = "No existing session found"
-	reasonSessionNonResumable  = "Session marked as non-resumable"
-	reasonSessionTerminated    = "Session already terminated"
-	reasonFmtOpIDOutOfSequence = "Operation ID out of sequence: provided=%d, last=%d"
-	reasonFmtSessionTooOld     = "Session too old: %.1f hours (limit %.0f)"
-)
-
 // NewBaseStationSessionRepository creates a new PostgreSQL Base Station session repository
 // setNullClauseFmt renders a column-to-NULL assignment in the update
 // builder.

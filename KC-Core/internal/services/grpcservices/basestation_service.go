@@ -9,12 +9,10 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
-// StationSessions closes the live BSSCI session of a base station, or every
-// session of one whose network approval changed, and reports whether it held
-// one.
+// StationSessions ends the BSSCI sessions of a base station and reports
+// whether it held one.
 type StationSessions interface {
 	CloseSessionByEUI(ctx context.Context, eui uint64) bool
-	EndSessionsForApproval(ctx context.Context, eui uint64) bool
 }
 
 // StationDownlinks ends the downlinks a deleted base station held.
@@ -117,7 +115,7 @@ func (s *basestationService) SetNetworkApproval(ctx context.Context, eui []byte,
 		return nil, false, err
 	}
 	if changed {
-		s.sessions.EndSessionsForApproval(ctx, station.EUI.ToUint64())
+		s.sessions.CloseSessionByEUI(ctx, station.EUI.ToUint64())
 	}
 	return station, changed, nil
 }
