@@ -313,6 +313,25 @@ func TestExternalLogin_LinksAVerifiedUnlinkedAccount(t *testing.T) {
 	}
 }
 
+// Whoever registered a password account on an email nobody confirmed could
+// be someone else; linking it would hand them the provider user's account.
+func TestExternalLogin_NeverLinksAPasswordAccountOnAnUnconfirmedEmail(t *testing.T) {
+	hash := "registered-by-someone"
+	unconfirmed := models.User{ID: uuid.New(), Email: completionEmail, IsActive: true, PasswordHash: &hash}
+	confirmed := unconfirmed
+	confirmed.ID = uuid.New()
+	confirmed.EmailVerified = true
+
+	for provider, got := range signInAs(t, sameAccount(unconfirmed), completionSubject, completionVerified, false) {
+		require.ErrorIs(t, got.err, ErrExternalIdentityLinkRefused, provider)
+		require.Empty(t, externalIDOf(got.stored), provider)
+	}
+	for provider, got := range signInAs(t, sameAccount(confirmed), completionSubject, completionVerified, false) {
+		require.NoError(t, got.err, "a confirmed email links via %s", provider)
+		require.Equal(t, completionSubject, externalIDOf(got.stored), provider)
+	}
+}
+
 func TestExternalLogin_LinkingNeedsAVerifiedEmailEvenWhenAssumed(t *testing.T) {
 	account := models.User{ID: uuid.New(), Email: completionEmail, IsActive: true}
 

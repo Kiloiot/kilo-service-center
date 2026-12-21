@@ -56,6 +56,10 @@ var (
 	// ErrUserInactive reports a user who is missing or deactivated, so no
 	// session may be opened or renewed and no identity linked for them.
 	ErrUserInactive = errors.New("user inactive")
+	// ErrExternalLinkRefused reports an active user who may not be linked to
+	// the external identity: an administrator, one bound to another identity,
+	// or one whose email nobody confirmed while a password protects it.
+	ErrExternalLinkRefused = errors.New("external identity link refused")
 	// ErrUserCredentialsChanged reports a user whose password changed after
 	// the caller verified it.
 	ErrUserCredentialsChanged = errors.New("user credentials changed")

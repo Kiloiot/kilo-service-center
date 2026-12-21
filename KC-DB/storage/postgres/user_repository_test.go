@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"testing"
+	"time"
 
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 
@@ -436,4 +437,59 @@ func TestUserRepository_Count_Success(t *testing.T) {
 	newCount, err := repo.Count(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, initialCount+1, newCount)
+}
+
+// The link conditions hold on the row the link writes, and the account's
+// sessions end with the link, so a session opened before it does not outlive it.
+func TestUserRepository_LinkExternalIdentity_RefusesWhatItMayNotLinkAndEndsSessions(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test")
+	}
+	other := "another-subject"
+	hash := "local-password-hash"
+	tests := []struct {
+		name    string
+		user    models.User
+		wantErr error
+	}{
+		{name: "administrator", user: models.User{IsActive: true, IsAdmin: true, EmailVerified: true}, wantErr: storage.ErrExternalLinkRefused},
+		{name: "bound to another identity", user: models.User{IsActive: true, EmailVerified: true, ExternalID: &other}, wantErr: storage.ErrExternalLinkRefused},
+		{name: "password on an unconfirmed email", user: models.User{IsActive: true, PasswordHash: &hash}, wantErr: storage.ErrExternalLinkRefused},
+		{name: "password on a confirmed email", user: models.User{IsActive: true, EmailVerified: true, PasswordHash: &hash}},
+		{name: "no password", user: models.User{IsActive: true}},
+	}
+	db := SetupTestDB(t)
+	repo := NewUserRepository(db, clock.SystemClock{})
+	ctx := testutil.TestContext()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			user := tt.user
+			user.ID = uuid.New()
+			subject := "idp-subject-" + user.ID.String()
+			user.Email = "guard-" + user.ID.String() + "@example.com"
+			require.NoError(t, repo.Create(ctx, &user))
+			tokenID := uuid.New()
+			_, err := db.NamedExec(insertRefreshTokenQuery, &models.RefreshToken{
+				ID: tokenID, UserID: user.ID, TokenHash: "guard" + tokenID.String()[:8],
+				IssuedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(time.Hour),
+			})
+			require.NoError(t, err)
+
+			err = repo.LinkExternalIdentity(ctx, user.ID, models.ExternalProviderOIDC, subject)
+
+			require.ErrorIs(t, err, tt.wantErr)
+			got, err := repo.GetByID(ctx, user.ID)
+			require.NoError(t, err)
+			var revoked bool
+			require.NoError(t, db.Get(&revoked, `SELECT revoked_at IS NOT NULL FROM refresh_tokens WHERE id = $1`, tokenID))
+			if tt.wantErr != nil {
+				assert.Equal(t, user.ExternalID, got.ExternalID, "a refused link writes nothing")
+				assert.False(t, revoked, "a refused link keeps the sessions")
+				return
+			}
+			require.NotNil(t, got.ExternalID)
+			assert.Equal(t, subject, *got.ExternalID)
+			assert.True(t, revoked, "the link ends the sessions opened before it")
+		})
+	}
 }
