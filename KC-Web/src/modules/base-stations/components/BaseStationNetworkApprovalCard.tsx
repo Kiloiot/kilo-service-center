@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 
+import { useSetBaseStationNetworkApproval } from "@hooks";
 import { Button, Chip, Stack, Typography } from "@mui/material";
 import { ConfirmDialog } from "@ui";
 
 import { DataCard } from "@components/common/DataCard";
 import { InfoGrid } from "@components/common/InfoGrid";
 import { useFeedback } from "@contexts/feedback";
-import { useSetBaseStationNetworkApproval } from "@hooks";
 import { useCapabilities } from "@hooks/useCapabilities";
 import { getErrorMessage } from "@utils/error-message";
 import { BS_NETWORK_APPROVAL } from "@constants/messages";
