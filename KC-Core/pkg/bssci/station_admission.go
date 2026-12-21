@@ -26,6 +26,7 @@ func (s *Server) admitStation(ctx context.Context, session *Session) (*basestati
 	}
 	claim := StationCertificateClaim{
 		BaseStationEUI: session.BaseStationEUI,
+		StationID:      registered.ID,
 		Certificate:    session.ClientCert,
 		SubjectEUI:     session.certSubjectEUI,
 	}

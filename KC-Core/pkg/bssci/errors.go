@@ -145,6 +145,7 @@ const (
 	errFmtStationStoredCertificateUnparsable      = "station %s stored certificate unparsable: %w"
 	errFmtStationHasNoStoredCertificateIdentity   = "station %s has no stored certificate identity"
 	errFmtStationCertNamesAnotherStation          = "station %s presented a certificate naming another station"
+	errFmtStationReregistered                     = "station %s was registered again during its connect"
 	errFmtStationPresentedNoCertificate           = "station %s presented no client certificate"
 	errFmtRegisteredStationLookup                 = "registered station lookup: %w"
 	errFmtDependencyRequired                      = "%s is required"
