@@ -193,6 +193,18 @@ export function useUpdateBaseStation() {
   });
 }
 
+/** Approves a base station for the shared network or withdraws the approval. */
+export function useSetBaseStationNetworkApproval() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ eui, approved }: { eui: string; approved: boolean }) =>
+      baseStationsApi.setNetworkApproval(eui, approved),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.baseStations.all }),
+  });
+}
+
 type BaseStationChanges = Parameters<
   typeof baseStationsApi.updateBaseStation
 >[1];
