@@ -14,6 +14,13 @@ import (
 
 const tlsRecordStart = "\x16\x03\x01"
 
+const (
+	sitePortA     = 1
+	sitePortB     = 2
+	sitePortOther = 1
+	sitePortV4    = 9
+)
+
 func proxyV2(cmd, family byte, body []byte) []byte {
 	h := append([]byte{}, proxyV2Signature...)
 	h = append(h, proxyV2Version|cmd, family, 0, 0)
@@ -71,12 +78,12 @@ func TestReadProxyHeader(t *testing.T) {
 }
 
 func TestSourceOfCountsAnIPv6SiteByItsPrefix(t *testing.T) {
-	a := &net.TCPAddr{IP: net.ParseIP("2001:db8:1:2::7"), Port: 1}
-	b := &net.TCPAddr{IP: net.ParseIP("2001:db8:1:2:ffff::9"), Port: 2}
-	other := &net.TCPAddr{IP: net.ParseIP("2001:db8:1:3::7"), Port: 1}
+	a := &net.TCPAddr{IP: net.ParseIP("2001:db8:1:2::7"), Port: sitePortA}
+	b := &net.TCPAddr{IP: net.ParseIP("2001:db8:1:2:ffff::9"), Port: sitePortB}
+	other := &net.TCPAddr{IP: net.ParseIP("2001:db8:1:3::7"), Port: sitePortOther}
 	assert.Equal(t, sourceOf(a), sourceOf(b))
 	assert.NotEqual(t, sourceOf(a), sourceOf(other))
-	assert.Equal(t, "203.0.113.7", sourceOf(&net.TCPAddr{IP: net.ParseIP("203.0.113.7"), Port: 9}))
+	assert.Equal(t, "203.0.113.7", sourceOf(&net.TCPAddr{IP: net.ParseIP("203.0.113.7"), Port: sitePortV4}))
 }
 
 func TestProxyProtocolTrustsOnlyItsNetworks(t *testing.T) {

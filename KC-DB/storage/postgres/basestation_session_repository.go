@@ -379,7 +379,7 @@ func (r *BaseStationSessionRepository) ListSessions(ctx context.Context, filter 
 	}
 
 	if filter.CanResume != nil {
-		whereClauses = append(whereClauses, fmt.Sprintf("(can_resume AND "+sessionReachStands(sessionTable)+") = $%d", argPos))
+		whereClauses = append(whereClauses, fmt.Sprintf(sessionCanResumeAndOpen+sessionReachStands(sessionTable)+") = $%d", argPos))
 		args = append(args, *filter.CanResume)
 		argPos++
 	}
