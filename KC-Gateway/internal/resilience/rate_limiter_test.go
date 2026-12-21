@@ -2,6 +2,7 @@ package resilience
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"testing"
 	"time"
@@ -258,7 +259,7 @@ func TestRateLimiter_KeepsAtMostMaxClientsBucketsAndEvictsTheOldest(t *testing.T
 		require.NoError(t, call(newPeerContext(net.IPv4(198, 51, 100, byte(i+1)).String()), rl, pb.IdentityService_Login_FullMethodName))
 	}
 
-	assert.Equal(t, testMaxClients, rl.buckets.len())
+	assert.Equal(t, testMaxClients, rl.buckets[config.RateLimitClassCredential].len())
 	assert.NoError(t, call(newPeerContext("198.51.100.1"), rl, pb.IdentityService_Login_FullMethodName),
 		"the oldest bucket made room for the newest")
 	err := call(newPeerContext(net.IPv4(198, 51, 100, byte(testMaxClients+1)).String()), rl, pb.IdentityService_Login_FullMethodName)
@@ -288,4 +289,24 @@ func TestRateLimiter_NamingAnotherOrganizationDoesNotRefreshTheLoginBudget(t *te
 
 	err = call(withOrganization(client, "6f1c2a0e-1111-4c3d-9a1b-000000000002"), rl, pb.IdentityService_Login_FullMethodName)
 	assert.Equal(t, codes.ResourceExhausted, status.Code(err), "sign-in budgets are per client only")
+}
+
+// A client cycling made-up organizations through the certificate RPC fills
+// only the certificate budgets; another client's sign-in budget stays spent.
+func TestRateLimiter_AFloodOfOneClassKeepsAnotherClassesBudgets(t *testing.T) {
+	cfg := slowConfig(testSingleBurst)
+	cfg.MaxClients = testMaxClients
+	rl := newLimiter(t, cfg)
+	victim := newPeerContext("203.0.113.20")
+	require.NoError(t, call(victim, rl, pb.IdentityService_Login_FullMethodName))
+
+	attacker := newPeerContext("198.51.100.66")
+	for i := 0; i < 10*testMaxClients; i++ {
+		org := withOrganization(attacker, "6f1c2a0e-1111-4c3d-9a1b-"+fmt.Sprintf("%012d", i))
+		_ = call(org, rl, pb.CoreService_GenerateCertificate_FullMethodName)
+	}
+
+	err := call(victim, rl, pb.IdentityService_Login_FullMethodName)
+	assert.Equal(t, codes.ResourceExhausted, status.Code(err), "the sign-in budget was not evicted")
+	assert.LessOrEqual(t, rl.buckets[config.RateLimitClassCertificate].len(), testMaxClients)
 }

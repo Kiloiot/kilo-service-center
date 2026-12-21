@@ -17,8 +17,8 @@ import (
 
 const secondsPerMinute = 60.0
 
-// limiterKeySeparator joins a limit class, a client address and, for an
-// organization-scoped class, the organization into one budget key.
+// limiterKeySeparator joins a client address and, for an organization-scoped
+// class, the organization into one budget key.
 const limiterKeySeparator = "|"
 
 // errFmtRateLimitClassNotConfigured reports a policy class with no budget in the configuration.
@@ -32,7 +32,7 @@ type ClientAddressResolver interface {
 // MethodRateLimiter limits each sensitive RPC per client, by the budget of the
 // RPC's limit class.
 type MethodRateLimiter struct {
-	buckets   *clientBuckets // keyed by class and client
+	buckets   map[string]*clientBuckets // per class, so a flood of one class cannot evict another's budgets
 	classOf   map[string]string
 	orgScoped map[string]bool // classes whose budget is also kept per organization
 	budgets   map[string]config.GatewayRateLimitClass
@@ -52,8 +52,12 @@ func NewMethodRateLimiter(cfg config.GatewayRateLimitConfig, classOf map[string]
 			return nil, fmt.Errorf(errFmtRateLimitClassNotConfigured, class, method)
 		}
 	}
+	buckets := make(map[string]*clientBuckets, len(cfg.Classes))
+	for class := range cfg.Classes {
+		buckets[class] = newClientBuckets(cfg.MaxClients)
+	}
 	rl := &MethodRateLimiter{
-		buckets:   newClientBuckets(cfg.MaxClients),
+		buckets:   buckets,
 		classOf:   classOf,
 		orgScoped: orgScoped,
 		budgets:   cfg.Classes,
@@ -72,7 +76,7 @@ func (rl *MethodRateLimiter) StreamInterceptor() grpc.StreamServerInterceptor {
 		if !limited {
 			return handler(srv, ss)
 		}
-		if !rl.limiter(rl.budgetKey(ss.Context(), class), rl.budgets[class]).Allow() {
+		if !rl.limiter(class, rl.budgetKey(ss.Context(), class)).Allow() {
 			return status.Error(codes.ResourceExhausted,
 				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenRateLimitExceeded))
 		}
@@ -92,7 +96,7 @@ func (rl *MethodRateLimiter) Close() {
 // an organization it does not belong to is refused after the limiter, so a
 // made-up organization only spends a budget, it never mints a certificate.
 func (rl *MethodRateLimiter) budgetKey(ctx context.Context, class string) string {
-	key := class + limiterKeySeparator + rl.clients.ClientAddress(ctx)
+	key := rl.clients.ClientAddress(ctx)
 	if !rl.orgScoped[class] {
 		return key
 	}
@@ -107,8 +111,9 @@ func requestedOrganization(ctx context.Context) string {
 	return ""
 }
 
-func (rl *MethodRateLimiter) limiter(key string, budget config.GatewayRateLimitClass) *rate.Limiter {
-	return rl.buckets.get(key, func() *rate.Limiter {
+func (rl *MethodRateLimiter) limiter(class, key string) *rate.Limiter {
+	budget := rl.budgets[class]
+	return rl.buckets[class].get(key, func() *rate.Limiter {
 		return rate.NewLimiter(rate.Limit(float64(budget.RequestsPerMin)/secondsPerMinute), budget.Burst)
 	})
 }
@@ -122,7 +127,9 @@ func (rl *MethodRateLimiter) cleanup(interval time.Duration) {
 		case <-rl.stopCh:
 			return
 		case <-ticker.C:
-			rl.buckets.dropIdle()
+			for _, buckets := range rl.buckets {
+				buckets.dropIdle()
+			}
 		}
 	}
 }
