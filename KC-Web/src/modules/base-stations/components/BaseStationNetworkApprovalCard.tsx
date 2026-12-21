@@ -28,7 +28,8 @@ export const BaseStationNetworkApprovalCard: React.FC<
   const setApproval = useSetBaseStationNetworkApproval();
   const feedback = useFeedback();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const next = !approved;
+  // Fixed when the dialog opens: the station's state changes under it once the change lands.
+  const [next, setNext] = useState(!approved);
 
   const confirm = () =>
     setApproval.mutate(
@@ -81,7 +82,10 @@ export const BaseStationNetworkApprovalCard: React.FC<
               variant="outlined"
               size="small"
               color={approved ? "warning" : "primary"}
-              onClick={() => setConfirmOpen(true)}
+              onClick={() => {
+                setNext(!approved);
+                setConfirmOpen(true);
+              }}
             >
               {approved
                 ? BS_NETWORK_APPROVAL.ACTION_WITHDRAW
