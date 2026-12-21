@@ -81,7 +81,7 @@ func (l *Listener) Start(ctx context.Context) error {
 	}
 	if !l.cfg.Admission.valid() {
 		return fmt.Errorf(errFmtInvalidAdmissionLimits, ErrInvalidAdmissionLimits,
-			l.cfg.Admission.MaxPending, l.cfg.Admission.HandshakeTimeout)
+			l.cfg.Admission.MaxPending, l.cfg.Admission.MaxPendingPerSource, l.cfg.Admission.HandshakeTimeout)
 	}
 	l.mu.Lock()
 	switch {

@@ -39,7 +39,7 @@ const (
 	errFmtUnsupportedCipher         = "%w: %s"
 	errFmtTLSConfig                 = "TLS configuration failed: %w"
 	errFmtListen                    = "failed to create TLS listener on %s: %w"
-	errFmtInvalidAdmissionLimits    = "%w: pending %d, handshake timeout %s"
+	errFmtInvalidAdmissionLimits    = "%w: pending %d, pending per source %d, handshake timeout %s"
 	errFmtMessagePackInvalidType    = "%w: invalid type byte 0x%02x at offset %d"
 	errFmtMessagePackCountExceeds   = "%w: %d elements declared, %d bytes left"
 	errFmtMessagePackLengthExceeds  = "%w: %d bytes declared, %d bytes left"

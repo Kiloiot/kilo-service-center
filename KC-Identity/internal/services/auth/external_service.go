@@ -542,25 +542,21 @@ func (s *ExternalAuthService) foundAccount(ctx context.Context, user *models.Use
 // completeUnrecordedLink records the provider of a link stored before it was
 // recorded. The provider cannot be derived from the stored link, and the same
 // subject from another provider is another person, so the provider must also
-// assert the account's own email as verified; an administrator is never
-// linked this way. A refusal does not fall back to the email lookup, which
-// would create a second account for the same person.
+// assert the account's own email. Such a link may predate the takeover
+// guards, so it passes them too. A refusal does not fall back to the email
+// lookup, which would create a second account for the same person.
 func (s *ExternalAuthService) completeUnrecordedLink(ctx context.Context, user *models.User, identity externalIdentity) error {
-	switch {
-	case user.IsAdmin:
-		return s.refuseLink(ctx, identity, reasonAdminAccount, ErrExternalIdentityLinkRefused)
-	case !identity.emailVerified:
-		return s.refuseLink(ctx, identity, reasonEmailNotVerified, ErrEmailNotVerified)
-	case NormalizeEmail(user.Email) != identity.email:
+	if err := s.refuseTakeover(ctx, user, identity); err != nil {
+		return err
+	}
+	if NormalizeEmail(user.Email) != identity.email {
 		return s.refuseLink(ctx, identity, reasonEmailMismatch, ErrExternalIdentityLinkRefused)
 	}
 	return s.recordLink(ctx, user, identity)
 }
 
-// linkExternalIdentity binds an account found by email; a matching email alone
-// never takes over an administrator, a bound account, an unverified address,
-// or a password account whose email nobody confirmed: whoever registered it
-// could be someone else, and would keep signing in with that password.
+// linkExternalIdentity binds an account found by email, unless it is bound to
+// another identity or the link would be a takeover.
 func (s *ExternalAuthService) linkExternalIdentity(ctx context.Context, user *models.User, identity externalIdentity) error {
 	switch {
 	case isLinkedTo(user, identity):
@@ -569,6 +565,19 @@ func (s *ExternalAuthService) linkExternalIdentity(ctx context.Context, user *mo
 		return s.refuseLink(ctx, identity, reasonIdentityConflict, ErrExternalIdentityConflict)
 	case identity.subject == "":
 		return s.refuseLink(ctx, identity, reasonNoSubject, ErrExternalIdentityLinkRefused)
+	}
+	if err := s.refuseTakeover(ctx, user, identity); err != nil {
+		return err
+	}
+	return s.recordLink(ctx, user, identity)
+}
+
+// refuseTakeover refuses a link a matching email alone would grant: to an
+// administrator, from an address the provider did not verify, or to a
+// password account whose email nobody confirmed, whose registrant could be
+// someone else and would keep signing in with that password.
+func (s *ExternalAuthService) refuseTakeover(ctx context.Context, user *models.User, identity externalIdentity) error {
+	switch {
 	case user.IsAdmin:
 		return s.refuseLink(ctx, identity, reasonAdminAccount, ErrExternalIdentityLinkRefused)
 	case !identity.emailVerified:
@@ -576,7 +585,7 @@ func (s *ExternalAuthService) linkExternalIdentity(ctx context.Context, user *mo
 	case !user.EmailVerified && user.PasswordHash != nil:
 		return s.refuseLink(ctx, identity, reasonLocalUnconfirmed, ErrExternalIdentityLinkRefused)
 	}
-	return s.recordLink(ctx, user, identity)
+	return nil
 }
 
 // recordLink writes only the identity columns of an active account, so an
