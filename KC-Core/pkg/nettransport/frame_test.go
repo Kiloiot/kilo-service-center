@@ -283,3 +283,34 @@ func TestFrameCodecBSSCIIdentifier(t *testing.T) {
 	_, err = codec.Read(bytes.NewReader(header(mioty.SCACIFrameIdentifier, 0)))
 	require.ErrorIs(t, err, ErrInvalidFrameIdentifier)
 }
+
+// declaredOnly reports how much the reader asked for while the peer sent
+// none of the payload it declared.
+type declaredOnly struct {
+	header  []byte
+	largest int
+}
+
+func (d *declaredOnly) Read(p []byte) (int, error) {
+	if len(d.header) > 0 {
+		n := copy(p, d.header)
+		d.header = d.header[n:]
+		return n, nil
+	}
+	d.largest = max(d.largest, len(p))
+	return 0, io.EOF
+}
+
+func TestFrameCodecReadHoldsOneChunkOfAnUnsentPayload(t *testing.T) {
+	const declared = 1 << 20
+	codec := FrameCodec{identifier: mioty.SCACIFrameIdentifier, maxPayload: declared, writeTimeout: testWriteTimeout}
+	header := make([]byte, mioty.FrameHeaderSize)
+	copy(header, mioty.SCACIFrameIdentifier[:])
+	binary.LittleEndian.PutUint32(header[8:], declared)
+	peer := &declaredOnly{header: header}
+
+	_, err := codec.Read(peer)
+
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	assert.LessOrEqual(t, peer.largest, payloadReadChunk, "the payload buffer grew before its bytes arrived")
+}
