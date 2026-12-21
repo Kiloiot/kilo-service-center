@@ -43,7 +43,9 @@ export const BaseStationNetworkApprovalCard: React.FC<
           );
         },
         onError: (error) =>
-          feedback.error(getErrorMessage(error, BS_NETWORK_APPROVAL.ERR_CHANGE)),
+          feedback.error(
+            getErrorMessage(error, BS_NETWORK_APPROVAL.ERR_CHANGE),
+          ),
       },
     );
 
