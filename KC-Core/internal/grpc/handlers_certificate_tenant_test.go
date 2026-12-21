@@ -66,6 +66,10 @@ func (ownedCertStations) TakeTLSKey(context.Context, int64, []byte, func(string)
 	return storage.ErrNotFound
 }
 
+func (ownedCertStations) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
+}
+
 type plainKeyEncryptor struct{}
 
 func (plainKeyEncryptor) EncryptKey(key []byte) (string, error)       { return string(key), nil }
