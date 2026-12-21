@@ -124,7 +124,7 @@ func clientTLS(pki *testPKI, cert tls.Certificate) *tls.Config {
 }
 
 func productionAdmission() AdmissionLimits {
-	return AdmissionLimits{MaxPending: productionPending, HandshakeTimeout: productionHandshakeTimeout}
+	return AdmissionLimits{MaxPending: productionPending, HandshakeTimeout: productionHandshakeTimeout, MaxPendingPerSource: productionPending}
 }
 
 // dialSlowStation completes a TLS handshake slowed to about 400 ms.

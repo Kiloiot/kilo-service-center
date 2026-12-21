@@ -29,7 +29,7 @@ const (
 	testHandshakeTimeout = 2 * time.Second
 )
 
-var testAdmission = AdmissionLimits{MaxPending: testMaxPending, HandshakeTimeout: testHandshakeTimeout}
+var testAdmission = AdmissionLimits{MaxPending: testMaxPending, HandshakeTimeout: testHandshakeTimeout, MaxPendingPerSource: testMaxPending}
 
 func newTestListener(pki *testPKI, minVersion string, poll time.Duration, onListening func(), handle ConnHandler) *Listener {
 	if handle == nil {

@@ -32,6 +32,8 @@ const (
 	errFmtSocketWriteTimeoutNotPositive     = "protocol.socket_write_timeout must be positive milliseconds, got %d"
 	errFmtPendingConnectionsNotPositive     = "protocol.max_pending_connections must be positive, got %d"
 	errFmtTLSHandshakeTimeoutNotPositive    = "protocol.tls_handshake_timeout must be positive milliseconds, got %d"
+	errFmtPendingPerSourceOutOfRange        = "protocol.max_pending_per_source must be in range [1,max_pending_connections], got %d"
+	errFmtProxyTrustedProxyInvalid          = "protocol.proxy_trusted_proxies entry %q: %w"
 	errFmtAckTimeoutNotPositive             = "protocol.ack_timeout must be positive milliseconds, got %d"
 	errFmtBSSCIPortOutOfRange               = "protocol.bsci_port must be in range [1,65535], got %d"
 	errFmtManagementPortOutOfRange          = "protocol.management_port must be in range [1,65535], got %d"

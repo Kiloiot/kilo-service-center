@@ -46,7 +46,7 @@ func newTestTable(maxPending int) *admissionTable {
 
 func newClockedTable(maxPending int) (*admissionTable, *testClock) {
 	clock := &testClock{at: time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)}
-	table := newAdmissionTable(AdmissionLimits{MaxPending: maxPending, HandshakeTimeout: tableHandshakeTimeout})
+	table := newAdmissionTable(AdmissionLimits{MaxPending: maxPending, HandshakeTimeout: tableHandshakeTimeout, MaxPendingPerSource: maxPending})
 	table.now = clock.now
 	return table, clock
 }
@@ -54,9 +54,14 @@ func newClockedTable(maxPending int) (*admissionTable, *testClock) {
 // admitted admits a connection into a table with room.
 func admitted(t *testing.T, table *admissionTable, raw net.Conn) *pendingConn {
 	t.Helper()
-	p, evicted := table.admit(raw)
-	require.Nil(t, evicted)
+	p, evicted := admitFrom(table, raw)
+	require.Empty(t, evicted)
 	return p
+}
+
+// admitFrom admits raw counted by its own address.
+func admitFrom(table *admissionTable, raw net.Conn) (*pendingConn, []net.Conn) {
+	return table.admit(raw, sourceOf(raw.RemoteAddr()))
 }
 
 // pastTLS moves p past its handshake with certificate and returns the
@@ -73,8 +78,8 @@ func TestAdmissionTableAdmitsEveryNewcomerWhenFull(t *testing.T) {
 	first := admitted(t, table, connFrom("203.0.113.1", 1))
 	admitted(t, table, connFrom("203.0.113.2", 1))
 
-	_, evicted := table.admit(connFrom("203.0.113.3", 1))
-	assert.Equal(t, first.raw, evicted, "the oldest connection makes room for the newcomer")
+	_, evicted := admitFrom(table, connFrom("203.0.113.3", 1))
+	assert.Equal(t, []net.Conn{first.raw}, evicted, "the oldest connection makes room for the newcomer")
 	assert.Equal(t, 2, table.len())
 	assert.True(t, table.evicted(first))
 	advanced, _ := table.advance(first, stationCertificate)
@@ -91,11 +96,11 @@ func TestAdmissionTableClosesTheOldestWhateverItsStage(t *testing.T) {
 	handshake := admitted(t, table, connFrom("198.51.100.7", 2))
 	station := admitted(t, table, connFrom("203.0.113.1", 1))
 
-	_, evicted := table.admit(connFrom("198.51.100.7", 3))
-	assert.Equal(t, idle.raw, evicted, "the oldest entry goes although it completed TLS")
+	_, evicted := admitFrom(table, connFrom("198.51.100.7", 3))
+	assert.Equal(t, []net.Conn{idle.raw}, evicted, "the oldest entry goes although it completed TLS")
 
-	_, evicted = table.admit(connFrom("198.51.100.7", 4))
-	assert.Equal(t, handshake.raw, evicted)
+	_, evicted = admitFrom(table, connFrom("198.51.100.7", 4))
+	assert.Equal(t, []net.Conn{handshake.raw}, evicted)
 	assert.False(t, table.evicted(station), "the youngest entries stay")
 }
 
@@ -108,8 +113,8 @@ func TestAdmissionTableAgeIsTheAcceptOrder(t *testing.T) {
 	pastTLS(t, table, newer, anotherCertificate)
 	pastTLS(t, table, older, stationCertificate)
 
-	_, evicted := table.admit(connFrom("203.0.113.3", 1))
-	assert.Equal(t, older.raw, evicted)
+	_, evicted := admitFrom(table, connFrom("203.0.113.3", 1))
+	assert.Equal(t, []net.Conn{older.raw}, evicted)
 	assert.False(t, table.evicted(newer))
 }
 
@@ -184,7 +189,63 @@ func TestClientCertificateIsTheLeafFingerprint(t *testing.T) {
 }
 
 func TestAdmissionLimitsValid(t *testing.T) {
-	assert.True(t, AdmissionLimits{MaxPending: 4, HandshakeTimeout: time.Second}.valid())
-	assert.False(t, AdmissionLimits{MaxPending: 0, HandshakeTimeout: time.Second}.valid())
-	assert.False(t, AdmissionLimits{MaxPending: 4}.valid())
+	assert.True(t, AdmissionLimits{MaxPending: 4, HandshakeTimeout: time.Second, MaxPendingPerSource: 2}.valid())
+	assert.False(t, AdmissionLimits{MaxPending: 4, HandshakeTimeout: time.Second}.valid(), "a per-source share is required")
+	assert.False(t, AdmissionLimits{MaxPending: 0, HandshakeTimeout: time.Second, MaxPendingPerSource: 2}.valid())
+	assert.False(t, AdmissionLimits{MaxPending: 4, MaxPendingPerSource: 2}.valid())
+}
+
+func newSharedTable(maxPending, perSource int) *admissionTable {
+	return newAdmissionTable(AdmissionLimits{MaxPending: maxPending, HandshakeTimeout: tableHandshakeTimeout, MaxPendingPerSource: perSource})
+}
+
+// One host opening connections it never completes only displaces its own.
+func TestAdmissionTableAFloodingHostDisplacesOnlyItself(t *testing.T) {
+	table := newSharedTable(8, 3)
+	station := admitted(t, table, connFrom("203.0.113.1", 1))
+	var flood []*pendingConn
+	for port := 1; port <= 100; port++ {
+		p, evicted := admitFrom(table, connFrom("198.51.100.7", port))
+		flood = append(flood, p)
+		for _, conn := range evicted {
+			assert.NotEqual(t, station.raw, conn, "the station is never displaced by the flooding host")
+		}
+	}
+	assert.False(t, table.evicted(station))
+	assert.Equal(t, 4, table.len(), "the flooding host holds only its share")
+	assert.False(t, table.evicted(flood[len(flood)-1]), "its newest connection stays")
+}
+
+// A full table takes the slot from the address holding the most.
+func TestAdmissionTableFullClosesTheLargestSourcesOldest(t *testing.T) {
+	table := newSharedTable(4, 4)
+	station := admitted(t, table, connFrom("203.0.113.1", 1))
+	busyOldest := admitted(t, table, connFrom("198.51.100.7", 1))
+	admitted(t, table, connFrom("198.51.100.7", 2))
+	admitted(t, table, connFrom("192.0.2.5", 1))
+
+	_, evicted := admitFrom(table, connFrom("192.0.2.9", 1))
+	assert.Equal(t, []net.Conn{busyOldest.raw}, evicted)
+	assert.False(t, table.evicted(station), "the older single connection of another address stays")
+}
+
+// A connection forwarded by the load balancer is counted by the client its
+// PROXY header names, and only then shares that client's quota.
+func TestAdmissionTableAttributesAForwardedConnection(t *testing.T) {
+	table := newSharedTable(8, 1)
+	first, evicted := table.admit(connFrom("10.128.173.223", 1), unattributed)
+	require.Empty(t, evicted)
+	second, evicted := table.admit(connFrom("10.128.173.223", 2), unattributed)
+	require.Empty(t, evicted, "unattributed connections share no per-source quota")
+
+	ok, displaced := table.attribute(first, "203.0.113.7")
+	require.True(t, ok)
+	assert.Empty(t, displaced)
+	ok, displaced = table.attribute(second, "203.0.113.7")
+	require.True(t, ok)
+	assert.Equal(t, []net.Conn{first.raw}, displaced, "the client over its share loses its own oldest")
+
+	table.release(second)
+	ok, _ = table.attribute(second, "203.0.113.8")
+	assert.False(t, ok, "a released connection is not attributed")
 }

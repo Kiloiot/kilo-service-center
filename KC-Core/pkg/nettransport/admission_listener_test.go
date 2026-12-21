@@ -202,5 +202,5 @@ func TestListenerReportsEvictionsAndFailedHandshakesOncePerWindow(t *testing.T) 
 }
 
 func admissionWithHandshakeTimeout(timeout time.Duration) AdmissionLimits {
-	return AdmissionLimits{MaxPending: testMaxPending, HandshakeTimeout: timeout}
+	return AdmissionLimits{MaxPending: testMaxPending, HandshakeTimeout: timeout, MaxPendingPerSource: testMaxPending}
 }

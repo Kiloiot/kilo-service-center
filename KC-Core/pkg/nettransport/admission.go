@@ -18,10 +18,35 @@ type AdmissionLimits struct {
 	MaxPending int
 	// HandshakeTimeout bounds the TLS handshake of an accepted connection.
 	HandshakeTimeout time.Duration
+	// MaxPendingPerSource is how many of them one client address (an IPv6
+	// /64) may hold; its newest connection displaces its own oldest.
+	MaxPendingPerSource int
+	// Proxy reads the client address a load balancer forwards; its zero value
+	// trusts no peer.
+	Proxy ProxyProtocol
 }
 
 func (a AdmissionLimits) valid() bool {
-	return a.MaxPending > 0 && a.HandshakeTimeout > 0
+	return a.MaxPending > 0 && a.HandshakeTimeout > 0 && a.MaxPendingPerSource > 0
+}
+
+// unattributed groups the connections whose client is not known yet: those a
+// trusted load balancer forwards until their PROXY header is read.
+const unattributed = ""
+
+// ipv6SourcePrefix is the prefix an IPv6 client is counted by: one site.
+const ipv6SourcePrefix = 64
+
+// sourceOf names the client address a connection is counted by.
+func sourceOf(addr net.Addr) string {
+	tcp, ok := addr.(*net.TCPAddr)
+	if !ok {
+		return addr.String()
+	}
+	if v4 := tcp.IP.To4(); v4 != nil {
+		return v4.String()
+	}
+	return tcp.IP.Mask(net.CIDRMask(ipv6SourcePrefix, net.IPv6len*8)).String()
 }
 
 // pendingConn is one connection in the admission table.
@@ -30,17 +55,21 @@ type pendingConn struct {
 	// connectingSince is when the TLS handshake completed; zero while it runs.
 	connectingSince time.Time
 	certificate     string
-	byAge           *list.Element
-	byCert          *list.Element
-	gone            bool
+	source          string
+	// admitted orders connections by arrival.
+	admitted uint64
+	byAge    *list.Element
+	byCert   *list.Element
+	bySource *list.Element
+	gone     bool
 }
 
 // admissionTable holds the connections still before their protocol connect.
-// A full table never refuses a newcomer; it closes the connection accepted
-// longest ago, whether it is still in its TLS handshake or already awaiting
-// its connect. A legitimate peer completes both in well under a second, so
-// it is always among the youngest entries: displacing it takes more new
-// connections than the table holds within that time.
+// A full table never refuses a newcomer; it closes the oldest connection of
+// the client address holding the most slots, and a client over its own share
+// closes its own oldest. One host opening connections without completing
+// them therefore only displaces itself; displacing a legitimate peer takes
+// more addresses than the table has slots.
 //
 // A connection that completes TLS with a client certificate closes the
 // connections of the same certificate that have awaited their connect for
@@ -51,37 +80,91 @@ type pendingConn struct {
 type admissionTable struct {
 	mu         sync.Mutex
 	max        int
+	perSource  int
+	admissions uint64
 	staleAfter time.Duration
 	now        func() time.Time
 	byAge      *list.List
 	byCert     map[string]*list.List
+	bySource   map[string]*list.List
 }
 
 func newAdmissionTable(limits AdmissionLimits) *admissionTable {
 	return &admissionTable{
 		max:        limits.MaxPending,
+		perSource:  limits.MaxPendingPerSource,
 		staleAfter: limits.HandshakeTimeout,
 		now:        time.Now,
 		byAge:      list.New(),
 		byCert:     make(map[string]*list.List),
+		bySource:   make(map[string]*list.List),
 	}
 }
 
-// admit enters raw at its TLS handshake and returns the connection whose
-// slot it took, nil when the table had room. The caller closes the evicted
-// connection.
-func (t *admissionTable) admit(raw net.Conn) (*pendingConn, net.Conn) {
+// admit enters raw, counted by source, and returns the connections whose
+// slots it took. The caller closes the evicted connections.
+func (t *admissionTable) admit(raw net.Conn, source string) (*pendingConn, []net.Conn) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var evicted net.Conn
+	var evicted []net.Conn
 	if t.byAge.Len() >= t.max {
-		oldest := t.byAge.Front().Value.(*pendingConn)
-		t.removeLocked(oldest)
-		evicted = oldest.raw
+		victim := t.largestSourceOldestLocked()
+		t.removeLocked(victim)
+		evicted = append(evicted, victim.raw)
 	}
-	p := &pendingConn{raw: raw}
+	t.admissions++
+	p := &pendingConn{raw: raw, admitted: t.admissions}
 	p.byAge = t.byAge.PushBack(p)
-	return p, evicted
+	return p, append(evicted, t.countLocked(p, source)...)
+}
+
+// attribute counts p, admitted unattributed, by the client its PROXY header
+// named and returns the connections of that client it displaced; false when p
+// was evicted meanwhile.
+func (t *admissionTable) attribute(p *pendingConn, source string) (bool, []net.Conn) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if p.gone {
+		return false, nil
+	}
+	t.uncountLocked(p)
+	return true, t.countLocked(p, source)
+}
+
+// countLocked files p under source and closes that source's oldest
+// connections beyond its share. Unattributed connections share no quota.
+func (t *admissionTable) countLocked(p *pendingConn, source string) []net.Conn {
+	queue, ok := t.bySource[source]
+	if !ok {
+		queue = list.New()
+		t.bySource[source] = queue
+	}
+	p.source = source
+	p.bySource = queue.PushBack(p)
+	if source == unattributed {
+		return nil
+	}
+	var evicted []net.Conn
+	for queue.Len() > t.perSource {
+		oldest := queue.Front().Value.(*pendingConn)
+		t.removeLocked(oldest)
+		evicted = append(evicted, oldest.raw)
+	}
+	return evicted
+}
+
+// largestSourceOldestLocked picks the oldest connection of the source holding
+// the most slots; among equal sources the one whose oldest is oldest.
+func (t *admissionTable) largestSourceOldestLocked() *pendingConn {
+	var victim *pendingConn
+	most := 0
+	for _, queue := range t.bySource {
+		oldest := queue.Front().Value.(*pendingConn)
+		if queue.Len() > most || (queue.Len() == most && oldest.admitted < victim.admitted) {
+			most, victim = queue.Len(), oldest
+		}
+	}
+	return victim
 }
 
 // advance moves p past its TLS handshake with the client certificate it
@@ -146,8 +229,21 @@ func (t *admissionTable) len() int {
 	return t.byAge.Len()
 }
 
+func (t *admissionTable) uncountLocked(p *pendingConn) {
+	if p.bySource == nil {
+		return
+	}
+	queue := t.bySource[p.source]
+	queue.Remove(p.bySource)
+	if queue.Len() == 0 {
+		delete(t.bySource, p.source)
+	}
+	p.bySource = nil
+}
+
 func (t *admissionTable) removeLocked(p *pendingConn) {
 	t.byAge.Remove(p.byAge)
+	t.uncountLocked(p)
 	if p.byCert != nil {
 		queue := t.byCert[p.certificate]
 		queue.Remove(p.byCert)

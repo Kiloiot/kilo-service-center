@@ -511,6 +511,9 @@ const (
 	// DefaultProtocolTLSHandshakeTimeout bounds a TLS handshake, in milliseconds: a few round trips over a slow cellular link.
 	DefaultProtocolTLSHandshakeTimeout = 10000
 
+	// DefaultProtocolMaxPendingPerSource is above the base stations of one site reconnecting at once.
+	DefaultProtocolMaxPendingPerSource = 16
+
 	// DefaultProtocolSocketWriteTimeout bounds every BSSCI and SCACI frame write, in milliseconds.
 	DefaultProtocolSocketWriteTimeout = 10000
 

@@ -153,7 +153,7 @@ func startAcceptServer(t *testing.T, pki *acceptPKI, current tls.Certificate, st
 		Addr:             "127.0.0.1:0",
 		Files:            pki.files,
 		CertPollInterval: acceptPollInterval,
-		Admission:        nettransport.AdmissionLimits{MaxPending: acceptMaxPending, HandshakeTimeout: acceptHandshakeLimit},
+		Admission:        nettransport.AdmissionLimits{MaxPending: acceptMaxPending, HandshakeTimeout: acceptHandshakeLimit, MaxPendingPerSource: acceptMaxPending},
 	}, log, func(conn net.Conn, established func()) {
 		server.wg.Add(1)
 		server.handleConnection(conn, established)

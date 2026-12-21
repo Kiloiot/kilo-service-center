@@ -362,6 +362,7 @@ func TestValidateServiceCenterConfig_Valid(t *testing.T) {
 		ConnectionEstablishmentTimeout: DefaultProtocolConnectionEstablishmentTimeout,
 		SocketWriteTimeout:             DefaultProtocolSocketWriteTimeout,
 		MaxPendingConnections:          DefaultProtocolMaxPendingConnections,
+		MaxPendingPerSource:            DefaultProtocolMaxPendingPerSource,
 		TLSHandshakeTimeout:            DefaultProtocolTLSHandshakeTimeout,
 		StatusRequestInterval:          DefaultProtocolStatusRequestInterval,
 		StatusRequestInitialDelay:      DefaultProtocolStatusRequestInitialDelay,
@@ -396,6 +397,7 @@ func TestValidateServiceCenterConfig_TimingBounds(t *testing.T) {
 			ConnectionEstablishmentTimeout: DefaultProtocolConnectionEstablishmentTimeout,
 			SocketWriteTimeout:             DefaultProtocolSocketWriteTimeout,
 			MaxPendingConnections:          DefaultProtocolMaxPendingConnections,
+			MaxPendingPerSource:            DefaultProtocolMaxPendingPerSource,
 			TLSHandshakeTimeout:            DefaultProtocolTLSHandshakeTimeout,
 			StatusRequestInterval:          DefaultProtocolStatusRequestInterval,
 			StatusRequestInitialDelay:      DefaultProtocolStatusRequestInitialDelay,
@@ -416,6 +418,26 @@ func TestValidateServiceCenterConfig_TimingBounds(t *testing.T) {
 
 	if err := ValidateServiceCenterConfig(base()); err != nil {
 		t.Fatalf("the unmodified base config must validate, got: %v", err)
+	}
+
+	for _, perSource := range []int{0, DefaultProtocolMaxPendingConnections + 1} {
+		cfg := base()
+		cfg.MaxPendingPerSource = perSource
+		if err := ValidateServiceCenterConfig(cfg); err == nil {
+			t.Errorf("max_pending_per_source %d must fail validation", perSource)
+		}
+	}
+
+	badProxy := base()
+	badProxy.ProxyTrustedProxies = []string{"10.128.160.0"}
+	if err := ValidateServiceCenterConfig(badProxy); err == nil {
+		t.Error("a trusted proxy that is not a CIDR must fail validation")
+	}
+
+	goodProxy := base()
+	goodProxy.ProxyTrustedProxies = []string{"10.128.160.0/19", "fd00::/8"}
+	if err := ValidateServiceCenterConfig(goodProxy); err != nil {
+		t.Errorf("trusted proxy CIDRs must validate, got: %v", err)
 	}
 
 	zeroAck := base()
