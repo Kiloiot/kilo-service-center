@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -235,8 +236,8 @@ func TestConnectedStationOfAnotherTenantServesOnlyWhileApproved(t *testing.T) {
 			ID: "station-of-another-tenant", BaseStationEUI: TestBsEui01, ResolvedTenantID: stationTenant, NetworkApproved: approved,
 		}, Bidirectional: true}
 
-		served := server.servedDownlinks(context.Background(), session)
-		server.reconcileConnectedStation(context.Background(), session)
+		served := server.servedDownlinks(testutil.TestContext(), session)
+		server.reconcileConnectedStation(testutil.TestContext(), session)
 
 		if approved {
 			assert.Len(t, served, 1, "the approved station serves the owner's downlink")
