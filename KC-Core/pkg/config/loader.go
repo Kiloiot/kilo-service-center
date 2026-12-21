@@ -349,6 +349,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("auth.oauth2.email_claim", AuthDefaultEmailClaim)    // Existing constant
 
 	// Redis defaults (required when OIDC or OAuth2 enabled)
+	v.SetDefault("redis.enabled", false)
 	v.SetDefault("redis.host", DefaultRedisHost)
 	v.SetDefault("redis.port", DefaultRedisPort)
 	v.SetDefault("redis.password", DefaultRedisPassword)

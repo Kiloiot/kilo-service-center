@@ -66,7 +66,7 @@ func BuildIdentityService(ctx context.Context, infra *Infrastructure) *IdentityR
 	// UserAdminService
 	userStore := dbadapters.NewUserStoreAdapter(infra.Repos.Users)
 	refreshTokenStore := dbadapters.NewRefreshTokenStoreAdapter(infra.Repos.RefreshTokens)
-	redisClient := newExternalAuthRedisClient(ctx, cfg, infra.Log, &cleanups)
+	redisClient := newRedisClient(ctx, cfg, infra.Log, &cleanups)
 	loginFailures := newLoginFailureStore(redisClient, cfg.Auth.LoginLockout)
 	userAdminSvc := adminservice.NewUserAdminService(userStore, refreshTokenStore, loginFailures, infra.Log)
 	identityService = identityService.WithAdminUserService(userAdminSvc)
@@ -160,7 +160,7 @@ func BuildIdentityService(ctx context.Context, infra *Infrastructure) *IdentityR
 	}
 
 	// ExternalAuthService (OIDC/OAuth2)
-	if redisClient != nil {
+	if cfg.Auth.OIDC.Enabled || cfg.Auth.OAuth2.Enabled {
 		oidcStateStore := identityAdapters.NewOIDCStateStoreAdapter(redisClient)
 		oauth2StateStore := identityAdapters.NewOAuth2StateStoreAdapter(redisClient)
 
@@ -269,10 +269,10 @@ func withAPIKeyAdministration(svc *identitygrpc.IdentityService, keys adminservi
 	return svc.WithAPIKeyService(adminservice.NewAPIKeyAdminService(keys, log)).WithOrganizationDirectory(orgs)
 }
 
-// newExternalAuthRedisClient connects the Redis that OIDC and OAuth2 keep their
-// state in, or returns nil when neither is enabled.
-func newExternalAuthRedisClient(ctx context.Context, cfg *pkgconfig.Config, l logger.Logger, cleanups *[]func()) *authadapters.RedisClient {
-	if !cfg.Auth.OIDC.Enabled && !cfg.Auth.OAuth2.Enabled {
+// newRedisClient connects the Redis the installation turned on or that OIDC and
+// OAuth2 keep their state in, or returns nil when none needs it.
+func newRedisClient(ctx context.Context, cfg *pkgconfig.Config, l logger.Logger, cleanups *[]func()) *authadapters.RedisClient {
+	if !redisRequired(cfg) {
 		return nil
 	}
 	log := logger.Get()
@@ -286,6 +286,11 @@ func newExternalAuthRedisClient(ctx context.Context, cfg *pkgconfig.Config, l lo
 		}
 	})
 	return redisClient
+}
+
+// redisRequired reports whether the installation turned Redis on or runs OIDC or OAuth2, which keep their state in it.
+func redisRequired(cfg *pkgconfig.Config) bool {
+	return cfg.Redis.Enabled || cfg.Auth.OIDC.Enabled || cfg.Auth.OAuth2.Enabled
 }
 
 // newLoginFailureStore shares sign-in attempts and known clients through

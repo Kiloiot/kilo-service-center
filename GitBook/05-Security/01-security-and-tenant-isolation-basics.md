@@ -257,8 +257,11 @@ Password guessing is limited in two places:
     attempt and every known address of the account: whoever signed in with the old password is an
     unknown address afterwards.
 
-An IPv6 client counts by its /64 network. With Redis configured the counters are shared by every
-KC-Identity instance; without it each instance keeps them in memory and a restart forgets them.
+An IPv6 client counts by its /64 network. With Redis turned on (`redis.enabled: true`, or OIDC or
+OAuth2 enabled) the counters are shared by every KC-Identity instance. Without it each instance
+keeps them in memory for at most 10,000 accounts, so a restart forgets them and a flood of attempts
+on other addresses can push an account's count out: turn Redis on for any installation reachable
+from the internet. The Docker Compose installation does.
 While Redis does not answer, sign-in is refused rather than allowed without counting.
 
 **Limits.** An attacker behind the same address as the owner (one office NAT) locks the owner too.

@@ -152,6 +152,8 @@ type HTTPServerConfig struct {
 
 // RedisConfig contains Redis settings
 type RedisConfig struct {
+	// Enabled connects Redis without OIDC or OAuth2, so sign-in lockouts are shared and cannot be evicted.
+	Enabled  bool   `mapstructure:"enabled"`
 	Host     string `mapstructure:"host"`
 	Port     int    `mapstructure:"port"`
 	Password string `mapstructure:"password"`

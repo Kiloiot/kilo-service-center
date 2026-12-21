@@ -42,6 +42,7 @@ auth:
   tenant_claim: "tenant_id"
 
 redis:
+  enabled: true
   host: "redis"
   port: 6379
   database: 0

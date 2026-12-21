@@ -91,6 +91,8 @@ const (
 
 	// MsgRedisRequiredForExternal indicates Redis is required when OIDC or OAuth2 enabled.
 	MsgRedisRequiredForExternal = "redis.host is required when OIDC or OAuth2 enabled"
+	// MsgRedisHostRequired indicates redis.enabled without a host.
+	MsgRedisHostRequired = "redis.host is required when redis.enabled=true"
 	// MsgRedisPortInvalid indicates Redis port is out of valid range.
 	MsgRedisPortInvalid = "redis.port must be between 1 and 65535"
 
