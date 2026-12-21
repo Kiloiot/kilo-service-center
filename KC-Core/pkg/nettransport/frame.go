@@ -1,7 +1,6 @@
 package nettransport
 
 import (
-	"bytes"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -79,19 +78,28 @@ func (c FrameCodec) Read(r io.Reader) (*mioty.Frame, error) {
 // payloadReadChunk is the memory a frame holds before its bytes arrive.
 const payloadReadChunk = 64 << 10
 
-// readPayload grows the payload as its bytes arrive, so a peer that declares
-// a large frame and sends nothing holds no more than one chunk.
+// readPayload grows the payload as its bytes arrive, never past size, so a
+// peer that declares a large frame and sends nothing holds no more than one
+// chunk, and a full frame holds exactly its size.
 func readPayload(r io.Reader, size uint32) ([]byte, error) {
-	var payload bytes.Buffer
-	payload.Grow(int(min(size, payloadReadChunk)))
-	n, err := io.CopyN(&payload, r, int64(size))
-	if n == int64(size) {
-		return payload.Bytes(), nil
+	total := int(size)
+	payload := make([]byte, 0, min(total, payloadReadChunk))
+	for len(payload) < total {
+		if len(payload) == cap(payload) {
+			grown := make([]byte, len(payload), min(total, 2*cap(payload)))
+			copy(grown, payload)
+			payload = grown
+		}
+		n, err := io.ReadFull(r, payload[len(payload):min(cap(payload), len(payload)+payloadReadChunk)])
+		payload = payload[:len(payload)+n]
+		if err == io.EOF {
+			err = io.ErrUnexpectedEOF
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
-	if err == io.EOF {
-		err = io.ErrUnexpectedEOF
-	}
-	return nil, err
+	return payload, nil
 }
 
 // Encode renders payload as one wire frame.

@@ -314,3 +314,14 @@ func TestFrameCodecReadHoldsOneChunkOfAnUnsentPayload(t *testing.T) {
 	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
 	assert.LessOrEqual(t, peer.largest, payloadReadChunk, "the payload buffer grew before its bytes arrived")
 }
+
+func TestReadPayloadHoldsExactlyTheFrameItReceived(t *testing.T) {
+	const size = 1<<20 + 3
+	sent := bytes.Repeat([]byte{0xA5}, size)
+
+	payload, err := readPayload(bytes.NewReader(sent), size)
+
+	require.NoError(t, err)
+	assert.Equal(t, sent, payload)
+	assert.Equal(t, size, cap(payload), "the payload buffer grew past the frame")
+}
