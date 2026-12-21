@@ -185,3 +185,13 @@ func (ct *ConnectionType) Scan(value interface{}) error {
 func (ct ConnectionType) Value() (driver.Value, error) {
 	return string(ct), nil
 }
+
+// IssuedCertificate is a client certificate issued for a base station, its
+// CA and its encrypted private key, as issuance stores them.
+type IssuedCertificate struct {
+	CACertificate string
+	Certificate   string
+	SealedKey     string
+	Fingerprint   string
+	ExpiresAt     time.Time
+}

@@ -23,11 +23,15 @@ type approvalStation struct {
 	grpcservices.BaseStationService
 	station *models.BaseStation
 	calls   []bool
+	err     error
 }
 
 func (a *approvalStation) SetNetworkApproval(_ context.Context, eui []byte, approved bool) (*models.BaseStation, bool, error) {
 	if a.station == nil || models.EUI(eui) != a.station.EUI {
 		return nil, false, storage.ErrNotFound
+	}
+	if a.err != nil {
+		return nil, false, a.err
 	}
 	a.calls = append(a.calls, approved)
 	changed := a.station.IsNetworkApproved != approved
@@ -113,6 +117,21 @@ func TestSetBaseStationNetworkApproval_RefusesAMissingOrMalformedStation(t *test
 		_, err := svc.SetBaseStationNetworkApproval(ctx, &pb.SetBaseStationNetworkApprovalRequest{BsEui: eui, Approved: true})
 		assert.Equal(t, code, status.Code(err), "bs_eui %q", eui)
 	}
+}
+
+// A station that has no certificate yet cannot be approved: the first
+// certificate naming its EUI would become the approved one. The refusal says
+// what to do, and nothing is recorded.
+func TestSetBaseStationNetworkApproval_RefusesAStationWithoutACertificate(t *testing.T) {
+	station := newApprovalStation()
+	station.err = storage.ErrStationCertificateMissing
+	svc := testCoreService(coreFields{basestationSvc: station, log: &mockLogger{}})
+
+	_, err := svc.SetBaseStationNetworkApproval(testutil.TestContextWithTenant(matrixOwnerTenant),
+		&pb.SetBaseStationNetworkApprovalRequest{BsEui: matrixStationHex, Approved: true})
+
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+	assert.Contains(t, status.Convert(err).Message(), "no certificate yet")
 }
 
 // The base station message reports the approval the station holds.

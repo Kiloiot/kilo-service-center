@@ -36,6 +36,10 @@ func (s *BaseStationHandlers) SetBaseStationNetworkApproval(ctx context.Context,
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBaseStationNotFound),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBaseStationNotFound))
 	}
+	if errors.Is(err, storage.ErrStationCertificateMissing) {
+		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenStationCertificateMissing),
+			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenStationCertificateMissing))
+	}
 	if err != nil {
 		s.log.ErrorContext(ctx, LogFailedToSetNetworkApproval, logger.FieldEui, req.GetBsEui(), logger.FieldError, err)
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenSetNetworkApprovalFailed),

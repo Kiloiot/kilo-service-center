@@ -125,6 +125,7 @@ const (
 
 	// basestation_tls_identity.go
 	errWrapBackfillTLSFingerprint     = "backfill tls fingerprint"
+	errWrapStoreIssuedCertificate     = "store issued base station certificate"
 	errWrapBackfillTLSFingerprintRows = "backfill tls fingerprint rows"
 	errWrapBackfillTLSCertExpiry      = "backfill tls certificate expiry"
 	errWrapBackfillTLSCertExpiryRows  = "backfill tls certificate expiry rows"

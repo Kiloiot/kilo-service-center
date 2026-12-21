@@ -138,7 +138,7 @@ const (
 	sqlGetBaseStationByEUI       = `SELECT` + baseStationColumns + ` FROM basestations WHERE tenant_id = $1 AND bs_eui = $2`
 	sqlGetBaseStationByEUIGlobal = `SELECT` + baseStationColumns + ` FROM basestations WHERE bs_eui = $1`
 	sqlDeleteBaseStationByEUI    = `DELETE FROM basestations WHERE tenant_id = $1 AND bs_eui = $2 RETURNING` + baseStationColumns
-	sqlLockNetworkApproval       = `SELECT is_network_approved FROM basestations WHERE bs_eui = $1 FOR UPDATE`
+	sqlLockNetworkApproval       = `SELECT is_network_approved, COALESCE(tls_cert_fingerprint, '') <> '' FROM basestations WHERE bs_eui = $1 FOR UPDATE`
 	sqlSetNetworkApproval        = `UPDATE basestations SET is_network_approved = $2, updated_at = NOW() WHERE bs_eui = $1`
 )
 
@@ -632,13 +632,17 @@ func (r *BaseStationRepository) SetNetworkApproval(ctx context.Context, eui []by
 	}
 	defer sqlcleanup.RollbackUncommitted(tx, errWrapRollbackTransaction, &err)
 
-	var current bool
-	err = tx.GetContext(ctx, &current, sqlLockNetworkApproval, eui)
+	var current, pinned bool
+	err = tx.QueryRowxContext(ctx, sqlLockNetworkApproval, eui).Scan(&current, &pinned)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, fmt.Errorf("%s: %w", errWrapBaseStationNotFound, storage.ErrNotFound)
 	}
 	if err != nil {
 		return nil, false, fmt.Errorf("%s: %w", errWrapSetNetworkApproval, err)
+	}
+	// Without a pinned certificate the first certificate naming the EUI would be the approved one.
+	if approved && !current && !pinned {
+		return nil, false, fmt.Errorf("%s: %w", errWrapSetNetworkApproval, storage.ErrStationCertificateMissing)
 	}
 	if current != approved {
 		if _, err = tx.ExecContext(ctx, sqlSetNetworkApproval, eui, approved); err != nil {
