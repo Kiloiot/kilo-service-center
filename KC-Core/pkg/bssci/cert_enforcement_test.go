@@ -82,6 +82,9 @@ func (d *fakeBSDirectory) BackfillCertExpiryIfBlank(_ context.Context, _, _ int6
 	return true, nil
 }
 
+// enforcementStationID is the row id of the station the binder tests claim.
+const enforcementStationID = int64(7)
+
 // newEnforcementBinder binds a station claim whose certificate names no
 // station, such as an organization certificate, over the directory.
 func newEnforcementBinder(t *testing.T, directory *fakeBSDirectory) (StationCertificateBinder, StationCertificateClaim, *x509.Certificate, string) {
@@ -89,7 +92,7 @@ func newEnforcementBinder(t *testing.T, directory *fakeBSDirectory) (StationCert
 	binder, err := NewStationCertificateBinder(directory, logger.NewNop())
 	require.NoError(t, err)
 	cert, pemData := makeEnforcementCert(t, "CA-FE-CA-FE-CA-FE-CA-FE")
-	return binder, StationCertificateClaim{BaseStationEUI: 0xCAFECAFECAFECAFE, Certificate: cert}, cert, pemData
+	return binder, StationCertificateClaim{BaseStationEUI: 0xCAFECAFECAFECAFE, StationID: enforcementStationID, Certificate: cert}, cert, pemData
 }
 
 // TestBindStationCertificate_Match: the presented certificate matching

@@ -82,3 +82,15 @@ func TestBindStationCertificate_ExpiryWriteFailureStillBinds(t *testing.T) {
 
 	assert.NoError(t, binder.BindStationCertificate(testutil.TestContext(), claim))
 }
+
+// A station deleted and registered again during a connect is another row: the
+// certificate settled against the old one is never pinned to the new one.
+func TestBindStationCertificate_NeverPinsAStationRegisteredAgain(t *testing.T) {
+	directory := &fakeBSDirectory{backfillResult: true}
+	binder, claim, _, _ := newEnforcementBinder(t, directory)
+	claim.SubjectEUI = &claim.BaseStationEUI
+	directory.station = RegisteredBaseStation{ID: enforcementStationID + 1, TenantID: 43}
+
+	require.Error(t, binder.BindStationCertificate(testutil.TestContext(), claim))
+	assert.Zero(t, directory.backfillCalls, "nothing is pinned to the new registration")
+}

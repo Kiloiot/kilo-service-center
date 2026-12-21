@@ -319,8 +319,10 @@ type StationEventRecorder interface {
 // an organization certificate).
 type StationCertificateClaim struct {
 	BaseStationEUI uint64
-	Certificate    *x509.Certificate
-	SubjectEUI     *uint64
+	// StationID is the registered station the connect was settled against.
+	StationID   int64
+	Certificate *x509.Certificate
+	SubjectEUI  *uint64
 }
 
 // StationCertificateBinder refuses a connecting base station whose client

@@ -85,6 +85,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   made-up organizations can no longer push out the sign-in budgets of other clients.
 - **Reissuing a base station's certificate ends its live session.** The station reconnects at once
   and has to present the new certificate, instead of keeping the old one until it next connects.
+- **A certificate of another organization never binds itself to a base station.** With
+  organization enforcement on, a connect whose certificate belongs to another organization, such
+  as one issued to a previous owner of the EUI, is refused before the station records it, so it
+  cannot take the place of the station's own certificate.
 - **One host can no longer keep base stations from connecting.** Connections that have not yet
   completed their connect are counted per client address (an IPv6 client per /64): the new setting
   `protocol.max_pending_per_source` (default 16, at most `protocol.max_pending_connections`)

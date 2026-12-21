@@ -55,6 +55,9 @@ func (b *stationCertificates) BindStationCertificate(ctx context.Context, claim 
 	if err != nil {
 		return fmt.Errorf(errFmtRegisteredStationLookup, err)
 	}
+	if registered.ID != claim.StationID {
+		return fmt.Errorf(errFmtStationReregistered, station)
+	}
 	if err := b.bind(ctx, claim, registered); err != nil {
 		return err
 	}
