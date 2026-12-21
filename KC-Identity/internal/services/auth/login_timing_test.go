@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -40,5 +41,35 @@ func TestLogin_RefusalsTakeAsLongAsAWrongPassword(t *testing.T) {
 		took := fastestOf(runs, refuse)
 		assert.GreaterOrEqual(t, float64(took), minRefusalShareOfPasswordCheck*float64(wrongPassword),
 			"%s answered in %s, a wrong password in %s", name, took, wrongPassword)
+	}
+}
+
+// releaseCountingAttempts admits every attempt and counts the ones handed back.
+type releaseCountingAttempts struct {
+	allowAllAttempts
+	released int
+}
+
+func (r *releaseCountingAttempts) ReleaseAttempt(context.Context, string, string) error {
+	r.released++
+	return nil
+}
+
+func TestLogin_EveryRefusalCountsTowardTheLockout(t *testing.T) {
+	ctx := testutil.TestContext()
+	active := newAuthFixture(t, true)
+	inactive := newAuthFixture(t, false)
+	passwordless := newAuthFixture(t, true)
+	passwordless.user.PasswordHash = nil
+	for name, f := range map[string]authFixture{"disabled account": inactive, "account without a password": passwordless, "wrong password": active} {
+		attempts := &releaseCountingAttempts{}
+		f.svc.lockout = LoginLockout{Attempts: attempts}
+		password := svcTestPassword
+		if name == "wrong password" {
+			password = "not-the-password1"
+		}
+		_, err := f.svc.Login(ctx, svcTestEmail, password)
+		assert.Error(t, err, name)
+		assert.Zero(t, attempts.released, "%s handed its attempt back, so it never reaches the lockout an unknown account does", name)
 	}
 }

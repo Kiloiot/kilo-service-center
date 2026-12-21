@@ -36,11 +36,10 @@ func (s *Service) Login(ctx context.Context, email, password string) (*grpcservi
 	if err := s.reserveLoginAttempt(ctx, email, client); err != nil {
 		return nil, err
 	}
+	// Every refusal counts alike, so the lockout cannot tell a disabled or
+	// password-less account from an unknown one.
 	user, err := s.verifiedUser(ctx, email, password)
 	if err != nil {
-		if !errors.Is(err, ErrInvalidCredentials) {
-			s.releaseLoginAttempt(ctx, email, client)
-		}
 		return nil, err
 	}
 	s.recordLoginSuccess(ctx, email, client)
