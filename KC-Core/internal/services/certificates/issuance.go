@@ -15,18 +15,21 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/audit"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/crypto"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/common/validation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // issuanceTarget is the base station a client certificate is issued for.
 type issuanceTarget struct {
-	id     int64  // the base station's row id
-	eui    []byte // big-endian EUI, the storage key
-	dashed string // canonical uppercase-dashed EUI, the certificate CN
+	id       int64  // the base station's row id
+	eui      []byte // big-endian EUI, the storage key
+	dashed   string // canonical uppercase-dashed EUI, the certificate CN
+	approved bool   // approved for the shared network before this issuance
 }
 
 // GenerateCertificate issues a client certificate for a base station the
@@ -49,6 +52,15 @@ func (s *Service) GenerateCertificate(ctx context.Context, req *grpcservices.Cer
 	if err != nil {
 		s.discardBundle(ctx, certDir)
 		return nil, err
+	}
+
+	// A new key is not the one an administrator approved, and its tenant
+	// holds it: the approval is withdrawn before the key is stored.
+	if target.approved {
+		if err := s.withdrawApprovalForReissue(ctx, target); err != nil {
+			s.discardBundle(ctx, certDir)
+			return nil, fmt.Errorf("%w: %w", ErrPersistenceFailed, err)
+		}
 	}
 
 	// Persistence is part of issuance: a station never receives a
@@ -101,7 +113,43 @@ func (s *Service) authorizeIssuance(ctx context.Context, req *grpcservices.Certi
 			logger.FieldBsEuiSnake, req.BsEUI, logger.FieldTenantIDSnake, req.TenantID, logger.FieldError, err)
 		return issuanceTarget{}, fmt.Errorf("%w: %w", ErrBaseStationNotFound, err)
 	}
-	return issuanceTarget{id: station.ID, eui: euiBytes, dashed: mioty.FormatEUI64Dashed(euiValue)}, nil
+	return issuanceTarget{id: station.ID, eui: euiBytes, dashed: mioty.FormatEUI64Dashed(euiValue), approved: station.IsNetworkApproved}, nil
+}
+
+// withdrawApprovalForReissue withdraws target's shared network approval and
+// records the withdrawal in its tenant's activity.
+func (s *Service) withdrawApprovalForReissue(ctx context.Context, target issuanceTarget) error {
+	station, changed, err := s.bsRepo.SetNetworkApproval(ctx, target.eui, false)
+	if err != nil {
+		return err
+	}
+	if !changed {
+		return nil
+	}
+	if err := s.disclosures.RecordRequired(ctx, approvalWithdrawnEvent(station)); err != nil {
+		return err
+	}
+	s.logger.InfoContext(ctx, LogCertReissueWithdrewApproval, logger.FieldBsEuiSnake, target.dashed)
+	return nil
+}
+
+func approvalWithdrawnEvent(station *models.BaseStation) audit.Event {
+	bsEui := station.EUI.String()
+	stationID := station.ID
+	return audit.Event{
+		TenantID:      station.TenantID,
+		Category:      models.EventCategoryBaseStation,
+		EventType:     models.EventTypeBSNetworkApprovalChanged,
+		Title:         models.EventTitleBSNetworkApprovalChanged,
+		Description:   fmt.Sprintf(models.EventDescriptionBSNetworkApprovalWithdrawn, bsEui),
+		SourceType:    models.SourceTypeBaseStation,
+		SourceName:    bsEui,
+		BaseStationID: &stationID,
+		Details: map[string]any{
+			models.EventDetailKeyBsEui:           bsEui,
+			models.EventDetailKeyNetworkApproved: false,
+		},
+	}
 }
 
 // issueBundle generates the client certificate of target into certDir, signed

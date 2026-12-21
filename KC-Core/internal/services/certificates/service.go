@@ -87,6 +87,7 @@ type BaseStationStore interface {
 	GetByEUI(ctx context.Context, tenantID int64, eui []byte) (*models.BaseStation, error)
 	Update(ctx context.Context, tenantID, id int64, updates map[string]interface{}) error
 	TakeTLSKey(ctx context.Context, tenantID int64, eui []byte, open func(sealed string) error) error
+	SetNetworkApproval(ctx context.Context, eui []byte, approved bool) (*models.BaseStation, bool, error)
 }
 
 // DisclosureRecorder records the audit event a private key cannot leave the

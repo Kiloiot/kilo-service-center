@@ -2186,7 +2186,7 @@ export const BS_NETWORK_APPROVAL = {
   ACTION_WITHDRAW: "Withdraw approval",
   APPROVE_CONFIRM_TITLE: "Approve for the shared network?",
   APPROVE_CONFIRM_TEXT:
-    "The base station will receive the session keys of every organization's endpoints and serve them. It disconnects now and reconnects with the new access.",
+    "The base station will receive the session keys of every organization's endpoints and serve them, and so will anyone holding its certificate. Approve only a station you trust with them. It disconnects now and reconnects with the new access.",
   WITHDRAW_CONFIRM_TITLE: "Withdraw shared network approval?",
   WITHDRAW_CONFIRM_TEXT:
     "The base station will serve only its own organization's endpoints. It disconnects now and reconnects with the new access.",
