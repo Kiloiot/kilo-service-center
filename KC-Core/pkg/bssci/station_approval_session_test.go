@@ -142,13 +142,13 @@ type orderRecordingRegistry struct {
 }
 
 func (r orderRecordingRegistry) GetBaseStationGlobal(ctx context.Context, eui [8]byte) (*basestation.BaseStation, error) {
-	*r.steps = append(*r.steps, "read approval")
+	*r.steps = append(*r.steps, "read station")
 	return r.BaseStationConnectionRegistry.GetBaseStationGlobal(ctx, eui)
 }
 
 // Storing a reissued certificate withdraws the approval in the same write, so
-// an approval read after the certificate was bound is never one the store of
-// that certificate already withdrew.
+// the approval read again after the certificate was bound is never one the
+// store of that certificate already withdrew.
 func TestAdmissionReadsTheApprovalAfterBindingTheCertificate(t *testing.T) {
 	server := newResumeReissueServer(t)
 	var steps []string
@@ -159,5 +159,26 @@ func TestAdmissionReadsTheApprovalAfterBindingTheCertificate(t *testing.T) {
 	_, admitted := server.admitStation(testutil.TestContext(), session)
 
 	require.True(t, admitted)
-	assert.Equal(t, []string{"bind certificate", "read approval"}, steps)
+	assert.Equal(t, []string{"read station", "bind certificate", "read station"}, steps)
+}
+
+// Under organization enforcement a certificate of another tenant, such as one
+// issued to a previous owner of the EUI, is refused before it can pin itself
+// to the station.
+func TestAdmissionNeverBindsACertificateOfAnotherTenant(t *testing.T) {
+	server := newResumeReissueServer(t)
+	server.config.OrgEnforcementEnabled = true
+	var steps []string
+	server.stationCertificates = orderRecordingBinder{StationCertificateBinder: server.stationCertificates, steps: &steps}
+	server.connectionRegistry = orderRecordingRegistry{BaseStationConnectionRegistry: server.connectionRegistry, steps: &steps}
+	session := newActivationSession("previous-owner", &countingConn{})
+	station, err := server.connectionRegistry.GetBaseStationGlobal(testutil.TestContext(), mioty.EUI64(session.BaseStationEUI).ToBytes())
+	require.NoError(t, err)
+	session.ResolvedTenantID = station.TenantID + 1
+	steps = nil
+
+	_, admitted := server.admitStation(testutil.TestContext(), session)
+
+	assert.False(t, admitted)
+	assert.Equal(t, []string{"read station"}, steps)
 }
