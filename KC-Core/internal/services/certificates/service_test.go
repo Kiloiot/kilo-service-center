@@ -433,6 +433,10 @@ func (m *mockBaseStationRepo) ListAllLocations(_ context.Context) ([]*models.Bas
 	return nil, nil
 }
 
+func (*mockBaseStationRepo) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
+}
+
 func TestRenewServerCertificates_FailsWhenCAFilesMissing(t *testing.T) {
 	tmpDir := t.TempDir()
 

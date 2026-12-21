@@ -72,7 +72,7 @@ func TestReconcileLoadOnPostgres(t *testing.T) {
 	station := &countingStation{}
 	svc := NewPropagationService(endpoints, station, logger.NewNop())
 	fresh := func(id string) propagation.BaseStationSession {
-		return propagation.BaseStationSession{ID: id, TenantID: reconcileLoadTenant}
+		return propagation.BaseStationSession{ID: id, TenantID: reconcileLoadTenant, Reach: propagation.NewReach(false, reconcileLoadTenant)}
 	}
 
 	started := time.Now()

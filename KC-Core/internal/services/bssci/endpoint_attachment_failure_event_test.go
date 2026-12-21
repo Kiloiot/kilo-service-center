@@ -51,7 +51,7 @@ func (g *gatedPropagateSender) SendDetachPropagateToAll(bssci.PropagatedEndpoint
 	return []error{errFailureEventTestPropagate}
 }
 
-func (g *gatedPropagateSender) GetConnectedSessionEUIs() []string { return nil }
+func (g *gatedPropagateSender) PropagationTargetCount(int64) int { return 0 }
 
 type failureEventEndpointLookup struct{}
 

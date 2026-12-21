@@ -224,7 +224,9 @@ func (stubOrgDirectory) GetDefaultOrgForTenant(_ context.Context, _ int64) (uuid
 
 type stubSnapshotSource struct{}
 
-func (stubSnapshotSource) ConnectedSessionsSnapshot() []propagation.BaseStationSession { return nil }
+func (stubSnapshotSource) ConnectedSessionsSnapshot(int64) []propagation.BaseStationSession {
+	return nil
+}
 
 type stubEndpointPropagator struct{}
 

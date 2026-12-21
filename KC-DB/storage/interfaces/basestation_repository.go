@@ -50,4 +50,9 @@ type BaseStationRepository interface {
 
 	// ListAllLocations retrieves all base stations with coordinates across all tenants
 	ListAllLocations(ctx context.Context) ([]*models.BaseStation, error)
+
+	// SetNetworkApproval approves or withdraws the approval of the base station
+	// with the EUI for the shared network across all tenants and returns the
+	// station and whether its approval changed
+	SetNetworkApproval(ctx context.Context, eui []byte, approved bool) (*models.BaseStation, bool, error)
 }

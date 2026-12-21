@@ -12,8 +12,11 @@ import (
 // admitStation finds the registered base station a connect names and admits
 // it only when the client certificate belongs to that station, in every
 // edition, and its tenant settles. A refusal reads like an unregistered
-// station, so it never reveals that the EUI is registered.
+// station, so it never reveals that the EUI is registered. The station's
+// approval for the shared network is read after its approval epoch, so a
+// change that lands in between keeps the session from going live.
 func (s *Server) admitStation(ctx context.Context, session *Session) (*basestation.BaseStation, bool) {
+	session.approvalEpoch = s.sessions.approvalEpoch(session.BaseStationEUI)
 	euiBytes := mioty.EUI64(session.BaseStationEUI).ToBytes()
 	baseStation, err := s.connectionRegistry.GetBaseStationGlobal(ctx, euiBytes)
 	if err != nil || baseStation == nil {
@@ -34,6 +37,7 @@ func (s *Server) admitStation(ctx context.Context, session *Session) (*basestati
 			logger.FieldError, err)
 		return nil, false
 	}
+	session.NetworkApproved = baseStation.NetworkApproved
 	return baseStation, s.settleStationTenant(ctx, session, baseStation)
 }
 

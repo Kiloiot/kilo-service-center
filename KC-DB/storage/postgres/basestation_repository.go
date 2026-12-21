@@ -91,7 +91,7 @@ func (r *BaseStationRepository) GetByID(ctx context.Context, tenantID, id int64)
 			connection_type, service_center_url,
 			tls_ca_certificate, tls_certificate, tls_key,
 			tls_auth_required, tls_hostname_verification,
-			tls_cert_fingerprint, tls_cert_expires_at,
+			tls_cert_fingerprint, tls_cert_expires_at, is_network_approved,
 			mqtt_broker_url, mqtt_client_id, mqtt_username, mqtt_password_encrypted, mqtt_topic_prefix,
 			is_online, last_seen_at, session_uuid, session_started_at,
 			uptime, status_code, status_message,
@@ -121,7 +121,7 @@ const baseStationColumns = `
 			connection_type, service_center_url,
 			tls_ca_certificate, tls_certificate, tls_key,
 			tls_auth_required, tls_hostname_verification,
-			tls_cert_fingerprint, tls_cert_expires_at,
+			tls_cert_fingerprint, tls_cert_expires_at, is_network_approved,
 			mqtt_broker_url, mqtt_client_id, mqtt_username, mqtt_password_encrypted, mqtt_topic_prefix,
 			is_online, last_seen_at, session_uuid, session_started_at,
 			uptime, status_code, status_message,
@@ -138,6 +138,8 @@ const (
 	sqlGetBaseStationByEUI       = `SELECT` + baseStationColumns + ` FROM basestations WHERE tenant_id = $1 AND bs_eui = $2`
 	sqlGetBaseStationByEUIGlobal = `SELECT` + baseStationColumns + ` FROM basestations WHERE bs_eui = $1`
 	sqlDeleteBaseStationByEUI    = `DELETE FROM basestations WHERE tenant_id = $1 AND bs_eui = $2 RETURNING` + baseStationColumns
+	sqlLockNetworkApproval       = `SELECT is_network_approved FROM basestations WHERE bs_eui = $1 FOR UPDATE`
+	sqlSetNetworkApproval        = `UPDATE basestations SET is_network_approved = $2, updated_at = NOW() WHERE bs_eui = $1`
 )
 
 // GetByEUI retrieves a Base Station by EUI
@@ -278,7 +280,7 @@ func (r *BaseStationRepository) List(ctx context.Context, filter *models.BaseSta
 				connection_type, service_center_url,
 				tls_ca_certificate, tls_certificate, tls_key,
 				tls_auth_required, tls_hostname_verification,
-				tls_cert_fingerprint, tls_cert_expires_at,
+				tls_cert_fingerprint, tls_cert_expires_at, is_network_approved,
 				mqtt_broker_url, mqtt_client_id, mqtt_username, mqtt_password_encrypted, mqtt_topic_prefix,
 				is_online, last_seen_at, session_uuid, session_started_at,
 				uptime, status_code, status_message,
@@ -304,7 +306,7 @@ func (r *BaseStationRepository) List(ctx context.Context, filter *models.BaseSta
 				connection_type, service_center_url,
 				tls_ca_certificate, tls_certificate, tls_key,
 				tls_auth_required, tls_hostname_verification,
-				tls_cert_fingerprint, tls_cert_expires_at,
+				tls_cert_fingerprint, tls_cert_expires_at, is_network_approved,
 				mqtt_broker_url, mqtt_client_id, mqtt_username, mqtt_password_encrypted, mqtt_topic_prefix,
 				is_online, last_seen_at, session_uuid, session_started_at,
 				uptime, status_code, status_message,
@@ -617,4 +619,38 @@ func (r *BaseStationRepository) DeleteByEUI(ctx context.Context, tenantID int64,
 		return nil, fmt.Errorf("%s: %w", errWrapOpDeleteBaseStation, err)
 	}
 	return &bs, nil
+}
+
+// SetNetworkApproval approves or withdraws the approval of the base station
+// with the given EUI for the shared network, whichever tenant owns it, and
+// returns the station and whether its approval changed. Only a system
+// administrator's request reaches it.
+func (r *BaseStationRepository) SetNetworkApproval(ctx context.Context, eui []byte, approved bool) (_ *models.BaseStation, changed bool, err error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, false, fmt.Errorf("%s: %w", errWrapBeginTransaction, err)
+	}
+	defer sqlcleanup.RollbackUncommitted(tx, errWrapRollbackTransaction, &err)
+
+	var current bool
+	err = tx.GetContext(ctx, &current, sqlLockNetworkApproval, eui)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, fmt.Errorf("%s: %w", errWrapBaseStationNotFound, storage.ErrNotFound)
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("%s: %w", errWrapSetNetworkApproval, err)
+	}
+	if current != approved {
+		if _, err = tx.ExecContext(ctx, sqlSetNetworkApproval, eui, approved); err != nil {
+			return nil, false, fmt.Errorf("%s: %w", errWrapSetNetworkApproval, err)
+		}
+	}
+	var bs models.BaseStation
+	if err = tx.GetContext(ctx, &bs, sqlGetBaseStationByEUIGlobal, eui); err != nil {
+		return nil, false, fmt.Errorf("%s: %w", errWrapSetNetworkApproval, err)
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, false, fmt.Errorf("%s: %w", errWrapCommitTransaction, err)
+	}
+	return &bs, current != approved, nil
 }

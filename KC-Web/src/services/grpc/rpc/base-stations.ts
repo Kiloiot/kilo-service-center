@@ -49,6 +49,7 @@ export interface GrpcBaseStationDetail {
   locationUpdatedAt?: Date;
   certificateExpiresAt?: Date;
   tlsCertFingerprint?: string;
+  isNetworkApproved: boolean;
 }
 
 /** Maps a protobuf BaseStation message to the shared GrpcBaseStationDetail shape. */
@@ -83,6 +84,7 @@ export function mapBaseStationProto(
     certificateExpiresAt:
       response.getCertificateExpiresAt()?.toDate() ?? undefined,
     tlsCertFingerprint: response.getTlsCertFingerprint() || undefined,
+    isNetworkApproved: response.getIsNetworkApproved(),
   };
 }
 
@@ -393,4 +395,23 @@ export async function exportBaseStationMessages(
     filename: response.getFilename(),
     contentType: response.getContentType(),
   };
+}
+
+/**
+ * Approves a base station for the shared network or withdraws the approval
+ * (server administrators only); the station reconnects when it changes.
+ */
+export async function setBaseStationNetworkApproval(
+  bsEui: string,
+  approved: boolean,
+): Promise<GrpcBaseStationDetail> {
+  const request = new corePb.SetBaseStationNetworkApprovalRequest();
+  request.setBsEui(bsEui);
+  request.setApproved(approved);
+
+  const response = await grpcTransport.callCore<
+    corePb.SetBaseStationNetworkApprovalRequest,
+    corePb.BaseStation
+  >((c) => c.setBaseStationNetworkApproval, request);
+  return mapBaseStationProto(response);
 }

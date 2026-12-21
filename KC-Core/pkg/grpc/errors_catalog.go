@@ -439,6 +439,9 @@ const (
 	ErrTokenSnapshotOnlyReadFailed       = "KC-GRPC-ERR-0B2"
 	ErrTokenSnapshotOnlySetFailed        = "KC-GRPC-ERR-0B3"
 	ErrTokenPinBlueprintsFailed          = "KC-GRPC-ERR-0B4"
+
+	// Shared network approval of a base station
+	ErrTokenSetNetworkApprovalFailed = "KC-GRPC-ERR-0B5"
 )
 
 // ErrorDefinition maps error tokens to messages and gRPC codes
@@ -2139,6 +2142,11 @@ var errorCatalog = map[string]ErrorDefinition{
 	ErrTokenPinBlueprintsFailed: {
 		Token:   ErrTokenPinBlueprintsFailed,
 		Message: "failed to pin current blueprints",
+		Code:    codes.Internal,
+	},
+	ErrTokenSetNetworkApprovalFailed: {
+		Token:   ErrTokenSetNetworkApprovalFailed,
+		Message: "failed to set the base station's shared network approval",
 		Code:    codes.Internal,
 	},
 }

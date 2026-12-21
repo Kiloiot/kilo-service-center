@@ -113,7 +113,7 @@ func (c sessionCreations) Run(ctx context.Context, fn func(scaciservices.Session
 
 type noSnapshots struct{}
 
-func (noSnapshots) ConnectedSessionsSnapshot() []propagation.BaseStationSession { return nil }
+func (noSnapshots) ConnectedSessionsSnapshot(int64) []propagation.BaseStationSession { return nil }
 
 type noPropagation struct{}
 

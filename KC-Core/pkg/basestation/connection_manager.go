@@ -88,6 +88,9 @@ type BaseStation struct {
 	LastSeenAt       *time.Time
 	Status           *ConnectionStatus
 	Metadata         map[string]interface{}
+	// NetworkApproved is true when a system administrator approved the
+	// station for the shared network.
+	NetworkApproved bool
 }
 
 // NewConnectionManager creates a new connection manager

@@ -90,6 +90,9 @@ type BaseStationSessionCreateRequest struct {
 	ConnectInfo     NullJSON   `json:"connect_info,omitempty"`                                 // BSSCI §5.3 arbitrary key-value pairs from connect message
 	OrganizationID  *uuid.UUID `json:"organization_id,omitempty"`                              // Kilo Cloud org UUID
 	ScEui           EUI        `json:"sc_eui"`                                                 // Service center that owns the session
+	// IsNetworkWide records that the session begins with its station approved
+	// for the shared network; the session is resumed only while that holds.
+	IsNetworkWide bool `json:"is_network_wide"`
 }
 
 // BaseStationSessionUpdateRequest represents session update operations

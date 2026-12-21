@@ -85,12 +85,13 @@ func (ra *RepositoryAdapter) GetBaseStationGlobal(ctx context.Context, eui [8]by
 // convertDBBaseStation converts a models.BaseStation to basestation.BaseStation
 func (ra *RepositoryAdapter) convertDBBaseStation(ctx context.Context, dbBaseStation *models.BaseStation) *BaseStation {
 	bs := &BaseStation{
-		ID:             dbBaseStation.ID,
-		TenantID:       dbBaseStation.TenantID,
-		EUI:            [8]byte(dbBaseStation.EUI),
-		Name:           dbBaseStation.Name,
-		ConnectionType: ConnectionType(dbBaseStation.ConnectionType),
-		Metadata:       make(map[string]interface{}),
+		ID:              dbBaseStation.ID,
+		TenantID:        dbBaseStation.TenantID,
+		EUI:             [8]byte(dbBaseStation.EUI),
+		Name:            dbBaseStation.Name,
+		ConnectionType:  ConnectionType(dbBaseStation.ConnectionType),
+		Metadata:        make(map[string]interface{}),
+		NetworkApproved: dbBaseStation.IsNetworkApproved,
 	}
 
 	if dbBaseStation.Description != nil {

@@ -57,6 +57,7 @@ func newDecisionRoute(t *testing.T) decisionRoute {
 	server := bssci.NewTestServer(logger.NewNop(), bssci.RepositoryTestStore(db), nil, decisionOtherTenant,
 		sessionSvc, downlinkSvc, statusSvc, connectionSvc, broadcaster, queueSerializer, auditLogger, tenantResolver)
 	session, conn := openStation(server, decisionStation, "decision-station", true)
+	session.NetworkApproved = true
 	return decisionRoute{db: db, repos: repos, server: server, session: session, conn: conn, endpoint: endpoint}
 }
 

@@ -64,6 +64,9 @@ type ProtocolSessionState struct {
 	// Organization resolution
 	OrganizationID   uuid.UUID // Kilo Cloud org UUID (from TLS cert or community fallback)
 	ResolvedTenantID int64     // Tenant ID resolved from cert/org (vs server default s.tenantID)
+	// NetworkApproved is the station's approval for the shared network as the
+	// connect read it; it holds for the session's whole life.
+	NetworkApproved bool
 	// Connect handshake state machine (BSSCI §3.3/§5.17)
 	ConnectState ConnectState
 	// openBsOps holds the base station operations started and not yet
@@ -182,6 +185,9 @@ type Session struct {
 	// pendingBaseStation caches the registration looked up during the connect
 	// request so connect-complete does not repeat the lookup
 	pendingBaseStation *basestation.BaseStation
+	// approvalEpoch is the station's approval epoch before the connect read
+	// its approval; the session goes live only while it is still current.
+	approvalEpoch uint64
 	// pendingErrorAcks tracks the operation IDs for which this service center
 	// has sent an error frame and awaits the base station's errorAck (BSSCI
 	// rev1 §5.17 / classic §3.17). The exchange is connection-scoped and never

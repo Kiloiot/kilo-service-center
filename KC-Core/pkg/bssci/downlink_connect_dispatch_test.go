@@ -208,3 +208,44 @@ func bidirectional(session *Session) *Session {
 	session.Bidirectional = true
 	return session
 }
+
+// reachReconciler records the reach the connecting station is reconciled with.
+type reachReconciler struct {
+	noopPropagationService
+	reaches []propagation.Reach
+}
+
+func (r *reachReconciler) ReconcileBaseStation(_ context.Context, station propagation.BaseStationSession, _ *models.BaseStation) error {
+	r.reaches = append(r.reaches, station.Reach)
+	return nil
+}
+
+// A connecting station of another tenant is sent the owner's pending
+// downlink, and reconciled with every tenant's attachments, only while it is
+// approved for the shared network: otherwise it never held the endpoint.
+func TestConnectedStationOfAnotherTenantServesOnlyWhileApproved(t *testing.T) {
+	const stationTenant = int64(5)
+	for _, approved := range []bool{true, false} {
+		server := newResumeReissueServer(t)
+		reconciler := &reachReconciler{}
+		server.propagationSvc = reconciler
+		server.pendingDownlinks = onePendingDownlink{listed: &atomic.Int32{}}
+		server.servingStations = servedBy(TestBsEui01)
+		session := &Session{ProtocolSessionState: ProtocolSessionState{
+			ID: "station-of-another-tenant", BaseStationEUI: TestBsEui01, ResolvedTenantID: stationTenant, NetworkApproved: approved,
+		}, Bidirectional: true}
+
+		served := server.servedDownlinks(context.Background(), session)
+		server.reconcileConnectedStation(context.Background(), session)
+
+		if approved {
+			assert.Len(t, served, 1, "the approved station serves the owner's downlink")
+		} else {
+			assert.Empty(t, served, "the station that is not approved is sent no downlink of another tenant")
+		}
+		require.Len(t, reconciler.reaches, 1)
+		_, ownOnly := reconciler.reaches[0].OwnTenant()
+		assert.Equal(t, !approved, ownOnly)
+		assert.True(t, reconciler.reaches[0].Includes(stationTenant))
+	}
+}

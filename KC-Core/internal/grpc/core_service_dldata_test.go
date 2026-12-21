@@ -280,6 +280,10 @@ func (f *fakeBasestationSvc) ListAllLocations(_ context.Context) ([]*models.Base
 	return nil, nil
 }
 
+func (f *fakeBasestationSvc) SetNetworkApproval(_ context.Context, _ []byte, _ bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
+}
+
 // fakeMessageSvc is the downlink listing, edit and DL RX status fake that answers nothing.
 type fakeMessageSvc struct{}
 
