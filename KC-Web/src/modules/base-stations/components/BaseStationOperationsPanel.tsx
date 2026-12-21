@@ -45,7 +45,10 @@ export const BaseStationOperationsPanel: React.FC<
       <BaseStationPingCard bsEui={bsEui} online={online} />
     </Grid>
     <Grid size={componentSpacing.gridSpan.fiveTwelfths}>
-      <BaseStationNetworkApprovalCard bsEui={bsEui} approved={networkApproved} />
+      <BaseStationNetworkApprovalCard
+        bsEui={bsEui}
+        approved={networkApproved}
+      />
     </Grid>
   </Grid>
 );

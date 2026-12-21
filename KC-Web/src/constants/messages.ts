@@ -2180,8 +2180,7 @@ export const BS_NETWORK_APPROVAL = {
   NOT_APPROVED: "Not approved",
   HINT_APPROVED:
     "Serves the endpoints of every organization on this service center.",
-  HINT_NOT_APPROVED:
-    "Serves only the endpoints of its own organization.",
+  HINT_NOT_APPROVED: "Serves only the endpoints of its own organization.",
   ACTION_APPROVE: "Approve",
   ACTION_WITHDRAW: "Withdraw approval",
   APPROVE_CONFIRM_TITLE: "Approve for the shared network?",
