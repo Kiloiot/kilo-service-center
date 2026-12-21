@@ -1195,7 +1195,7 @@ export const BASE_STATION_DETAILS = {
   ACTION_REGENERATE_CERTS: "Regenerate Certificates",
   REGENERATE_CERTS_CONFIRM_TITLE: "Regenerate Certificates?",
   REGENERATE_CERTS_CONFIRM_TEXT:
-    "This issues a new certificate and key and binds the station to them, replacing its current certificate, including one issued outside the service center. The service center refuses the station until it is loaded with the new files, so install them on the station right after you download them.",
+    "This issues a new certificate and key and binds the station to them, replacing its current certificate, including one issued outside the service center. The service center refuses the station until it is loaded with the new files, so install them on the station right after you download them. A station approved for the shared network loses that approval until an administrator approves it again.",
   REGENERATE_CERTS_SUCCESS: "Certificates regenerated",
   REGENERATE_CERTS_INSTALL_HINT:
     "The service center refuses the station until it has the new files: download them now and install them on the station.",
