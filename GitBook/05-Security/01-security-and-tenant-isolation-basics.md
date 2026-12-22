@@ -170,9 +170,8 @@ connections cost:
   connect.
 - Behind a load balancer every connection comes from the balancer's address, so the per-address
   share needs the client's address. `protocol.proxy_trusted_proxies` lists the CIDRs the balancer
-  connects from; a connection from them may open with a PROXY protocol header (v1 or v2) naming
-  the client, and is counted under that client. A connection from them must open with a header:
-  one without it is closed, so a client that reaches the service center over the balancer's network
+  connects from; a connection from them must open with a PROXY protocol header (v1 or v2) naming
+  the client, and is counted under that client. One without it is closed, so a client that reaches the service center over the balancer's network
   cannot name a client of its own. Set the list in the same change that turns on the balancer's
   PROXY setting, and remove both together. A malformed header closes the connection. The list is empty by default: no header is read, and none is accepted
   from anywhere else.
