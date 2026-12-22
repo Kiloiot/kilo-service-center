@@ -18,8 +18,8 @@ data:
           {{- range .Values.kcGateway.config.rateLimit.trustedProxies }}
           - {{ . | quote }}
           {{- end }}
-        edge_proxies:
-          {{- range .Values.kcGateway.config.rateLimit.edgeProxies }}
+        cloudflare_proxies:
+          {{- range .Values.kcGateway.config.rateLimit.cloudflareProxies }}
           - {{ . | quote }}
           {{- end }}
         classes:

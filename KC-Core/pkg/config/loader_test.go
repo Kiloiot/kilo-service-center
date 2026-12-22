@@ -485,8 +485,8 @@ func TestLoadGateway_DefaultsBudgetEveryRateLimitClass(t *testing.T) {
 	if len(cfg.Gateway.RateLimit.TrustedProxies) != 0 {
 		t.Errorf("no proxy is trusted by default, got %v", cfg.Gateway.RateLimit.TrustedProxies)
 	}
-	if len(cfg.Gateway.RateLimit.EdgeProxies) != 0 {
-		t.Errorf("no edge proxy by default, got %v", cfg.Gateway.RateLimit.EdgeProxies)
+	if len(cfg.Gateway.RateLimit.CloudflareProxies) != 0 {
+		t.Errorf("no Cloudflare range by default, got %v", cfg.Gateway.RateLimit.CloudflareProxies)
 	}
 }
 
@@ -539,8 +539,8 @@ func TestLoadGateway_ReadsTrustedProxiesFromTheEnvironment(t *testing.T) {
 	}
 }
 
-func TestLoadGateway_ReadsEdgeProxiesFromTheEnvironment(t *testing.T) {
-	t.Setenv("KILOCENTER_GATEWAY_RATE_LIMIT_EDGE_PROXIES", "104.16.0.0/13,2a06:98c0::/29")
+func TestLoadGateway_ReadsCloudflareProxiesFromTheEnvironment(t *testing.T) {
+	t.Setenv("KILOCENTER_GATEWAY_RATE_LIMIT_CLOUDFLARE_PROXIES", "104.16.0.0/13,2a06:98c0::/29")
 
 	cfg, err := LoadGateway("")
 	if err != nil {
@@ -548,8 +548,8 @@ func TestLoadGateway_ReadsEdgeProxiesFromTheEnvironment(t *testing.T) {
 	}
 
 	want := []string{"104.16.0.0/13", "2a06:98c0::/29"}
-	if got := cfg.Gateway.RateLimit.EdgeProxies; !reflect.DeepEqual(got, want) {
-		t.Errorf("edge proxies: got %v, want %v", got, want)
+	if got := cfg.Gateway.RateLimit.CloudflareProxies; !reflect.DeepEqual(got, want) {
+		t.Errorf("Cloudflare proxies: got %v, want %v", got, want)
 	}
 }
 

@@ -305,12 +305,12 @@ type GatewayConfig struct {
 
 // GatewayRateLimitConfig holds per-client rate limiting for sensitive endpoints.
 type GatewayRateLimitConfig struct {
-	Enabled         bool                             `mapstructure:"enabled"`
-	CleanupInterval time.Duration                    `mapstructure:"cleanup_interval"`
-	MaxClients      int                              `mapstructure:"max_clients"`     // Budgets kept at once across classes; the least recently used is dropped first
-	TrustedProxies  []string                         `mapstructure:"trusted_proxies"` // CIDRs of reverse proxies whose X-Forwarded-For names the client
-	EdgeProxies     []string                         `mapstructure:"edge_proxies"`    // CIDRs of a CDN in front of the trusted proxies; the hop an edge address appended is the client
-	Classes         map[string]GatewayRateLimitClass `mapstructure:"classes"`         // Budget per limit class, keyed by RateLimitClass* names
+	Enabled           bool                             `mapstructure:"enabled"`
+	CleanupInterval   time.Duration                    `mapstructure:"cleanup_interval"`
+	MaxClients        int                              `mapstructure:"max_clients"`        // Budgets kept at once across classes; the least recently used is dropped first
+	TrustedProxies    []string                         `mapstructure:"trusted_proxies"`    // CIDRs of reverse proxies whose X-Forwarded-For names the client
+	CloudflareProxies []string                         `mapstructure:"cloudflare_proxies"` // Cloudflare's published CIDRs; a request our proxy received from one is counted under its CF-Connecting-IP
+	Classes           map[string]GatewayRateLimitClass `mapstructure:"classes"`            // Budget per limit class, keyed by RateLimitClass* names
 }
 
 // GatewayRateLimitClass is the per-client budget shared by every RPC of one limit class.

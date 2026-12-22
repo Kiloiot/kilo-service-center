@@ -131,7 +131,7 @@ helm install kilocenter ./helm/kilocenter -f my-values.yaml
 | `kcGateway.config.auth.refreshTokenTTL` | Refresh token lifetime | `24h` |
 | `kcGateway.config.corsOrigins` | CORS allowed origins | `[localhost, localhost:5173]` |
 | `kcGateway.config.rateLimit.trustedProxies` | CIDRs whose `X-Forwarded-For` names the browser; required while the ingress is enabled | `[]` |
-| `kcGateway.config.rateLimit.edgeProxies` | CIDRs of a CDN in front of the ingress (Cloudflare's published ranges); the hop an edge address appended is the browser | `[]` |
+| `kcGateway.config.rateLimit.cloudflareProxies` | Cloudflare's published ranges, when Cloudflare is in front of the ingress; a request from one counts under its `CF-Connecting-IP` | `[]` |
 | `kcGateway.config.rateLimit.credential` | Per-browser budget of Login, ChangePassword and SSO exchanges | `20/min, burst 10` |
 | `kcGateway.config.rateLimit.refresh` | Per-browser budget of RefreshTokens | `300/min, burst 60` |
 | `kcGateway.config.rateLimit.registration` | Per-browser budget of RegisterAccount and CompleteCEOnboarding | `5/min, burst 3` |
@@ -154,9 +154,9 @@ CIDR, not a narrower range, or a new node's pods are not trusted. Trusting the p
 in `X-Forwarded-For`; restrict which pods reach `kc-gateway` with a NetworkPolicy where that matters. If a load
 balancer in front of the ingress replaces the client address (source NAT), configure it to preserve it
 (`externalTrafficPolicy: Local` or the PROXY protocol); otherwise its address is the only one the gateway can see.
-Behind a CDN such as Cloudflare, put the CDN's published ranges in `kcGateway.config.rateLimit.edgeProxies`, not in
-`trustedProxies`: the gateway then takes the hop the CDN appended as the browser, and a client of the CDN (a Cloudflare
-Worker, for example) cannot choose the address its budget counts under.
+Behind Cloudflare, put Cloudflare's published ranges in `kcGateway.config.rateLimit.cloudflareProxies`, not in
+`trustedProxies`: a request the ingress received from a Cloudflare address then counts under the address Cloudflare
+names in `CF-Connecting-IP`, which a client (a Cloudflare Worker included) cannot set.
 
 ### KC-Identity
 

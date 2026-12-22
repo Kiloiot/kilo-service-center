@@ -9,7 +9,7 @@ gateway:
     cleanup_interval: 10m
     max_clients: 100000  # budgets kept at once; the least recently used client is dropped first
     trusted_proxies: []  # docker-compose sets KILOCENTER_GATEWAY_RATE_LIMIT_TRUSTED_PROXIES to the kc-web (nginx) address
-    edge_proxies: []  # CIDRs of a CDN in front of kc-web (Cloudflare); the hop an edge address appended is the client
+    cloudflare_proxies: []  # Cloudflare's published CIDRs when Cloudflare is in front of kc-web; such a request counts under its CF-Connecting-IP
     classes:
       registration:      # RegisterAccount, CompleteCEOnboarding
         requests_per_min: 5

@@ -326,6 +326,7 @@ administrator sets a new password; that reset also clears the account's known ad
 owner's other devices count as unknown until they sign in again. The limits hold only
 if the gateway sees the real client address: behind a reverse proxy or ingress, set
 `gateway.rate_limit.trusted_proxies` to the proxies' addresses (on Kubernetes, the cluster pod
-CIDR), or every browser counts as the proxy's single address. Behind a CDN such as Cloudflare, set
-`gateway.rate_limit.edge_proxies` to the CDN's published ranges instead of trusting them: the hop
-the CDN appended is the client, so a client of the CDN, such as a Worker, cannot choose its address.
+CIDR), or every browser counts as the proxy's single address. Behind Cloudflare, set
+`gateway.rate_limit.cloudflare_proxies` to Cloudflare's published ranges instead of trusting them: a
+request received from a Cloudflare address counts under its `CF-Connecting-IP`, which Cloudflare
+sets and a client, a Worker included, cannot choose.
