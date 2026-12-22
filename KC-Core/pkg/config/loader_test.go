@@ -485,6 +485,9 @@ func TestLoadGateway_DefaultsBudgetEveryRateLimitClass(t *testing.T) {
 	if len(cfg.Gateway.RateLimit.TrustedProxies) != 0 {
 		t.Errorf("no proxy is trusted by default, got %v", cfg.Gateway.RateLimit.TrustedProxies)
 	}
+	if len(cfg.Gateway.RateLimit.EdgeProxies) != 0 {
+		t.Errorf("no edge proxy by default, got %v", cfg.Gateway.RateLimit.EdgeProxies)
+	}
 }
 
 func TestValidate_RateLimitMaxClientsPositive(t *testing.T) {
@@ -533,6 +536,20 @@ func TestLoadGateway_ReadsTrustedProxiesFromTheEnvironment(t *testing.T) {
 	want := []string{"172.29.240.10/32", "10.0.0.0/8"}
 	if got := cfg.Gateway.RateLimit.TrustedProxies; !reflect.DeepEqual(got, want) {
 		t.Errorf("trusted proxies: got %v, want %v", got, want)
+	}
+}
+
+func TestLoadGateway_ReadsEdgeProxiesFromTheEnvironment(t *testing.T) {
+	t.Setenv("KILOCENTER_GATEWAY_RATE_LIMIT_EDGE_PROXIES", "104.16.0.0/13,2a06:98c0::/29")
+
+	cfg, err := LoadGateway("")
+	if err != nil {
+		t.Fatalf("load gateway: %v", err)
+	}
+
+	want := []string{"104.16.0.0/13", "2a06:98c0::/29"}
+	if got := cfg.Gateway.RateLimit.EdgeProxies; !reflect.DeepEqual(got, want) {
+		t.Errorf("edge proxies: got %v, want %v", got, want)
 	}
 }
 

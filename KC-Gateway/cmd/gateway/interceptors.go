@@ -170,9 +170,12 @@ func newOrgInterceptors(cfg *config.Config, l logger.Logger, orgAdapter *adapter
 }
 
 // newClientResolver names the client of each call through the configured
-// trusted proxies; KC-Identity keeps its sign-in lockout under the same name.
+// trusted and edge proxies; KC-Identity keeps its sign-in lockout under the same name.
 func newClientResolver(cfg *config.Config, l logger.Logger) (*resilience.ForwardedClientResolver, error) {
-	clients, err := resilience.NewForwardedClientResolver(cfg.Gateway.RateLimit.TrustedProxies)
+	clients, err := resilience.NewForwardedClientResolver(resilience.ProxyNetworks{
+		Trusted: cfg.Gateway.RateLimit.TrustedProxies,
+		Edge:    cfg.Gateway.RateLimit.EdgeProxies,
+	})
 	if err != nil {
 		l.Error(LogGatewayClientResolverCreateFailed, logger.FieldError, err)
 		return nil, err

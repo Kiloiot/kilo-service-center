@@ -18,6 +18,10 @@ data:
           {{- range .Values.kcGateway.config.rateLimit.trustedProxies }}
           - {{ . | quote }}
           {{- end }}
+        edge_proxies:
+          {{- range .Values.kcGateway.config.rateLimit.edgeProxies }}
+          - {{ . | quote }}
+          {{- end }}
         classes:
           registration:
             requests_per_min: {{ .Values.kcGateway.config.rateLimit.registration.requestsPerMin }}

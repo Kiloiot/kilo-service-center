@@ -391,6 +391,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("gateway.rate_limit.enabled", DefaultGatewayRateLimitEnabled)
 	v.SetDefault("gateway.rate_limit.cleanup_interval", DefaultGatewayRateLimitCleanupStr)
 	v.SetDefault("gateway.rate_limit.trusted_proxies", []string{})
+	v.SetDefault("gateway.rate_limit.edge_proxies", []string{})
 	v.SetDefault("gateway.rate_limit.max_clients", DefaultGatewayRateLimitMaxClients)
 	setRateLimitClassDefault(v, RateLimitClassRegistration, DefaultGatewayRateLimitRegistrationRequestsPerMin, DefaultGatewayRateLimitRegistrationBurst)
 	setRateLimitClassDefault(v, RateLimitClassCredential, DefaultGatewayRateLimitCredentialRequestsPerMin, DefaultGatewayRateLimitCredentialBurst)

@@ -309,6 +309,7 @@ type GatewayRateLimitConfig struct {
 	CleanupInterval time.Duration                    `mapstructure:"cleanup_interval"`
 	MaxClients      int                              `mapstructure:"max_clients"`     // Budgets kept at once across classes; the least recently used is dropped first
 	TrustedProxies  []string                         `mapstructure:"trusted_proxies"` // CIDRs of reverse proxies whose X-Forwarded-For names the client
+	EdgeProxies     []string                         `mapstructure:"edge_proxies"`    // CIDRs of a CDN in front of the trusted proxies; the hop an edge address appended is the client
 	Classes         map[string]GatewayRateLimitClass `mapstructure:"classes"`         // Budget per limit class, keyed by RateLimitClass* names
 }
 

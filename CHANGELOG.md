@@ -77,6 +77,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answers that the delete failed, no longer that a password changed.
 - **The gateway keeps rate-limit budgets per limit class.** A flood of certificate requests with
   made-up organizations can no longer push out the sign-in budgets of other clients.
+- **A client behind a CDN cannot choose the address its limits count.** The new setting
+  `gateway.rate_limit.edge_proxies` (`KILOCENTER_GATEWAY_RATE_LIMIT_EDGE_PROXIES`) takes the CDN's
+  ranges, such as Cloudflare's published list, in place of listing them in `trusted_proxies`: the
+  hop an edge address appended is the client, so a request from a Cloudflare Worker counts under
+  the Worker, not under an address the Worker wrote into `X-Forwarded-For`.
 - **Reissuing a base station's certificate ends its live session.** The station reconnects at once
   and has to present the new certificate, instead of keeping the old one until it next connects.
 - **A certificate of another organization never binds itself to a base station.** With
@@ -89,8 +94,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bounds one address, its newest connection pushes out its own oldest, and a full table closes the
   oldest connection of the address holding the most. Behind a load balancer, set
   `protocol.proxy_trusted_proxies` to the CIDRs it connects from: a connection from them may open
-  with a PROXY protocol (v1 or v2) header naming the client, and a connection from them without one
-  is its own client. Empty by default, so no header is read.
+  with a PROXY protocol (v1 or v2) header naming the client, and must: a connection from them
+  without one is closed, so nobody on the balancer's network can name a client of their own. Turn it
+  on together with the balancer's PROXY setting, and off together with it. Empty by default, so no
+  header is read.
 - **A station frame holds memory only for the bytes that arrived.** A frame that declares a large
   payload and sends nothing holds at most 64 KiB, no longer the declared size.
 

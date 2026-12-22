@@ -155,6 +155,10 @@ kcGateway:
       # the ingress is enabled and this list is empty.
       # See README "Client addresses behind the ingress".
       trustedProxies: []
+      # CIDRs of a CDN in front of the ingress (Cloudflare's published
+      # ranges): the hop an edge address appended names the browser, so a
+      # client behind the CDN, a Worker included, cannot choose its address.
+      edgeProxies: []
       registration:
         requestsPerMin: 5
         burst: 3

@@ -77,7 +77,7 @@ func slowConfig(burst int) config.GatewayRateLimitConfig {
 
 func newLimiter(t *testing.T, cfg config.GatewayRateLimitConfig, trusted ...string) *MethodRateLimiter {
 	t.Helper()
-	clients, err := NewForwardedClientResolver(trusted)
+	clients, err := NewForwardedClientResolver(ProxyNetworks{Trusted: trusted})
 	require.NoError(t, err)
 	rl, err := NewMethodRateLimiter(cfg, rpccatalog.RateLimitClasses(), rpccatalog.OrganizationScopedRateLimitClasses(), clients)
 	require.NoError(t, err)
@@ -222,7 +222,7 @@ func TestRateLimiter_ClientsBehindATrustedProxyKeepSeparateBudgets(t *testing.T)
 func TestRateLimiter_MissingClassBudgetIsAConfigurationError(t *testing.T) {
 	cfg := slowConfig(testSingleBurst)
 	delete(cfg.Classes, config.RateLimitClassCredential)
-	clients, err := NewForwardedClientResolver(nil)
+	clients, err := NewForwardedClientResolver(ProxyNetworks{})
 	require.NoError(t, err)
 
 	_, err = NewMethodRateLimiter(cfg, rpccatalog.RateLimitClasses(), nil, clients)
