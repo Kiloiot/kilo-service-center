@@ -37,29 +37,30 @@ func TestReadProxyHeader(t *testing.T) {
 		name     string
 		in       []byte
 		wantAddr string
-		wantErr  bool
+		wantErr  error
 	}{
 		{name: "v1 tcp4", in: []byte("PROXY TCP4 203.0.113.7 10.0.0.1 12345 5000\r\n"), wantAddr: "203.0.113.7:12345"},
 		{name: "v1 tcp6", in: []byte("PROXY TCP6 2001:db8::7 2001:db8::1 4242 5000\r\n"), wantAddr: "[2001:db8::7]:4242"},
 		{name: "v1 unknown", in: []byte("PROXY UNKNOWN\r\n")},
-		{name: "v1 family mismatch", in: []byte("PROXY TCP4 2001:db8::7 10.0.0.1 1 5000\r\n"), wantErr: true},
-		{name: "v1 bad port", in: []byte("PROXY TCP4 203.0.113.7 10.0.0.1 99999 5000\r\n"), wantErr: true},
-		{name: "v1 too long", in: []byte("PROXY TCP4 " + strings.Repeat("1", proxyV1MaxLen) + "\r\n"), wantErr: true},
+		{name: "v1 family mismatch", in: []byte("PROXY TCP4 2001:db8::7 10.0.0.1 1 5000\r\n"), wantErr: ErrProxyHeaderMalformed},
+		{name: "v1 bad port", in: []byte("PROXY TCP4 203.0.113.7 10.0.0.1 99999 5000\r\n"), wantErr: ErrProxyHeaderMalformed},
+		{name: "v1 too long", in: []byte("PROXY TCP4 " + strings.Repeat("1", proxyV1MaxLen) + "\r\n"), wantErr: ErrProxyHeaderMalformed},
 		{name: "v2 tcp4", in: proxyV2(proxyV2CmdProxy, proxyV2FamTCP4, v4Body), wantAddr: "203.0.113.7:12345"},
 		{name: "v2 tcp6", in: proxyV2(proxyV2CmdProxy, proxyV2FamTCP6, v6Body), wantAddr: "[2001:db8::7]:4242"},
 		{name: "v2 tcp4 with a cloud endpoint TLV", in: proxyV2(proxyV2CmdProxy, proxyV2FamTCP4, append(append([]byte{}, v4Body...), 0xEA, 0x00, 0x05, 0x01, 'v', 'p', 'c', 'e')), wantAddr: "203.0.113.7:12345"},
 		{name: "v2 local", in: proxyV2(proxyV2CmdLocal, 0, nil)},
 		{name: "v2 short body for family", in: proxyV2(proxyV2CmdProxy, proxyV2FamTCP4, v4Body[:4])},
-		{name: "v2 unknown command", in: proxyV2(0x02, proxyV2FamTCP4, v4Body), wantErr: true},
-		{name: "v2 oversized length", in: proxyV2(proxyV2CmdProxy, proxyV2FamTCP4, make([]byte, proxyV2MaxBodyLen+1)), wantErr: true},
-		{name: "no header, TLS first", in: []byte(tlsRecordStart)},
+		{name: "v2 unknown command", in: proxyV2(0x02, proxyV2FamTCP4, v4Body), wantErr: ErrProxyHeaderMalformed},
+		{name: "v2 oversized length", in: proxyV2(proxyV2CmdProxy, proxyV2FamTCP4, make([]byte, proxyV2MaxBodyLen+1)), wantErr: ErrProxyHeaderMalformed},
+		{name: "no header, TLS first", in: nil, wantErr: ErrProxyHeaderMissing},
+		{name: "no header, garbage first", in: []byte("GET / HTTP/1.1\r\n"), wantErr: ErrProxyHeaderMissing},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			r := bufio.NewReaderSize(bytes.NewReader(append(tc.in, tlsRecordStart...)), proxyV2HeaderLen+proxyV2MaxBodyLen)
 			addr, err := readProxyHeader(r)
-			if tc.wantErr {
-				require.ErrorIs(t, err, ErrProxyHeaderMalformed)
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
 				return
 			}
 			require.NoError(t, err)
@@ -69,10 +70,8 @@ func TestReadProxyHeader(t *testing.T) {
 				require.NotNil(t, addr)
 				assert.Equal(t, tc.wantAddr, addr.String())
 			}
-			if tc.name != "no header, TLS first" {
-				rest, _ := r.Peek(len(tlsRecordStart))
-				assert.Equal(t, tlsRecordStart, string(rest), "the header is consumed, the TLS bytes stay")
-			}
+			rest, _ := r.Peek(len(tlsRecordStart))
+			assert.Equal(t, tlsRecordStart, string(rest), "the header is consumed, the TLS bytes stay")
 		})
 	}
 }

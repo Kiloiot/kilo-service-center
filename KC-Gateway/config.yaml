@@ -9,6 +9,7 @@ gateway:
     cleanup_interval: 10m
     max_clients: 100000  # budgets kept at once; the least recently used client is dropped first
     trusted_proxies: []  # CIDRs of reverse proxies in front of the gateway; their X-Forwarded-For names the client
+    edge_proxies: []  # CIDRs of a CDN in front of those proxies (Cloudflare); the hop an edge address appended is the client
     classes:
       registration:      # RegisterAccount, CompleteCEOnboarding
         requests_per_min: 5

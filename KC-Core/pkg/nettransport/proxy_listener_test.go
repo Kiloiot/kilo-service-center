@@ -44,8 +44,7 @@ func stationTLS(pki *testPKI, conn net.Conn) *tls.Conn {
 
 // Behind the load balancer, a host flooding silent connections holds only its
 // own share; a station from another client completes TLS and its handler sees
-// the client the header named. A trusted peer may still connect without a
-// header.
+// the client the header named.
 func TestListenerCountsForwardedConnectionsByTheirClient(t *testing.T) {
 	clients := make(chan string, 2)
 	limits := AdmissionLimits{MaxPending: testMaxPending, HandshakeTimeout: floodHandshakeTimeout, MaxPendingPerSource: proxiedPerSource, Proxy: loopbackProxy(t)}
@@ -71,18 +70,30 @@ func TestListenerCountsForwardedConnectionsByTheirClient(t *testing.T) {
 	case <-time.After(testWaitTimeout):
 		t.Fatal("the forwarded station never reached its handler")
 	}
+}
 
-	direct, err := dialStation(pki, addr)
-	require.NoError(t, err, "a trusted peer without a header is its own client")
-	t.Cleanup(func() { _ = direct.Close() })
-	select {
-	case client := <-clients:
-		host, _, err := net.SplitHostPort(client)
-		require.NoError(t, err)
-		assert.Equal(t, "127.0.0.1", host)
-	case <-time.After(testWaitTimeout):
-		t.Fatal("the direct station never reached its handler")
+// A trusted peer that opens with TLS instead of a header is refused, so a
+// client reaching the listener on the balancer's network cannot pass as it.
+func TestListenerRefusesATrustedPeerWithoutAHeader(t *testing.T) {
+	limits := AdmissionLimits{MaxPending: testMaxPending, HandshakeTimeout: floodHandshakeTimeout, MaxPendingPerSource: proxiedPerSource, Proxy: loopbackProxy(t)}
+	reached := make(chan struct{}, 1)
+	l, pki := startAdmissionListener(t, logger.NewNop(), limits, func(conn net.Conn, established func()) {
+		established()
+		reached <- struct{}{}
+		_ = conn.Close()
+	})
+
+	direct, err := dialStation(pki, l.Addr().String())
+	if err == nil {
+		t.Cleanup(func() { _ = direct.Close() })
 	}
+	require.Error(t, err, "a trusted peer without a header completed TLS")
+	select {
+	case <-reached:
+		t.Fatal("a trusted peer without a header reached the handler")
+	case <-time.After(floodHandshakeTimeout):
+	}
+	waitFor(t, func() bool { return l.pending.len() == 0 }, "the refused connection kept its slot")
 }
 
 // A malformed header from a trusted peer closes the connection.

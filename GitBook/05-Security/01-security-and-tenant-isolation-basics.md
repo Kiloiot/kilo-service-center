@@ -171,9 +171,10 @@ connections cost:
 - Behind a load balancer every connection comes from the balancer's address, so the per-address
   share needs the client's address. `protocol.proxy_trusted_proxies` lists the CIDRs the balancer
   connects from; a connection from them may open with a PROXY protocol header (v1 or v2) naming
-  the client, and is counted under that client. A connection from them without a header is its own
-  client, so a peer inside the trusted network can still connect directly. A malformed header
-  closes the connection. The list is empty by default: no header is read, and none is accepted
+  the client, and is counted under that client. A connection from them must open with a header:
+  one without it is closed, so a client that reaches the service center over the balancer's network
+  cannot name a client of its own. Set the list in the same change that turns on the balancer's
+  PROXY setting, and remove both together. A malformed header closes the connection. The list is empty by default: no header is read, and none is accepted
   from anywhere else.
 - A connection that completes TLS closes the connections of the same client certificate that have
   awaited their connect for longer than `protocol.tls_handshake_timeout`: a live peer sends `con`
@@ -325,4 +326,6 @@ administrator sets a new password; that reset also clears the account's known ad
 owner's other devices count as unknown until they sign in again. The limits hold only
 if the gateway sees the real client address: behind a reverse proxy or ingress, set
 `gateway.rate_limit.trusted_proxies` to the proxies' addresses (on Kubernetes, the cluster pod
-CIDR), or every browser counts as the proxy's single address.
+CIDR), or every browser counts as the proxy's single address. Behind a CDN such as Cloudflare, set
+`gateway.rate_limit.edge_proxies` to the CDN's published ranges instead of trusting them: the hop
+the CDN appended is the client, so a client of the CDN, such as a Worker, cannot choose its address.

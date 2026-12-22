@@ -48,17 +48,18 @@ const (
 
 var proxyV2Signature = []byte{0x0D, 0x0A, 0x0D, 0x0A, 0x00, 0x0D, 0x0A, 0x51, 0x55, 0x49, 0x54, 0x0A}
 
-// Errors of a malformed PROXY header.
+// Errors of a missing or malformed PROXY header.
 var (
 	ErrProxyHeaderMalformed = errors.New("malformed PROXY protocol header")
+	ErrProxyHeaderMissing   = errors.New("trusted proxy sent no PROXY protocol header")
 	errFmtProxyHeader       = "%w: %s"
 )
 
 // ProxyProtocol lets a listener read the client address a load balancer
 // puts before the TLS bytes of a connection it forwards.
 type ProxyProtocol struct {
-	// TrustedProxies are the peers whose connections may open with a header;
-	// a connection from them without one is a direct client.
+	// TrustedProxies are the peers whose connections must open with a header:
+	// a peer that may name its client may not also be one.
 	TrustedProxies []*net.IPNet
 }
 
@@ -87,10 +88,9 @@ func (c *proxiedConn) Read(p []byte) (int, error) { return c.reader.Read(p) }
 
 func (c *proxiedConn) RemoteAddr() net.Addr { return c.remote }
 
-// acceptProxied reads the PROXY header a trusted peer may open raw with,
-// within deadline, and returns the connection to run TLS over and the
-// client it serves. A connection from an untrusted peer, or one that opens
-// with TLS, is its own client.
+// acceptProxied reads the PROXY header a trusted peer opens raw with, within
+// deadline, and returns the connection to run TLS over and the client it
+// serves. A connection from an untrusted peer is its own client.
 func (p ProxyProtocol) acceptProxied(raw net.Conn, deadline time.Time) (net.Conn, net.Addr, error) {
 	if !p.trusts(raw.RemoteAddr()) {
 		return raw, raw.RemoteAddr(), nil
@@ -113,8 +113,7 @@ func (p ProxyProtocol) acceptProxied(raw net.Conn, deadline time.Time) (net.Conn
 }
 
 // readProxyHeader consumes a v1 or v2 PROXY header and returns the client it
-// names; nil, nil when the connection opens without one or the header names
-// no client (LOCAL, UNKNOWN).
+// names; nil, nil when the header names no client (LOCAL, UNKNOWN).
 func readProxyHeader(r *bufio.Reader) (net.Addr, error) {
 	first, err := r.Peek(1)
 	if err != nil {
@@ -126,7 +125,7 @@ func readProxyHeader(r *bufio.Reader) (net.Addr, error) {
 	case proxyV2Signature[0]:
 		return readProxyV2(r)
 	default:
-		return nil, nil
+		return nil, ErrProxyHeaderMissing
 	}
 }
 

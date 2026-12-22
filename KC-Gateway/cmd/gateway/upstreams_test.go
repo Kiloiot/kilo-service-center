@@ -72,7 +72,7 @@ func TestDirector_PresentsThePeerSecretUpstream(t *testing.T) {
 
 func untrustingResolver(t *testing.T) *resilience.ForwardedClientResolver {
 	t.Helper()
-	resolver, err := resilience.NewForwardedClientResolver(nil)
+	resolver, err := resilience.NewForwardedClientResolver(resilience.ProxyNetworks{})
 	require.NoError(t, err)
 	return resolver
 }
@@ -81,7 +81,7 @@ func TestDirector_NamesTheForwardedClientUpstream(t *testing.T) {
 	conn, err := grpc.NewClient(testUpstreamListen, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
-	resolver, err := resilience.NewForwardedClientResolver([]string{testTrustedNginx + "/32"})
+	resolver, err := resilience.NewForwardedClientResolver(resilience.ProxyNetworks{Trusted: []string{testTrustedNginx + "/32"}})
 	require.NoError(t, err)
 	director := newDirector(&config.Config{}, logger.NewNop(), &upstreams{core: conn, identity: conn}, resolver)
 
