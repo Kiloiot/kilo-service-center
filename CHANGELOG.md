@@ -83,11 +83,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answers that the delete failed, no longer that a password changed.
 - **The gateway keeps rate-limit budgets per limit class.** A flood of certificate requests with
   made-up organizations can no longer push out the sign-in budgets of other clients.
-- **A client behind a CDN cannot choose the address its limits count.** The new setting
-  `gateway.rate_limit.edge_proxies` (`KILOCENTER_GATEWAY_RATE_LIMIT_EDGE_PROXIES`) takes the CDN's
-  ranges, such as Cloudflare's published list, in place of listing them in `trusted_proxies`: the
-  hop an edge address appended is the client, so a request from a Cloudflare Worker counts under
-  the Worker, not under an address the Worker wrote into `X-Forwarded-For`.
+- **A client behind Cloudflare cannot choose the address its limits count.** The new setting
+  `gateway.rate_limit.cloudflare_proxies` (`KILOCENTER_GATEWAY_RATE_LIMIT_CLOUDFLARE_PROXIES`) takes
+  Cloudflare's published ranges, in place of listing them in `trusted_proxies`: a request the
+  trusted proxies received from a Cloudflare address counts under the address Cloudflare names in
+  `CF-Connecting-IP`, which a client cannot set. Nothing Cloudflare forwards from
+  `X-Forwarded-For` is read, so neither a Cloudflare Worker nor another site's Cloudflare
+  configuration can name a client of its own.
 - **Reissuing a base station's certificate ends its live session.** The station reconnects at once
   and has to present the new certificate, instead of keeping the old one until it next connects.
 - **A certificate of another organization never binds itself to a base station.** With

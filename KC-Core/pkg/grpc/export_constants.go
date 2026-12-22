@@ -136,6 +136,9 @@ const (
 	// MetadataKeyForwardedFor carries the client hops a reverse proxy records (X-Forwarded-For).
 	MetadataKeyForwardedFor = "x-forwarded-for"
 
+	// MetadataKeyCFConnectingIP carries the client address Cloudflare connected from; Cloudflare sets it itself.
+	MetadataKeyCFConnectingIP = "cf-connecting-ip"
+
 	// BearerPrefix is the standard Bearer token prefix.
 	BearerPrefix = "Bearer "
 

@@ -48,7 +48,7 @@ type ProtocolConfig struct {
 	// MaxPendingPerSource bounds the pending connections of one client address
 	// (an IPv6 /64), so one host cannot displace the others.
 	MaxPendingPerSource int `mapstructure:"max_pending_per_source"`
-	// ProxyTrustedProxies are the peers, as CIDRs, whose connections may open
+	// ProxyTrustedProxies are the peers, as CIDRs, whose connections must open
 	// with a PROXY protocol header naming the client: the load balancer path.
 	ProxyTrustedProxies       []string `mapstructure:"proxy_trusted_proxies"`
 	DuplicateWindow           int      `mapstructure:"duplicate_window"`             // seconds
