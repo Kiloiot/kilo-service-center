@@ -15,14 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- **Nothing names or counts another tenant's base stations.** Every tenant's base stations form one
-  radio network, so another tenant's station often receives your endpoints' uplinks. KC-Web, the
-  API, MQTT and SCACI no longer show its EUI or name in messages and exports, downlinks and their
-  results, DL RX status, an endpoint's serving station and events, and base station counts and
-  signal quality per station include only your own; its receptions keep their signal values. SCACI
-  names such a station `FFFFFFFFFFFFFFFF`, which no base station can be registered under. A filter
-  on another tenant's station finds nothing, and searching messages no longer matches base station
-  EUIs. System administrators still see every station.
+- **Nothing names or counts another organization's base stations.** Every organization's base
+  stations form one radio network, so another organization's station often receives your endpoints'
+  uplinks. KC-Web, the API, MQTT and SCACI no longer show its EUI or name in messages and exports,
+  downlinks and their results, DL RX status, an endpoint's serving station and events, and base
+  station counts and signal quality per station include only your own; its receptions keep their
+  signal values. SCACI names such a station `FFFFFFFFFFFFFFFF`, which no base station can be
+  registered under. A filter on another organization's station finds nothing, searching messages no
+  longer matches base station EUIs, and an endpoint's operations no longer include other
+  organizations' events. System administrators still see every station.
 
 - **A base station of another organization cannot detach your endpoint.** It still relays the
   endpoint's uplinks, but a detach it reports leaves the endpoint attached and is recorded on the
