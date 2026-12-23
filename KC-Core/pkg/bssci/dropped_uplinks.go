@@ -8,6 +8,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
+	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
 )
 
 type droppedUplinkKey struct{ bsEUI, epEUI uint64 }
@@ -22,6 +23,7 @@ type droppedUplinkTally struct {
 // droppedUplinkReport is one station event about an endpoint's dropped uplinks.
 type droppedUplinkReport struct {
 	key                 droppedUplinkKey
+	tenantID            int64
 	count               int
 	firstSeen, lastSeen time.Time
 }
@@ -31,6 +33,7 @@ type droppedUplinkReport struct {
 // has not logged yet.
 type droppedUplinkStation struct {
 	bsEUI       uint64
+	tenantID    int64
 	pairs       map[uint64]*droppedUplinkTally
 	windowStart time.Time
 	events      int
@@ -67,9 +70,10 @@ type droppedUplinkOutcome struct {
 	discarded []droppedUplinkDiscard
 }
 
-// note counts one dropped uplink and returns the reports now due: the pair's
-// own and the final report of a pair evicted to make room for it.
-func (r *droppedUplinkReports) note(key droppedUplinkKey, now time.Time) droppedUplinkOutcome {
+// note counts one dropped uplink heard by a station of tenantID and returns the
+// reports now due: the pair's own and the final report of a pair evicted to
+// make room for it.
+func (r *droppedUplinkReports) note(key droppedUplinkKey, tenantID int64, now time.Time) droppedUplinkOutcome {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.stations == nil {
@@ -78,6 +82,7 @@ func (r *droppedUplinkReports) note(key droppedUplinkKey, now time.Time) dropped
 	var outcome droppedUplinkOutcome
 	r.sweep(now, &outcome)
 	station := r.station(key.bsEUI)
+	station.tenantID = tenantID
 	tally, known := station.pairs[key.epEUI]
 	if !known {
 		r.makeRoom(station, now, &outcome)
@@ -217,7 +222,7 @@ func (s *droppedUplinkStation) report(epEUI uint64, tally *droppedUplinkTally, n
 		return droppedUplinkReport{}, false
 	}
 	s.events++
-	report := droppedUplinkReport{key: droppedUplinkKey{s.bsEUI, epEUI}, count: tally.count, firstSeen: tally.firstSeen, lastSeen: tally.lastSeen}
+	report := droppedUplinkReport{key: droppedUplinkKey{s.bsEUI, epEUI}, tenantID: s.tenantID, count: tally.count, firstSeen: tally.firstSeen, lastSeen: tally.lastSeen}
 	*tally = droppedUplinkTally{reportedAt: now}
 	return report, true
 }
@@ -228,7 +233,7 @@ func (s *Server) dropUplink(ctx context.Context, session *Session, opID int64, e
 	s.logger.DebugContext(ctx, LogBSSCIUnregisteredUplinkDropped,
 		logger.FieldBsEui, session.BaseStationEUI,
 		logger.FieldEpEuiSnake, epEUI)
-	outcome := s.droppedUplinks.note(droppedUplinkKey{session.BaseStationEUI, epEUI}, s.clock.Now())
+	outcome := s.droppedUplinks.note(droppedUplinkKey{session.BaseStationEUI, epEUI}, resolvedTenant(session, s.tenantID), s.clock.Now())
 	for _, report := range outcome.reports {
 		s.recordDroppedUplinkReport(ctx, report)
 	}
@@ -245,7 +250,7 @@ func (s *Server) dropUplink(ctx context.Context, session *Session, opID int64, e
 }
 
 func (s *Server) recordDroppedUplinkReport(ctx context.Context, report droppedUplinkReport) {
-	s.recordStationEvent(ctx, report.key.bsEUI, models.EventTypeEndpointUplinkUnregistered, report.lastSeen,
+	s.recordStationEvent(pkgcontext.WithTenantID(ctx, report.tenantID), report.key.bsEUI, models.EventTypeEndpointUplinkUnregistered, report.lastSeen,
 		map[string]interface{}{
 			models.EventDetailKeyEpEui:     mioty.FormatEUI64(report.key.epEUI),
 			models.EventDetailKeyCount:     report.count,
