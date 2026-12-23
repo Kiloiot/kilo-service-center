@@ -78,3 +78,34 @@ func TestMessageRepository_DuplicateFilterAnswersAsTheTenantSeesTheUplink(t *tes
 		"two foreign receptions are one to the tenant, so the filter cannot tell them from a single one")
 	assert.ElementsMatch(t, []uint32{duplicateViewForeignOnly, duplicateViewOwnAndOther}, asked(&yes, nil), "the stored flag is for administrators")
 }
+
+func TestMessageRepository_DuplicateFilterKnowsOwnStationsWhateverTheirFirstByte(t *testing.T) {
+	const (
+		ownTopBitSet = uint64(0xF1B3D59CD0000561)
+		ownLowBitSet = uint64(0x01B3D59CD0000562)
+		highShared   = uint32(11)
+		highAlone    = uint32(12)
+		lowShared    = uint32(13)
+		lowAlone     = uint32(14)
+	)
+	f := newUplinkStoreFixture(t)
+	duplicateViewStation(t, f, ownTopBitSet, uplinkStoreTenantA, "own-top-bit")
+	duplicateViewStation(t, f, ownLowBitSet, uplinkStoreTenantA, "own-low-bit")
+	duplicateViewStation(t, f, uplinkStoreBsEuiTwo, uplinkStoreTenantB, "foreign")
+	duplicateViewHeardBy(t, f, highShared, ownTopBitSet, uplinkStoreBsEuiTwo)
+	duplicateViewHeardBy(t, f, highAlone, ownTopBitSet)
+	duplicateViewHeardBy(t, f, lowShared, ownLowBitSet, uplinkStoreBsEuiTwo)
+	duplicateViewHeardBy(t, f, lowAlone, ownLowBitSet)
+	repo := NewMessageRepository(f.db, f.store.clock, logger.Get())
+	yes, no := true, false
+	tenant := uplinkStoreTenantA
+
+	asked := func(duplicate *bool) []uint32 {
+		return duplicateViewCounters(t, repo, mioty.ULDataMessageFilter{
+			TenantID: uplinkStoreTenantA, Duplicate: duplicate, DuplicateSeenBy: &tenant, Limit: uplinkStoreTestLimit,
+		})
+	}
+
+	assert.ElementsMatch(t, []uint32{highShared, lowShared}, asked(&yes), "an own station is found whatever bits its first byte carries")
+	assert.ElementsMatch(t, []uint32{highAlone, lowAlone}, asked(&no))
+}

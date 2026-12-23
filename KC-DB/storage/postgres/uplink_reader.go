@@ -32,12 +32,13 @@ const (
 	// and those of all other stations as one, so it sees a duplicate when
 	// the uplink has more than one reception and one of them is its own.
 	// %[1]s binds the tenant, %[2]s the boolean; a station EUI reads as the
-	// unsigned number the reception stores.
+	// unsigned number the reception stores: the bigint read of its eight
+	// bytes is negative when the first byte's top bit is set.
 	sqlSeenDuplicateFmt = `((jsonb_array_length(COALESCE(base_stations, '[]'::jsonb)) > 1 AND EXISTS (
 		SELECT 1 FROM basestations seen_by, jsonb_array_elements(COALESCE(base_stations, '[]'::jsonb)) reception
 		WHERE seen_by.tenant_id = %[1]s
 		AND (reception->>'bsEui')::numeric = ('x' || encode(seen_by.bs_eui, 'hex'))::bit(64)::bigint::numeric
-			+ CASE WHEN get_bit(seen_by.bs_eui, 0) = 1 THEN 18446744073709551616 ELSE 0 END)) = %[2]s)`
+			+ CASE WHEN get_byte(seen_by.bs_eui, 0) >= 128 THEN 18446744073709551616 ELSE 0 END)) = %[2]s)`
 	// sqlUplinkSearchFmt matches the search pattern in the hex of the
 	// endpoint or the payload, ignoring case; never in a station EUI, which
 	// may be another tenant's.
