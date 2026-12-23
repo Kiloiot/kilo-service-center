@@ -15,7 +15,6 @@ var (
 	ErrDatabase  = errors.New("database operation failed")
 
 	// Validation errors
-	ErrInvalidInput = errors.New("invalid input")
 	ErrInvalidEUI   = errors.New("invalid EUI format")
 	ErrMissingField = errors.New("required field missing")
 )
