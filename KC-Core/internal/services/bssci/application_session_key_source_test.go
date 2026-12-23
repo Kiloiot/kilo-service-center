@@ -215,6 +215,7 @@ func TestApplicationSession_ForwardSecrecyRefusesAChainItCannotReach(t *testing.
 	}{
 		{"chain ahead of the attachment", alAnnexAttachCnt, alAnnexAttachCnt + 1},
 		{"attachment too far ahead", 1 + applayer.MaxSessionKeySteps + 1, 1},
+		{"attach counter wrapped at 24 bits", 3, 0xFFFFFE},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

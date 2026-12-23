@@ -98,14 +98,14 @@ func TestApplicationPacketCounterRepository_AdvancesOnlyForward(t *testing.T) {
 	repo := NewApplicationPacketCounterRepository(db)
 	ctx := testutil.TestContext()
 
-	_, err := repo.Get(ctx, applicationLayerTenant, endpointID)
+	_, err := repo.Get(ctx, applicationLayerTenant, endpointID, models.PacketCounterApplication)
 	require.ErrorIs(t, err, storage.ErrNotFound)
 
 	advance := func(check byte, appPacketCnt, packetCnt uint32, rxTime int64) bool {
 		t.Helper()
 		advanced, err := repo.Advance(ctx, &models.ApplicationPacketCounter{
-			EndpointID: endpointID, TenantID: applicationLayerTenant, AppKeyCheck: checkValue(check),
-			AppPacketCnt: appPacketCnt, PacketCnt: packetCnt, RxTime: rxTime,
+			EndpointID: endpointID, TenantID: applicationLayerTenant, Kind: models.PacketCounterApplication,
+			AppKeyCheck: checkValue(check), Counter: appPacketCnt, PacketCnt: packetCnt, RxTime: rxTime,
 		})
 		require.NoError(t, err)
 		return advanced
@@ -115,23 +115,49 @@ func TestApplicationPacketCounterRepository_AdvancesOnlyForward(t *testing.T) {
 	assert.False(t, advance(0x01, 0xFFFFFFFE, 0xFFFFFFFF, 2_000), "the same counter does not advance")
 	assert.False(t, advance(0x01, 7, 8, 3_000), "a lower counter does not advance")
 
-	got, err := repo.Get(ctx, applicationLayerTenant, endpointID)
+	got, err := repo.Get(ctx, applicationLayerTenant, endpointID, models.PacketCounterApplication)
 	require.NoError(t, err)
 	assert.Equal(t, models.ApplicationPacketCounter{
-		EndpointID: endpointID, TenantID: applicationLayerTenant, AppKeyCheck: checkValue(0x01),
-		AppPacketCnt: 0xFFFFFFFE, PacketCnt: 0xFFFFFFFF, RxTime: 1_000,
+		EndpointID: endpointID, TenantID: applicationLayerTenant, Kind: models.PacketCounterApplication, AppKeyCheck: checkValue(0x01),
+		Counter: 0xFFFFFFFE, PacketCnt: 0xFFFFFFFF, RxTime: 1_000,
 	}, *got)
 
 	assert.True(t, advance(0x01, 0xFFFFFFFF, 5, 4_000))
 	assert.True(t, advance(0x02, 1, 6, 5_000), "a re-provisioned application key starts a new count")
 
-	got, err = repo.Get(ctx, applicationLayerTenant, endpointID)
+	got, err = repo.Get(ctx, applicationLayerTenant, endpointID, models.PacketCounterApplication)
 	require.NoError(t, err)
 	assert.Equal(t, checkValue(0x02), got.AppKeyCheck)
-	assert.Equal(t, uint32(1), got.AppPacketCnt)
+	assert.Equal(t, uint32(1), got.Counter)
 
-	_, err = repo.Get(ctx, applicationLayerOtherTenant, endpointID)
+	_, err = repo.Get(ctx, applicationLayerOtherTenant, endpointID, models.PacketCounterApplication)
 	assert.ErrorIs(t, err, storage.ErrNotFound, "another tenant does not read the counter")
+}
+
+func TestApplicationPacketCounterRepository_KeepsEachKindApart(t *testing.T) {
+	db, endpointID := setupApplicationLayerEndpoint(t)
+	repo := NewApplicationPacketCounterRepository(db)
+	ctx := testutil.TestContext()
+	advance := func(kind models.PacketCounterKind, counter uint32) bool {
+		t.Helper()
+		advanced, err := repo.Advance(ctx, &models.ApplicationPacketCounter{
+			EndpointID: endpointID, TenantID: applicationLayerTenant, Kind: kind, AppKeyCheck: checkValue(0x01), Counter: counter,
+		})
+		require.NoError(t, err)
+		return advanced
+	}
+
+	assert.True(t, advance(models.PacketCounterNetwork, 50))
+	assert.True(t, advance(models.PacketCounterApplication, 3), "the application count is not the network count")
+	assert.False(t, advance(models.PacketCounterNetwork, 50))
+	assert.True(t, advance(models.PacketCounterNetwork, 51))
+
+	network, err := repo.Get(ctx, applicationLayerTenant, endpointID, models.PacketCounterNetwork)
+	require.NoError(t, err)
+	assert.Equal(t, uint32(51), network.Counter)
+	application, err := repo.Get(ctx, applicationLayerTenant, endpointID, models.PacketCounterApplication)
+	require.NoError(t, err)
+	assert.Equal(t, uint32(3), application.Counter)
 }
 
 func TestApplicationLayerState_GoesWithTheEndpoint(t *testing.T) {
@@ -141,7 +167,8 @@ func TestApplicationLayerState_GoesWithTheEndpoint(t *testing.T) {
 		&models.ApplicationSessionKey{EndpointID: endpointID, TenantID: applicationLayerTenant,
 			AppKeyCheck: checkValue(0x01), AttachCnt: 1, SessionKey: make([]byte, 16)}))
 	_, err := NewApplicationPacketCounterRepository(db).Advance(ctx, &models.ApplicationPacketCounter{
-		EndpointID: endpointID, TenantID: applicationLayerTenant, AppKeyCheck: checkValue(0x01), AppPacketCnt: 1,
+		EndpointID: endpointID, TenantID: applicationLayerTenant, Kind: models.PacketCounterNetwork,
+		AppKeyCheck: checkValue(0x01), Counter: 1,
 	})
 	require.NoError(t, err)
 

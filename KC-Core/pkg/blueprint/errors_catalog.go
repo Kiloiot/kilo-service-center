@@ -50,6 +50,7 @@ const (
 	ErrSessionKeyUnreachable        = "blueprint.error.session_key_unreachable"
 	ErrApplicationSignatureMismatch = "blueprint.error.application_signature_mismatch"
 	ErrApplicationCounterReplayed   = "blueprint.error.application_counter_not_advanced"
+	ErrNetworkCounterReused         = "blueprint.error.network_counter_reused"
 
 	// Component resolution errors
 	ErrComponentRefNotFound = "blueprint.error.component_ref_not_found"
@@ -107,6 +108,7 @@ var errorMessages = map[string]string{
 	ErrSessionKeyUnreachable:        "Application session key cannot be derived for this attach counter",
 	ErrApplicationSignatureMismatch: "Application signature does not verify",
 	ErrApplicationCounterReplayed:   "Application packet counter did not advance",
+	ErrNetworkCounterReused:         "Network packet counter was already used",
 
 	// Component resolution errors
 	ErrComponentRefNotFound: "Component reference key not found in component definitions",

@@ -38,8 +38,8 @@ const (
 	errFmtFunctionArguments      = "function %s takes %d arguments, got %d"
 	errFmtCalibrationKeyNotFound = "calibration key '%s' not found"
 	errFmtCalibrationNotNumeric  = "calibration key '%s' is not a number"
-	errFmtCounterNotAdvanced     = "application packet counter %d is not above the last accepted %d"
-	errFmtCounterRecorded        = "application packet counter %d is already recorded"
+	errFmtCounterNotAdvanced     = "packet counter %d is not above the last accepted %d"
+	errFmtCounterRecorded        = "packet counter %d is already recorded"
 	errFmtNoPayloadOpener        = "no opener for crypto mode 0x%02X"
 )
 

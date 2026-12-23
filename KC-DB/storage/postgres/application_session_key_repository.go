@@ -23,13 +23,11 @@ const sqlSaveApplicationSessionKey = `
 	INSERT INTO application_session_keys (endpoint_id, tenant_id, app_key_check, attach_cnt, session_key)
 	VALUES ($1, $2, $3, $4, $5)
 	ON CONFLICT (endpoint_id) DO UPDATE
-	SET tenant_id = EXCLUDED.tenant_id,
-	    app_key_check = EXCLUDED.app_key_check,
+	SET app_key_check = EXCLUDED.app_key_check,
 	    attach_cnt = EXCLUDED.attach_cnt,
 	    session_key = EXCLUDED.session_key,
 	    updated_at = NOW()
-	WHERE application_session_keys.tenant_id <> EXCLUDED.tenant_id
-	   OR application_session_keys.app_key_check <> EXCLUDED.app_key_check
+	WHERE application_session_keys.app_key_check <> EXCLUDED.app_key_check
 	   OR application_session_keys.attach_cnt < EXCLUDED.attach_cnt`
 
 // ApplicationSessionKeyRepository stores the forward secret application

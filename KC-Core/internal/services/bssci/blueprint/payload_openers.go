@@ -20,9 +20,9 @@ type ApplicationSessionKeys interface {
 	ApplicationSession(ctx context.Context, uplink *blueprint.Uplink, forwardSecret bool) (*blueprint.ApplicationSession, error)
 }
 
-// ApplicationPacketCounters keeps the last application packet counter accepted from each endpoint (AL 1.1.0 §3.5).
+// ApplicationPacketCounters keeps the last network and application packet counter accepted from each endpoint (AL 1.1.0 §3.3, §3.5).
 type ApplicationPacketCounters interface {
-	Get(ctx context.Context, tenantID, endpointID int64) (*models.ApplicationPacketCounter, error)
+	Get(ctx context.Context, tenantID, endpointID int64, kind models.PacketCounterKind) (*models.ApplicationPacketCounter, error)
 	Advance(ctx context.Context, counter *models.ApplicationPacketCounter) (bool, error)
 }
 
@@ -43,15 +43,21 @@ type payloadOpener interface {
 func newPayloadOpeners(layer ApplicationLayer) map[blueprint.CryptoMode]payloadOpener {
 	static := sessionKeys{keys: layer.Keys}
 	forward := sessionKeys{keys: layer.Keys, forwardSecret: true}
+	ledger := func(kind models.PacketCounterKind) counterLedger {
+		return counterLedger{counters: layer.Counters, window: layer.DuplicateWindow, kind: kind}
+	}
+	networkCounted := func(keys sessionKeys, inner sessionOpener) networkCountedPayload {
+		return networkCountedPayload{keys: keys, inner: inner, ledger: ledger(models.PacketCounterNetwork)}
+	}
 	counted := func(keys sessionKeys) countedPayload {
-		return countedPayload{keys: keys, counters: layer.Counters, window: layer.DuplicateWindow}
+		return countedPayload{keys: keys, ledger: ledger(models.PacketCounterApplication)}
 	}
 	return map[blueprint.CryptoMode]payloadOpener{
 		blueprint.CryptoModeNone:               plaintextPayload{},
-		blueprint.CryptoModeConfidentiality:    confidentialPayload{keys: static},
-		blueprint.CryptoModeAuthenticity:       signedPayload{keys: static},
-		blueprint.CryptoModeConfidentialityPFS: confidentialPayload{keys: forward},
-		blueprint.CryptoModeAuthenticityPFS:    signedPayload{keys: forward},
+		blueprint.CryptoModeConfidentiality:    networkCounted(static, confidentialPayload{}),
+		blueprint.CryptoModeAuthenticity:       networkCounted(static, signedPayload{}),
+		blueprint.CryptoModeConfidentialityPFS: networkCounted(forward, confidentialPayload{}),
+		blueprint.CryptoModeAuthenticityPFS:    networkCounted(forward, signedPayload{}),
 		blueprint.CryptoModeAgnosticity:        counted(static),
 		blueprint.CryptoModeAgnosticityPFS:     counted(forward),
 	}
@@ -81,32 +87,50 @@ func (plaintextPayload) open(_ context.Context, _ *blueprint.Uplink, payload []b
 	return payload, nil
 }
 
-// confidentialPayload is the application data ciphertext (Figure 11).
-type confidentialPayload struct {
-	keys sessionKeys
+// sessionOpener opens a payload with an application session key already resolved.
+type sessionOpener interface {
+	openWith(session *blueprint.ApplicationSession, uplink *blueprint.Uplink, payload []byte) ([]byte, error)
 }
 
-func (o confidentialPayload) open(ctx context.Context, uplink *blueprint.Uplink, payload []byte) ([]byte, error) {
+// networkCountedPayload opens the payload of a mode that rides on the network
+// packet counter and accepts that counter once (AL 1.1.0 §3.3), apart from
+// the receptions of its telegram at other base stations. The payload is
+// opened, and its signature verified, before the counter is recorded.
+type networkCountedPayload struct {
+	keys   sessionKeys
+	inner  sessionOpener
+	ledger counterLedger
+}
+
+func (o networkCountedPayload) open(ctx context.Context, uplink *blueprint.Uplink, payload []byte) ([]byte, error) {
 	session, err := o.keys.session(ctx, uplink)
 	if err != nil {
 		return nil, err
 	}
+	data, err := o.inner.openWith(session, uplink, payload)
+	if err != nil {
+		return nil, err
+	}
+	if err := o.ledger.accept(ctx, uplink, session, uplink.PacketCnt, blueprint.ErrNetworkCounterReused); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+// confidentialPayload is the application data ciphertext (Figure 11).
+type confidentialPayload struct{}
+
+func (confidentialPayload) openWith(session *blueprint.ApplicationSession, uplink *blueprint.Uplink, payload []byte) ([]byte, error) {
 	return applayer.CryptUplink(session.Key, uplink.EpEUI, uplink.PacketCnt, payload)
 }
 
 // signedPayload is the application data ciphertext and its application signature (Figure 12).
-type signedPayload struct {
-	keys sessionKeys
-}
+type signedPayload struct{}
 
-func (o signedPayload) open(ctx context.Context, uplink *blueprint.Uplink, payload []byte) ([]byte, error) {
+func (signedPayload) openWith(session *blueprint.ApplicationSession, uplink *blueprint.Uplink, payload []byte) ([]byte, error) {
 	ciphertext, signature, err := applayer.SplitSigned(payload)
 	if err != nil {
 		return nil, refusal(err)
-	}
-	session, err := o.keys.session(ctx, uplink)
-	if err != nil {
-		return nil, err
 	}
 	if err := applayer.VerifyUplink(session.Key, uplink.EpEUI, uplink.PacketCnt, signature, ciphertext); err != nil {
 		return nil, refusal(err)
@@ -118,9 +142,8 @@ func (o signedPayload) open(ctx context.Context, uplink *blueprint.Uplink, paylo
 // ciphertext and its application signature (Figure 13); a counter is accepted
 // once, apart from the receptions of its telegram at other base stations.
 type countedPayload struct {
-	keys     sessionKeys
-	counters ApplicationPacketCounters
-	window   time.Duration
+	keys   sessionKeys
+	ledger counterLedger
 }
 
 func (o countedPayload) open(ctx context.Context, uplink *blueprint.Uplink, payload []byte) ([]byte, error) {
@@ -142,7 +165,7 @@ func (o countedPayload) open(ctx context.Context, uplink *blueprint.Uplink, payl
 func (o countedPayload) accept(
 	ctx context.Context, uplink *blueprint.Uplink, session *blueprint.ApplicationSession, fields applayer.CountedPayload,
 ) (uint32, error) {
-	last, err := o.last(ctx, uplink, session)
+	last, err := o.ledger.last(ctx, uplink, session)
 	if err != nil {
 		return 0, err
 	}
@@ -152,53 +175,79 @@ func (o countedPayload) accept(
 		if err := verifyCounted(session, uplink, counter, fields); err != nil {
 			return 0, err
 		}
-		return o.advance(ctx, uplink, session, counter)
+		return counter, o.ledger.advance(ctx, uplink, session, counter, blueprint.ErrApplicationCounterReplayed)
 	}
-	if next, ok := applayer.NextCounter(last.AppPacketCnt, transmitted); ok && verifyCounted(session, uplink, next, fields) == nil {
-		return o.advance(ctx, uplink, session, next)
+	if next, ok := applayer.NextCounter(last.Counter, transmitted); ok && verifyCounted(session, uplink, next, fields) == nil {
+		return next, o.ledger.advance(ctx, uplink, session, next, blueprint.ErrApplicationCounterReplayed)
 	}
-	previous, ok := applayer.PreviousCounter(last.AppPacketCnt, transmitted)
+	previous, ok := applayer.PreviousCounter(last.Counter, transmitted)
 	if !ok || verifyCounted(session, uplink, previous, fields) != nil {
 		return 0, &blueprint.DecodeError{Token: blueprint.ErrApplicationSignatureMismatch, Detail: detailCountedSignature}
 	}
-	if o.sameTelegram(last, previous, uplink) {
+	if o.ledger.sameTelegram(last, previous, uplink) {
 		return previous, nil
 	}
-	return 0, notAdvanced(previous, last.AppPacketCnt)
+	return 0, notAdvanced(blueprint.ErrApplicationCounterReplayed, previous, last.Counter)
+}
+
+// counterLedger decides whether a telegram's counter is fresh: it keeps the
+// last counter of one kind accepted under the endpoint's application key.
+type counterLedger struct {
+	counters ApplicationPacketCounters
+	// window is how far apart the receptions of one telegram can be.
+	window time.Duration
+	kind   models.PacketCounterKind
+}
+
+// accept takes counter when it is above the last one or belongs to the telegram that carried it, and refuses it with token otherwise.
+func (l counterLedger) accept(
+	ctx context.Context, uplink *blueprint.Uplink, session *blueprint.ApplicationSession, counter uint32, token string,
+) error {
+	last, err := l.last(ctx, uplink, session)
+	if err != nil {
+		return err
+	}
+	if last == nil {
+		return l.advance(ctx, uplink, session, counter, token)
+	}
+	if last.Counter < counter {
+		return l.advance(ctx, uplink, session, counter, token)
+	}
+	if l.sameTelegram(last, counter, uplink) {
+		return nil
+	}
+	return notAdvanced(token, counter, last.Counter)
 }
 
 // advance records counter; a concurrent reception may have recorded it first.
-func (o countedPayload) advance(
-	ctx context.Context, uplink *blueprint.Uplink, session *blueprint.ApplicationSession, counter uint32,
-) (uint32, error) {
-	advanced, err := o.counters.Advance(ctx, &models.ApplicationPacketCounter{
-		EndpointID: uplink.EndpointID, TenantID: uplink.TenantID, AppKeyCheck: session.AppKeyCheck,
-		AppPacketCnt: counter, PacketCnt: uplink.PacketCnt, RxTime: uplink.RxTime,
+func (l counterLedger) advance(
+	ctx context.Context, uplink *blueprint.Uplink, session *blueprint.ApplicationSession, counter uint32, token string,
+) error {
+	advanced, err := l.counters.Advance(ctx, &models.ApplicationPacketCounter{
+		EndpointID: uplink.EndpointID, TenantID: uplink.TenantID, Kind: l.kind, AppKeyCheck: session.AppKeyCheck,
+		Counter: counter, PacketCnt: uplink.PacketCnt, RxTime: uplink.RxTime,
 	})
 	if err != nil {
-		return 0, unavailable(err)
+		return unavailable(err)
 	}
 	if advanced {
-		return counter, nil
+		return nil
 	}
-	stored, err := o.last(ctx, uplink, session)
+	stored, err := l.last(ctx, uplink, session)
 	if err != nil {
-		return 0, err
+		return err
 	}
-	if stored != nil && o.sameTelegram(stored, counter, uplink) {
-		return counter, nil
+	if stored != nil && l.sameTelegram(stored, counter, uplink) {
+		return nil
 	}
-	return 0, &blueprint.DecodeError{
-		Token:  blueprint.ErrApplicationCounterReplayed,
-		Detail: fmt.Sprintf(errFmtCounterRecorded, counter),
-	}
+	return &blueprint.DecodeError{Token: token, Detail: fmt.Sprintf(errFmtCounterRecorded, counter)}
 }
 
 // last is the counter recorded under the session's application key, nil before the first one.
-func (o countedPayload) last(
+func (l counterLedger) last(
 	ctx context.Context, uplink *blueprint.Uplink, session *blueprint.ApplicationSession,
 ) (*models.ApplicationPacketCounter, error) {
-	stored, err := o.counters.Get(ctx, uplink.TenantID, uplink.EndpointID)
+	stored, err := l.counters.Get(ctx, uplink.TenantID, uplink.EndpointID, l.kind)
 	if errors.Is(err, storage.ErrNotFound) {
 		return nil, nil
 	}
@@ -212,23 +261,20 @@ func (o countedPayload) last(
 }
 
 // sameTelegram tells another reception of the telegram that carried the recorded counter, as the uplink store does.
-func (o countedPayload) sameTelegram(stored *models.ApplicationPacketCounter, counter uint32, uplink *blueprint.Uplink) bool {
+func (l counterLedger) sameTelegram(stored *models.ApplicationPacketCounter, counter uint32, uplink *blueprint.Uplink) bool {
 	spread := stored.RxTime - uplink.RxTime
 	if spread < 0 {
 		spread = -spread
 	}
-	return stored.AppPacketCnt == counter && stored.PacketCnt == uplink.PacketCnt && spread <= o.window.Nanoseconds()
+	return stored.Counter == counter && stored.PacketCnt == uplink.PacketCnt && spread <= l.window.Nanoseconds()
 }
 
 func verifyCounted(session *blueprint.ApplicationSession, uplink *blueprint.Uplink, counter uint32, fields applayer.CountedPayload) error {
 	return refusal(applayer.VerifyUplink(session.Key, uplink.EpEUI, counter, fields.Signature, fields.Counter, fields.Ciphertext))
 }
 
-func notAdvanced(counter, last uint32) error {
-	return &blueprint.DecodeError{
-		Token:  blueprint.ErrApplicationCounterReplayed,
-		Detail: fmt.Sprintf(errFmtCounterNotAdvanced, counter, last),
-	}
+func notAdvanced(token string, counter, last uint32) error {
+	return &blueprint.DecodeError{Token: token, Detail: fmt.Sprintf(errFmtCounterNotAdvanced, counter, last)}
 }
 
 // refusal names the application layer refusals with their tokens.

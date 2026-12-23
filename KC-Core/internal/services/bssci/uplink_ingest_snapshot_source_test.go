@@ -37,15 +37,28 @@ func (r *ownerEndpointRepo) GetByID(_ context.Context, id, tenantID int64) (*mod
 	return endpoint, nil
 }
 
-// noPacketCounters fails every agnosticity mode decode; these payloads carry no application packet counter.
-type noPacketCounters struct{}
-
-func (noPacketCounters) Get(context.Context, int64, int64) (*models.ApplicationPacketCounter, error) {
-	return nil, errSessionKeyTestStore
+// uplinkPacketCounters keeps the packet counters an ingest test's endpoint has reached.
+type uplinkPacketCounters struct {
+	reached map[models.PacketCounterKind]models.ApplicationPacketCounter
 }
 
-func (noPacketCounters) Advance(context.Context, *models.ApplicationPacketCounter) (bool, error) {
-	return false, errSessionKeyTestStore
+func (c *uplinkPacketCounters) Get(_ context.Context, _, _ int64, kind models.PacketCounterKind) (*models.ApplicationPacketCounter, error) {
+	counter, ok := c.reached[kind]
+	if !ok {
+		return nil, storage.ErrNotFound
+	}
+	return &counter, nil
+}
+
+func (c *uplinkPacketCounters) Advance(_ context.Context, counter *models.ApplicationPacketCounter) (bool, error) {
+	if last, ok := c.reached[counter.Kind]; ok && last.Counter >= counter.Counter {
+		return false, nil
+	}
+	if c.reached == nil {
+		c.reached = map[models.PacketCounterKind]models.ApplicationPacketCounter{}
+	}
+	c.reached[counter.Kind] = *counter
+	return true, nil
 }
 
 // snapshotOnlyOff answers every tenant with the switch off.
@@ -75,7 +88,7 @@ func ingestWithSnapshot(t *testing.T, spec string, payload *bssci.UplinkPayload,
 	keys, err := NewApplicationSessionKeySource(repo, sessionKeySessions{}, &memoryChain{})
 	require.NoError(t, err)
 	decoder, err := blueprint.NewDecoderService(logger.NewNop(), blueprint.ApplicationLayer{
-		Keys: keys, Counters: noPacketCounters{}, DuplicateWindow: testUplinkWindows.Duplicate,
+		Keys: keys, Counters: &uplinkPacketCounters{}, DuplicateWindow: testUplinkWindows.Duplicate,
 	})
 	require.NoError(t, err)
 	svc, err := NewUplinkIngestService(store, testUplinkWindows, allChannels(), nil,

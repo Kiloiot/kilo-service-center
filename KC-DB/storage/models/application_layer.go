@@ -11,14 +11,25 @@ type ApplicationSessionKey struct {
 	SessionKey  []byte `json:"-"`
 }
 
-// ApplicationPacketCounter is the last application packet counter accepted
-// from an endpoint in an agnosticity mode (AL 1.1.0 §3.5).
+// PacketCounterKind tells which packet counter of a telegram an ApplicationPacketCounter records.
+type PacketCounterKind string
+
+// Packet counters a cryptography mode refuses replays by (AL 1.1.0 §3.3, §3.5).
+const (
+	PacketCounterNetwork     PacketCounterKind = "network"
+	PacketCounterApplication PacketCounterKind = "application"
+)
+
+// ApplicationPacketCounter is the last packet counter of one kind accepted
+// from an endpoint under its application key (AL 1.1.0 §3.3, §3.5).
 type ApplicationPacketCounter struct {
 	EndpointID int64
 	TenantID   int64
+	Kind       PacketCounterKind
 	// AppKeyCheck identifies the application key the counter was accepted under.
-	AppKeyCheck  []byte
-	AppPacketCnt uint32
+	AppKeyCheck []byte
+	// Counter is the full 32-bit counter of the last accepted telegram.
+	Counter uint32
 	// PacketCnt and RxTime identify the telegram that carried the counter.
 	PacketCnt uint32
 	RxTime    int64
