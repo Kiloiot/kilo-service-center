@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	pkgblueprint "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
-	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
@@ -30,8 +29,8 @@ func decodeHex(t *testing.T, spec, payload string, format uint8, calibration map
 	if err != nil {
 		t.Fatalf("payload: %v", err)
 	}
-	res, err := NewDecoderService(logger.NewNop()).Decode(testutil.TestContext(),
-		&models.Blueprint{SpecJSON: json.RawMessage(spec)}, raw, format, calibration)
+	res, err := newTestDecoder(t, &recordedKeys{}, &memoryCounters{}).Decode(testutil.TestContext(),
+		&models.Blueprint{SpecJSON: json.RawMessage(spec)}, raw, format, calibration, nil)
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
@@ -330,20 +329,21 @@ func TestDecode_Refusals(t *testing.T) {
 	}
 }
 
-func TestAL_3_ProtectedPayloadsAreRefused(t *testing.T) {
+func TestAL_3_CryptoModeNotation(t *testing.T) {
 	tests := []struct {
 		crypto, token string
 	}{
-		{"1", pkgblueprint.ErrProtectedPayload}, {"17", pkgblueprint.ErrProtectedPayload}, {"33", pkgblueprint.ErrProtectedPayload},
-		{"49", pkgblueprint.ErrProtectedPayload}, {"65", pkgblueprint.ErrProtectedPayload}, {"81", pkgblueprint.ErrProtectedPayload},
-		{`"0x11"`, pkgblueprint.ErrProtectedPayload}, {`"65"`, pkgblueprint.ErrProtectedPayload},
+		{"1", pkgblueprint.ErrApplicationKeyMissing}, {"17", pkgblueprint.ErrApplicationKeyMissing},
+		{"33", pkgblueprint.ErrApplicationKeyMissing}, {"49", pkgblueprint.ErrApplicationKeyMissing},
+		{"65", pkgblueprint.ErrApplicationKeyMissing}, {"81", pkgblueprint.ErrApplicationKeyMissing},
+		{`"0x11"`, pkgblueprint.ErrApplicationKeyMissing}, {`"65"`, pkgblueprint.ErrApplicationKeyMissing},
 		{"2", pkgblueprint.ErrInvalidCryptoMode}, {"-1", pkgblueprint.ErrInvalidCryptoMode}, {`"aes"`, pkgblueprint.ErrInvalidCryptoMode},
 		{`"1_7"`, pkgblueprint.ErrInvalidCryptoMode}, {`"0b10001"`, pkgblueprint.ErrInvalidCryptoMode}, {`"0x"`, pkgblueprint.ErrInvalidCryptoMode},
 	}
 	for _, tt := range tests {
 		t.Run(tt.crypto, func(t *testing.T) {
 			format := `"crypto":` + tt.crypto + `,"payload":[{"name":"a","size":8,"type":"uint"}]`
-			res := decodeHex(t, uplinkSpec(format), "01", 0, nil)
+			res := decodeHex(t, uplinkSpec(format), "0102030405060708", 0, nil)
 			if res.Success || res.ErrorCode != tt.token || res.DecodedData != nil {
 				t.Fatalf("result = %+v, want %s and no fields", res, tt.token)
 			}

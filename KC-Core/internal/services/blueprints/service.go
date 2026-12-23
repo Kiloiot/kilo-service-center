@@ -76,10 +76,10 @@ type Service struct {
 }
 
 // PayloadDecoder decodes an uplink payload against a blueprint specification
-// for the preview endpoints.
+// for the preview endpoints; a preview names no uplink.
 type PayloadDecoder interface {
 	Decode(ctx context.Context, bp *models.Blueprint, userData []byte, formatID uint8,
-		calibration map[string]interface{}) (*blueprintconstants.DecodeResult, error)
+		calibration map[string]interface{}, uplink *blueprintconstants.Uplink) (*blueprintconstants.DecodeResult, error)
 }
 
 // New creates a new blueprint service. Every collaborator is supplied here:

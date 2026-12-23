@@ -33,11 +33,6 @@ var cryptoModes = map[CryptoMode]struct{}{
 	CryptoModeAuthenticityPFS: {}, CryptoModeAgnosticity: {}, CryptoModeAgnosticityPFS: {},
 }
 
-// Protected reports whether the payload needs an application key before it can be read.
-func (m CryptoMode) Protected() bool {
-	return m != CryptoModeNone
-}
-
 // CryptoMode resolves the declared mode; a format without one, or with a null or empty one, is unprotected.
 // Text in decimal or hexadecimal notation is accepted beside the integer of the specification.
 func (f *PayloadFormat) CryptoMode() (CryptoMode, error) {

@@ -18,9 +18,12 @@ func FuzzDecode(f *testing.F) {
 	} {
 		f.Add(uplinkSpec(format), []byte{0x3f, 0x80, 0x00, 0x01})
 	}
-	decoder := NewDecoderService(logger.NewNop())
+	decoder, err := NewDecoderService(logger.NewNop(), ApplicationLayer{Keys: &recordedKeys{}, Counters: &memoryCounters{}})
+	if err != nil {
+		f.Fatalf("NewDecoderService: %v", err)
+	}
 	f.Fuzz(func(t *testing.T, spec string, payload []byte) {
-		result, err := decoder.Decode(testutil.TestContext(), &models.Blueprint{SpecJSON: json.RawMessage(spec)}, payload, 0, nil)
+		result, err := decoder.Decode(testutil.TestContext(), &models.Blueprint{SpecJSON: json.RawMessage(spec)}, payload, 0, nil, nil)
 		if err != nil {
 			t.Fatalf("Decode: %v", err)
 		}

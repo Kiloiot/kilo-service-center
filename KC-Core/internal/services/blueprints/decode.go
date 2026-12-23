@@ -43,7 +43,7 @@ func (s *Service) runDecodePreview(ctx context.Context, bp *models.Blueprint, pa
 		return nil, ErrDecoderNotConfigured
 	}
 
-	result, err := s.decoder.Decode(ctx, bp, payload, formatID, nil)
+	result, err := s.decoder.Decode(ctx, bp, payload, formatID, nil, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errOpDecode, err)
 	}

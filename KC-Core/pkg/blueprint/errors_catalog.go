@@ -33,7 +33,6 @@ const (
 	ErrFormatIDNotFound     = "blueprint.error.format_id_not_found"
 	ErrPayloadTooShort      = "blueprint.error.payload_too_short"
 	ErrPayloadSizeMismatch  = "blueprint.error.payload_size_mismatch"
-	ErrProtectedPayload     = "blueprint.error.protected_payload_requires_ac"
 	ErrInvalidExpression    = "blueprint.error.invalid_expression"
 	ErrTypeConversionFailed = "blueprint.error.type_conversion_failed"
 	ErrExpressionEvalFailed = "blueprint.error.expression_eval_failed"
@@ -43,6 +42,14 @@ const (
 	ErrInvalidBitSize       = "blueprint.error.invalid_bit_size"
 	ErrOverflowDetected     = "blueprint.error.overflow_detected"
 	ErrEnumValueNotMapped   = "blueprint.error.enum_value_not_mapped"
+
+	// Application layer cryptography errors (AL 1.1.0 §3)
+	ErrApplicationKeyMissing        = "blueprint.error.application_key_missing"
+	ErrAttachmentNonceMismatch      = "blueprint.error.attachment_nonce_mismatch"
+	ErrForwardSecrecyNeedsAttach    = "blueprint.error.forward_secrecy_requires_attach"
+	ErrSessionKeyUnreachable        = "blueprint.error.session_key_unreachable"
+	ErrApplicationSignatureMismatch = "blueprint.error.application_signature_mismatch"
+	ErrApplicationCounterReplayed   = "blueprint.error.application_counter_not_advanced"
 
 	// Component resolution errors
 	ErrComponentRefNotFound = "blueprint.error.component_ref_not_found"
@@ -83,7 +90,6 @@ var errorMessages = map[string]string{
 	ErrFormatIDNotFound:     "No payload format found for the given format ID",
 	ErrPayloadTooShort:      "Payload is too short for the blueprint definition",
 	ErrPayloadSizeMismatch:  "Payload size does not match the blueprint definition",
-	ErrProtectedPayload:     "Payload is protected by application layer cryptography",
 	ErrInvalidExpression:    "Expression in the blueprint is invalid",
 	ErrTypeConversionFailed: "Failed to convert extracted value to target type",
 	ErrExpressionEvalFailed: "Failed to evaluate func expression",
@@ -93,6 +99,14 @@ var errorMessages = map[string]string{
 	ErrInvalidBitSize:       "Bit size is invalid or exceeds payload bounds",
 	ErrOverflowDetected:     "Numeric overflow detected during decoding",
 	ErrEnumValueNotMapped:   "Enum value not found in mapping",
+
+	// Application layer cryptography errors
+	ErrApplicationKeyMissing:        "No application key to decode the protected payload",
+	ErrAttachmentNonceMismatch:      "Attachment nonce was not signed with the application key",
+	ErrForwardSecrecyNeedsAttach:    "Forward secrecy needs an over-the-air attachment",
+	ErrSessionKeyUnreachable:        "Application session key cannot be derived for this attach counter",
+	ErrApplicationSignatureMismatch: "Application signature does not verify",
+	ErrApplicationCounterReplayed:   "Application packet counter did not advance",
 
 	// Component resolution errors
 	ErrComponentRefNotFound: "Component reference key not found in component definitions",

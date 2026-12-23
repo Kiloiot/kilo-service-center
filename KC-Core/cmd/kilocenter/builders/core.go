@@ -144,6 +144,10 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 	log.Info(LogCertificateServiceWired)
 
 	// BlueprintService
+	blueprintDecoder, err := newBlueprintDecoder(infra)
+	if err != nil {
+		log.Fatal(LogFailedCreateCoreService, logger.Err(err))
+	}
 	blueprintSvc := blueprintsservice.New(
 		infra.Repos.Manufacturers,
 		infra.Repos.DeviceModels,
@@ -152,7 +156,7 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 		&cfg.RegistryProvider,
 		infra.LoggerIface,
 		blueprintTxBridge{run: adapters.NewBlueprintTransactionAdapter(infra.Storage).Run},
-		blueprintresolver.NewDecoderService(infra.LoggerIface),
+		blueprintDecoder,
 	)
 	log.Info(LogBlueprintServiceWired)
 

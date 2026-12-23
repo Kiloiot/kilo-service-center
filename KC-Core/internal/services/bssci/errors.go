@@ -174,6 +174,12 @@ var (
 	errCreateAttachedEndpoint = errors.New("endpoint attachment service: create attached endpoint")
 	// errNilActiveSessionReader rejects a network session key source built without the endpoint sessions.
 	errNilActiveSessionReader = errors.New("network session key source: active session reader is nil")
+	// errNilForwardSessionKeyStore rejects an application session key source built without its key chain store.
+	errNilForwardSessionKeyStore = errors.New("application session key source: forward session key store is nil")
+	// errLoadForwardSessionKey reports the forward secret session key an endpoint reached could not be read.
+	errLoadForwardSessionKey = errors.New("failed to load forward secret session key")
+	// errSaveForwardSessionKey reports the forward secret session key an endpoint reached could not be kept.
+	errSaveForwardSessionKey = errors.New("failed to save forward secret session key")
 	// errNilStatusTransitioner rejects an attachment decider built without its status store.
 	errNilStatusTransitioner = errors.New("attachment decider: status transitioner is nil")
 	// errNilEndpointStatusNotifier rejects an attachment decider or notifier fan-out built without a notifier.
@@ -270,4 +276,10 @@ const (
 	errFmtResumeActivation             = "resume activation for session %d: %w"
 	errFmtMalformedSupportedVersion    = "malformed supported version %q: %s"
 	errFmtDuplicateSupportedVersion    = "duplicate supported version %q"
+)
+
+// Details of the application session keys an endpoint cannot give.
+const (
+	detailNoApplicationKey = "the endpoint has no 16-byte application key"
+	detailPreAttached      = "the endpoint has no over-the-air attachment in force"
 )
