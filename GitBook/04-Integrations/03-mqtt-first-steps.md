@@ -161,7 +161,7 @@ mosquitto_sub -h localhost -p 1883 \
 
 - `epEui` is the endpoint; it is also the device segment of the topic.
 - `bsEui`, `rssi`, `snr`, `eqSnr`, `rxTime`, `rxDuration`, `profile`, `mode` and `subpackets` describe the first reception; `baseStations` lists every base station that received the uplink, each with its own metrics, and a base station that reported downlink reception quality adds `dlRxSnr` and `dlRxRssi`.
-- A reception by another tenant's base station has no `bsEui` and keeps its metrics. When such a station received the uplink first, the top-level fields describe your own station's strongest reception, and without one they keep that reception's metrics with no `bsEui` (see [What do tenants see of each other's base stations?](../05-Security/01-security-and-tenant-isolation-basics.md#what-do-tenants-see-of-each-others-base-stations)).
+- Receptions by other tenants' base stations appear as one reception without `bsEui`, with the strongest signal of them. When such a station received the uplink first, the top-level fields describe your own station's strongest reception, and without one they keep that reception's metrics with no `bsEui` (see [What do tenants see of each other's base stations?](../05-Security/01-security-and-tenant-isolation-basics.md#what-do-tenants-see-of-each-others-base-stations)).
 - `data` is base64-encoded payload bytes; `format` is the uplink's payload format number.
 - `rxTime` and `rxDuration` are nanoseconds. `rxTime` is larger than 2^53, so a JavaScript client that needs every nanosecond must read it with a big-integer JSON parser.
 - `subpackets` holds the per-subpacket `snr` (dB), `rssi` (dBm), `frequency` (Hz) and, when the base station reports it, `phase` (degrees).

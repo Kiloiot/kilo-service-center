@@ -235,10 +235,11 @@ endpoint in range, whoever registered the station, and the endpoint's owner rece
 endpoint's owner never learns which of another tenant's base stations served it, nor how many there
 are. System administrators see every base station.
 
-- **Receptions keep their radio values.** A reception by another tenant's base station has no base
-  station EUI but keeps its `snr`, `rssi` and subpackets. When such a station received an uplink
-  and one of your own stations received it too, the uplink is reported with your station's
-  strongest reception.
+- **Receptions keep their radio values.** Receptions by other tenants' base stations appear as one
+  unnamed reception with the strongest signal (its `snr`, `rssi` and subpackets) of them, so the
+  number of such stations stays hidden. Your own stations' receptions are listed as they are. When
+  another tenant's station received an uplink first and one of your own stations received it too,
+  the uplink is reported with your station's strongest reception.
 - **KC-Web and the API** leave another tenant's base station unnamed (an empty `bs_eui`) in
   messages and their exports, the downlink queue and downlink results, DL RX status, an endpoint's
   serving base station, and events. Base station counts (dashboard, analytics, statistics, endpoint

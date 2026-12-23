@@ -19,8 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stations form one radio network, so another organization's station often receives your endpoints'
   uplinks. KC-Web, the API, MQTT and SCACI no longer show its EUI or name in messages and exports,
   downlinks and their results, DL RX status, an endpoint's serving station and events, and base
-  station counts and signal quality per station include only your own; its receptions keep their
-  signal values. SCACI names such a station `FFFFFFFFFFFFFFFF`, which no base station can be
+  station counts and signal quality per station include only your own. Receptions by other
+  organizations' stations appear as one unnamed reception with the strongest signal, so their number
+  stays hidden too. SCACI names such a station `FFFFFFFFFFFFFFFF`, which no base station can be
   registered under. A filter on another organization's station finds nothing, searching messages no
   longer matches base station EUIs, and an endpoint's operations no longer include other
   organizations' events. System administrators still see every station.

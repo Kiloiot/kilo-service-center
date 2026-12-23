@@ -92,7 +92,7 @@ export function UplinkDetails({ uplink }: { uplink: UplinkUI }) {
         <DataTable
           columns={RECEPTION_COLUMNS}
           rows={uplink.receptions}
-          rowKey={(reception, index) => `${index}-${reception.bsEui}`}
+          rowKey={(reception) => reception.bsEui}
           emptyMessage={UPLINK_TABLE.NO_RECEPTIONS}
           renderDetails={(reception) => <Subpackets reception={reception} />}
         />
