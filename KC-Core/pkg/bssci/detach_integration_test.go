@@ -628,7 +628,7 @@ func (r *stubMIOTYMessageRepo) GetMessageCountsByEndpoint(context.Context, int64
 	return nil, nil
 }
 
-func (r *stubMIOTYMessageRepo) GetMessageCountsByBaseStation(context.Context, int64, time.Time, time.Time) (map[string]int64, error) {
+func (r *stubMIOTYMessageRepo) GetMessageCountsByBaseStation(context.Context, int64, time.Time, time.Time) (map[uint64]int64, error) {
 	return nil, nil
 }
 

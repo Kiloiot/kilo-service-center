@@ -169,7 +169,7 @@ func TestEndpointMessageStats_CountOnlyUplinks(t *testing.T) {
 	all, err := analytics.GetMessageStatsByEndpoint(testutil.TestContext(), uplinkStoreEpEui, uplinkStoreTenantA)
 	require.NoError(t, err)
 	assert.Equal(t, int64(4), all.TotalCount)
-	assert.Equal(t, int64(2), all.UniqueEndpoints, "both stations were primary receivers")
+	assert.ElementsMatch(t, []uint64{uplinkStoreBsEuiOne, uplinkStoreBsEuiTwo}, all.BaseStations, "both stations were primary receivers")
 	assertStoredInstant(t, f.before, all.FirstSeen, "first uplink")
 }
 
@@ -184,6 +184,7 @@ func TestAnalyticsOverview_CountsOnlyFramesReceivedFromEndpoints(t *testing.T) {
 	assert.Equal(t, int64(2), overview.TotalMessages, "the uplink and the detach; propagations are sent, not received")
 	require.NotNil(t, overview.AvgRSSI)
 	assert.InDelta(t, (trafficStationOneRssi+trafficDetachRssi)/2, *overview.AvgRSSI, 1e-9)
+	assert.Equal(t, []uint64{uplinkStoreBsEuiOne}, overview.BaseStations, "the primary receiver of both frames")
 
 	quality, err := analytics.GetSignalQualityStats(ctx, uplinkStoreTenantA, start, end)
 	require.NoError(t, err)

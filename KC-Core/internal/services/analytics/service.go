@@ -8,6 +8,8 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 )
 
@@ -19,23 +21,28 @@ type MessageStore interface {
 	GetSignalQualityByBaseStation(ctx context.Context, tenantID int64, startTime, endTime time.Time) ([]BaseStationSignalStats, error)
 }
 
+// StationSight resolves which base stations a caller may know.
+type StationSight interface {
+	Sight(ctx context.Context, viewer stationview.Viewer, euis ...uint64) (stationview.Sight, error)
+}
+
 // Stats represents analytics overview statistics.
 type Stats struct {
-	TotalMessages      int64
-	ActiveEndpoints    int64
-	ActiveBaseStations int64
-	AvgRSSI            *float64
-	AvgSNR             *float64
-	FirstMessage       *time.Time
-	LastMessage        *time.Time
+	TotalMessages   int64
+	ActiveEndpoints int64
+	// BaseStations are the stations that were primary receivers in the window.
+	BaseStations []uint64
+	AvgRSSI      *float64
+	AvgSNR       *float64
+	FirstMessage *time.Time
+	LastMessage  *time.Time
 }
 
 // DailyActivity represents daily message activity.
 type DailyActivity struct {
-	Day                time.Time
-	MessageCount       int64
-	UniqueEndpoints    int64
-	UniqueBaseStations int64
+	Day             time.Time
+	MessageCount    int64
+	UniqueEndpoints int64
 }
 
 // SignalStats represents signal quality statistics.
@@ -53,7 +60,7 @@ type SignalStats struct {
 
 // BaseStationSignalStats is the signal quality one base station received.
 type BaseStationSignalStats struct {
-	EUI          string
+	BsEui        uint64
 	AvgRSSI      float64
 	AvgSNR       float64
 	MessageCount int64
@@ -62,14 +69,18 @@ type BaseStationSignalStats struct {
 // Service implements grpcservices.AnalyticsService.
 type Service struct {
 	messageStore MessageStore
+	stations     StationSight
 	logger       logger.Logger
 	clock        clock.Clock
 }
 
-// New creates a new analytics service; clk ends an open window.
-func New(messageStore MessageStore, log logger.Logger, clk clock.Clock) *Service {
+// New creates a new analytics service; clk ends an open window, and
+// stations leaves out of every figure the base stations the caller may not
+// know.
+func New(messageStore MessageStore, stations StationSight, log logger.Logger, clk clock.Clock) *Service {
 	return &Service{
 		messageStore: messageStore,
+		stations:     stations,
 		logger:       log,
 		clock:        clk,
 	}
@@ -85,10 +96,14 @@ func (s *Service) GetOverview(ctx context.Context, tenantID int64, startTime, en
 		return nil, fmt.Errorf("%w: %w", errAnalyticsOverview, err)
 	}
 
+	sight, err := s.sight(ctx, tenantID, stats.BaseStations)
+	if err != nil {
+		return nil, err
+	}
 	overview := &grpcservices.AnalyticsOverview{
 		TotalMessages:      stats.TotalMessages,
 		ActiveEndpoints:    stats.ActiveEndpoints,
-		ActiveBaseStations: stats.ActiveBaseStations,
+		ActiveBaseStations: sight.Count(stats.BaseStations),
 	}
 
 	if stats.AvgRSSI != nil {
@@ -121,6 +136,11 @@ func (s *Service) GetActivity(ctx context.Context, tenantID int64, startTime, en
 		return nil, fmt.Errorf("%w: %w", errDailyActivity, err)
 	}
 
+	sight, err := s.sight(ctx, tenantID, totals.BaseStations)
+	if err != nil {
+		return nil, err
+	}
+
 	slots := make([]grpcservices.ActivitySlot, len(days))
 	for i, day := range days {
 		slots[i] = grpcservices.ActivitySlot{
@@ -135,7 +155,7 @@ func (s *Service) GetActivity(ctx context.Context, tenantID int64, startTime, en
 		EndTime:            end,
 		TotalMessages:      totals.TotalMessages,
 		UniqueEndpoints:    totals.ActiveEndpoints,
-		UniqueBaseStations: totals.ActiveBaseStations,
+		UniqueBaseStations: sight.Count(totals.BaseStations),
 		Slots:              slots,
 	}, nil
 }
@@ -156,14 +176,25 @@ func (s *Service) GetSignalQuality(ctx context.Context, tenantID int64, startTim
 		return nil, fmt.Errorf("%w: %w", errSignalQualityByStation, err)
 	}
 
-	byStation := make([]grpcservices.BaseStationSignalQuality, len(stations))
+	euis := make([]uint64, len(stations))
 	for i, station := range stations {
-		byStation[i] = grpcservices.BaseStationSignalQuality{
-			EUI:          station.EUI,
+		euis[i] = station.BsEui
+	}
+	sight, err := s.sight(ctx, tenantID, euis)
+	if err != nil {
+		return nil, err
+	}
+	byStation := make([]grpcservices.BaseStationSignalQuality, 0, len(stations))
+	for _, station := range stations {
+		if !sight.Shows(station.BsEui) {
+			continue
+		}
+		byStation = append(byStation, grpcservices.BaseStationSignalQuality{
+			EUI:          mioty.FormatEUI64(station.BsEui),
 			AverageRSSI:  station.AvgRSSI,
 			AverageSNR:   station.AvgSNR,
 			MessageCount: station.MessageCount,
-		}
+		})
 	}
 
 	return &grpcservices.SignalQualityAnalytics{
@@ -177,6 +208,16 @@ func (s *Service) GetSignalQuality(ctx context.Context, tenantID int64, startTim
 		SNRRange:      [2]float64{stats.MinSNR, stats.MaxSNR},
 		ByBaseStation: byStation,
 	}, nil
+}
+
+// sight resolves which of the stations the caller may know.
+func (s *Service) sight(ctx context.Context, tenantID int64, euis []uint64) (stationview.Sight, error) {
+	sight, err := s.stations.Sight(ctx, stationview.Caller(ctx, tenantID), euis...)
+	if err != nil {
+		s.logger.ErrorContext(ctx, LogAnalyticsStationViewFailed, logger.FieldTenantID, tenantID, logger.FieldError, err)
+		return stationview.Sight{}, fmt.Errorf("%w: %w", errStationView, err)
+	}
+	return sight, nil
 }
 
 // resolveWindow fills an open window bound: the end defaults to now and the

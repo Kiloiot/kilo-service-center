@@ -34,17 +34,19 @@ type MessageStats struct {
 	FirstSeen       *time.Time `json:"first_seen,omitempty"`
 	LastSeen        *time.Time `json:"last_seen,omitempty"`
 	ActiveDays      *int       `json:"active_days,omitempty"`
+	// BaseStations are the primary receivers of one endpoint's uplinks.
+	BaseStations []uint64 `json:"-"`
 }
 
 // AnalyticsOverviewStats provides overview analytics
 type AnalyticsOverviewStats struct {
-	TotalMessages      int64      `db:"total_messages"`
-	ActiveEndpoints    int64      `db:"active_endpoints"`
-	ActiveBaseStations int64      `db:"active_basestations"`
-	AvgRSSI            *float64   `db:"avg_rssi"`
-	AvgSNR             *float64   `db:"avg_snr"`
-	FirstMessage       *time.Time `db:"first_message"`
-	LastMessage        *time.Time `db:"last_message"`
+	TotalMessages   int64      `db:"total_messages"`
+	ActiveEndpoints int64      `db:"active_endpoints"`
+	BaseStations    []uint64   // stations that were primary receivers in the window
+	AvgRSSI         *float64   `db:"avg_rssi"`
+	AvgSNR          *float64   `db:"avg_snr"`
+	FirstMessage    *time.Time `db:"first_message"`
+	LastMessage     *time.Time `db:"last_message"`
 }
 
 // SignalQualityStats represents overall signal quality statistics

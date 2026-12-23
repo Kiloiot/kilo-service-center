@@ -8,4 +8,5 @@ const (
 	LogStatsTimeSeriesFailed               = "failed to get time series"
 	LogStatsEndpointMessageCountsFailed    = "failed to get endpoint message counts"
 	LogStatsBaseStationMessageCountsFailed = "failed to get base station message counts"
+	LogStatsStationViewFailed              = "failed to find the caller's base stations"
 )

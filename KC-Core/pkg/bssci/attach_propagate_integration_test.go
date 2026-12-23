@@ -130,7 +130,7 @@ func (r *capturingMIOTYMessageRepo) GetMessageCountsByEndpoint(_ context.Context
 	return nil, nil
 }
 
-func (r *capturingMIOTYMessageRepo) GetMessageCountsByBaseStation(_ context.Context, _ int64, _, _ time.Time) (map[string]int64, error) {
+func (r *capturingMIOTYMessageRepo) GetMessageCountsByBaseStation(_ context.Context, _ int64, _, _ time.Time) (map[uint64]int64, error) {
 	return nil, nil
 }
 

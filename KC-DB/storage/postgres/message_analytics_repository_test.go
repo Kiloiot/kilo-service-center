@@ -99,10 +99,7 @@ func TestGetMessageCountsByBaseStation_DecodesStoredEUIs(t *testing.T) {
 	counts, err := f.repo.GetMessageCountsByBaseStation(testutil.TestContext(), analyticsTenant, start, end)
 
 	require.NoError(t, err)
-	assert.Equal(t, map[string]int64{
-		mioty.FormatEUI64(analyticsNearStation): 2,
-		mioty.FormatEUI64(analyticsFarStation):  1,
-	}, counts)
+	assert.Equal(t, map[uint64]int64{analyticsNearStation: 2, analyticsFarStation: 1}, counts)
 }
 
 func TestGetMessageCountsByEndpoint_DecodesStoredEUIs(t *testing.T) {

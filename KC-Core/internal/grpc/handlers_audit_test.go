@@ -82,7 +82,7 @@ func TestNewCoreService_RequiresAnAuditRecorder(t *testing.T) {
 func TestSendDownlink_RecordsQueuedAudit(t *testing.T) {
 	scaciQueuer := &fakeSCACIQueuer{}
 	recorder, emitter := productionRecorder(t)
-	svc, err := NewCoreService(withSnapshotOnlyOff(CoreServiceDeps{
+	svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 		Log:          logger.NewNop(),
 		Audit:        recorder,
 		Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},

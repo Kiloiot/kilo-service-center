@@ -219,6 +219,7 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 	// AnalyticsService
 	analyticsSvc := analyticsservice.New(
 		coreAdapters.NewAnalyticsMessageStoreAdapter(infra.Repos.MessageAnalytics),
+		infra.StationView(),
 		infra.LoggerIface,
 		infra.Clock,
 	)
@@ -242,6 +243,7 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 		infra.Repos.Endpoints,
 		infra.Repos.BaseStations,
 		infra.Repos.MessageAnalytics,
+		infra.StationView(),
 		infra.LoggerIface,
 	)
 	log.Info(LogStatisticsServiceWired)
@@ -327,6 +329,7 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 			ActivityWindow:  time.Duration(cfg.General.ActivityWindowHours) * time.Hour,
 			Clock:           infra.Clock,
 			ServingStations: protocol.BSSCIServices.ServingStations,
+			StationView:     infra.StationView(),
 			Modes:           infra.Repos.Tenants,
 		},
 		BaseStations: grpc.BaseStationHandlerDeps{
@@ -342,17 +345,19 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 			Orgs:           orgMapper,
 		},
 		Downlinks: grpc.DownlinkHandlerDeps{
-			Commands: downlinkCommands,
-			Queue:    grpcSvcBundle.DownlinkListings,
-			Results:  grpcSvcBundle.DownlinkListings,
+			Commands:    downlinkCommands,
+			Queue:       grpcSvcBundle.DownlinkListings,
+			Results:     grpcSvcBundle.DownlinkListings,
+			StationView: infra.StationView(),
 		},
 		ULTransmit: grpc.ULTransmitHandlerDeps{Scheduler: protocol.BSSCIServer},
 		DLRX: grpc.DLRXHandlerDeps{
-			Queries:   infra.Repos.DLRXStatus,
-			Statuses:  infra.Repos.DLRXStatus,
-			Stations:  protocol.BSSCIServices.ServingStations,
-			Commander: protocol.BSSCIServer,
-			Sessions:  protocol.BSSCIServer,
+			Queries:     infra.Repos.DLRXStatus,
+			Statuses:    infra.Repos.DLRXStatus,
+			Stations:    protocol.BSSCIServices.ServingStations,
+			StationView: infra.StationView(),
+			Commander:   protocol.BSSCIServer,
+			Sessions:    protocol.BSSCIServer,
 		},
 		Messages:     grpc.MessageHandlerDeps{Listing: messagesSvc, Activity: activitySvc},
 		Analytics:    grpc.AnalyticsHandlerDeps{Analytics: analyticsSvc, Events: eventsSvc, Alerts: alertsSvc, ErrorGroups: errorgroupsservice.New(infra.Repos.SystemEvents, infra.Clock, infra.LoggerIface)},

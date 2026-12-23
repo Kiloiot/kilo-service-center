@@ -2321,7 +2321,7 @@ func TestNewCoreService_DefaultEndpointActivityWindow(t *testing.T) {
 	mockStorage := &mockStorageForEndpoint{}
 	epSvc := grpcservices.NewEndpointService(mockStorage, nil)
 
-	svc, err := NewCoreService(withSnapshotOnlyOff(CoreServiceDeps{
+	svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 		Log:          logger.NewNop(),
 		Audit:        &captureAuditRecorder{},
 		Endpoints:    EndpointHandlerDeps{Endpoints: epSvc, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},

@@ -19,6 +19,7 @@ const (
 	errMsgEndpointAttachmentCannotBeNil        = "endpoint handlers need the attachment service"
 	errMsgEndpointStatsWindowCannotBeNil       = "endpoint statistics need the registration window"
 	errMsgSnapshotOnlyModesCannotBeNil         = "endpoint and blueprint handlers need the snapshot-only decoding switch"
+	errMsgStationViewCannotBeNil               = "endpoint, downlink and DL RX status handlers need the station view"
 	errMsgBlueprintClockCannotBeNil            = "blueprint handlers need a clock"
 	errMsgBlueprintPinnerCannotBeNil           = "snapshot-only handlers need the blueprint pinner"
 	errMsgFailedToCreateAuthInterceptor        = "failed to create auth interceptor"

@@ -44,13 +44,24 @@ func (s *DownlinkHandlers) ListDownlinkQueue(ctx context.Context, req *pb.ListDo
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenDownlinkQueueListFailed),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenDownlinkQueueListFailed))
 	}
+	var station []byte
+	if filter.BsEUI != nil {
+		station = filter.BsEUI[:]
+	}
+	sight, known, err := s.downlinkSight(ctx, tenantID, grpcerrors.ErrTokenDownlinkQueueListFailed, station, entries)
+	if err != nil {
+		return nil, err
+	}
+	if !known {
+		entries, total = nil, 0
+	}
 	placed, err := page.respond(total)
 	if err != nil {
 		return nil, err
 	}
 	messages := make([]*pb.DownlinkMessage, len(entries))
 	for i, entry := range entries {
-		messages[i] = downlinkQueueEntryToProto(entry)
+		messages[i] = downlinkQueueEntryToProto(entry, sight)
 	}
 	return &pb.ListDownlinkQueueResponse{Messages: messages, NextPageToken: placed.nextToken, TotalCount: placed.totalCount}, nil
 }
@@ -82,13 +93,20 @@ func (s *DownlinkHandlers) GetDownlinkResults(ctx context.Context, req *pb.GetDo
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenDownlinkGetResultsFailed),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenDownlinkGetResultsFailed))
 	}
+	sight, known, err := s.downlinkSight(ctx, tenantID, grpcerrors.ErrTokenDownlinkGetResultsFailed, filter.BsEUI, results)
+	if err != nil {
+		return nil, err
+	}
+	if !known {
+		results, total = nil, 0
+	}
 	placed, err := page.respond(int64(total))
 	if err != nil {
 		return nil, err
 	}
 	messages := make([]*pb.DownlinkMessage, 0, len(results))
 	for _, msg := range results {
-		messages = append(messages, downlinkToProto(msg))
+		messages = append(messages, downlinkToProto(msg, sight))
 	}
 	return &pb.GetDownlinkResultsResponse{Results: messages, NextPageToken: placed.nextToken, TotalCount: placed.totalCount}, nil
 }

@@ -39,7 +39,7 @@ func (m *mockCERegistryHandler) RevokeCEInstance(_ context.Context, _ *pb.Revoke
 func newTestCoreServiceForFederation(t *testing.T) *CoreService {
 	t.Helper()
 	storage := &fakeLegacyStorage{}
-	svc, err := NewCoreService(withSnapshotOnlyOff(CoreServiceDeps{
+	svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 		Log:          logger.NewNop(),
 		Audit:        &captureAuditRecorder{},
 		Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},

@@ -12,4 +12,5 @@ var (
 	errEndpointMessageCounts    = errors.New("get endpoint message counts")
 	errBaseStationMessageCounts = errors.New("get base station message counts")
 	errParseActivityDay         = errors.New("parse activity day")
+	errStationView              = errors.New("find the caller's base stations")
 )

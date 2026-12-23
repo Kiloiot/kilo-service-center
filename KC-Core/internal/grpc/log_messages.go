@@ -101,6 +101,7 @@ const (
 	LogGettingDownlinkResults                           = "Getting downlink results"
 	LogGettingEndpoint                                  = "Getting endpoint"
 	LogServingStationLookupFailed                       = "Serving base station lookup failed; endpoint detail omits it"
+	LogStationViewFailed                                = "Finding the caller's base stations failed"
 	LogHTTPServerShutdownError                          = "HTTP server shutdown error"
 	LogInitiatePingRequest                              = "InitiatePing request"
 	LogInitiatingEndpointAttach                         = "Initiating endpoint attach"

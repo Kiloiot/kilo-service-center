@@ -1208,10 +1208,9 @@ type HourlyActivity struct {
 
 // DailyActivity represents activity per day
 type DailyActivity struct {
-	Day                string `db:"day" json:"day"`
-	MessageCount       int    `db:"message_count" json:"messageCount"`
-	UniqueEndpoints    int    `db:"unique_endpoints" json:"uniqueEndpoints"`
-	UniqueBaseStations int    `db:"unique_basestations" json:"uniqueBaseStations"`
+	Day             string `db:"day" json:"day"`
+	MessageCount    int    `db:"message_count" json:"messageCount"`
+	UniqueEndpoints int    `db:"unique_endpoints" json:"uniqueEndpoints"`
 }
 
 // WeeklyActivity represents activity per ISO week

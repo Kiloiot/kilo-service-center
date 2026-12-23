@@ -7,4 +7,5 @@ const (
 	LogAnalyticsDailyActivityFailed          = "failed to get daily activity"
 	LogAnalyticsSignalQualityFailed          = "failed to get signal quality stats"
 	LogAnalyticsSignalQualityByStationFailed = "failed to get signal quality by base station"
+	LogAnalyticsStationViewFailed            = "failed to find the caller's base stations"
 )
