@@ -141,6 +141,7 @@ const (
 	errWrapGetStatistics                  = "get statistics"
 	errWrapIncrementRetryCount            = "increment retry count"
 	errWrapListAllLocations               = "list all locations"
+	errWrapOwnedStations                  = "find the tenant's stations"
 	errWrapListBaseStations               = "list base stations"
 	errWrapQueryBaseStationsWithStats     = "query base stations with stats"
 	errWrapUpdateBaseStation              = "update base station"
