@@ -56,7 +56,7 @@ KiloCenter reads blueprints as the MIOTY Application Layer Specification 1.1.0 d
 - `hidden` components are not shown, but functions, conditions and virtual values can use them.
 - A value without a result, such as a division by zero, is left out.
 - The payload must be exactly as long as the blueprint describes. A longer or shorter payload is reported as not decoded.
-- A payload the blueprint marks as protected (`crypto` other than `0`) is not decoded. It is delivered unchanged, so your application center, which holds the key, can decode it.
+- A payload the blueprint marks as protected (`crypto` other than `0`) is decoded with the endpoint's application key, in every mode section 3 of the specification defines; the forward secrecy modes need an endpoint attached over the air. A payload whose application signature does not verify, or whose application packet counter was already used, is reported as not decoded. The payload is delivered unchanged either way, so your application center can decode it too.
 
 An uplink carries up to 245 bytes of payload.
 
