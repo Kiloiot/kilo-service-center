@@ -89,8 +89,7 @@ const (
 	opListEndpointEvents    = "list endpoint events"
 )
 
-// New creates a new events service; stations finds nothing under a base
-// station the caller may not know, streamWake announces stored events to the
+// New creates a new events service; streamWake announces stored events to the
 // event streams, and each stream read reaches streamOverlap back in storage order.
 func New(eventStore SystemEventStore, resolver EUIResolver, window RegistrationWindow, stations StationSight, streamPollInterval, streamOverlap time.Duration, streamWake streampoll.Waker, streamBatchSize int, log logger.Logger) *Service {
 	if streamBatchSize <= 0 {
@@ -133,8 +132,7 @@ func (s *Service) List(ctx context.Context, tenantID int64, filters *grpcservice
 	return s.listWithCount(ctx, tenantID, filter, limit, offset, opListEvents)
 }
 
-// ListByBaseStation returns events for a specific base station; a station
-// the caller may not know has none.
+// ListByBaseStation returns events for a specific base station; one the caller may not know has none.
 func (s *Service) ListByBaseStation(ctx context.Context, tenantID int64, bsEui []byte, filters *grpcservices.EventFilters, limit, offset int) ([]*grpcservices.Event, int64, error) {
 	filter, err := convertFilters(filters)
 	if err != nil {

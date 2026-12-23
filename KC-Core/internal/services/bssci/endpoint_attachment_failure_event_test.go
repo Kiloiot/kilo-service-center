@@ -170,8 +170,7 @@ func TestEndpointAttachmentFailureEventNamesNoSessionOrStation(t *testing.T) {
 	}
 }
 
-// networkWidePropagateSender fails a propagation sent to every station of a
-// radio network that other tenants' stations are part of.
+// networkWidePropagateSender fails a propagation sent to three stations, other tenants' among them.
 type networkWidePropagateSender struct{ gatedPropagateSender }
 
 func (*networkWidePropagateSender) PropagationTargetCount() int { return 3 }
@@ -189,8 +188,6 @@ func (a *allPropagationEvents) CreateEvent(_ context.Context, event *models.Syst
 	return nil
 }
 
-// The owner's propagation events never count the stations of the shared
-// radio network: how many there are tells of other tenants' stations.
 func TestPropagationEvents_NeverCountTheNetworksStations(t *testing.T) {
 	events := &allPropagationEvents{}
 	sender := &networkWidePropagateSender{gatedPropagateSender{release: make(chan struct{})}}

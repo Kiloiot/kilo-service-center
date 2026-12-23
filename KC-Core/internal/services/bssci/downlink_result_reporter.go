@@ -171,9 +171,7 @@ func (r *DownlinkResultReporter) deliver(ctx context.Context, downlink *storage.
 	r.publishToOrganization(ctx, tenantID, downlink, result)
 }
 
-// seenBy is the result as the downlink's tenant may see it: a transmitting
-// station of another tenant, or one that cannot be told apart from it, is
-// named standIn, and none at all when standIn is no station.
+// seenBy names a transmitting station the tenant may not know, or that cannot be checked, as standIn.
 func (r *DownlinkResultReporter) seenBy(ctx context.Context, tenantID int64, result mioty.DLDataResult, standIn uint64) mioty.DLDataResult {
 	if result.BsEui == nil {
 		return result

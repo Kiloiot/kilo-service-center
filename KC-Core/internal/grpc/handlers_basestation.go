@@ -749,8 +749,7 @@ func parseEUIChange(req *pb.UpdateBaseStationEuiRequest) (models.EUI, models.EUI
 	return oldEui, newEui, nil
 }
 
-// registrableEUI reports whether a station can be registered under eui: an
-// unparsable EUI reads as zero, and the stand-in names other tenants' stations.
+// registrableEUI refuses zero, which an unparsable EUI reads as, and the stand-in for other tenants' stations.
 func registrableEUI(eui models.EUI) bool {
 	return eui != (models.EUI{}) && eui.ToUint64() != stationview.StandInStation
 }

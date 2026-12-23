@@ -21,8 +21,7 @@ const (
 	otherStation uint64 = 0x70B3D59CD0000BB4
 )
 
-// heardAcrossTheNetwork is the tenant's uplink first heard by another
-// tenant's station and also by its own.
+// heardAcrossTheNetwork is first heard by another tenant's station, then by the tenant's own.
 func heardAcrossTheNetwork(id uuid.UUID) *mioty.ULDataMessage {
 	msg := newStoredMessage(id, uuid.NewString())
 	msg.BsEui, msg.SNR, msg.RSSI = otherStation, 12, -70
@@ -33,8 +32,7 @@ func heardAcrossTheNetwork(id uuid.UUID) *mioty.ULDataMessage {
 	return msg
 }
 
-// sharedNetworkWorker delivers on both channels with only ownStation
-// registered to the tenant.
+// sharedNetworkWorker delivers the uplink on SCACI and MQTT under owners.
 func sharedNetworkWorker(t *testing.T, msg *mioty.ULDataMessage, owners stationview.Ownership) *workerFixture {
 	t.Helper()
 	id := uuid.MustParse(msg.ID)

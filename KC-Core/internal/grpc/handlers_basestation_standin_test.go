@@ -11,8 +11,6 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
-// The EUI another tenant's station is named by on the wire belongs to no
-// station, so none can be registered or renamed to it.
 func TestBaseStation_TheStandInEUICannotBeRegistered(t *testing.T) {
 	stations := &renamedBaseStations{}
 	svc := testCoreService(coreFields{basestationSvc: stations, log: &mockLogger{}})

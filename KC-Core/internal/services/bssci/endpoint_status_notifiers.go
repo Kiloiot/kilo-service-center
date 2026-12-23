@@ -133,9 +133,7 @@ func (n *mqttAttachmentNotifier) NotifyEndpointStatus(ctx context.Context, notic
 	}
 }
 
-// knownStation is the station that heard the decision when it is the owner's
-// own; another tenant's station, or one that cannot be told apart from it, is
-// left out.
+// knownStation leaves out a station the owner may not know, or that cannot be checked.
 func (n *mqttAttachmentNotifier) knownStation(ctx context.Context, notice EndpointStatusNotice) *uint64 {
 	if notice.HeardBy == nil {
 		return nil

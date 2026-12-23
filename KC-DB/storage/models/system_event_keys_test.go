@@ -17,8 +17,8 @@ func TestEventDetailKeysAreCamelCase(t *testing.T) {
 		EventDetailKeyTxTime, EventDetailKeyUserData, EventDetailKeyResult, EventDetailKeyPacketCnt, EventDetailKeyDlRxSnr,
 		EventDetailKeyDlRxRssi, EventDetailKeyRssi, EventDetailKeySnr, EventDetailKeyAttachCnt, EventDetailKeyShAddr,
 		EventDetailKeyShortAddr, EventDetailKeyMacType, EventDetailKeyActiveMacTypes, EventDetailKeyMessage, EventDetailKeyError,
-		EventDetailKeyReason, EventDetailKeySuccess, EventDetailKeyFailureCode, EventDetailKeyTenantID, EventDetailKeyTargetBS,
-		EventDetailKeyTargetBSList, EventDetailKeyTargetBSCount, EventDetailKeyIsOnline, EventDetailKeyConnectionType,
+		EventDetailKeyReason, EventDetailKeySuccess, EventDetailKeyFailureCode, EventDetailKeyTenantID,
+		EventDetailKeyIsOnline, EventDetailKeyConnectionType,
 		EventDetailKeySessionID, EventDetailKeyAcEui, EventDetailKeyRemoteAddr, EventDetailKeyErrorToken, EventDetailKeyCount,
 		EventDetailKeyFirstSeen, EventDetailKeyLastSeen,
 	} {

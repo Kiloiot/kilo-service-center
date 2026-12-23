@@ -19,8 +19,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
-// otherTenantsStation is a station of the shared radio network that the
-// tenants of these tests never registered.
+// otherTenantsStation is a station none of these tests' tenants registered.
 const otherTenantsStation uint64 = 0x70B3D59CD0000BB3
 
 // sharedNetworkStations registers to each test tenant only its own station.
