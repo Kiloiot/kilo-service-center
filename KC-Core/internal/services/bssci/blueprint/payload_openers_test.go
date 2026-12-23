@@ -475,3 +475,10 @@ func TestCounterLedger_ReceptionTimesAtTheEndsOfTheRangeAreNotOneTelegram(t *tes
 	assert.False(t, ledger.sameTelegram(stored, 7, &pkgblueprint.Uplink{PacketCnt: 7, RxTime: math.MaxInt64}))
 	assert.True(t, ledger.sameTelegram(stored, 7, &pkgblueprint.Uplink{PacketCnt: 7, RxTime: math.MinInt64 + time.Minute.Nanoseconds()}))
 }
+
+func TestCounterLedger_AWindowThatOverflowedToNegativeMatchesNoTelegram(t *testing.T) {
+	ledger := counterLedger{window: -time.Second}
+	stored := &models.ApplicationPacketCounter{Counter: 7, PacketCnt: 7, RxTime: 1_000}
+
+	assert.False(t, ledger.sameTelegram(stored, 7, &pkgblueprint.Uplink{PacketCnt: 7, RxTime: 1_000}))
+}
