@@ -16,8 +16,7 @@ import (
 )
 
 // resolveEndpointTenantID looks up the endpoint's owning tenant ID, which
-// differs from the session tenant when the endpoint roams. An endpoint
-// outside the station's reach is not found: the station never served it.
+// differs from the session tenant when the endpoint roams.
 func (s *Server) resolveEndpointTenantID(ctx context.Context, session *Session, epEui uint64) (int64, error) {
 	sessionTenant := resolvedTenant(session, s.tenantID)
 	owner, err := s.endpointOwners.ResolveOwner(ctx, storedEUI(epEui))
@@ -32,12 +31,6 @@ func (s *Server) resolveEndpointTenantID(ctx context.Context, session *Session, 
 			logger.FieldEpEuiSnake, mioty.FormatEUI64(epEui),
 			logger.FieldError, err)
 		return 0, fmt.Errorf("%s: %w", ResolveErrorMessage(errFailedToResolveEndpointTenant), err)
-	}
-	if !s.reachOf(session).Includes(owner.TenantID) {
-		s.logger.WarnContext(ctx, LogBSSCIEndpointOutsideStationReach,
-			logger.FieldEpEuiSnake, mioty.FormatEUI64(epEui),
-			logger.FieldSessionTenant, sessionTenant)
-		return 0, storage.ErrNotFound
 	}
 	if owner.TenantID != sessionTenant {
 		s.logger.InfoContext(ctx, LogBSSCIResolvedRoamingEndpointTenant,
@@ -237,14 +230,6 @@ func (s *Server) handleAttach(session *Session, msg *Message, data map[string]in
 		return s.sendError(session, msg.OpId, POSIX_EIO, ResolveErrorMessage(errAttachOwnerLookupFailed))
 	}
 	endpoint, ownerTenantID := owner.Endpoint, owner.TenantID
-	if !s.reachOf(session).Includes(ownerTenantID) {
-		// The attRsp would hand the station the endpoint's session key; it is
-		// answered as for an unknown endpoint so no other tenant's EUI shows.
-		s.logger.WarnContext(ctx, LogBSSCIAttachOutsideStationReach,
-			logger.FieldEpEui, epEUI,
-			logger.FieldServingTenant, servingTenantID)
-		return s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errEndpointNotProvisioned))
-	}
 	ownerCtx, _ := s.endpointOwnerContext(ownerTenantID)
 
 	// The recovery record names the owner so a completion after a resume is recorded for it.
@@ -607,7 +592,7 @@ func (s *Server) decideOverTheAirAttach(ownerCtx context.Context, heardBy *Sessi
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		if err := s.propagationSvc.TriggerEndpointPropagate(ownerCtx, decision.EndpointID, s.propagationSnapshot(heardBy.ID, decision.TenantID)); err != nil {
+		if err := s.propagationSvc.TriggerEndpointPropagate(ownerCtx, decision.EndpointID, s.propagationSnapshot(heardBy.ID)); err != nil {
 			s.logger.ErrorContext(ownerCtx, LogBSSCIAutomaticPropagationFailedAfterOTAAttach,
 				logger.FieldEndpointID, decision.EndpointID, logger.FieldError, err)
 		}

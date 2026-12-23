@@ -90,10 +90,6 @@ func (s *KiloCenterServiceCompat) UpdateBaseStationEui(ctx context.Context, req 
 	return s.core.UpdateBaseStationEui(ctx, req)
 }
 
-func (s *KiloCenterServiceCompat) SetBaseStationNetworkApproval(ctx context.Context, req *pb.SetBaseStationNetworkApprovalRequest) (*pb.BaseStation, error) {
-	return s.core.SetBaseStationNetworkApproval(ctx, req)
-}
-
 func (s *KiloCenterServiceCompat) GetBaseStationAvailability(ctx context.Context, req *pb.GetBaseStationAvailabilityRequest) (*pb.GetBaseStationAvailabilityResponse, error) {
 	return s.core.GetBaseStationAvailability(ctx, req)
 }

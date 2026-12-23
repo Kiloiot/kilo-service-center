@@ -454,6 +454,25 @@ func TestList_ProjectsDetailsPerEventType(t *testing.T) {
 	assert.JSONEq(t, `{}`, string(events[1].Data), "an unknown event type exposes no details")
 }
 
+// The base station approval event of an earlier release stays in the stored
+// log: it still lists, as an event type no longer written, without details.
+func TestList_ListsAStoredEventOfARetiredType(t *testing.T) {
+	store := newMockEventStore()
+	store.events = []*models.SystemEvent{{
+		ID: "1", TenantID: "1", EventType: "basestation.network_approval_changed", Category: models.EventCategoryBaseStation,
+		Title: "Shared network approval changed", CreatedAt: time.Now(), Details: json.RawMessage(`{"bsEui":"AA","networkApproved":true}`),
+	}}
+
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	events, total, err := svc.List(testutil.TestContext(), 1, &grpcservices.EventFilters{}, 10, 0)
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	assert.EqualValues(t, 1, total)
+	assert.Equal(t, "basestation.network_approval_changed", events[0].EventType)
+	assert.Equal(t, "Shared network approval changed", events[0].Title)
+	assert.JSONEq(t, `{}`, string(events[0].Data))
+}
+
 // testActorID stands in for the user an audit event records.
 const testActorID = "7a1d9c52-4f0e-4b8e-9d7a-3f2c1b0e5d44"
 

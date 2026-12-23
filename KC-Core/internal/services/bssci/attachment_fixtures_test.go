@@ -97,4 +97,4 @@ func (idleStations) SendAttachPropagateToAll(bssci.AttachPropagate) []error { re
 
 func (idleStations) SendDetachPropagateToAll(bssci.PropagatedEndpoint) []error { return nil }
 
-func (idleStations) PropagationTargetCount(int64) int { return 0 }
+func (idleStations) PropagationTargetCount() int { return 0 }

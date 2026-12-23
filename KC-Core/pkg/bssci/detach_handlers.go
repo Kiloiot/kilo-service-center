@@ -122,15 +122,6 @@ func (s *Server) handleDetach(session *Session, msg *Message, data map[string]in
 			logger.FieldError, err)
 		return s.sendError(session, msg.OpId, POSIX_EIO, ResolveErrorMessage(errDetachOwnerLookupFailed))
 	}
-	if err == nil && endpoint != nil && !s.reachOf(session).Includes(owner.TenantID) {
-		// The station never received this endpoint, so its detach must not
-		// detach it: it is handled as one of an unknown endpoint.
-		s.logger.WarnContext(ctx, LogBSSCIDetachOutsideStationReach, logger.FieldEpEui, epEUI)
-		if s.config != nil && s.config.DetachSignatureValidationEnabled {
-			return s.sendError(session, msg.OpId, POSIX_ENOENT, ResolveErrorMessage(errEndpointNotFound))
-		}
-		endpoint, err = nil, storage.ErrNotFound
-	}
 
 	// The owner is the endpoint's tenant; a detach of an endpoint no tenant
 	// owns is answered but recorded for no tenant.
@@ -630,7 +621,7 @@ func (s *Server) propagateOverTheAirDetach(ownerCtx context.Context, reporting *
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		for _, err := range s.sendDetachPropagateTo(s.propagationTargetIDs(reporting.ID, detachmentAudience(endpoint.TenantID)), endpoint) {
+		for _, err := range s.sendDetachPropagateTo(s.propagationTargetIDs(reporting.ID), endpoint) {
 			s.logger.WarnContext(ownerCtx, LogBSSCIDetachPropagationFailedAfterOTADetach,
 				logger.FieldEpEui, mioty.FormatEUI64(endpoint.EUI),
 				logger.FieldError, err)

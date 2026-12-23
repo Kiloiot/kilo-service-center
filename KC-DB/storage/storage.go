@@ -47,9 +47,6 @@ var (
 	// ErrUnknownUpdateColumn reports a field-map update naming a column its
 	// table does not let callers set.
 	ErrUnknownUpdateColumn = errors.New("unknown update column")
-	// ErrStationCertificateMissing reports a base station approved for the
-	// shared network before it holds a certificate the approval can be given to.
-	ErrStationCertificateMissing = errors.New("base station has no certificate")
 	// ErrInstallationOnboarded reports an onboarding of a CE installation
 	// that has already completed onboarding.
 	ErrInstallationOnboarded = errors.New("installation already onboarded")

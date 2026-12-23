@@ -47,7 +47,7 @@ func TestReconcileSendsOnlyDetachmentsDecidedWhileTheStationWasAway(t *testing.T
 	stations := &mockAttachPropagateSender{}
 	svc := NewPropagationService(endpoints, stations, logger.NewNop())
 	require.NoError(t, svc.ReconcileBaseStation(ctx,
-		propagation.BaseStationSession{ID: "station-connected-at-the-detachment", TenantID: concurrentAttachTenant, Reach: propagation.NewReach(false, concurrentAttachTenant), Resumed: true, DisconnectedAt: &stationLeft}, nil))
+		propagation.BaseStationSession{ID: "station-connected-at-the-detachment", TenantID: concurrentAttachTenant, Resumed: true, DisconnectedAt: &stationLeft}, nil))
 
 	assert.Empty(t, stations.detaches, "the station was sent the detachment when it was decided")
 }
@@ -79,7 +79,7 @@ func TestReconcileSendsAResumedStationTheAttachmentsDecidedWhileItWasAway(t *tes
 	stationLeft := time.Now()
 	stations := &mockAttachPropagateSender{}
 	svc := NewPropagationService(endpoints, stations, logger.NewNop())
-	resumed := propagation.BaseStationSession{ID: "station-away", TenantID: concurrentAttachTenant, Reach: propagation.NewReach(false, concurrentAttachTenant), Resumed: true, DisconnectedAt: &stationLeft}
+	resumed := propagation.BaseStationSession{ID: "station-away", TenantID: concurrentAttachTenant, Resumed: true, DisconnectedAt: &stationLeft}
 
 	require.NoError(t, svc.ReconcileBaseStation(ctx, resumed, nil))
 	assert.Empty(t, stations.calls, "the station holds the attachment decided before it left")
@@ -158,7 +158,7 @@ func TestResumeWithoutReattachKeepsHeldDownlinks(t *testing.T) {
 	stationLeft := time.Now()
 	stations := &completingStation{eui: station, reclaimer: mustReclaimer(t, repos.Downlinks, &requeueRecorder{})}
 	svc := NewPropagationService(repos.Endpoints, stations, logger.NewNop())
-	resumed := propagation.BaseStationSession{ID: "station-resuming", TenantID: concurrentAttachTenant, Reach: propagation.NewReach(false, concurrentAttachTenant), Resumed: true, DisconnectedAt: &stationLeft}
+	resumed := propagation.BaseStationSession{ID: "station-resuming", TenantID: concurrentAttachTenant, Resumed: true, DisconnectedAt: &stationLeft}
 	status := func() string {
 		var s string
 		require.NoError(t, db.QueryRow(ctx, `SELECT status FROM downlink_queue WHERE que_id = $1`, queueID).Scan(&s))
@@ -175,11 +175,10 @@ func TestResumeWithoutReattachKeepsHeldDownlinks(t *testing.T) {
 	assert.Equal(t, string(pkgbssci.DLQueueStatusPending), status(), "the downlink its attPrp discarded is dispatched again")
 }
 
-// A base station of another tenant approved for the shared network is part of
-// the owner's radio network: a new session is sent the attachment and a
-// resumed one the detachment decided while it was away. A station of another
-// tenant that is not approved is sent neither.
-func TestReconcileSendsTheApprovedStationOfAnotherTenantTheEndpointsOfTheOwner(t *testing.T) {
+// A base station of another tenant than the endpoint's owner is part of the
+// same radio network: a new session is sent the attachment and a resumed one
+// the detachment decided while it was away.
+func TestReconcileSendsTheStationOfAnotherTenantTheEndpointsOfTheOwner(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test in short mode")
 	}
@@ -193,18 +192,9 @@ func TestReconcileSendsTheApprovedStationOfAnotherTenantTheEndpointsOfTheOwner(t
 	require.NoError(t, err)
 	require.True(t, changed)
 
-	unapproved := &mockAttachPropagateSender{}
-	svc := NewPropagationService(endpoints, unapproved, logger.NewNop())
-	require.NoError(t, svc.ReconcileBaseStation(ctx, propagation.BaseStationSession{
-		ID: "unapproved-station", TenantID: stationTenant, Reach: propagation.NewReach(false, stationTenant),
-	}, nil))
-	assert.Empty(t, unapproved.calls, "a station that is not approved is never sent another tenant's attachment")
-
 	stations := &mockAttachPropagateSender{}
-	svc = NewPropagationService(endpoints, stations, logger.NewNop())
-	require.NoError(t, svc.ReconcileBaseStation(ctx, propagation.BaseStationSession{
-		ID: "new-station", TenantID: stationTenant, Reach: propagation.NewReach(true, stationTenant),
-	}, nil))
+	svc := NewPropagationService(endpoints, stations, logger.NewNop())
+	require.NoError(t, svc.ReconcileBaseStation(ctx, propagation.BaseStationSession{ID: "new-station", TenantID: stationTenant}, nil))
 	require.Len(t, stations.calls, 1, "the new station is sent the owner's attachment")
 	assert.Equal(t, endpointID, stations.calls[0].endpoint.ID)
 	assert.Equal(t, concurrentAttachTenant, stations.calls[0].endpoint.TenantID, "the endpoint keeps its owner")
@@ -213,15 +203,10 @@ func TestReconcileSendsTheApprovedStationOfAnotherTenantTheEndpointsOfTheOwner(t
 	detached, err := endpointstate.DetachEndpoint(ctx, endpoints, concurrentAttachTenant, endpointID, nil)
 	require.NoError(t, err)
 	require.True(t, detached)
-	resumedUnapproved := &mockAttachPropagateSender{}
-	svc = NewPropagationService(endpoints, resumedUnapproved, logger.NewNop())
-	require.NoError(t, svc.ReconcileBaseStation(ctx, propagation.BaseStationSession{ID: "resumed-unapproved-station", TenantID: stationTenant,
-		Reach: propagation.NewReach(false, stationTenant), Resumed: true, DisconnectedAt: &stationLeft}, nil))
-	assert.Empty(t, resumedUnapproved.detaches)
 	resumed := &mockAttachPropagateSender{}
 	svc = NewPropagationService(endpoints, resumed, logger.NewNop())
-	require.NoError(t, svc.ReconcileBaseStation(ctx, propagation.BaseStationSession{ID: "resumed-station", TenantID: stationTenant,
-		Reach: propagation.NewReach(true, stationTenant), Resumed: true, DisconnectedAt: &stationLeft}, nil))
+	require.NoError(t, svc.ReconcileBaseStation(ctx,
+		propagation.BaseStationSession{ID: "resumed-station", TenantID: stationTenant, Resumed: true, DisconnectedAt: &stationLeft}, nil))
 	assert.Equal(t, []detachCall{{sessionID: "resumed-station", endpointEUI: concurrentAttachEUI, owner: concurrentAttachTenant}}, resumed.detaches,
 		"the detPrp names the endpoint's owner, not the station's tenant")
 }

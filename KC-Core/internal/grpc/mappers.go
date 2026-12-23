@@ -281,7 +281,6 @@ func baseStationToProto(baseStation *models.BaseStation) (*pb.BaseStation, error
 	if baseStation.TLSCertFingerprint != nil {
 		result.TlsCertFingerprint = *baseStation.TLSCertFingerprint
 	}
-	result.IsNetworkApproved = baseStation.IsNetworkApproved
 	if baseStation.SessionStartedAt != nil {
 		result.SessionStartedAt = timestamppb.New(*baseStation.SessionStartedAt)
 	}

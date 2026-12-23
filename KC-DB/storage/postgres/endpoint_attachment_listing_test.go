@@ -100,27 +100,6 @@ func TestEndpointAttachmentsAreListedAcrossTenants(t *testing.T) {
 	attachedSince, err := repo.ListAttachmentChangedSince(ctx, updateStatusTestAttached, &since, 0, listingPageSize)
 	require.NoError(t, err)
 	assert.NotContains(t, endpointIDs(attachedSince.Endpoints), foreignAttached, "an attachment before the moment")
-
-	ownOnly, err := repo.ListTenantByStatus(ctx, updateStatusTestTenant, updateStatusTestAttached, 0, listingPageSize)
-	require.NoError(t, err)
-	assert.Contains(t, endpointIDs(ownOnly.Endpoints), ownAttached, "a station not approved for the shared network is sent its own tenant's attachments")
-	assert.NotContains(t, endpointIDs(ownOnly.Endpoints), foreignAttached, "and never another tenant's")
-	assert.NotContains(t, endpointIDs(ownOnly.Endpoints), foreignUnrecorded)
-	foreignOnly, err := repo.ListTenantByStatus(ctx, deleteTestOtherTenant, updateStatusTestAttached, 0, listingPageSize)
-	require.NoError(t, err)
-	assert.Subset(t, endpointIDs(foreignOnly.Endpoints), []int64{foreignAttached, foreignUnrecorded})
-	assert.NotContains(t, endpointIDs(foreignOnly.Endpoints), ownAttached)
-
-	ownRecorded, err := repo.ListTenantAttachmentChangedSince(ctx, updateStatusTestTenant, updateStatusTestAttached, nil, 0, listingPageSize)
-	require.NoError(t, err)
-	assert.Contains(t, endpointIDs(ownRecorded.Endpoints), ownAttached)
-	assert.NotContains(t, endpointIDs(ownRecorded.Endpoints), foreignAttached)
-	ownDetachedSince, err := repo.ListTenantAttachmentChangedSince(ctx, updateStatusTestTenant, updateStatusTestDetached, &since, 0, listingPageSize)
-	require.NoError(t, err)
-	assert.NotContains(t, endpointIDs(ownDetachedSince.Endpoints), foreignDetachedLater, "another tenant's detachment is not the station's")
-	foreignDetachedSince, err := repo.ListTenantAttachmentChangedSince(ctx, deleteTestOtherTenant, updateStatusTestDetached, &since, 0, listingPageSize)
-	require.NoError(t, err)
-	assert.Contains(t, endpointIDs(foreignDetachedSince.Endpoints), foreignDetachedLater)
 }
 
 // One endpoint whose stored key or columns cannot be read is skipped, and the

@@ -151,7 +151,7 @@ func (r *recordingPropagateSender) SendDetachPropagateToAll(bssci.PropagatedEndp
 	return nil
 }
 
-func (r *recordingPropagateSender) PropagationTargetCount(int64) int { return 0 }
+func (r *recordingPropagateSender) PropagationTargetCount() int { return 0 }
 
 type sessionKeyEndpointLookup struct {
 	endpoint *models.EndPoint

@@ -85,7 +85,7 @@ func ExecCertGen(ctx context.Context, certGenPath string, args ...string) (strin
 // storage.ErrNotFound.
 type BaseStationStore interface {
 	GetByEUI(ctx context.Context, tenantID int64, eui []byte) (*models.BaseStation, error)
-	StoreIssuedCertificate(ctx context.Context, tenantID, id int64, cert models.IssuedCertificate) (wasApproved bool, err error)
+	StoreIssuedCertificate(ctx context.Context, tenantID, id int64, cert models.IssuedCertificate) error
 	TakeTLSKey(ctx context.Context, tenantID int64, eui []byte, open func(sealed string) error) error
 }
 

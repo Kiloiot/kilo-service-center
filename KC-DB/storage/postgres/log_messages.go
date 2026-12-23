@@ -453,7 +453,6 @@ const (
 	errFmtInvalidTenantID                         = "invalid tenant ID: %s"
 	errWrapCountDownlinkResults                   = "failed to count downlink results"
 	errWrapOpDeleteBaseStation                    = "DeleteBaseStation"
-	errWrapSetNetworkApproval                     = "set base station network approval"
 	errWrapEnqueueDownlink                        = "failed to enqueue downlink"
 	errWrapCommandQueued                          = "look up the downlink an MQTT command ref queued"
 	errWrapErrorIteratingDownlinkResults          = "error iterating downlink results"

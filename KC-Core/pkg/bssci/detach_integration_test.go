@@ -263,10 +263,9 @@ func newDetachTestEnv(t *testing.T, cfg *Config, endpoint *models.EndPoint) *det
 			BaseStationEUI:   0xABCDEF1234567890,
 			ResolvedTenantID: sessionTenant,
 			// Non-zero to enable database persistence for crash recovery tests
-			DbSessionID:     1,
-			SessionUUID:     uuidBytes(),
-			Encoding:        EncodingJSON,
-			NetworkApproved: true,
+			DbSessionID: 1,
+			SessionUUID: uuidBytes(),
+			Encoding:    EncodingJSON,
 		},
 		Conn: conn,
 	}
@@ -924,45 +923,6 @@ func TestDetachCrossTenantLookup(t *testing.T) {
 	require.NotNil(t, pending, "pending op must be stored for roaming detach")
 	assert.Equal(t, endpoint.ID, pending.Metadata["endpointID"],
 		"pending op must reference correct endpoint")
-}
-
-// A station not approved for the shared network never received another
-// tenant's endpoint, so its detach of one is handled as an unknown endpoint's:
-// answered without detaching the endpoint or recording anything for its
-// owner, and, with signature validation on, refused as not found.
-func TestDetachOfForeignEndpointAtAnUnapprovedStationIsHandledAsUnknown(t *testing.T) {
-	t.Parallel()
-
-	const (
-		opID           = int64(506)
-		epEui          = uint64(0x001234567890ABD)
-		endpointTenant = int64(200)
-		sessionTenant  = int64(300)
-	)
-	for _, validation := range []bool{detachSigValidationOff, detachSigValidationOn} {
-		env := newDetachTestEnv(t, &Config{DetachSignatureValidationEnabled: validation, MessageEncoding: EncodingJSON},
-			buildTestEndpoint(epEui, endpointTenant))
-		env.session.ResolvedTenantID = sessionTenant
-		env.session.NetworkApproved = false
-
-		payload := buildDetachPayload(epEui)
-		require.NoError(t, env.server.handleDetach(env.session, &Message{Command: mioty.CmdDetach, OpId: opID, Data: payload}, payload))
-
-		if validation {
-			code, message := env.conn.LastError()
-			assert.Equal(t, POSIX_ENOENT, code)
-			assert.Equal(t, ResolveErrorMessage(errEndpointNotFound), message)
-		} else {
-			require.True(t, env.conn.SeenCommand(mioty.CmdDetachResponse), "answered as an unknown endpoint's detach")
-			pending, err := env.server.statusSvc.GetPendingOperation(env.session, opID)
-			require.NoError(t, err)
-			require.NotNil(t, pending)
-			assert.EqualValues(t, 0, pending.Metadata["endpointID"], "the owner's endpoint is not the detach's subject")
-			assert.EqualValues(t, 0, pending.Metadata["tenantId"], "nor is its owner")
-		}
-		assert.Empty(t, env.repo.detachStateCalls, "validation %v: the endpoint stays attached", validation)
-		assert.Empty(t, env.events.created, "validation %v: nothing is recorded for the owner", validation)
-	}
 }
 
 // TestDetachCompleteUsesOwnerTenant verifies the detCmp leg targets the

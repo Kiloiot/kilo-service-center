@@ -33,8 +33,8 @@ func (e *endingSessions) RemoveSession(session *Session) {
 	e.SessionService.RemoveSession(session)
 }
 
-// A change of what admitted a station (its approval, certificate or EUI) ends
-// its live session: the session leaves the live map and the resume index, its
+// A change of what admitted a station (its certificate or EUI) ends its live
+// session: the session leaves the live map and the resume index, its
 // connection is closed, the station is shown offline, and nothing is left.
 func TestCloseSessionByEUI_EndsTheLiveSession(t *testing.T) {
 	server := newResumeReissueServer(t)
@@ -42,7 +42,7 @@ func TestCloseSessionByEUI_EndsTheLiveSession(t *testing.T) {
 	registry := &offlineCountingRegistry{}
 	server.connectionRegistry = registry
 	conn := &countingConn{}
-	live := newActivationSession("approved-session", conn)
+	live := newActivationSession("admitted-session", conn)
 	t.Cleanup(func() { stopSessionStatus(live) })
 	require.NoError(t, server.handleConnectComplete(live, &Message{Command: mioty.CmdConnectComplete}, nil))
 	require.NotNil(t, server.GetSessionByEUI(TestBsEui01))
@@ -59,8 +59,8 @@ func TestCloseSessionByEUI_EndsTheLiveSession(t *testing.T) {
 	assert.False(t, server.CloseSessionByEUI(testutil.TestContext(), TestBsEui01), "nothing left to end")
 }
 
-// A connect admitted before the station changed (an approval change, a
-// certificate reissue) never goes live: it is refused at conCmp, while a
+// A connect admitted before the station changed (a certificate reissue, a new
+// EUI) never goes live: it is refused at conCmp, while a
 // connect admitted afterwards goes live as usual.
 func TestConnectAdmittedBeforeTheStationChangedIsRefused(t *testing.T) {
 	server := newResumeReissueServer(t)
@@ -84,9 +84,9 @@ func TestConnectAdmittedBeforeTheStationChangedIsRefused(t *testing.T) {
 	assert.Equal(t, fresh.ID, live.ID)
 }
 
-// The approval epoch is per station: another station's change leaves a
+// The admission epoch is per station: another station's change leaves a
 // connect alone.
-func TestApprovalChangeOfAnotherStationLeavesTheConnectAlone(t *testing.T) {
+func TestAdmissionChangeOfAnotherStationLeavesTheConnectAlone(t *testing.T) {
 	server := newResumeReissueServer(t)
 	server.config.StatusRequestInitialDelay = time.Hour
 	session := newActivationSession("other-station-changed", &countingConn{})
@@ -98,24 +98,24 @@ func TestApprovalChangeOfAnotherStationLeavesTheConnectAlone(t *testing.T) {
 	assert.NotNil(t, server.GetSessionByEUI(TestBsEui01))
 }
 
-// approvalChangingRegistry changes the station's approval while its row is
-// being read, as an administrator's approval can land during a connect.
-type approvalChangingRegistry struct {
+// admissionChangingRegistry changes the station while its row is being read,
+// as a certificate reissue can land during a connect.
+type admissionChangingRegistry struct {
 	interopConnectionService
 	server *Server
 }
 
-func (r approvalChangingRegistry) GetBaseStationGlobal(ctx context.Context, eui [8]byte) (*basestation.BaseStation, error) {
+func (r admissionChangingRegistry) GetBaseStationGlobal(ctx context.Context, eui [8]byte) (*basestation.BaseStation, error) {
 	r.server.CloseSessionByEUI(ctx, mioty.EUI64FromBytes(eui[:]))
 	return r.interopConnectionService.GetBaseStationGlobal(ctx, eui)
 }
 
-// A connect that read the station's row while its approval changed holds the
-// approval as it was before, so it never goes live.
-func TestConnectThatReadTheStationDuringAnApprovalChangeIsRefused(t *testing.T) {
+// A connect that read the station's row while the station changed was
+// admitted under the station as it was before, so it never goes live.
+func TestConnectThatReadTheStationDuringAChangeIsRefused(t *testing.T) {
 	server := newResumeReissueServer(t)
 	server.config.StatusRequestInitialDelay = time.Hour
-	server.connectionRegistry = approvalChangingRegistry{server: server}
+	server.connectionRegistry = admissionChangingRegistry{server: server}
 	session := newActivationSession("read-during-the-change", &countingConn{})
 	t.Cleanup(func() { stopSessionStatus(session) })
 
@@ -128,7 +128,7 @@ func TestConnectThatReadTheStationDuringAnApprovalChangeIsRefused(t *testing.T) 
 }
 
 // orderRecordingBinder and orderRecordingRegistry note the order in which
-// admission binds the certificate and reads the station's approval.
+// admission reads the station and binds the certificate.
 type orderRecordingBinder struct {
 	StationCertificateBinder
 	steps *[]string
@@ -149,10 +149,9 @@ func (r orderRecordingRegistry) GetBaseStationGlobal(ctx context.Context, eui [8
 	return r.BaseStationConnectionRegistry.GetBaseStationGlobal(ctx, eui)
 }
 
-// Storing a reissued certificate withdraws the approval in the same write, so
-// the approval read again after the certificate was bound is never one the
-// store of that certificate already withdrew.
-func TestAdmissionReadsTheApprovalAfterBindingTheCertificate(t *testing.T) {
+// Admission reads the station once, settles its tenant and only then binds
+// the certificate to it.
+func TestAdmissionReadsTheStationOnceBeforeBindingTheCertificate(t *testing.T) {
 	server := newResumeReissueServer(t)
 	var steps []string
 	server.stationCertificates = orderRecordingBinder{StationCertificateBinder: server.stationCertificates, steps: &steps}
@@ -162,7 +161,7 @@ func TestAdmissionReadsTheApprovalAfterBindingTheCertificate(t *testing.T) {
 	_, admitted := server.admitStation(testutil.TestContext(), session)
 
 	require.True(t, admitted)
-	assert.Equal(t, []string{"read station", "bind certificate", "read station"}, steps)
+	assert.Equal(t, []string{"read station", "bind certificate"}, steps)
 }
 
 // Under organization enforcement a certificate of another tenant, such as one

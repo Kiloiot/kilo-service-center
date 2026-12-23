@@ -265,7 +265,6 @@ const (
 	errFmtAggregateFailures            = "%s: %d failures, first: %w"
 	errFmtEndpointNotFoundDuringIngest = "endpoint not found during ingest: ep_eui=%d"
 	errFmtInvalidResolvedTenant        = "tenant resolution yielded invalid tenant id %d for ep_eui=%d"
-	errFmtEndpointOutsideStationReach  = "endpoint outside the serving station's reach: ep_eui=%d"
 	errFmtResumeActivation             = "resume activation for session %d: %w"
 	errFmtMalformedSupportedVersion    = "malformed supported version %q: %s"
 	errFmtDuplicateSupportedVersion    = "duplicate supported version %q"

@@ -69,7 +69,6 @@ func TestDetailProjection_CoversEveryModelEventType(t *testing.T) {
 	for _, eventType := range []string{
 		models.EventTypeEndpointCreated, models.EventTypeEndpointUpdated, models.EventTypeEndpointDeleted,
 		models.EventTypeBSRegistered, models.EventTypeBSUpdated, models.EventTypeBSDeregistered,
-		models.EventTypeBSNetworkApprovalChanged,
 		models.EventTypeUserCreated, models.EventTypeUserUpdated, models.EventTypeUserDeleted,
 		models.EventTypeOrgCreated, models.EventTypeOrgUpdated, models.EventTypeOrgDeleted,
 		models.EventTypeOrgMemberAdded, models.EventTypeOrgMemberUpdated, models.EventTypeOrgMemberRemoved,

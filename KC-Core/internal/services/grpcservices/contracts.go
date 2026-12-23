@@ -51,7 +51,6 @@ type BaseStationStore interface {
 	DeleteByEUI(ctx context.Context, tenantID int64, eui []byte) (*models.BaseStation, error)
 	List(ctx context.Context, filter *models.BaseStationFilter) ([]*models.BaseStation, int64, error)
 	ListAllLocations(ctx context.Context) ([]*models.BaseStation, error)
-	SetNetworkApproval(ctx context.Context, eui []byte, approved bool) (*models.BaseStation, bool, error)
 }
 
 // DownlinkResultsStore pages the finished downlinks for DownlinkListingService.
@@ -105,7 +104,6 @@ type BaseStationService interface {
 	Delete(ctx context.Context, eui []byte, tenantID int64) (*models.BaseStation, error)
 	List(ctx context.Context, tenantID int64, limit, offset int) ([]*models.BaseStation, error)
 	ListAllLocations(ctx context.Context) ([]*models.BaseStation, error)
-	SetNetworkApproval(ctx context.Context, eui []byte, approved bool) (*models.BaseStation, bool, error)
 }
 
 // AnalyticsService handles analytics queries

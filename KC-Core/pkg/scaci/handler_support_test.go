@@ -282,7 +282,7 @@ type mockSessionSnapshotProvider struct {
 	sessions []propagation.BaseStationSession
 }
 
-func (m *mockSessionSnapshotProvider) ConnectedSessionsSnapshot(int64) []propagation.BaseStationSession {
+func (m *mockSessionSnapshotProvider) ConnectedSessionsSnapshot() []propagation.BaseStationSession {
 	return m.sessions
 }
 

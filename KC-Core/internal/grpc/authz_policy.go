@@ -115,8 +115,6 @@ var coreMethodRequirements = map[string]authz.Requirement{
 	pb.CoreService_ListCEInstances_FullMethodName:             authz.AdminOnly,
 	pb.CoreService_RevokeCEInstance_FullMethodName:            authz.AdminOnly,
 	pb.CoreService_SetSnapshotOnlyDecoding_FullMethodName:     authz.AdminOnly,
-	// Shared network approval decides which tenants' session keys a station receives.
-	pb.CoreService_SetBaseStationNetworkApproval_FullMethodName: authz.AdminOnly,
 }
 
 // methodPolicy answers role requirements for CoreService RPCs and for their

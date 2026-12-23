@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
-	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
@@ -15,7 +14,7 @@ import (
 // SendAttachPropagateToAll sends an endpoint's attachment to every
 // propagation target (BSSCI §5.8, BSSCI-R1-5.3-03).
 func (s *Server) SendAttachPropagateToAll(p AttachPropagate) []error {
-	sessionIDs := s.propagationTargetIDs(noExcludedSession, attachmentAudience(p.Endpoint.TenantID))
+	sessionIDs := s.propagationTargetIDs(noExcludedSession)
 	if len(sessionIDs) == 0 {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCINoConnectedBaseStationsForAttachPropagate,
 			logger.FieldEndpointEUI, p.Endpoint.EUI)
@@ -52,7 +51,7 @@ func (s *Server) sendAttachPropagateTo(sessionIDs []string, p AttachPropagate) [
 // SendDetachPropagateToAll sends an endpoint's detachment to every
 // propagation target (BSSCI §5.9, BSSCI-R1-5.3-03).
 func (s *Server) SendDetachPropagateToAll(endpoint PropagatedEndpoint) []error {
-	sessionIDs := s.propagationTargetIDs(noExcludedSession, detachmentAudience(endpoint.TenantID))
+	sessionIDs := s.propagationTargetIDs(noExcludedSession)
 	if len(sessionIDs) == 0 {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCINoConnectedBaseStationsForDetachPropagate,
 			logger.FieldEndpointEUI, endpoint.EUI)
@@ -70,30 +69,17 @@ func (s *Server) SendDetachPropagateToAll(endpoint PropagatedEndpoint) []error {
 // noExcludedSession names no session to leave out of a fan-out.
 const noExcludedSession = ""
 
-// audience reports whether a station of the reach may be sent a propagate.
-type audience func(propagation.Reach) bool
-
-// attachmentAudience admits the stations that may be sent the attachment, and
-// so the session key, of an endpoint the tenant owns.
-func attachmentAudience(endpointTenantID int64) audience {
-	return func(reach propagation.Reach) bool { return reach.Includes(endpointTenantID) }
-}
-
-// detachmentAudience admits the stations that may be sent the detachment of
-// an endpoint the tenant owns, or no tenant any longer.
-func detachmentAudience(endpointTenantID int64) audience {
-	return func(reach propagation.Reach) bool { return reach.IncludesDetachment(endpointTenantID) }
-}
-
-// propagationTargets decides which base stations are sent a propagate: every
-// session that completed its handshake (BSSCI-R1-5.3-03) the audience admits.
-// The excluded session, the station an over-the-air operation was heard at,
+// propagationTargets is the one place that decides which base stations are
+// sent attach and detach propagates: every session that completed its
+// handshake (BSSCI-R1-5.3-03), whichever tenant it serves, because the base
+// stations of a service center form one radio network (RADIO §3.7.1.2). The
+// excluded session, the station an over-the-air operation was heard at,
 // already holds its outcome (BSSCI §5.8).
-func (s *Server) propagationTargets(excluded string, admits audience) []*Session {
+func (s *Server) propagationTargets(excluded string) []*Session {
 	live := s.sessions.snapshot()
 	targets := make([]*Session, 0, len(live))
 	for _, session := range live {
-		if session.HandshakeComplete && session.ID != excluded && admits(s.reachOf(session)) {
+		if session.HandshakeComplete && session.ID != excluded {
 			targets = append(targets, session)
 		}
 	}
@@ -101,20 +87,13 @@ func (s *Server) propagationTargets(excluded string, admits audience) []*Session
 }
 
 // propagationTargetIDs lists the ids of the propagation targets.
-func (s *Server) propagationTargetIDs(excluded string, admits audience) []string {
-	targets := s.propagationTargets(excluded, admits)
+func (s *Server) propagationTargetIDs(excluded string) []string {
+	targets := s.propagationTargets(excluded)
 	sessionIDs := make([]string, 0, len(targets))
 	for _, session := range targets {
 		sessionIDs = append(sessionIDs, session.ID)
 	}
 	return sessionIDs
-}
-
-// reachOf is the set of endpoints the session may be sent attachments for:
-// every tenant's when its station was approved for the shared network as it
-// connected, otherwise only its own tenant's (RADIO §3.7.1.2, BSSCI §5.8).
-func (s *Server) reachOf(session *Session) propagation.Reach {
-	return propagation.NewReach(session.NetworkApproved, resolvedTenant(session, s.tenantID))
 }
 
 // sendDetachPropagateTo sends the detPrp to each session.

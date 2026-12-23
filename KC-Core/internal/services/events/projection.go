@@ -118,7 +118,6 @@ var detailProjection = map[string][]string{
 	models.EventTypeBSRegistered:               {detailKeyBsEui},
 	models.EventTypeBSUpdated:                  {detailKeyBsEui},
 	models.EventTypeBSDeregistered:             {detailKeyBsEui, detailKeyBSName, detailKeyBSID},
-	models.EventTypeBSNetworkApprovalChanged:   {detailKeyBsEui, models.EventDetailKeyNetworkApproved},
 	models.EventTypeCertificateGenerated:       {detailKeyBsEui, detailKeyValidityDays, detailKeyBSName},
 	models.EventTypeCertificateServerGenerated: {detailKeyScope},
 	models.EventTypeCertificateServerRenewed:   {detailKeyScope},

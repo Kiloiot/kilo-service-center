@@ -481,37 +481,6 @@ const sqlAttachmentChangedSince = `SELECT ` + endpointPropagationColumns + ` FRO
 	ORDER BY id
 	LIMIT $4`
 
-// sqlTenantEndpointsByStatus selects a page of one tenant's endpoints with
-// the given status, which a station not approved for the shared network is
-// sent.
-const sqlTenantEndpointsByStatus = `SELECT ` + endpointPropagationColumns + ` FROM endpoints
-	WHERE tenant_id = $1 AND ep_status = $2 AND id > $3
-	ORDER BY id
-	LIMIT $4`
-
-// sqlTenantAttachmentChangedSince selects a page of one tenant's endpoints
-// whose status was changed to, or restated as, the given one after a moment;
-// a NULL moment selects every recorded one.
-const sqlTenantAttachmentChangedSince = `SELECT ` + endpointPropagationColumns + ` FROM endpoints
-	WHERE tenant_id = $1 AND ep_status = $2
-	  AND attachment_changed_at > COALESCE($3::timestamptz, '-infinity'::timestamptz)
-	  AND id > $4
-	ORDER BY id
-	LIMIT $5`
-
-// ListTenantByStatus returns a page of the tenant's endpoints whose status is
-// status, in ascending id after afterID.
-func (r *EndPointRepository) ListTenantByStatus(ctx context.Context, tenantID int64, status string, afterID int64, limit int) (models.EndpointPage, error) {
-	return r.listEndpoints(ctx, errWrapListEndpointsByStatus, sqlTenantEndpointsByStatus, limit, tenantID, status, afterID, limit)
-}
-
-// ListTenantAttachmentChangedSince returns a page of the tenant's endpoints
-// whose status was changed to, or restated as, status after since, or every
-// recorded one when since is nil, in ascending id after afterID.
-func (r *EndPointRepository) ListTenantAttachmentChangedSince(ctx context.Context, tenantID int64, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error) {
-	return r.listEndpoints(ctx, errWrapAttachmentChangedSince, sqlTenantAttachmentChangedSince, limit, tenantID, status, since, afterID, limit)
-}
-
 // ListByStatus returns a page of the endpoints of every tenant whose status
 // is status, in ascending id after afterID.
 func (r *EndPointRepository) ListByStatus(ctx context.Context, status string, afterID int64, limit int) (models.EndpointPage, error) {

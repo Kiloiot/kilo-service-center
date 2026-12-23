@@ -17,8 +17,6 @@ type BaseStationSession struct {
 	TenantID          int64
 	OrganizationID    *string // UUID as string
 	HandshakeComplete bool
-	// Reach is the set of endpoints the session may be sent attachments for.
-	Reach Reach
 	// Resumed is true when the station resumed its previous session and so
 	// kept the endpoints it held (BSSCI §3).
 	Resumed bool

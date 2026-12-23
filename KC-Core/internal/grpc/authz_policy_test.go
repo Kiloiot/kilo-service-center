@@ -86,7 +86,7 @@ var expectedCallers = map[string][]string{
 		"GenerateServerCertificates", "RenewServerCertificates", "ListAllBaseStationLocations",
 		"ListCEInstances", "RevokeCEInstance", "CompleteCEOnboarding",
 		"CreateIntegration", "GetIntegration", "UpdateIntegration", "DeleteIntegration", "ListIntegrations",
-		"SetSnapshotOnlyDecoding", "SetBaseStationNetworkApproval",
+		"SetSnapshotOnlyDecoding",
 	},
 }
 
@@ -358,7 +358,6 @@ func TestServiceAccount_ActsOnlyInItsOwnOrganization(t *testing.T) {
 	for _, admin := range []string{
 		pb.CoreService_RenewServerCertificates_FullMethodName, pb.CoreService_ListIntegrations_FullMethodName,
 		pb.CoreService_ListAllBaseStationLocations_FullMethodName, pb.CoreService_GetDiagnosticsBundle_FullMethodName,
-		pb.CoreService_SetBaseStationNetworkApproval_FullMethodName,
 	} {
 		_, err := call(inOrg(ownOrg), admin, pass)
 		assert.Equal(t, codes.PermissionDenied, status.Code(err), "%s is an administrator operation", admin)

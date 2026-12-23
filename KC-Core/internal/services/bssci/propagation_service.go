@@ -3,7 +3,6 @@ package bssciservices
 import (
 	"context"
 	"fmt"
-	"time"
 
 	pkgbssci "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	pkgendpoint "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/endpoint"
@@ -36,8 +35,8 @@ func NewPropagationService(
 }
 
 // TriggerEndpointPropagate sends the endpoint's attachment to every station
-// session it is given; each send refuses a station whose reach does not
-// include the endpoint (RADIO §3.7.1.2, BSSCI §5.8).
+// session it is given, whichever tenant each serves: the base stations of the
+// service center form one radio network (RADIO §3.7.1.2, BSSCI §5.8).
 // Context must already carry the endpoint owner's tenant and organization.
 func (s *propagationService) TriggerEndpointPropagate(
 	ctx context.Context,
@@ -74,7 +73,7 @@ func (s *propagationService) TriggerEndpointPropagate(
 }
 
 // ReconcileBaseStation sends a connecting base station attPrp for the
-// endpoints in its reach the service center holds attached, bidirectional
+// endpoints of every tenant the service center holds attached, bidirectional
 // and unidirectional alike (BSSCI §5.8, RADIO §3.7.1.2). A station that
 // resumed its session kept the endpoints it held (BSSCI §3): it is sent attPrp
 // only for the attachments it missed and detPrp for every endpoint detached
@@ -163,9 +162,8 @@ func (s *propagationService) eachPage(
 	}
 }
 
-// attachmentPages reads the attached endpoints in the station's reach: every
-// tenant's, or only its own tenant's when it is not approved for the shared
-// network. A resumed station kept the attachments it held and the
+// attachmentPages reads the attached endpoints of every tenant the station is
+// sent attPrp for. A resumed station kept the attachments it held and the
 // downlinks it queued for them, which an attPrp for a held endpoint makes it
 // discard: it is sent only the endpoints attached after its connection was
 // lost, or all of them when that time is unknown. A new session holds none.
@@ -176,9 +174,9 @@ func (s *propagationService) attachmentPages(station propagation.BaseStationSess
 			err  error
 		)
 		if station.Resumed && station.DisconnectedAt != nil {
-			page, err = s.changedSince(ctx, station.Reach, pkgbssci.EndpointStatusAttached, station.DisconnectedAt, afterID, limit)
+			page, err = s.endpointRepo.ListAttachmentChangedSince(ctx, pkgbssci.EndpointStatusAttached, station.DisconnectedAt, afterID, limit)
 		} else {
-			page, err = s.byStatus(ctx, station.Reach, pkgbssci.EndpointStatusAttached, afterID, limit)
+			page, err = s.endpointRepo.ListByStatus(ctx, pkgbssci.EndpointStatusAttached, afterID, limit)
 		}
 		if err != nil {
 			return models.EndpointPage{}, fmt.Errorf(errFmtFetchAttachedEndpoints, station.ID, err)
@@ -187,35 +185,18 @@ func (s *propagationService) attachmentPages(station propagation.BaseStationSess
 	}
 }
 
-// detachmentPages reads the endpoints in the station's reach a resumed
-// station may still hold although the service center detached them: those
-// whose detachment was decided after its connection was lost, or every
-// recorded detachment when that time is unknown.
+// detachmentPages reads the endpoints of every tenant a resumed station may
+// still hold although the service center detached them: those whose
+// detachment was decided after its connection was lost, or every recorded
+// detachment when that time is unknown.
 func (s *propagationService) detachmentPages(station propagation.BaseStationSession) endpointPage {
 	return func(ctx context.Context, afterID int64, limit int) (models.EndpointPage, error) {
-		missed, err := s.changedSince(ctx, station.Reach, pkgendpoint.EndpointStatusDetached, station.DisconnectedAt, afterID, limit)
+		missed, err := s.endpointRepo.ListAttachmentChangedSince(ctx, pkgendpoint.EndpointStatusDetached, station.DisconnectedAt, afterID, limit)
 		if err != nil {
 			return models.EndpointPage{}, fmt.Errorf(errFmtFetchDetachedEndpoints, station.ID, err)
 		}
 		return missed, nil
 	}
-}
-
-// byStatus reads a page of the endpoints in reach with the status.
-func (s *propagationService) byStatus(ctx context.Context, reach propagation.Reach, status string, afterID int64, limit int) (models.EndpointPage, error) {
-	if tenantID, ownOnly := reach.OwnTenant(); ownOnly {
-		return s.endpointRepo.ListTenantByStatus(ctx, tenantID, status, afterID, limit)
-	}
-	return s.endpointRepo.ListByStatus(ctx, status, afterID, limit)
-}
-
-// changedSince reads a page of the endpoints in reach whose status was
-// changed to, or restated as, status after since.
-func (s *propagationService) changedSince(ctx context.Context, reach propagation.Reach, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error) {
-	if tenantID, ownOnly := reach.OwnTenant(); ownOnly {
-		return s.endpointRepo.ListTenantAttachmentChangedSince(ctx, tenantID, status, since, afterID, limit)
-	}
-	return s.endpointRepo.ListAttachmentChangedSince(ctx, status, since, afterID, limit)
 }
 
 // aggregateErrors combines multiple errors into a single error.

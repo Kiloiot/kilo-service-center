@@ -55,17 +55,3 @@ func TestSendDLRXStatusQuery_UnknownEndpointIsNotQueried(t *testing.T) {
 	assert.Empty(t, queries.tenants)
 	assert.False(t, conn.errorSent, "no dlRxStatQry without a tracked correlation")
 }
-
-// TestSendDLRXStatusQuery_UnapprovedStationOfAnotherTenantIsNotQueried: a
-// station not approved for the shared network never held another tenant's
-// endpoint, so it is asked nothing about it and nothing is tracked.
-func TestSendDLRXStatusQuery_UnapprovedStationOfAnotherTenantIsNotQueried(t *testing.T) {
-	server, queries := newQueryServer(&models.EndPoint{EUI: models.EUIFromString(revokeEndpointEUI), TenantID: revokeOwnerTenant})
-	session, conn := registerRoamingStation(server)
-	session.NetworkApproved = false
-
-	require.Error(t, server.SendDLRXStatusQuery(session.ID, queueOwnerEndpoint))
-
-	assert.Empty(t, queries.tenants)
-	assert.False(t, conn.errorSent)
-}

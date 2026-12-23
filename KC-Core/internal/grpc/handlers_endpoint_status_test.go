@@ -152,7 +152,7 @@ func (s *statusStations) SendDetachPropagateToAll(bssci.PropagatedEndpoint) []er
 	return nil
 }
 
-func (s *statusStations) PropagationTargetCount(int64) int { return 0 }
+func (s *statusStations) PropagationTargetCount() int { return 0 }
 
 func (s *statusStations) NotifyEndpointStatus(_ context.Context, notice bssciservices.EndpointStatusNotice) {
 	s.mu.Lock()

@@ -14,7 +14,6 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	bsscitest "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
-	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
@@ -207,8 +206,7 @@ func TestEndpointAck_RoamingUplinkAcknowledgesTheOwnersDownlinkOnce(t *testing.T
 
 	for range 2 {
 		_, err := ingest.Ingest(testutil.TestContextWithTenant(uplinkIngestTestTenantID), payload,
-			bssci.UplinkIngestOptions{Source: bssci.UplinkSourceBSSCI, ServingTenantID: uplinkIngestTestTenantID,
-				Reach: propagation.NewReach(true, uplinkIngestTestTenantID)})
+			bssci.UplinkIngestOptions{Source: bssci.UplinkSourceBSSCI, ServingTenantID: uplinkIngestTestTenantID})
 		require.NoError(t, err)
 	}
 

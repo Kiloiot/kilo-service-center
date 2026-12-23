@@ -58,8 +58,8 @@ func (ownedCertStations) GetByEUI(_ context.Context, tenantID int64, eui []byte)
 	return bs, nil
 }
 
-func (ownedCertStations) StoreIssuedCertificate(context.Context, int64, int64, models.IssuedCertificate) (bool, error) {
-	return false, nil
+func (ownedCertStations) StoreIssuedCertificate(context.Context, int64, int64, models.IssuedCertificate) error {
+	return nil
 }
 
 func (ownedCertStations) TakeTLSKey(context.Context, int64, []byte, func(string) error) error {

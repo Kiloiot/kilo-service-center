@@ -64,9 +64,6 @@ type ProtocolSessionState struct {
 	// Organization resolution
 	OrganizationID   uuid.UUID // Kilo Cloud org UUID (from TLS cert or community fallback)
 	ResolvedTenantID int64     // Tenant ID resolved from cert/org (vs server default s.tenantID)
-	// NetworkApproved is the station's approval for the shared network as the
-	// connect read it; it holds for the session's whole life.
-	NetworkApproved bool
 	// Connect handshake state machine (BSSCI §5.3/§5.17)
 	ConnectState ConnectState
 	// openBsOps holds the base station operations started and not yet

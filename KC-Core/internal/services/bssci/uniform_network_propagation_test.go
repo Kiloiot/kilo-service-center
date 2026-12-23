@@ -28,73 +28,48 @@ func tenantEndpoint(id int64, tenantID int64, eui uint64, epStatus string) *mode
 	return &models.EndPoint{ID: id, TenantID: tenantID, EUI: models.EUI(mioty.EUI64(eui).ToBytes()), EpStatus: epStatus, Bidi: true}
 }
 
-// RADIO §3.7.1.2, BSSCI §5.8: a new session of a station approved for the
-// shared network is sent the attached endpoints of every tenant, any other
-// station only its own tenant's; detached and never attached ones stay off it.
-func TestReconcileSendsANewStationTheAttachedEndpointsInItsReach(t *testing.T) {
-	for _, tc := range []struct {
-		approved bool
-		attached []int64
-	}{{approved: true, attached: []int64{1, 2}}, {approved: false, attached: []int64{1}}} {
-		env := newPropagationTestEnv(t,
-			tenantEndpoint(1, stationTenant, 0x70B3D56770111601, pkgbssci.EndpointStatusAttached),
-			tenantEndpoint(2, foreignTenant, 0x70B3D56770111602, pkgbssci.EndpointStatusAttached),
-			tenantEndpoint(3, foreignTenant, 0x70B3D56770111603, endpoint.EndpointStatusDetached),
-			tenantEndpoint(4, stationTenant, 0x70B3D56770111604, endpoint.EndpointStatusDetached),
-		)
-		env.repo.attachmentChanged(3, time.Unix(1_800_000_000, 0))
+// RADIO §3.7.1.2, BSSCI §5.8: a new session of a station is sent the attached
+// endpoints of every tenant; detached and never attached ones stay off it.
+func TestReconcileSendsANewStationTheAttachedEndpointsOfEveryTenant(t *testing.T) {
+	env := newPropagationTestEnv(t,
+		tenantEndpoint(1, stationTenant, 0x70B3D56770111601, pkgbssci.EndpointStatusAttached),
+		tenantEndpoint(2, foreignTenant, 0x70B3D56770111602, pkgbssci.EndpointStatusAttached),
+		tenantEndpoint(3, foreignTenant, 0x70B3D56770111603, endpoint.EndpointStatusDetached),
+		tenantEndpoint(4, stationTenant, 0x70B3D56770111604, endpoint.EndpointStatusDetached),
+	)
+	env.repo.attachmentChanged(3, time.Unix(1_800_000_000, 0))
 
-		require.NoError(t, env.service.ReconcileBaseStation(testutil.TestContext(), propagation.BaseStationSession{
-			ID: "station-new", TenantID: stationTenant, Reach: propagation.NewReach(tc.approved, stationTenant),
-		}, nil))
+	require.NoError(t, env.service.ReconcileBaseStation(testutil.TestContext(),
+		propagation.BaseStationSession{ID: "station-new", TenantID: stationTenant}, nil))
 
-		assert.Equal(t, map[string][]int64{"station-new": tc.attached}, attachedBySession(env.sender), "approved: %v", tc.approved)
-		assert.Empty(t, env.sender.detaches, "a new session holds nothing to detach")
-	}
+	assert.Equal(t, map[string][]int64{"station-new": {1, 2}}, attachedBySession(env.sender))
+	assert.Empty(t, env.sender.detaches, "a new session holds nothing to detach")
 }
 
 // BSSCI §3, §5.8, §5.9: a resumed station is sent the attachments and
-// detachments in its reach decided while it was away, and nothing decided
+// detachments of every tenant decided while it was away, and nothing decided
 // before it left.
-func TestReconcileSendsAResumedStationTheChangesInItsReachSinceItLeft(t *testing.T) {
+func TestReconcileSendsAResumedStationTheChangesOfEveryTenantSinceItLeft(t *testing.T) {
 	stationLeft := time.Unix(1_800_000_000, 0)
-	for _, tc := range []struct {
-		approved bool
-		attached []int64
-		detached []uint64
-	}{
-		{approved: true, attached: []int64{1, 2}, detached: []uint64{0x70B3D56770111614}},
-		{approved: false, attached: []int64{1}, detached: []uint64{0x70B3D56770111616}},
-	} {
-		env := newPropagationTestEnv(t,
-			tenantEndpoint(1, stationTenant, 0x70B3D56770111611, pkgbssci.EndpointStatusAttached),
-			tenantEndpoint(2, foreignTenant, 0x70B3D56770111612, pkgbssci.EndpointStatusAttached),
-			tenantEndpoint(3, foreignTenant, 0x70B3D56770111613, pkgbssci.EndpointStatusAttached),
-			tenantEndpoint(4, foreignTenant, 0x70B3D56770111614, endpoint.EndpointStatusDetached),
-			tenantEndpoint(5, foreignTenant, 0x70B3D56770111615, endpoint.EndpointStatusDetached),
-			tenantEndpoint(6, stationTenant, 0x70B3D56770111616, endpoint.EndpointStatusDetached),
-		)
-		env.repo.attachmentChanged(1, stationLeft.Add(time.Minute))
-		env.repo.attachmentChanged(2, stationLeft.Add(time.Minute))
-		env.repo.attachmentChanged(3, stationLeft.Add(-time.Minute))
-		env.repo.attachmentChanged(4, stationLeft.Add(time.Minute))
-		env.repo.attachmentChanged(5, stationLeft.Add(-time.Minute))
-		if !tc.approved {
-			env.repo.attachmentChanged(6, stationLeft.Add(time.Minute))
-		}
+	env := newPropagationTestEnv(t,
+		tenantEndpoint(1, stationTenant, 0x70B3D56770111611, pkgbssci.EndpointStatusAttached),
+		tenantEndpoint(2, foreignTenant, 0x70B3D56770111612, pkgbssci.EndpointStatusAttached),
+		tenantEndpoint(3, foreignTenant, 0x70B3D56770111613, pkgbssci.EndpointStatusAttached),
+		tenantEndpoint(4, foreignTenant, 0x70B3D56770111614, endpoint.EndpointStatusDetached),
+		tenantEndpoint(5, foreignTenant, 0x70B3D56770111615, endpoint.EndpointStatusDetached),
+	)
+	env.repo.attachmentChanged(1, stationLeft.Add(time.Minute))
+	env.repo.attachmentChanged(2, stationLeft.Add(time.Minute))
+	env.repo.attachmentChanged(3, stationLeft.Add(-time.Minute))
+	env.repo.attachmentChanged(4, stationLeft.Add(time.Minute))
+	env.repo.attachmentChanged(5, stationLeft.Add(-time.Minute))
 
-		require.NoError(t, env.service.ReconcileBaseStation(testutil.TestContext(), propagation.BaseStationSession{
-			ID: "station-resumed", TenantID: stationTenant, Reach: propagation.NewReach(tc.approved, stationTenant),
-			Resumed: true, DisconnectedAt: &stationLeft,
-		}, nil))
+	require.NoError(t, env.service.ReconcileBaseStation(testutil.TestContext(),
+		propagation.BaseStationSession{ID: "station-resumed", TenantID: stationTenant, Resumed: true, DisconnectedAt: &stationLeft}, nil))
 
-		assert.Equal(t, map[string][]int64{"station-resumed": tc.attached}, attachedBySession(env.sender), "approved: %v", tc.approved)
-		var detached []uint64
-		for _, d := range env.sender.detaches {
-			detached = append(detached, d.endpointEUI)
-		}
-		assert.Equal(t, tc.detached, detached, "approved: %v", tc.approved)
-	}
+	assert.Equal(t, map[string][]int64{"station-resumed": {1, 2}}, attachedBySession(env.sender))
+	require.Len(t, env.sender.detaches, 1)
+	assert.Equal(t, uint64(0x70B3D56770111614), env.sender.detaches[0].endpointEUI)
 }
 
 // BSSCI §5.8, RADIO §3.7.1.2: an endpoint attached at one station is sent to

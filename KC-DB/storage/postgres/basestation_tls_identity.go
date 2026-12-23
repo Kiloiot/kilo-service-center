@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"time"
 
@@ -24,30 +23,27 @@ const sqlBackfillTLSCertExpiry = `
 	SET tls_cert_expires_at = $1, updated_at = NOW()
 	WHERE tenant_id = $2 AND id = $3 AND tls_cert_expires_at IS NULL`
 
-// sqlStoreIssuedCertificate stores a newly issued certificate and withdraws
-// the shared network approval, which was given to the previous key, under
-// the row lock an approval change takes, and returns the approval it had.
+// sqlStoreIssuedCertificate stores a newly issued certificate on the tenant's
+// base station.
 const sqlStoreIssuedCertificate = `
-	UPDATE basestations b
+	UPDATE basestations
 	SET tls_ca_certificate = $3, tls_certificate = $4, tls_key = $5, tls_cert_fingerprint = $6,
-	    tls_cert_expires_at = $7, is_network_approved = false, updated_at = NOW()
-	FROM (SELECT id, is_network_approved FROM basestations WHERE tenant_id = $1 AND id = $2 FOR UPDATE) prior
-	WHERE b.id = prior.id
-	RETURNING prior.is_network_approved`
+	    tls_cert_expires_at = $7, updated_at = NOW()
+	WHERE tenant_id = $1 AND id = $2`
 
 // StoreIssuedCertificate stores the certificate issued for the tenant's base
-// station and withdraws its shared network approval in the same write, and
-// reports whether the station was approved.
-func (r *BaseStationRepository) StoreIssuedCertificate(ctx context.Context, tenantID, id int64, cert models.IssuedCertificate) (wasApproved bool, err error) {
-	err = r.db.QueryRowxContext(ctx, sqlStoreIssuedCertificate, tenantID, id,
-		cert.CACertificate, cert.Certificate, cert.SealedKey, cert.Fingerprint, cert.ExpiresAt.UTC()).Scan(&wasApproved)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, fmt.Errorf("%s: %w", errWrapStoreIssuedCertificate, storage.ErrNotFound)
-	}
+// station; storage.ErrNotFound when the tenant owns no station with the id.
+func (r *BaseStationRepository) StoreIssuedCertificate(ctx context.Context, tenantID, id int64, cert models.IssuedCertificate) error {
+	result, err := r.db.ExecContext(ctx, sqlStoreIssuedCertificate, tenantID, id,
+		cert.CACertificate, cert.Certificate, cert.SealedKey, cert.Fingerprint, cert.ExpiresAt.UTC())
+	stored, err := updatedRow(result, err, errWrapStoreIssuedCertificate, errWrapStoreIssuedCertificate)
 	if err != nil {
-		return false, fmt.Errorf("%s: %w", errWrapStoreIssuedCertificate, err)
+		return err
 	}
-	return wasApproved, nil
+	if !stored {
+		return fmt.Errorf("%s: %w", errWrapStoreIssuedCertificate, storage.ErrNotFound)
+	}
+	return nil
 }
 
 // UpdateTLSFingerprintIfBlank persists the certificate fingerprint only while

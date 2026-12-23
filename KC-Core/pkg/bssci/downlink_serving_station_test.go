@@ -75,7 +75,6 @@ func newServingStationServer(t *testing.T, locator *servingLocator) (*Server, *s
 				BaseStationEUI:    station.eui,
 				ResolvedTenantID:  station.tenant,
 				HandshakeComplete: true,
-				NetworkApproved:   station.tenant == servingRoamTenant,
 			},
 			Bidirectional: station.bidi,
 		})
@@ -107,8 +106,8 @@ func TestQueueDownlink_GoesToTheStationThatLastHeardTheEndpoint(t *testing.T) {
 }
 
 // TestQueueDownlink_RoamingStationServesTheOwnersDownlink: the station that
-// hears a roaming endpoint belongs to another tenant and, approved for the
-// shared network, still transmits the owner's downlink.
+// hears a roaming endpoint belongs to another tenant and still transmits the
+// owner's downlink.
 func TestQueueDownlink_RoamingStationServesTheOwnersDownlink(t *testing.T) {
 	server, dispatcher := newServingStationServer(t, &servingLocator{station: servingStationRoam})
 
@@ -160,18 +159,5 @@ func TestQueueDownlink_MissingEndpointIsAMissingResource(t *testing.T) {
 	_, err := queueServingDownlink(server, servingRoamTenant)
 
 	require.ErrorIs(t, err, scheduler.ErrSchedulerResourceMissing)
-	assert.Empty(t, dispatcher.stations)
-}
-
-// TestQueueDownlink_UnapprovedStationOfAnotherTenantNeverServesTheOwner: a
-// station of another tenant that is not approved for the shared network never
-// held the endpoint, so the owner's downlink waits instead of reaching it.
-func TestQueueDownlink_UnapprovedStationOfAnotherTenantNeverServesTheOwner(t *testing.T) {
-	server, dispatcher := newServingStationServer(t, &servingLocator{station: servingStationRoam})
-	server.GetSession(mioty.FormatEUI64(servingStationRoam)).NetworkApproved = false
-
-	_, err := queueServingDownlink(server, servingOwnerTenant)
-
-	require.ErrorIs(t, err, scheduler.ErrSchedulerNoResources)
 	assert.Empty(t, dispatcher.stations)
 }

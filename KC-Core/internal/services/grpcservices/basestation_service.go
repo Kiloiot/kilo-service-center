@@ -105,21 +105,6 @@ func (s *basestationService) Delete(ctx context.Context, eui []byte, tenantID in
 	return removed, nil
 }
 
-// SetNetworkApproval approves a base station of any tenant for the shared
-// network, or withdraws the approval, and returns it. A change ends the
-// station's sessions, so it reconnects with a new session that is sent the
-// attachments of its new reach; an unchanged approval leaves them alone.
-func (s *basestationService) SetNetworkApproval(ctx context.Context, eui []byte, approved bool) (*models.BaseStation, bool, error) {
-	station, changed, err := s.storage.SetNetworkApproval(ctx, eui, approved)
-	if err != nil {
-		return nil, false, err
-	}
-	if changed {
-		s.sessions.CloseSessionByEUI(ctx, station.EUI.ToUint64())
-	}
-	return station, changed, nil
-}
-
 // List lists base stations for a tenant
 func (s *basestationService) List(ctx context.Context, tenantID int64, limit, offset int) ([]*models.BaseStation, error) {
 	stations, _, err := s.storage.List(ctx, &models.BaseStationFilter{TenantID: tenantID, Limit: limit, Offset: offset})

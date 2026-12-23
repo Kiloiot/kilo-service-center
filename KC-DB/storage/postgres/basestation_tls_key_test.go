@@ -54,7 +54,7 @@ func seedStationKey(t *testing.T) (*BaseStationRepository, models.EUI) {
 	require.NoError(t, repo.Create(ctx, station))
 	stored, err := repo.GetByEUI(ctx, takeKeyTestOwner, eui[:])
 	require.NoError(t, err)
-	_, err = repo.StoreIssuedCertificate(ctx, takeKeyTestOwner, stored.ID, models.IssuedCertificate{SealedKey: takeKeyTestSealed, ExpiresAt: time.Now().Add(time.Hour)})
+	err = repo.StoreIssuedCertificate(ctx, takeKeyTestOwner, stored.ID, models.IssuedCertificate{SealedKey: takeKeyTestSealed, ExpiresAt: time.Now().Add(time.Hour)})
 	require.NoError(t, err)
 	return repo, eui
 }
