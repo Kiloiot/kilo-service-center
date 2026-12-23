@@ -134,7 +134,7 @@ func TestStreamWakes_AStoredRowReachesItsStreamLongBeforeThePoll(t *testing.T) {
 	t.Cleanup(stop)
 
 	events := eventsservice.New(adapters.NewSystemEventStoreAdapter(repos.SystemEvents),
-		adapters.NewEUIResolver(repos.BaseStations, repos.Endpoints), nil, wakeTestPoll, wakeTestOverlap, wakes.events, 0, log)
+		adapters.NewEUIResolver(repos.BaseStations, repos.Endpoints), nil, stationview.NewDirectory(repos.BaseStations), wakeTestPoll, wakeTestOverlap, wakes.events, 0, log)
 	eventStream, err := events.Stream(ctx, tenantID, nil)
 	require.NoError(t, err)
 	messages := messagesservice.New(adapters.NewMessageListingStoreAdapter(repos.Messages), nil, stationview.NewDirectory(repos.BaseStations), wakeTestPoll, wakeTestOverlap, wakes.uplinks, 0, log)

@@ -30,7 +30,7 @@ var scopeTestEUI = []byte{0x70, 0xb3, 0xd5, 0x67, 0x70, 0x11, 0x15, 0x05}
 
 func TestListByDevice_FailedLookupFailsTheListing(t *testing.T) {
 	store := newMockEventStore()
-	svc := New(store, failingResolver{}, registrationAt{registered: true}, time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	svc := New(store, failingResolver{}, registrationAt{registered: true}, everyStation(), time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
 	ctx := testutil.TestContext()
 
 	_, _, err := svc.ListByBaseStation(ctx, 1, scopeTestEUI, nil, 10, 0)
@@ -43,7 +43,7 @@ func TestListByDevice_FailedLookupFailsTheListing(t *testing.T) {
 
 func TestListByDevice_UnknownDeviceFallsBackToTheEUI(t *testing.T) {
 	store := newMockEventStore()
-	svc := New(store, &mockResolver{}, registrationAt{registered: true}, time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
 
 	_, _, err := svc.ListByBaseStation(testutil.TestContext(), 1, scopeTestEUI, nil, 10, 0)
 

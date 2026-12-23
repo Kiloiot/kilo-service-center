@@ -166,17 +166,17 @@ func TestNew_DefaultBatchSize(t *testing.T) {
 	log := &mockLogger{}
 
 	// Test with zero batch size - should clamp to default
-	svc := New(store, &mockResolver{}, registrationAt{registered: true}, time.Second, testStreamOverlap, streamwake.NewSignal(), 0, log)
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), time.Second, testStreamOverlap, streamwake.NewSignal(), 0, log)
 	require.NotNil(t, svc)
 	assert.Equal(t, DefaultEventStreamBatchSize, svc.streamBatchSize)
 
 	// Test with negative batch size - should clamp to default
-	svc = New(store, &mockResolver{}, registrationAt{registered: true}, time.Second, testStreamOverlap, streamwake.NewSignal(), -10, log)
+	svc = New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), time.Second, testStreamOverlap, streamwake.NewSignal(), -10, log)
 	require.NotNil(t, svc)
 	assert.Equal(t, DefaultEventStreamBatchSize, svc.streamBatchSize)
 
 	// Test with positive batch size - should use provided value
-	svc = New(store, &mockResolver{}, registrationAt{registered: true}, time.Second, testStreamOverlap, streamwake.NewSignal(), 50, log)
+	svc = New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), time.Second, testStreamOverlap, streamwake.NewSignal(), 50, log)
 	require.NotNil(t, svc)
 	assert.Equal(t, 50, svc.streamBatchSize)
 }
@@ -190,7 +190,7 @@ func TestList_Success(t *testing.T) {
 		{ID: "2", TenantID: "1", Category: "test", CreatedAt: now},
 	}
 
-	svc := New(store, &mockResolver{}, registrationAt{registered: true}, time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
 	ctx := testutil.TestContext()
 
 	filters := &grpcservices.EventFilters{
@@ -206,7 +206,7 @@ func TestList_Success(t *testing.T) {
 // TestStream_ContextCancellation verifies that streaming stops when context is cancelled.
 func TestStream_ContextCancellation(t *testing.T) {
 	store := newMockEventStore()
-	svc := New(store, &mockResolver{}, registrationAt{registered: true}, testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
 
 	ctx, cancel := testutil.TestContextWithCancel()
 
@@ -273,7 +273,7 @@ func TestStream_EmitsOnlyEventsStoredAfterOpen(t *testing.T) {
 	now := time.Now()
 	store.add(&models.SystemEvent{ID: "old", TenantID: "1", EventType: testEventType, CreatedAt: now.Add(-time.Minute)})
 
-	svc := New(store, &mockResolver{}, registrationAt{registered: true}, testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
 	ctx, cancel := testutil.TestContextWithTimeout(testDedupStreamTimeout)
 	defer cancel()
 
@@ -295,7 +295,7 @@ func TestStream_NeverEmitsEventsWithoutAStoredTime(t *testing.T) {
 		{ID: "legacy-2", TenantID: "1", EventType: testEventType, CreatedAt: now.Add(-time.Minute)},
 	}
 
-	svc := New(store, &mockResolver{}, registrationAt{registered: true}, testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
 	ctx, cancel := testutil.TestContextWithTimeout(testDedupStreamTimeout)
 	defer cancel()
 
@@ -311,7 +311,7 @@ func TestStream_NeverEmitsEventsWithoutAStoredTime(t *testing.T) {
 func TestStream_UsesBatchSize(t *testing.T) {
 	store := newMockEventStore()
 	batchSize := testStreamBatchSize
-	svc := New(store, &mockResolver{}, registrationAt{registered: true}, testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), batchSize, &mockLogger{})
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), batchSize, &mockLogger{})
 
 	ctx, cancel := testutil.TestContextWithTimeout(testEmitTimeout)
 	defer cancel()
@@ -365,7 +365,7 @@ func TestConvertFilters_WithValues(t *testing.T) {
 func TestStream_DeliversABurstLargerThanABatch(t *testing.T) {
 	const burst = 2*testStreamBatchSize + testStreamBatchSize/2
 	store := newMockEventStore()
-	svc := New(store, &mockResolver{}, registrationAt{registered: true}, testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), testStreamBatchSize, &mockLogger{})
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), testStreamBatchSize, &mockLogger{})
 	ctx, cancel := testutil.TestContextWithTimeout(testDedupStreamTimeout)
 	defer cancel()
 
@@ -388,7 +388,7 @@ func TestStream_DeliversABurstLargerThanABatch(t *testing.T) {
 // TestStream_NoDuplicatesOnSameTimestamp verifies events with same CreatedAt are each emitted once.
 func TestStream_NoDuplicatesOnSameTimestamp(t *testing.T) {
 	store := newMockEventStore()
-	svc := New(store, &mockResolver{}, registrationAt{registered: true}, testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), testStreamPollInterval, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
 	ctx, cancel := testutil.TestContextWithTimeout(testDedupStreamTimeout)
 	defer cancel()
 
@@ -446,7 +446,7 @@ func TestList_ProjectsDetailsPerEventType(t *testing.T) {
 		{ID: "2", TenantID: "1", EventType: unknownEventType, CreatedAt: now, Details: json.RawMessage(`{"anything":1}`)},
 	}
 
-	svc := New(store, &mockResolver{}, registrationAt{registered: true}, time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
 	events, _, err := svc.List(testutil.TestContext(), 1, &grpcservices.EventFilters{}, 10, 0)
 	require.NoError(t, err)
 	require.Len(t, events, 2)
@@ -463,7 +463,7 @@ func TestList_ListsAStoredEventOfARetiredType(t *testing.T) {
 		Title: "Shared network approval changed", CreatedAt: time.Now(), Details: json.RawMessage(`{"bsEui":"AA","networkApproved":true}`),
 	}}
 
-	svc := New(store, &mockResolver{}, registrationAt{registered: true}, time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
 	events, total, err := svc.List(testutil.TestContext(), 1, &grpcservices.EventFilters{}, 10, 0)
 	require.NoError(t, err)
 	require.Len(t, events, 1)
@@ -487,7 +487,7 @@ func TestList_CarriesActingUser(t *testing.T) {
 		{ID: "2", TenantID: "1", EventType: models.EventTypeServiceStarted, Category: models.EventCategorySystem, CreatedAt: now},
 	}
 
-	svc := New(store, &mockResolver{}, registrationAt{registered: true}, time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	svc := New(store, &mockResolver{}, registrationAt{registered: true}, everyStation(), time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
 	events, _, err := svc.List(testutil.TestContext(), 1, &grpcservices.EventFilters{}, 10, 0)
 	require.NoError(t, err)
 	require.Len(t, events, 2)

@@ -16,6 +16,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/authz"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
@@ -37,7 +38,7 @@ func endpointManagerStream(t *testing.T, repos *postgres.Repositories, tenantID 
 	categories, unrestricted := authz.VisibleEventCategories(authz.Roles{EndpointManager: true}, nil)
 	require.False(t, unrestricted)
 	events := eventsservice.New(adapters.NewSystemEventStoreAdapter(repos.SystemEvents),
-		adapters.NewEUIResolver(repos.BaseStations, repos.Endpoints), nil, wakeTestPoll, wakeTestOverlap, wakes.events, 0, logger.NewNop())
+		adapters.NewEUIResolver(repos.BaseStations, repos.Endpoints), nil, stationview.NewDirectory(repos.BaseStations), wakeTestPoll, wakeTestOverlap, wakes.events, 0, logger.NewNop())
 	ctx, cancel := testutil.TestContextWithCancel()
 	t.Cleanup(cancel)
 	stream, err := events.Stream(ctx, tenantID, &grpcservices.EventFilters{Categories: categories})

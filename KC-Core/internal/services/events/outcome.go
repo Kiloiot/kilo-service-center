@@ -51,4 +51,6 @@ var (
 	ErrInvalidEndpointEUI = errors.New("invalid endpoint EUI")
 	// errResolveEventScope reports a device lookup that failed while scoping events.
 	errResolveEventScope = errors.New("resolve event scope")
+	// errStationView reports a failed lookup of the caller's base stations.
+	errStationView = errors.New("find the caller's base stations")
 )

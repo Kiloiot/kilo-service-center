@@ -11,6 +11,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/streampoll"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/common/validation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
@@ -60,6 +61,11 @@ type RegistrationWindow interface {
 	Start(ctx context.Context, tenantID int64, epEui []byte, requested *time.Time) (start *time.Time, registered bool, err error)
 }
 
+// StationSight resolves which base stations a caller may know.
+type StationSight interface {
+	Sight(ctx context.Context, viewer stationview.Viewer, euis ...uint64) (stationview.Sight, error)
+}
+
 // DefaultEventStreamBatchSize is the default batch size for event streaming operations.
 const DefaultEventStreamBatchSize = 100
 
@@ -68,6 +74,7 @@ type Service struct {
 	eventStore         SystemEventStore
 	resolver           EUIResolver
 	window             RegistrationWindow
+	stations           StationSight
 	logger             logger.Logger
 	streamPollInterval time.Duration
 	streamOverlap      time.Duration
@@ -82,9 +89,10 @@ const (
 	opListEndpointEvents    = "list endpoint events"
 )
 
-// New creates a new events service; streamWake announces stored events to the
+// New creates a new events service; stations finds nothing under a base
+// station the caller may not know, streamWake announces stored events to the
 // event streams, and each stream read reaches streamOverlap back in storage order.
-func New(eventStore SystemEventStore, resolver EUIResolver, window RegistrationWindow, streamPollInterval, streamOverlap time.Duration, streamWake streampoll.Waker, streamBatchSize int, log logger.Logger) *Service {
+func New(eventStore SystemEventStore, resolver EUIResolver, window RegistrationWindow, stations StationSight, streamPollInterval, streamOverlap time.Duration, streamWake streampoll.Waker, streamBatchSize int, log logger.Logger) *Service {
 	if streamBatchSize <= 0 {
 		streamBatchSize = DefaultEventStreamBatchSize
 	}
@@ -92,6 +100,7 @@ func New(eventStore SystemEventStore, resolver EUIResolver, window RegistrationW
 		eventStore:         eventStore,
 		resolver:           resolver,
 		window:             window,
+		stations:           stations,
 		logger:             log,
 		streamPollInterval: streamPollInterval,
 		streamOverlap:      streamOverlap,
@@ -106,6 +115,14 @@ func (s *Service) List(ctx context.Context, tenantID int64, filters *grpcservice
 	if err != nil {
 		return nil, 0, err
 	}
+	if filter != nil && filter.BaseStationEUI != "" {
+		if bsEui, parseErr := validation.ParseEUIBytes(filter.BaseStationEUI); parseErr == nil {
+			known, err := s.knowsStation(ctx, tenantID, bsEui)
+			if err != nil || !known {
+				return []*grpcservices.Event{}, 0, err
+			}
+		}
+	}
 	if filter != nil && filter.EndpointEUI != "" {
 		epEui, err := validation.ParseEUIBytes(filter.EndpointEUI)
 		if err != nil {
@@ -116,11 +133,16 @@ func (s *Service) List(ctx context.Context, tenantID int64, filters *grpcservice
 	return s.listWithCount(ctx, tenantID, filter, limit, offset, opListEvents)
 }
 
-// ListByBaseStation returns events for a specific base station.
+// ListByBaseStation returns events for a specific base station; a station
+// the caller may not know has none.
 func (s *Service) ListByBaseStation(ctx context.Context, tenantID int64, bsEui []byte, filters *grpcservices.EventFilters, limit, offset int) ([]*grpcservices.Event, int64, error) {
 	filter, err := convertFilters(filters)
 	if err != nil {
 		return nil, 0, err
+	}
+	known, err := s.knowsStation(ctx, tenantID, bsEui)
+	if err != nil || !known {
+		return []*grpcservices.Event{}, 0, err
 	}
 	filter, err = s.scopeBaseStation(ctx, tenantID, bsEui, filter)
 	if err != nil {
@@ -230,6 +252,17 @@ func (s *Service) fetchStored(ctx context.Context, tenantID int64, query *grpcse
 	return events, nil
 }
 
+// knowsStation tells whether the caller may know the station.
+func (s *Service) knowsStation(ctx context.Context, tenantID int64, bsEui []byte) (bool, error) {
+	station := mioty.EUI64FromBytes(bsEui)
+	sight, err := s.stations.Sight(ctx, stationview.Caller(ctx, tenantID), station)
+	if err != nil {
+		s.logger.ErrorContext(ctx, logMsgStationViewFailed, logger.FieldTenantID, tenantID, logger.FieldError, err)
+		return false, fmt.Errorf("%w: %w", errStationView, err)
+	}
+	return sight.Shows(station), nil
+}
+
 // scopeBaseStation narrows a filter to a base station, resolving its EUI to an
 // ID when the station is known and always setting the EUI fallback.
 func (s *Service) scopeBaseStation(ctx context.Context, tenantID int64, bsEui []byte, filter *EventFilter) (*EventFilter, error) {
@@ -317,6 +350,7 @@ var _ grpcservices.EventService = (*Service)(nil)
 // Log messages for event listing and streaming failures; the failed-to prefix
 // is completed with the operation name at the call site.
 const (
-	logMsgFailedToPrefix  = "failed to "
-	logMsgStreamPollError = "stream poll error"
+	logMsgFailedToPrefix    = "failed to "
+	logMsgStreamPollError   = "stream poll error"
+	logMsgStationViewFailed = "failed to find the caller's base stations"
 )

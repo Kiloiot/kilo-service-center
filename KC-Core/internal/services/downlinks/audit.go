@@ -45,7 +45,7 @@ func (s *Service) recordQueued(ctx context.Context, owner Owner, result *scaci.D
 		models.EventDetailKeyStatus: string(result.Status),
 	}
 	if result.BsEui != 0 {
-		details[bssci.EventKeyBsEui] = mioty.FormatEUI64(result.BsEui)
+		bssci.IdentifyStation(ctx, s.stations, owner.TenantID, result.BsEui).AddDetails(details)
 	}
 	s.audit.Record(ctx, audit.Event{
 		TenantID:    owner.TenantID,
@@ -65,7 +65,7 @@ func (s *Service) recordRevoke(ctx context.Context, target Target, result Revoke
 		models.EventDetailKeyStatus: result.Status,
 	}
 	if result.Station != 0 {
-		details[bssci.EventKeyBsEui] = mioty.FormatEUI64(result.Station)
+		bssci.IdentifyStation(ctx, s.stations, target.TenantID, result.Station).AddDetails(details)
 	}
 	s.audit.Record(ctx, audit.Event{
 		TenantID:    target.TenantID,

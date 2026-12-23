@@ -198,6 +198,7 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 		eventStore,
 		euiResolver,
 		registrationWindow,
+		infra.StationView(),
 		cfg.GRPC.StreamPollInterval,
 		cfg.GRPC.StreamOverlap,
 		wakes.events,
@@ -306,6 +307,7 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 		Endpoints: grpcSvcBundle.EndpointSvc,
 		Events:    protocol.BSSCIServices.AuditLogger,
 		Audit:     auditRecorder,
+		Stations:  infra.Repos.BaseStations,
 		Log:       infra.LoggerIface,
 	})
 	if err != nil {

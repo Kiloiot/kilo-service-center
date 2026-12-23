@@ -86,6 +86,16 @@ func (f endpointsFake) GetByEUI(context.Context, []byte, int64) (*models.EndPoin
 	return &models.EndPoint{}, f.err
 }
 
+// stationsFake has the tenant's own station registered.
+type stationsFake struct{}
+
+func (stationsFake) GetByEUI(_ context.Context, tenantID int64, eui []byte) (*models.BaseStation, error) {
+	if tenantID != serviceTenant || mioty.EUI64FromBytes(eui) != serviceStation {
+		return nil, storage.ErrNotFound
+	}
+	return &models.BaseStation{ID: 1, Name: "Roof"}, nil
+}
+
 type auditFake struct{ events []audit.Event }
 
 func (f *auditFake) Record(_ context.Context, ev audit.Event) { f.events = append(f.events, ev) }
@@ -110,7 +120,7 @@ func newServiceFakes() serviceFakes {
 }
 
 func (f serviceFakes) deps() Deps {
-	return Deps{Queuer: f.queuer, Editor: f.editor, Revoker: f.revoker, Endpoints: f.endpoints, Events: f.events, Audit: f.audit, Log: logger.NewNop()}
+	return Deps{Queuer: f.queuer, Editor: f.editor, Revoker: f.revoker, Endpoints: f.endpoints, Events: f.events, Audit: f.audit, Stations: stationsFake{}, Log: logger.NewNop()}
 }
 
 func (f serviceFakes) service(t *testing.T) *Service {
@@ -124,8 +134,9 @@ var serviceOwner = Owner{TenantID: serviceTenant, OrganizationID: serviceOrg, Ep
 
 func TestNewService_RefusesAMissingCollaborator(t *testing.T) {
 	for name, unset := range map[string]func(*Deps){
-		"audit":  func(d *Deps) { d.Audit = nil },
-		"events": func(d *Deps) { d.Events = nil },
+		"audit":    func(d *Deps) { d.Audit = nil },
+		"events":   func(d *Deps) { d.Events = nil },
+		"stations": func(d *Deps) { d.Stations = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			deps := newServiceFakes().deps()

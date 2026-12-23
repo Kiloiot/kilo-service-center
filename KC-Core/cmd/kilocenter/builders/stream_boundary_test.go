@@ -70,7 +70,7 @@ func TestStreams_EventsOnAWholeSecondReachTheStreamThroughPostgres(t *testing.T)
 	wakes, stop := startStreamWakes(ctx, storage, logger.NewNop())
 	t.Cleanup(stop)
 	events := eventsservice.New(adapters.NewSystemEventStoreAdapter(repos.SystemEvents),
-		adapters.NewEUIResolver(repos.BaseStations, repos.Endpoints), nil, wakeTestPoll, wakeTestOverlap, wakes.events, boundaryBatch, logger.NewNop())
+		adapters.NewEUIResolver(repos.BaseStations, repos.Endpoints), nil, stationview.NewDirectory(repos.BaseStations), wakeTestPoll, wakeTestOverlap, wakes.events, boundaryBatch, logger.NewNop())
 	stream, err := events.Stream(ctx, tenantID, nil)
 	require.NoError(t, err)
 	eventID := func(e *grpcservices.Event) string { return e.ID }
