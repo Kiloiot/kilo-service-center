@@ -10,6 +10,8 @@ type Repositories struct {
 	BaseStationMetrics  *BaseStationMetricsRepository
 	Endpoints           *EndPointRepository
 	EndpointSessions    *EndPointSessionRepository
+	ApplicationKeys     *ApplicationSessionKeyRepository
+	ApplicationCounters *ApplicationPacketCounterRepository
 	Organizations       *OrganizationRepository
 	Tenants             *TenantRepository
 	Users               *UserRepository
@@ -50,6 +52,8 @@ func NewRepositories(db *DB) *Repositories {
 		BaseStationMetrics:  NewBaseStationMetricsRepository(db.sqlxDB),
 		Endpoints:           NewEndPointRepository(db.sqlxDB, db.cipher, db.clock, db.log),
 		EndpointSessions:    NewEndPointSessionRepository(db.sqlxDB, db.cipher, db.log),
+		ApplicationKeys:     NewApplicationSessionKeyRepository(db.sqlxDB, db.cipher),
+		ApplicationCounters: NewApplicationPacketCounterRepository(db.sqlxDB),
 		Organizations:       NewOrganizationRepository(db.sqlxDB, db.log),
 		Tenants:             NewTenantRepository(db.sqlxDB),
 		Users:               NewUserRepository(db.sqlxDB, db.clock),
