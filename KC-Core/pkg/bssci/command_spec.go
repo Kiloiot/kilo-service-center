@@ -8,7 +8,7 @@ import (
 )
 
 // operationRole places an inbound command in the operation sequencing rules
-// (rev1 §5.2 / classic §3.2): the base station opens its own operations with
+// (rev1 §5.2): the base station opens its own operations with
 // strictly increasing positive IDs and completes them with the same ID, and it
 // answers service-center operations with their negative ID.
 type operationRole int
@@ -70,11 +70,15 @@ type CommandSpec struct {
 	// its sanitized copy and metadata; nil means the persisted copy is complete.
 	Reconstitute func(s *Server, msg, metadata map[string]interface{}, op *PendingOperation) (map[string]interface{}, error)
 	// Resumable marks service-center operations that are reissued after a
-	// session resume (BSSCI §3.3 / §5.2).
+	// session resume (BSSCI §5.3 / §5.2).
 	Resumable bool
 	// OnError undoes the domain effect of a service-center operation the base
-	// station answered with error (BSSCI §3.17); nil means there is none.
+	// station answered with error (BSSCI §5.17); nil means there is none.
 	OnError func(s *Server, ctx context.Context, session *Session, opID int64, code int, message string)
+	// RefusalCompletes names the service-center operation that is complete once
+	// this response to it is refused (BSSCI §5.17): asking again after a
+	// reconnect would only bring the same response. Empty means none.
+	RefusalCompletes string
 }
 
 // commandTable lists every BSSCI command the server handles or issues.
@@ -87,7 +91,7 @@ var commandTable = []CommandSpec{
 	{Command: mioty.CmdPingResponse, Role: roleResponds, Handler: (*Server).handlePingResponse},
 	{Command: mioty.CmdPingComplete, Role: roleCloses, Handler: (*Server).handlePingComplete},
 	{Command: mioty.CmdStatus, Role: roleServiceCenterOnly, Resumable: true},
-	{Command: mioty.CmdStatusResponse, Role: roleResponds, Handler: (*Server).handleStatusResponse},
+	{Command: mioty.CmdStatusResponse, Role: roleResponds, Handler: (*Server).handleStatusResponse, RefusalCompletes: mioty.CmdStatus},
 	{Command: mioty.CmdAttach, Role: roleOpens, Handler: (*Server).handleAttach},
 	{Command: mioty.CmdAttachComplete, Role: roleCloses, Handler: (*Server).handleAttachComplete},
 	{Command: mioty.CmdDetach, Role: roleOpens, Handler: (*Server).handleDetach},
@@ -214,10 +218,17 @@ func (r *commandRegistry) isServiceCenterCommand(command string) bool {
 }
 
 // shouldNormalize reports whether an inbound payload is normalized: only
-// commands a base station may send, and only known ones (BSSCI §2.4).
+// commands a base station may send, and only known ones (BSSCI §4.4).
 func (r *commandRegistry) shouldNormalize(command string) bool {
 	direction, known := r.direction[command]
 	return known && (direction == DirectionBStoSC || direction == DirectionBidirectional)
+}
+
+// refusalCompletes reports whether refusing this response completes an open
+// operation of this type.
+func (r *commandRegistry) refusalCompletes(command, openOperation string) bool {
+	spec, ok := r.byCommand[command]
+	return ok && spec.RefusalCompletes != "" && spec.RefusalCompletes == openOperation
 }
 
 // role returns how a base station's copy of the command is sequenced.

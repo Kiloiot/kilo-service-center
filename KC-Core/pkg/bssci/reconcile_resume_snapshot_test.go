@@ -42,7 +42,7 @@ func (r *stationReconciler) reconciled() []propagation.BaseStationSession {
 }
 
 // A resumed station keeps the session it had, so the resume takes over the
-// time its previous connection was lost (BSSCI §1).
+// time its previous connection was lost (BSSCI §3).
 func TestResumeTakesOverThePreviousDisconnectTime(t *testing.T) {
 	server := newResumeReissueServer(t)
 	disconnectedAt := time.Unix(1_800_000_000, 0)

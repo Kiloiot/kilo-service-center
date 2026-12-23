@@ -110,7 +110,7 @@ With `status` in `update_mask`, `UpdateEndPoint` attaches (`attached`) or detach
 
 #### How do I pin an endpoint to a blueprint specification without a catalog blueprint?
 
-Send the specification in `blueprint_input.spec` on `CreateEndPoint`, or on `UpdateEndPoint` with `blueprint_input` in `update_mask`. KiloCenter checks it the same way the decoder does and pins a snapshot of it to the endpoint. The endpoint then has no device model, its type EUI is the specification's `typeEui`, and every uplink is decoded with that snapshot until another blueprint is pinned.
+Send the specification in `blueprint_input.spec` on `CreateEndPoint`, or on `UpdateEndPoint` with `blueprint_input` in `update_mask`. KiloCenter checks it as the decoder does, requires an `id` in every format and names made of letters, digits and underscores that start with a letter, and pins a snapshot of it to the endpoint. The endpoint then has no device model, its type EUI is the specification's `typeEui`, and every uplink is decoded with that snapshot until another blueprint is pinned.
 
 - The response carries the pinned `blueprint_snapshot` (its `source_blueprint_id` is empty) and an empty `blueprint_id`; `blueprint_input` is never returned.
 - An empty `spec` is the same as no input.
@@ -119,7 +119,7 @@ Send the specification in `blueprint_input.spec` on `CreateEndPoint`, or on `Upd
 | Token | When |
 |-------|------|
 | `KC-GRPC-ERR-0AC` | `blueprint_input` comes with a `blueprint_id` or a non-empty `device_model_id` |
-| `KC-GRPC-ERR-0AD` | the decoder does not accept the specification, for example it has no uplink and no downlink format or repeats a format id; the message gives the reason |
+| `KC-GRPC-ERR-0AD` | the decoder does not accept the specification, for example it has no uplink and no downlink format, repeats a format id or uses an unknown component type; the message gives the reason |
 | `KC-GRPC-ERR-0AE` | the specification's `typeEui` is not 16 hexadecimal digits |
 
 `CreateBlueprint` keeps accepting any valid JSON; only `blueprint_input` and the decoder apply the full check.

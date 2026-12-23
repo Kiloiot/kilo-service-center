@@ -53,10 +53,6 @@ const (
 	ErrMissingAcEui            = errMissingAcEui // Exported for service layer
 	errSnAcUUIDZero            = "scaci.error.sn_ac_uuid_zero"
 	ErrSnAcUUIDZero            = errSnAcUUIDZero // Exported for service layer
-	errSnScOpIdRequired        = "scaci.error.sn_sc_op_id_required"
-	ErrSnScOpIdRequired        = errSnScOpIdRequired // Exported for service layer
-	errSnAcOpIdRequired        = "scaci.error.sn_ac_op_id_required"
-	ErrSnAcOpIdRequired        = errSnAcOpIdRequired // Exported for service layer
 	errInvalidVersionFormat    = "scaci.error.invalid_version_format"
 	ErrInvalidVersionFormat    = errInvalidVersionFormat // Exported for service layer
 	errMajorVersionUnsupported = "scaci.error.major_version_unsupported"
@@ -120,6 +116,8 @@ const (
 	errFailedVerifyBS         = "scaci.error.failed_verify_base_station"
 	errULTransmitNotSupported = "scaci.error.ul_transmit_not_supported"
 	ErrULTransmitNotSupported = errULTransmitNotSupported // Exported for service layer
+	errULPayloadTooLarge      = "scaci.error.ul_payload_too_large"
+	ErrULPayloadTooLarge      = errULPayloadTooLarge // Exported for service layer
 	errFailedRecordOperation  = "scaci.error.failed_record_operation"
 	ErrFailedRecordOperation  = errFailedRecordOperation // Exported for service layer
 
@@ -148,7 +146,7 @@ const (
 	ErrCntDependPacketCntOmit = errCntDependPacketCntOmit
 	// ErrNonCntDependMultiPayload indicates multiple payloads with counter-independent mode (SCACI §3.10.3).
 	ErrNonCntDependMultiPayload = errNonCntDependMultiPayload
-	// ErrFailedPersistDownlink indicates a database persistence failure for downlink (SCACI §3.10.5).
+	// ErrFailedPersistDownlink indicates a database persistence failure for downlink (SCACI §3.10).
 	ErrFailedPersistDownlink = errFailedPersistDownlink
 	// ErrEndpointNotBidirectional refuses a downlink for an endpoint that opens no downlink window.
 	ErrEndpointNotBidirectional = errEndpointNotBidirectional
@@ -449,18 +447,6 @@ var errorDefinitions = map[string]ErrorDefinition{
 		SpecSection: "§3.3.1",
 		Severity:    "error",
 	},
-	errSnScOpIdRequired: {
-		Token:       "scaci.error.sn_sc_op_id_required",
-		Message:     "snScOpId required when snAcOpId is present",
-		SpecSection: "§3.3.1",
-		Severity:    "error",
-	},
-	errSnAcOpIdRequired: {
-		Token:       "scaci.error.sn_ac_op_id_required",
-		Message:     "snAcOpId required when snScOpId is present",
-		SpecSection: "§3.3.1",
-		Severity:    "error",
-	},
 	errInvalidVersionFormat: {
 		Token:       "scaci.error.invalid_version_format",
 		Message:     "Invalid version format",
@@ -641,6 +627,13 @@ var errorDefinitions = map[string]ErrorDefinition{
 	},
 
 	// DL Data Queue operation errors
+	errULPayloadTooLarge: {
+		Token:       "scaci.error.ul_payload_too_large",
+		Message:     "Uplink payload exceeds the 245-byte maximum (BS CVT rev1.0.0 Table 6)",
+		SpecSection: "§3.9.1",
+		Severity:    "error",
+		POSIXCode:   POSIX_EINVAL,
+	},
 	errDLPayloadTooLarge: {
 		Token:       "scaci.error.dl_payload_too_large",
 		Message:     "Downlink payload exceeds 200-byte maximum (MIOTY radio protocol §3.6.6.3)",

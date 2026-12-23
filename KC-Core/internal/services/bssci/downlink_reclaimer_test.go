@@ -243,7 +243,7 @@ func TestReclaim_NothingReleasedAnnouncesNothing(t *testing.T) {
 }
 
 // A session that is not resumed discarded the overdue downlinks its station
-// was asked to drop (BSSCI §1): they end expired and each is reported, and
+// was asked to drop (BSSCI §3): they end expired and each is reported, and
 // they are never counted as returned to the queue, and the owner cached for
 // each is forgotten; a failed expiry surfaces after the queued downlinks were
 // returned.

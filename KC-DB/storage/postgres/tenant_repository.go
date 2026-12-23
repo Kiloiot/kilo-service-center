@@ -92,7 +92,7 @@ func (r *TenantRepository) UpdateTenant(ctx context.Context, id int64, updates m
 
 	setClause, args, err := tenantUpdatableColumns.setClause(updates, id)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s: %w", errWrapPostgresTenantUpdate, err)
 	}
 
 	query := fmt.Sprintf(`

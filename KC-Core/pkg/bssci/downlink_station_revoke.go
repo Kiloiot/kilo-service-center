@@ -24,7 +24,7 @@ import (
 //
 // A downlink still pending in the queue is held by no base station, so it is
 // revoked in the queue alone and bsEui is zero. A downlink a base station
-// holds (reserved or queued) is revoked there with dlDataRev (BSSCI §3.13);
+// holds (reserved or queued) is revoked there with dlDataRev (BSSCI §5.13);
 // the row becomes revoked when the base station confirms. A reference that
 // names an organization or endpoint reaches only that owner's downlink. A
 // downlink that left the station it was read at before its revoke was sent,
@@ -113,7 +113,7 @@ func (s *Server) revokeAtBaseStation(ctx context.Context, revocation storage.Dow
 }
 
 // RevokeHeldDownlink asks the base station holding a downlink whose lifetime
-// ended to drop it (BSSCI §3.13); the downlink stays revoking until the
+// ended to drop it (BSSCI §5.13); the downlink stays revoking until the
 // station answers or reports a result for it.
 //
 // Returns:
@@ -212,7 +212,7 @@ func (s *Server) logRevokeInFlight(session *Session, queID int64) {
 }
 
 // askAgainToDrop asks the connected station again to drop each overdue
-// downlink it holds (BSSCI §3.13); one whose dlDataRev the resumed session
+// downlink it holds (BSSCI §5.13); one whose dlDataRev the resumed session
 // reissued is not asked twice. A station unreachable when the downlink's
 // lifetime ended was never asked, and a KC-Core restart left the question
 // open. A station whose session is not resumed holds none any more.

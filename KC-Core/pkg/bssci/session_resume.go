@@ -13,7 +13,7 @@ import (
 )
 
 // negotiateSession decides whether the connect resumes the session its
-// snBsUuid names or starts a new one (BSSCI §1, §5.3.1).
+// snBsUuid names or starts a new one (BSSCI §3, §5.3.1).
 func (s *Server) negotiateSession(ctx context.Context, session *Session, data map[string]interface{}) *CatalogError {
 	previous, rejection := s.findResumableSession(ctx, session, data)
 	if rejection != nil {
@@ -157,7 +157,7 @@ func floorServiceCenterCounter(session *Session, pendingOps []*PendingOperation)
 // reopenResumedBaseStationOperations lets a resumed base station complete or
 // reissue, with their original IDs, the operations it may still have open:
 // every persisted base-station operation and its newest one, whose completion
-// the connection loss may have cut off (rev1 §5.2 / classic §3.2).
+// the connection loss may have cut off (rev1 §5.2).
 func reopenResumedBaseStationOperations(session *Session, pendingOps []*PendingOperation) {
 	lastBsOpID, _ := session.OperationCounters()
 	openIDs := make([]int64, 0, len(pendingOps)+1)
@@ -192,7 +192,7 @@ func (s *Server) terminateInconsistentResume(ctx context.Context, previous *Sess
 // retireRefusedResume retires the session a refused resuming conRsp offered:
 // the station holds session state this service center cannot know, so its
 // next connect must start a new session instead of the same refused resume
-// (BSSCI §1).
+// (BSSCI §3).
 func (s *Server) retireRefusedResume(ctx context.Context, session *Session, code int, message string) {
 	offer := session.resume
 	if offer == nil {

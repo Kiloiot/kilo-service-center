@@ -629,39 +629,9 @@ const createComponentOverrides = (
       root: {
         borderRadius: 8,
       },
-      // Light mode: use darker text colors for better visibility
-      standardSuccess: {
-        ...(mode === "light" && {
-          color: tokens.status.success.dark,
-          "& .MuiAlert-icon": {
-            color: tokens.status.success.dark,
-          },
-        }),
-      },
-      standardError: {
-        ...(mode === "light" && {
-          color: tokens.status.error.dark,
-          "& .MuiAlert-icon": {
-            color: tokens.status.error.dark,
-          },
-        }),
-      },
-      standardWarning: {
-        ...(mode === "light" && {
-          color: tokens.status.warning.dark,
-          "& .MuiAlert-icon": {
-            color: tokens.status.warning.dark,
-          },
-        }),
-      },
-      standardInfo: {
-        ...(mode === "light" && {
-          color: tokens.status.info.dark,
-          "& .MuiAlert-icon": {
-            color: tokens.status.info.dark,
-          },
-        }),
-      },
+      // MUI derives the text from the severity's light color, which is a faint tint here.
+      standard: { color: tokens.palette.text.primary },
+      outlined: { color: tokens.palette.text.primary },
     },
   },
 });

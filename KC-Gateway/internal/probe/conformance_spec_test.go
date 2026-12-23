@@ -6,7 +6,7 @@ package probe
 // the MIOTY specifications, not from the Service Center's own catalogs, so a
 // wrong product constant cannot make a conformance test agree with it.
 
-// BSSCI §3.3-3.17 and SCACI §3.3-3.14 command names.
+// BSSCI §5.3-5.17 and SCACI §3.3-3.14 command names.
 const (
 	cmdCon            = "con"
 	cmdConRsp         = "conRsp"
@@ -48,13 +48,13 @@ const (
 )
 
 // Operation suffixes: every operation X is answered by XRsp and completed by
-// XCmp (BSSCI §3.3-3.16, SCACI §3.3-3.13).
+// XCmp (BSSCI §5.3-5.16, SCACI §3.3-3.13).
 const (
 	suffixRsp = "Rsp"
 	suffixCmp = "Cmp"
 )
 
-// Message field names (BSSCI §3.3-3.17, SCACI §3.3-3.14).
+// Message field names (BSSCI §5.3-5.17, SCACI §3.3-3.14).
 const (
 	keyCommand       = "command"
 	keyOpID          = "opId"
@@ -122,7 +122,7 @@ const (
 	keyEPStatus      = "epStatus"
 )
 
-// Enumerated field values (BSSCI §3.14.1, SCACI §3.12.1 and §3.13.1).
+// Enumerated field values (BSSCI §5.14.1, SCACI §3.12.1 and §3.13.1).
 const (
 	resultSent       = "sent"
 	resultExpired    = "expired"
@@ -131,7 +131,7 @@ const (
 	epStatusDetached = "detached"
 )
 
-// POSIX error numbers the specifications use for error codes (BSSCI §3.17,
+// POSIX error numbers the specifications use for error codes (BSSCI §5.17,
 // SCACI §3.14).
 const (
 	posixEINVAL = 22
@@ -141,24 +141,26 @@ const (
 
 // Numeric limits the specifications define.
 const (
-	protocolVersion   = "1.0.0" // BSSCI §2, SCACI §2
-	maxRadioPayload   = 200     // RADIO §3.6.5.5 (UL) and §3.6.6.3 (DL)
-	sessionKeyLen     = 16      // Numeric[16] keys and session UUIDs
-	nonceLen          = 4       // Numeric[4] nonce and sign
-	attachIVLen       = 16      // RADIO Fig. 3-15
-	attachIVMarkerHi  = 0xFF    // RADIO Fig. 3-15, byte 8
-	attachIVMarkerLo  = 0x00    // RADIO Fig. 3-15, byte 9
-	attachIVTrailer   = 0xFFFF  // RADIO Fig. 3-15, bytes 14-15
-	maxFormat         = 0xFF    // 8-bit format identifier
-	firstSignedInt32  = 1 << 31 // smallest counter that needs the 32nd bit
-	uint64AboveInt64  = 1<<63 + 5
-	oversizedShAddr   = 70000 // does not fit the 16-bit short address
-	oversizedFormat   = 300   // does not fit the 8-bit format identifier
-	oversizedRadioLen = maxRadioPayload + 1
+	protocolVersion  = "1.0.0" // BSSCI §4, SCACI §2
+	maxULPayload     = 245     // BS CVT rev1.0.0 Table 6, the 255-byte telegram
+	maxDLPayload     = 200     // RADIO §3.6.6.3
+	sessionKeyLen    = 16      // Numeric[16] keys and session UUIDs
+	nonceLen         = 4       // Numeric[4] nonce and sign
+	attachIVLen      = 16      // RADIO Fig. 3-15
+	attachIVMarkerHi = 0xFF    // RADIO Fig. 3-15, byte 8
+	attachIVMarkerLo = 0x00    // RADIO Fig. 3-15, byte 9
+	attachIVTrailer  = 0xFFFF  // RADIO Fig. 3-15, bytes 14-15
+	maxFormat        = 0xFF    // 8-bit format identifier
+	firstSignedInt32 = 1 << 31 // smallest counter that needs the 32nd bit
+	uint64AboveInt64 = 1<<63 + 5
+	oversizedShAddr  = 70000 // does not fit the 16-bit short address
+	oversizedFormat  = 300   // does not fit the 8-bit format identifier
+	oversizedULLen   = maxULPayload + 1
+	oversizedDLLen   = maxDLPayload + 1
 )
 
 // bssciSCFields lists, per command the Service Center sends to a base
-// station, every field the BSSCI tables define for it (§3.3-3.17). A1 checks
+// station, every field the BSSCI tables define for it (§5.3-5.17). A1 checks
 // SC frames against this list.
 var bssciSCFields = map[string][]string{
 	cmdConRsp: {keyCommand, keyOpID, keyVersion, keyScEui, keyVendor, keyModel, keyName, keySwVersion,

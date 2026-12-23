@@ -28,7 +28,7 @@ func (m *revokedResultsMessageSvc) GetDownlinkResults(context.Context, int64, *u
 }
 
 // TestGetDownlinkResults_ReportsARevokedDownlinkAsRevoked: the BSSCI result
-// column only holds what a station reported (§3.14.1), so the revocation the
+// column only holds what a station reported (§5.14.1), so the revocation the
 // row's status records is what the API reports as the result.
 func TestGetDownlinkResults_ReportsARevokedDownlinkAsRevoked(t *testing.T) {
 	svc := newRetainedService(t, &retainedFakes{})

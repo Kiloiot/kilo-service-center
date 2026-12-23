@@ -37,7 +37,7 @@ export const formatMeasurement = (value: number | undefined): string =>
     ? DATA_TABLE.NO_VALUE
     : value.toFixed(MEASUREMENT_FRACTION_DIGITS);
 
-/** A MIOTY short address as its four upper-case hex digits (BSSCI §3.8.1). */
+/** A MIOTY short address as its four upper-case hex digits (BSSCI §5.8.1). */
 export const formatShortAddress = (shAddr: number): string =>
   shAddr
     .toString(ENCODING.HEX_RADIX)
@@ -80,33 +80,6 @@ export function paginate<T>(items: T[], page: number, pageSize: number): T[] {
   const start = page * pageSize;
   return items.slice(start, start + pageSize);
 }
-
-// ============================================================================
-// Blueprint Decoded Payload Formatting
-// ============================================================================
-
-/**
- * Format a decoded payload as one compact line
- * Converts JSON object to compact key=value format
- *
- * @param payload - Decoded payload object from blueprint decoding
- * @returns key=value pairs (e.g., "temp=23.45 humidity=65.2")
- */
-export const formatDecodedPayload = (
-  payload: Record<string, unknown>,
-): string => {
-  if (!payload || typeof payload !== "object") return "";
-
-  return Object.entries(payload)
-    .map(([key, value]) => {
-      if (typeof value === "number") {
-        // Format numbers with appropriate precision
-        return `${key}=${Number.isInteger(value) ? value : value.toFixed(FRACTION_DIGITS.DECODED_VALUE)}`;
-      }
-      return `${key}=${value}`;
-    })
-    .join(" ");
-};
 
 /**
  * Validate hex string format

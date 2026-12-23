@@ -185,7 +185,7 @@ func (m *BSSCIManager) handleAttachPropagate(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// BSSCI-3.8.1-01: Validate nwkSnKey is exactly 16 bytes
+	// BSSCI-R1-5.8.1-01: Validate nwkSnKey is exactly 16 bytes
 	if len(nwkSnKey) != 16 {
 		http.Error(w, bssci.ResolveErrorMessage(bssci.ErrMgmtInvalidNwkSnKeyLength), http.StatusBadRequest)
 		return
@@ -238,7 +238,7 @@ func (m *BSSCIManager) handleAttachPropagateAll(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// BSSCI-3.8.1-01: Validate nwkSnKey is exactly 16 bytes
+	// BSSCI-R1-5.8.1-01: Validate nwkSnKey is exactly 16 bytes
 	if len(nwkSnKey) != 16 {
 		http.Error(w, bssci.ResolveErrorMessage(bssci.ErrMgmtInvalidNwkSnKeyLength), http.StatusBadRequest)
 		return
@@ -336,7 +336,7 @@ func (m *BSSCIManager) handleGetConnectedSessions(w http.ResponseWriter, r *http
 			"organization_id":    session[sessionKeyOrganizationID],
 		}
 
-		// Add optional session metadata (BSSCI §3.3, §5.3)
+		// Add optional session metadata (BSSCI §5.3, §5.3)
 		if sessionUUID, ok := session[sessionKeySessionUUID]; ok {
 			sessionData["session_uuid"] = sessionUUID
 		}

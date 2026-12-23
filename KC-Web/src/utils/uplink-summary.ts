@@ -14,7 +14,11 @@ import {
   DECODE_STATUS,
   UPLINK_CAPTION_PAYLOAD_HEX_CHARS,
 } from "@constants/app";
-import { ACTIVITY_TABLE, SCACI_FIELD } from "@constants/messages";
+import {
+  ACTIVITY_TABLE,
+  DECODE_FAILURE,
+  SCACI_FIELD,
+} from "@constants/messages";
 
 /** What an uplink row names in the Scope column. */
 export type UplinkScope = (uplink: UplinkUI) => string;
@@ -44,10 +48,10 @@ const decodedValue = (value: unknown): string =>
   typeof value === "object" ? JSON.stringify(value) : String(value);
 
 /** The blueprint-decoded values as "key value · key value", when there are any. */
-export const formatDecodedValues = ({
-  decodedPayload,
-}: UplinkUI): string | undefined => {
-  const entries = Object.entries(decodedPayload ?? {});
+export const formatDecodedValues = (
+  decoded: Record<string, unknown> | undefined,
+): string | undefined => {
+  const entries = Object.entries(decoded ?? {});
   if (entries.length === 0) return undefined;
   return entries
     .map(
@@ -58,18 +62,34 @@ export const formatDecodedValues = ({
 };
 
 const decodedLine = (uplink: UplinkUI): string | undefined => {
-  const fields = formatDecodedValues(uplink);
+  const fields = formatDecodedValues(uplink.decodedPayload);
   return fields && `${ACTIVITY_TABLE.DECODED_PREFIX}${fields}`;
 };
 
 /** A decode outcome followed by the blueprint error token, when there is one. */
-export const withDecodeErrorCode = (text: string, code?: string): string =>
+const withDecodeErrorCode = (text: string, code?: string): string =>
   code
     ? `${text}${ACTIVITY_TABLE.DECODE_CODE_OPEN}${code}${ACTIVITY_TABLE.DECODE_CODE_CLOSE}`
     : text;
 
+/** Why a decode failed: the reason in words when the token has one, and the token. */
+export const formatDecodeFailure = (code?: string): string =>
+  withDecodeErrorCode(
+    (code && DECODE_FAILURE[code]) || ACTIVITY_TABLE.DECODE_FAILED,
+    code,
+  );
+
+/** The decode status of an uplink with the reason of a failure. */
+export const formatDecodeStatus = ({
+  decodeStatus,
+  decodeErrorCode,
+}: UplinkUI): string =>
+  decodeStatus === DECODE_STATUS.FAILED
+    ? formatDecodeFailure(decodeErrorCode)
+    : decodeStatus;
+
 const failedLine = ({ decodeErrorCode }: UplinkUI): string =>
-  withDecodeErrorCode(ACTIVITY_TABLE.DECODE_FAILED, decodeErrorCode);
+  formatDecodeFailure(decodeErrorCode);
 
 const skippedLine = ({ userData }: UplinkUI): string | undefined =>
   userData ? ACTIVITY_TABLE.NOT_DECODED_NO_BLUEPRINT : undefined;

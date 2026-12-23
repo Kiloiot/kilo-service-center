@@ -17,7 +17,7 @@ const (
 	// DeliveryChannelMQTT publishes the uplink as a device event.
 	DeliveryChannelMQTT DeliveryChannel = "mqtt"
 	// DeliveryChannelMQTTDownlinkAck publishes the endpoint's acknowledgement
-	// of a downlink, which the uplink carried (BSSCI §3.10.1 dlAck), as a
+	// of a downlink, which the uplink carried (BSSCI §5.10.1 dlAck), as a
 	// downlink result.
 	DeliveryChannelMQTTDownlinkAck DeliveryChannel = "mqtt_downlink_ack"
 )
@@ -68,7 +68,7 @@ type UplinkPersistOutcome struct {
 }
 
 // EndpointAckRequest names the downlink an uplink's dlAck acknowledges
-// (BSSCI §3.10.1) and the outbox rows its acknowledgement is queued for.
+// (BSSCI §5.10.1) and the outbox rows its acknowledgement is queued for.
 type EndpointAckRequest struct {
 	// TenantID owns the endpoint and the downlink.
 	TenantID int64

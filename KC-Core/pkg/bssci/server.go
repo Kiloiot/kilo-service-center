@@ -29,7 +29,7 @@ const (
 	fieldNameNonce = "nonce"
 )
 
-// POSIX Error Codes for BSSCI protocol messages per MIOTY BSSCI v1.0.0 §4
+// POSIX Error Codes for BSSCI protocol messages per MIOTY BSSCI v1.0.0 §5.17
 //
 // These error codes are sent in protocol error responses and match standard
 // POSIX errno values for cross-platform compatibility.
@@ -307,7 +307,7 @@ func (p IngestPipeline) missing() string {
 }
 
 // FeatureCollaborators are optional: a nil entry disables the feature.
-// DetachValidator is the retained BSSCI-5.7-01 signature seam.
+// DetachValidator is the retained BSSCI-R1-5.7-02 signature seam.
 type FeatureCollaborators struct {
 	Roaming         RoamingService
 	RelayOutbox     RelayOutboxWriter
@@ -679,7 +679,7 @@ func (s *Server) handleConnection(conn net.Conn, established func()) {
 		ProtocolSessionState: ProtocolSessionState{
 			ID:               uuid.New().String(),
 			ResolvedTenantID: s.defaultTenantID, // Initialize to server default
-			// Encoding left empty - detected on first frame per BSSCI Section 1
+			// Encoding left empty - detected on first frame per BSSCI Section 3
 		},
 		Conn:      conn,
 		Connected: s.clock.Now(),
@@ -807,7 +807,7 @@ func (s *Server) handleConnection(conn net.Conn, established func()) {
 		// it; losing the connection hands that row back resumable with its
 		// final counters and its pending operations, which resume reissues
 		// with their original IDs
-		// (BSSCI §3.3 / §5.3). A connection that never claimed a row retires
+		// (BSSCI §5.3 / §5.3). A connection that never claimed a row retires
 		// nothing. The cache is swept in every case: it is keyed by the runtime
 		// session ID that dies with this connection.
 		if session.DbSessionID != 0 && s.sessionSvc != nil {
@@ -860,7 +860,7 @@ func (s *Server) handleConnection(conn net.Conn, established func()) {
 		}
 		payload := frame.Payload
 
-		// Detect and persist encoding on first message (BSSCI Section 1)
+		// Detect and persist encoding on first message (BSSCI Section 3)
 		if session.Encoding == "" {
 			encoding := detectEncoding(payload, s.config.MessageEncoding)
 			session.Encoding = encoding
@@ -932,8 +932,8 @@ func (s *Server) handleConnection(conn net.Conn, established func()) {
 				logger.FieldOpID, opId,
 				logger.FieldErrorTokenSnake, errToken)
 			// During the connect handshake the rejection enters the
-			// unified error/errorAck sequence (rev1 §5.17 / classic
-			// §3.17): the acknowledgement completes the failed exchange
+			// unified error/errorAck sequence (rev1 §5.17):
+			// the acknowledgement completes the failed exchange
 			// and closes. An active session with a broken operation-ID
 			// sequence closes immediately so resume restores counter sync.
 			if !session.HandshakeComplete {

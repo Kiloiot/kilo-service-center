@@ -140,7 +140,7 @@ type BaseStation struct {
 	RetryCount       int             `json:"retry_count" db:"retry_count"`
 	NextRetryAt      *time.Time      `json:"next_retry_at,omitempty" db:"next_retry_at"`
 
-	// MIOTY Status Response Fields per BSSCI v1.0.0 Section 3.5.2
+	// MIOTY Status Response Fields per BSSCI v1.0.0 Section 5.5.2
 	SystemTime         *int64     `json:"system_time,omitempty" db:"system_time"`                 // Unix UTC system time, 64 bit, ns resolution
 	DutyCycle          *float64   `json:"duty_cycle,omitempty" db:"duty_cycle"`                   // Fraction of TX time, sliding window over one hour
 	UptimeSeconds      *int64     `json:"uptime_seconds,omitempty" db:"uptime_seconds"`           // System uptime in seconds

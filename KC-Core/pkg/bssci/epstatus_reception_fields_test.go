@@ -10,7 +10,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
-// receptionSubpackets is a BSSCI §3.10.1 subpackets object as a station sends it.
+// receptionSubpackets is a BSSCI §5.10.1 subpackets object as a station sends it.
 func receptionSubpackets() map[string]interface{} {
 	return map[string]interface{}{
 		"snr":       []interface{}{10.0, 11.0},

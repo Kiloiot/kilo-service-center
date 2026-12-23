@@ -311,14 +311,14 @@ func (r *attachTestSessionRepo) UpdateSessionKey(context.Context, int64, string,
 	return nil
 }
 
-// TestMandatoryFieldValidation verifies BSSCI §2.4-03 requirements
+// TestMandatoryFieldValidation verifies BSSCI §4.4-03 requirements
 
 // validationMockConn is an alias for the shared TestConn from bssci testutil package
 // This allows reusing the common mock connection implementation across test files
 // Note: Field names are capitalized (SentMessages, FailWrites, Encoding)
 type validationMockConn = testutil.TestConn
 
-// TestStatusMandatoryFields verifies BSSCI §3.5.2 mandatory field validation
+// TestStatusMandatoryFields verifies BSSCI §5.5.2 mandatory field validation
 func TestStatusMandatoryFields(t *testing.T) {
 	testLogger := logger.NewNop()
 
@@ -419,7 +419,7 @@ func TestConnectMandatoryFields(t *testing.T) {
 				"version": "1.0.0",
 				"bidi":    true,
 			},
-			expectedPosixCode: 71, // POSIX_EPROTO - missing mandatory field is protocol violation per BSSCI §2.4
+			expectedPosixCode: 71, // POSIX_EPROTO - missing mandatory field is protocol violation per BSSCI §4.4
 		},
 	}
 
@@ -478,7 +478,7 @@ func TestConnectMandatoryFields(t *testing.T) {
 }
 
 // TestSendFailureConsumesOpIDAndPreservesOperation verifies the durable-order
-// contract (BSSCI rev1 §5.2 / classic §3.2): a wire write failure never rolls
+// contract (BSSCI rev1 §5.2): a wire write failure never rolls
 // the SC operation counter back (a rollback would race concurrent allocations
 // and reissue a live ID), and the persisted pending operation survives for
 // resume reissue with its original ID.
@@ -525,7 +525,7 @@ func TestSendFailureConsumesOpIDAndPreservesOperation(t *testing.T) {
 	assert.Equal(t, mioty.CmdStatus, pendingOp.OperationType)
 }
 
-// TestAttachMandatoryFields verifies BSSCI §3.6.1 mandatory field validation for attach handler
+// TestAttachMandatoryFields verifies BSSCI §5.6.1 mandatory field validation for attach handler
 func TestAttachMandatoryFields(t *testing.T) {
 	testLogger := logger.NewNop()
 
@@ -711,7 +711,7 @@ func TestAttachMandatoryFields(t *testing.T) {
 	}
 }
 
-// TestULDataMandatoryFields verifies BSSCI §3.10.1 mandatory field validation for ULData handler
+// TestULDataMandatoryFields verifies BSSCI §5.10.1 mandatory field validation for ULData handler
 func TestULDataMandatoryFields(t *testing.T) {
 	testLogger := logger.NewNop()
 
@@ -884,7 +884,7 @@ func TestULDataMandatoryFields(t *testing.T) {
 	}
 }
 
-// TestDLDataResultMandatoryFields verifies BSSCI §3.14.1 mandatory field validation for DLDataResult handler
+// TestDLDataResultMandatoryFields verifies BSSCI §5.14.1 mandatory field validation for DLDataResult handler
 func TestDLDataResultMandatoryFields(t *testing.T) {
 	testLogger := logger.NewNop()
 
@@ -1027,7 +1027,7 @@ func TestDLDataResultMandatoryFields(t *testing.T) {
 func TestDetachMandatoryFields(t *testing.T) {
 	testLogger := logger.NewNop()
 
-	// POSIX error codes per BSSCI §4
+	// POSIX error codes per BSSCI §5.17
 	const (
 		POSIX_EPROTO = int64(71) //nolint:revive // test constants mirror POSIX names
 	)
@@ -1187,7 +1187,7 @@ func TestDetachMandatoryFields(t *testing.T) {
 			codeVal, err := coerceInt64(code)
 			require.NoError(t, err, "code must be numeric, got %T", code)
 			assert.Equal(t, int64(tt.expectedErrorCode), codeVal,
-				"Missing %s must return POSIX 71 (EPROTO) per BSSCI §4", tt.missingField)
+				"Missing %s must return POSIX 71 (EPROTO) per BSSCI §5.17", tt.missingField)
 		})
 	}
 }
@@ -1269,7 +1269,7 @@ func TestAttachNonceValidation(t *testing.T) {
 					"Should send error for invalid nonce")
 				errorMsg := findErrorMessage(mockConn.SentMessages)
 				require.NotNil(t, errorMsg, "Should send error command")
-				// Assert POSIX code 71 (EPROTO) per BSSCI §4
+				// Assert POSIX code 71 (EPROTO) per BSSCI §5.17
 				assert.Equal(t, float64(71), errorMsg["code"], "POSIX_EPROTO")
 				// Normalizer catches invalid byte values and returns "Invalid field type"
 				msgContent, ok := errorMsg["message"].(string)
@@ -1359,7 +1359,7 @@ func TestAttachSignValidation(t *testing.T) {
 					"Should send error for invalid sign format")
 				errorMsg := findErrorMessage(mockConn.SentMessages)
 				require.NotNil(t, errorMsg, "Should send error command")
-				// Assert POSIX code 71 (EPROTO) per BSSCI §4
+				// Assert POSIX code 71 (EPROTO) per BSSCI §5.17
 				assert.Equal(t, float64(71), errorMsg["code"], "POSIX_EPROTO")
 				// Normalizer catches invalid byte values and returns "Invalid field type"
 				msgContent, ok := errorMsg["message"].(string)
@@ -1462,7 +1462,7 @@ func TestAttachCounterRange(t *testing.T) {
 					"Should send error for invalid attachCnt")
 				errorMsg := findErrorMessage(mockConn.SentMessages)
 				require.NotNil(t, errorMsg, "Should send error command")
-				// Assert POSIX code 71 (EPROTO) per BSSCI §4
+				// Assert POSIX code 71 (EPROTO) per BSSCI §5.17
 				assert.Equal(t, float64(71), errorMsg["code"], "POSIX_EPROTO")
 				// Assert error message matches expected token
 				msgContent, ok := errorMsg["message"].(string)

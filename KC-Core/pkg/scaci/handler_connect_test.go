@@ -143,8 +143,8 @@ func TestResumeSessionValidation(t *testing.T) {
 	ac := ApplicationCenter{TenantID: 1}
 	acUUID := make([]byte, 16)
 	scUUID := make([]byte, 16)
-	acOpId := int64(100)
-	scOpId := int64(-50)
+	acOpId := new(int64(100))
+	scOpId := new(int64(-50))
 	requestVersion := "1.0.0"
 
 	// Mock successful resume validation
@@ -166,8 +166,8 @@ func TestResumeSessionOpIdMismatch(t *testing.T) {
 	ac := ApplicationCenter{TenantID: 1}
 	acUUID := make([]byte, 16)
 	scUUID := make([]byte, 16)
-	acOpId := int64(50) // Wrong operation ID
-	scOpId := int64(-25)
+	acOpId := new(int64(50)) // Wrong operation ID
+	scOpId := new(int64(-25))
 	requestVersion := "1.0.0"
 
 	// Mock operation ID mismatch error

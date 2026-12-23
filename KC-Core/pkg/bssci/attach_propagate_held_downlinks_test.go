@@ -275,7 +275,7 @@ func (s heldDownlinkStation) answer(t *testing.T, opID int64, response map[strin
 
 // TestAttachPropagateReturnsTheStationsHeldDownlinksToPending: a base
 // station discards the downlinks it queued for an endpoint when it takes an
-// attach propagate for it (BSSCI §3.8). Once the station answers the
+// attach propagate for it (BSSCI §5.8). Once the station answers the
 // attPrp, the downlink it held returns to pending and goes out again at the
 // endpoint's next downlink window; one sent to it after the attPrp was
 // issued reaches it behind the attPrp and stays queued there.

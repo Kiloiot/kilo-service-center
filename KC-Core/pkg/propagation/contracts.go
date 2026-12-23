@@ -20,7 +20,7 @@ type BaseStationSession struct {
 	// Reach is the set of endpoints the session may be sent attachments for.
 	Reach Reach
 	// Resumed is true when the station resumed its previous session and so
-	// kept the endpoints it held (BSSCI §1).
+	// kept the endpoints it held (BSSCI §3).
 	Resumed bool
 	// DisconnectedAt is when the connection a resumed session continues was
 	// lost; nil when it is unknown.

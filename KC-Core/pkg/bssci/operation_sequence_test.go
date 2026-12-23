@@ -38,7 +38,7 @@ func (h *interopHarness) ping(opID int64) {
 
 // Base station operations overlap: completing an older operation after a
 // newer one started is legal, only new operations need a higher opId
-// (rev1 §5.2, classic §3.2).
+// (rev1 §5.2).
 func TestOverlappingBaseStationOperationsComplete(t *testing.T) {
 	h := startActiveInteropSession(t)
 

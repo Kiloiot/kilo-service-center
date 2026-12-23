@@ -36,8 +36,7 @@ type pairStorage struct {
 func (s *pairStorage) DLRXStatus() interfaces.DLRXStatusRepository { return s.dlrx }
 
 // newPairFixture builds a server + registered session for exercising the
-// SendDLDataQueue dlRxStatQry pairing (SCACI §3.10.1, BSSCI rev1 §5.16 /
-// classic §3.16).
+// SendDLDataQueue dlRxStatQry pairing (SCACI §3.10.1, BSSCI rev1 §5.16).
 func newPairFixture(t *testing.T) (*Server, *memoryStatusService, *pairDLRXRepo, *Session, *bsscitest.TestConn) {
 	t.Helper()
 	log := newRecordingLogger()

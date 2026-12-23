@@ -153,6 +153,7 @@ const (
 	errFmtCodeFieldUnexpectedType                 = "%s: code field has unexpected type %T"
 	errFmtMessageFieldUnexpectedType              = "%s: message field has unexpected type %T"
 	errFmtTimeFieldUnexpectedType                 = "%s: time field has unexpected type %T"
+	errFmtDutyCycleFieldUnexpectedType            = "%s: dutyCycle field has unexpected type %T"
 	errFmtMessageTypeNoOpID                       = "message type %T does not expose a BSSCI envelope"
 	errFmtEncryptNetworkSessionKey                = "failed to encrypt network session key: %w"
 )

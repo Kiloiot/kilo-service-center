@@ -475,7 +475,7 @@ func TestUplinkStore_RestartOfAnUnknownEndpointIsNotFound(t *testing.T) {
 	assert.ErrorIs(t, err, storage.ErrNotFound)
 }
 
-// TestUplinkStore_StoresEveryUnsigned32BitCounter pins BSSCI §3.10.1 and
+// TestUplinkStore_StoresEveryUnsigned32BitCounter pins BSSCI §5.10.1 and
 // radio §3.6.5.3: packetCnt is a 32-bit counter, so the largest value is stored
 // and read back unchanged.
 func TestUplinkStore_StoresEveryUnsigned32BitCounter(t *testing.T) {

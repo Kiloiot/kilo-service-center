@@ -19,7 +19,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/testsupport/teststore"
 )
 
-// BSSCI §1, §3.9: a resumed station is sent the detachments decided while it
+// BSSCI §3, §5.9: a resumed station is sent the detachments decided while it
 // was away. A detach that found the endpoint already detached decides
 // nothing, so a station that was connected at the real detachment, and was
 // sent it then, is not sent it again on resume.
@@ -52,7 +52,7 @@ func TestReconcileSendsOnlyDetachmentsDecidedWhileTheStationWasAway(t *testing.T
 	assert.Empty(t, stations.detaches, "the station was sent the detachment when it was decided")
 }
 
-// BSSCI §1, §3.8: a resumed station keeps the attachments it held and the
+// BSSCI §3, §5.8: a resumed station keeps the attachments it held and the
 // downlinks it queued for them, so an endpoint attached before it left is not
 // sent again. An over-the-air attach another station heard meanwhile gives the
 // endpoint a new attachment without changing its status; the resumed station
@@ -119,7 +119,7 @@ func (s *completingStation) SendDetachPropagate(string, pkgbssci.PropagatedEndpo
 	return nil
 }
 
-// BSSCI §1, §3.8: a station that resumes its session without the endpoint
+// BSSCI §3, §5.8: a station that resumes its session without the endpoint
 // having been attached again keeps the attachment and the downlink it queued
 // for it, so the downlink goes out at the endpoint's next window. Once the
 // endpoint attaches again over the air while the station is away, the

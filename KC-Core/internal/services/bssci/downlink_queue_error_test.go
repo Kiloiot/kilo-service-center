@@ -41,7 +41,7 @@ func (r *failureRecorder) FailQueuedDownlink(_ context.Context, queID int64, ten
 }
 
 // TestProcessQueueError_FailsTheDownlinkAndReportsItDiscarded pins the
-// outcome of a dlDataQue the base station answered with error (BSSCI §3.17):
+// outcome of a dlDataQue the base station answered with error (BSSCI §5.17):
 // the downlink fails with the station's error, and its originators learn it
 // was discarded as invalid (SCACI §3.12): the Application Center that queued
 // it, the MQTT downlink_result topic of its organization, and the events.

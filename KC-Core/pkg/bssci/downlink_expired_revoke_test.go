@@ -25,7 +25,7 @@ func expiredHeldDownlink() *storage.DownlinkMessage {
 	return row
 }
 
-// TestRevokeHeldDownlink_AsksTheHoldingStationToDropIt pins BSSCI §3.13: a
+// TestRevokeHeldDownlink_AsksTheHoldingStationToDropIt pins BSSCI §5.13: a
 // downlink that expired while a station held it is revoked at that station
 // under the endpoint owner, without reading the queue row again.
 func TestRevokeHeldDownlink_AsksTheHoldingStationToDropIt(t *testing.T) {
@@ -124,7 +124,7 @@ func inFlightRevoke(server *Server, session *Session, queID uint64) {
 // inFlightRevokeOpID is the operation of the dlDataRev inFlightRevoke restores.
 const inFlightRevokeOpID int64 = -50
 
-// TestAskAgainToDrop_SendsOnlyTheRevokesNotInFlight pins BSSCI §3.13 across a
+// TestAskAgainToDrop_SendsOnlyTheRevokesNotInFlight pins BSSCI §5.13 across a
 // reconnect: every overdue downlink the station holds is asked for again,
 // under its owner tenant, except the one whose dlDataRev the resumed session
 // reissued.
@@ -189,7 +189,7 @@ func revokesSentFor(server *Server, session *Session, queID int64) int {
 	return sent
 }
 
-// TestRevokeHeldDownlink_ConcurrentAsksSendOneRevoke pins BSSCI §3.13 under
+// TestRevokeHeldDownlink_ConcurrentAsksSendOneRevoke pins BSSCI §5.13 under
 // a race: the expiry sweep and a reconnect asking the station again for the
 // same downlink at once send one dlDataRev; the second sender waits until the
 // first has sent it, and finds the downlink in flight.

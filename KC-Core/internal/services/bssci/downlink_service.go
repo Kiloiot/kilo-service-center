@@ -96,7 +96,7 @@ func NewDownlinkService(deps DownlinkServiceDeps, revokes RevokeAnswerer) (bssci
 }
 
 // ProcessDLDataResult records the result a base station reported for a
-// downlink (BSSCI §3.14) and reports it to the downlink's originators. A
+// downlink (BSSCI §5.14) and reports it to the downlink's originators. A
 // result for a downlink that already ended, expired or revoked while the
 // station held it, leaves the outcome its originators were told; the first
 // "sent" its holder reports for one already reported expired contradicts that
@@ -115,7 +115,7 @@ func (d *downlinkService) ProcessDLDataResult(ctx context.Context, session *bssc
 		logger.FieldTenantIDCamel, ownerTenantID,
 	}, result)...)
 
-	// The endpoint, the owner tenant and the holding station are part of the match (BSSCI §3.14).
+	// The endpoint, the owner tenant and the holding station are part of the match (BSSCI §5.14).
 	downlink, err := d.downlinks.UpdateDownlinkResult(ctx, ownerTenantID, session.BaseStationEUI, result)
 	switch {
 	case errors.Is(err, storage.ErrDownlinkSentAfterExpiry):
@@ -188,7 +188,7 @@ func (d *downlinkService) resultWriteFailure(ctx context.Context, result *mioty.
 }
 
 // withTransmissionFields appends the optional txTime and packetCnt a
-// dlDataRes carries (BSSCI §3.14.1) as values, leaving out absent ones.
+// dlDataRes carries (BSSCI §5.14.1) as values, leaving out absent ones.
 func withTransmissionFields(fields []interface{}, result *mioty.DLDataResult) []interface{} {
 	if result.TxTime != nil {
 		fields = append(fields, logger.FieldTxTime, *result.TxTime)

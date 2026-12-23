@@ -103,47 +103,23 @@ func TestValidateConnectFields_ZeroSnAcUUID(t *testing.T) {
 	}
 }
 
-func TestValidateConnectFields_UnpairedResumeFields_AcOpIdOnly(t *testing.T) {
-	validator := NewSessionValidator()
+// SCACI §3.3.1 marks snAcOpId and snScOpId each as optional, so a con with
+// only one of them is complete.
+func TestValidateConnectFields_EachResumeCounterIsOptional(t *testing.T) {
+	counter := int64(300)
+	for name, req := range map[string]*scaci.Connect{
+		"snAcOpId only": {SnAcOpId: &counter},
+		"snScOpId only": {SnScOpId: &counter},
+	} {
+		t.Run(name, func(t *testing.T) {
+			req.Version = "1.0.0"
+			req.AcEui = 0x123456789ABCDEF0
+			req.SnAcUUID = scaci.UUID16{0x01}
 
-	acOpId := int64(300)
-
-	req := &scaci.Connect{
-		Version: "1.0.0",
-		AcEui:   0x123456789ABCDEF0,
-		SnAcUUID: scaci.UUID16{
-			0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
-			0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
-		},
-		SnAcOpId: &acOpId, // SnAcOpId present
-		SnScOpId: nil,     // SnScOpId missing - INVALID
-	}
-
-	errToken := validator.ValidateConnectFields(req)
-	if errToken != "scaci.error.sn_sc_op_id_required" {
-		t.Errorf("expected sn_sc_op_id_required error, got: %s", errToken)
-	}
-}
-
-func TestValidateConnectFields_UnpairedResumeFields_ScOpIdOnly(t *testing.T) {
-	validator := NewSessionValidator()
-
-	scOpId := int64(400)
-
-	req := &scaci.Connect{
-		Version: "1.0.0",
-		AcEui:   0x123456789ABCDEF0,
-		SnAcUUID: scaci.UUID16{
-			0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
-			0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
-		},
-		SnAcOpId: nil,     // SnAcOpId missing - INVALID
-		SnScOpId: &scOpId, // SnScOpId present
-	}
-
-	errToken := validator.ValidateConnectFields(req)
-	if errToken != "scaci.error.sn_ac_op_id_required" {
-		t.Errorf("expected sn_ac_op_id_required error, got: %s", errToken)
+			if errToken := NewSessionValidator().ValidateConnectFields(req); errToken != "" {
+				t.Errorf("a con with one resume counter was refused: %s", errToken)
+			}
+		})
 	}
 }
 

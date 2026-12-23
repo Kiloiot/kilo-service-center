@@ -1,6 +1,6 @@
-// Package nettransporttest builds frames that test the payload structure
+// Package testsupport builds frames that test the payload structure
 // limits of the BSSCI and SCACI decoders.
-package nettransporttest
+package testsupport
 
 import (
 	"bytes"

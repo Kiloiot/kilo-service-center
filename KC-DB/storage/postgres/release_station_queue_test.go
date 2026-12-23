@@ -40,7 +40,7 @@ func heldDownlink(t *testing.T, db *sqlx.DB, queID int64) heldRow {
 }
 
 // TestReleaseStationQueue_ReturnsEveryTenantsQueuedRowsToPending pins BSSCI
-// §1: a session that is not resumed discards what the station held, so the
+// §3: a session that is not resumed discards what the station held, so the
 // downlinks queued at it, a roaming tenant's included, go back to pending
 // without a holder, while other stations' rows and every other state stay.
 func TestReleaseStationQueue_ReturnsEveryTenantsQueuedRowsToPending(t *testing.T) {

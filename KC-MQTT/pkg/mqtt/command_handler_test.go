@@ -341,7 +341,7 @@ func TestCommandHandler_EmptyDataQueuesAPureAcknowledgement(t *testing.T) {
 
 	f.send(`{"data":"","confirmed":false}`)
 
-	require.Equal(t, 1, f.enqueuer.callCount(), "an empty payload is a pure acknowledgement downlink (BSSCI §3.12)")
+	require.Equal(t, 1, f.enqueuer.callCount(), "an empty payload is a pure acknowledgement downlink (BSSCI §5.12)")
 	req := f.enqueuer.lastCall().Request
 	require.Len(t, req.UserData, 1)
 	assert.Empty(t, req.UserData[0])

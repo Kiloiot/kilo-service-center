@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/vmihailenco/msgpack/v5"
 
-	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport/nettransporttest"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport/testsupport"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
@@ -22,7 +22,7 @@ func TestConnection_UndecodableFrameIsAnsweredWithInvalidMessageFormat(t *testin
 	serverSide, clientSide := net.Pipe()
 	defer func() { _ = clientSide.Close() }()
 
-	frame, err := server.frames.Encode(nettransporttest.AmplifyingMessagePackFrames()["array of nil"])
+	frame, err := server.frames.Encode(testsupport.AmplifyingMessagePackFrames()["array of nil"])
 	require.NoError(t, err)
 	answered := make(chan *mioty.Frame, 1)
 	go func() {

@@ -75,7 +75,7 @@ export function mapEndpoint(api: EndpointAPI): EndpointUI {
     // Attach status - use API value with fallback to derived state
     attachStatus: api.attachStatus ?? deriveAttachState(api),
     reattachPending: api.reattachPending,
-    // MIOTY configuration fields per BSSCI v1.0.0 §3.8.1
+    // MIOTY configuration fields per BSSCI v1.0.0 §5.8.1
     shAddr: api.shAddr,
     bidi: api.bidi,
     preAttach: api.preAttach,

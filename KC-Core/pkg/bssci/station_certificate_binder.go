@@ -31,7 +31,7 @@ func NewStationCertificateBinder(directory RegisteredBaseStationDirectory, log l
 }
 
 // BindStationCertificate refuses the claim unless the certificate belongs to
-// the claimed station (BSSCI §1 mutual TLS). A certificate that names a
+// the claimed station (BSSCI §3 mutual TLS). A certificate that names a
 // station (a dashed-EUI common name) must name the claimed one; a
 // certificate naming no station, such as an organization certificate, is
 // bound by its fingerprint alone. The presented certificate's SHA-256

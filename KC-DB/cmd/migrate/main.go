@@ -19,6 +19,8 @@ const (
 	commandDown    = "down"
 	commandVersion = "version"
 	commandForce   = "force"
+	// commandDecodeHistory reads only: it never builds the migration runner.
+	commandDecodeHistory = "decode-history"
 )
 
 // Development database connection defaults (mirrors docker-compose.dev.yml).
@@ -35,10 +37,11 @@ const errFmtInvalidDBPort = "invalid DB_PORT: %w"
 
 func main() {
 	var (
-		command = flag.String("command", "up", "Migration command: up, down, version, force VERSION")
+		command = flag.String("command", "up", "Migration command: up, down, version, force VERSION, decode-history")
 		force   = flag.Int("force", -1, "Force migration to specific version")
 		steps   = flag.Int("steps", 0, "Number of migrations to run (for down command)")
 		to      = flag.Uint("to", 0, "Highest version to apply (for up command); never migrates down")
+		tenant  = flag.Int64("tenant", 0, "Owner tenant whose stored uplinks to count (for decode-history command)")
 	)
 	flag.Parse()
 
@@ -46,11 +49,17 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	ctx := context.Background() // context-root: process
+	if *command == commandDecodeHistory {
+		if err := printDecodeHistory(ctx, config, *tenant, os.Stdout); err != nil {
+			log.Fatalf("Failed to count stored uplinks: %v", err)
+		}
+		return
+	}
 	runner, err := postgres.NewMigrationRunner(config, postgres.UpgradeGates())
 	if err != nil {
 		log.Fatalf("Failed to create migration runner: %v", err)
 	}
-	ctx := context.Background() // context-root: process
 
 	switch *command {
 	case commandUp:

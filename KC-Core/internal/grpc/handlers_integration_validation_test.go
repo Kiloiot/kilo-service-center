@@ -79,3 +79,64 @@ func TestUpdateIntegration_ForeignTenantGetsNotFound(t *testing.T) {
 
 	assertIntegrationStatus(t, err, grpcerrors.ErrTokenIntegrationNotFound)
 }
+
+type integrationStoreWithOneRow struct {
+	integrations.IntegrationStore
+	saved int
+}
+
+func (s *integrationStoreWithOneRow) GetByID(context.Context, int64, int64) (*models.Integration, error) {
+	return createTestIntegration(), nil
+}
+
+func (s *integrationStoreWithOneRow) Create(context.Context, *models.Integration) error {
+	s.saved++
+	return nil
+}
+
+func (s *integrationStoreWithOneRow) Update(context.Context, *models.Integration) error {
+	s.saved++
+	return nil
+}
+
+// The database returns 1e+300 as 301 digits, so 300 of them are over 64 KB.
+func TestIntegrationSettings_CountNumbersWrittenOut(t *testing.T) {
+	settings := func(count int) *structpb.Struct {
+		values := make([]interface{}, count)
+		for i := range values {
+			values[i] = 1e300
+		}
+		settings, err := structpb.NewStruct(map[string]interface{}{"values": values})
+		require.NoError(t, err)
+		return settings
+	}
+	for name, tc := range map[string]struct {
+		config, filter *structpb.Struct
+		tooLarge       bool
+	}{
+		"both small":   {config: settings(100), filter: settings(100)},
+		"large config": {config: settings(300), tooLarge: true},
+		"large filter": {config: settings(1), filter: settings(300), tooLarge: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := &integrationStoreWithOneRow{}
+			svc := createTestIntegrationService()
+			svc.integrationSvc = integrations.New(store, &mockLogger{})
+			ctx := integrationTestContext(100)
+
+			_, createErr := svc.CreateIntegration(ctx, &pb.CreateIntegrationRequest{
+				Name: "n", Type: models.IntegrationTypeHTTP, Config: tc.config, EventFilter: tc.filter})
+			_, updateErr := svc.UpdateIntegration(ctx, &pb.UpdateIntegrationRequest{Id: 1, Config: tc.config, EventFilter: tc.filter})
+
+			if !tc.tooLarge {
+				require.NoError(t, createErr)
+				require.NoError(t, updateErr)
+				assert.Equal(t, 2, store.saved)
+				return
+			}
+			assertIntegrationStatus(t, createErr, grpcerrors.ErrTokenIntegrationSettingsTooLarge)
+			assertIntegrationStatus(t, updateErr, grpcerrors.ErrTokenIntegrationSettingsTooLarge)
+			assert.Zero(t, store.saved)
+		})
+	}
+}

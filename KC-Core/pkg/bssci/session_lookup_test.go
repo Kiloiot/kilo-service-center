@@ -100,7 +100,7 @@ func TestFindSessionForEndpointAttachment_NotBidirectional(t *testing.T) {
 }
 
 // TestFindSessionForEndpointAttachment_HandshakeIncomplete verifies error handling
-// when session exists but handshake hasn't completed (BSSCI §3.3)
+// when session exists but handshake hasn't completed (BSSCI §5.3)
 func TestFindSessionForEndpointAttachment_HandshakeIncomplete(t *testing.T) {
 	session := &Session{
 		ProtocolSessionState: ProtocolSessionState{
@@ -303,7 +303,7 @@ func TestSelectBidirectionalSession_DeterministicFallback(t *testing.T) {
 }
 
 // An application center transmits only through its own tenant's stations
-// (BSSCI §3.11): the fallback picks the lowest EUI among them, and a named
+// (BSSCI §5.11): the fallback picks the lowest EUI among them, and a named
 // station of another tenant is refused.
 func TestSelectBidirectionalSession_StaysWithinTheCallersTenant(t *testing.T) {
 	tenant1 := int64(1)

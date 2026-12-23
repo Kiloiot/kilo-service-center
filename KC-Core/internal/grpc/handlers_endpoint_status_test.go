@@ -216,7 +216,7 @@ func updateStatus(svc *CoreService, tenantID int64, epStatus string, paths ...st
 	})
 }
 
-// BSSCI §3.8, SCACI §3.13: a status change through UpdateEndPoint is an
+// BSSCI §5.8, SCACI §3.13: a status change through UpdateEndPoint is an
 // attach decision, made by the attachment service like AttachEndPoint: the
 // stations are sent attPrp and the application centers one epStat.
 func TestUpdateEndPoint_StatusChangeAttachesThroughTheAttachmentService(t *testing.T) {

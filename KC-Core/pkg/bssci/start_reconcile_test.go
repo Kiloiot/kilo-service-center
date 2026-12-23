@@ -16,6 +16,8 @@ import (
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 )
 
+const reconcileTestMaxPending = 1
+
 var errReconcileTestStore = errors.New("session store unavailable")
 
 // recordingReconciler counts reconciliations and fails them on request.
@@ -42,7 +44,7 @@ func newFullyWiredServer(t *testing.T, reconciler AbandonedSessionReconciler) *S
 		TLSCACert:               filepath.Join(certDir, "ca.crt"),
 		CertificatePollInterval: time.Hour,
 		SocketWriteTimeout:      TestFrameWriteTimeout,
-		Admission:               nettransport.AdmissionLimits{MaxPending: 1, HandshakeTimeout: time.Second, MaxPendingPerSource: 1},
+		Admission:               nettransport.AdmissionLimits{MaxPending: reconcileTestMaxPending, HandshakeTimeout: time.Second, MaxPendingPerSource: reconcileTestMaxPending},
 	}
 	server, err := NewServer(cfg, logger.NewNop(), Dependencies{
 		Clock: clock.SystemClock{},

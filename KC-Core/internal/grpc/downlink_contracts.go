@@ -29,7 +29,7 @@ type DownlinkResultsReader interface {
 	GetDownlinkResults(ctx context.Context, tenantID int64, orgID *uuid.UUID, filter storage.DownlinkResultFilter, limit, offset int) ([]*storage.DownlinkMessage, int, error)
 }
 
-// DLRXStatusReader reads the DL RX status reports of an endpoint (BSSCI §3.15).
+// DLRXStatusReader reads the DL RX status reports of an endpoint (BSSCI §5.15).
 type DLRXStatusReader interface {
 	GetDLRXStatusByEndpoint(ctx context.Context, tenantID int64, epEui []byte,
 		limit, offset int, startTime, endTime *time.Time) ([]*mioty.DLRXStatus, int, error)

@@ -46,7 +46,7 @@ func userDataEntries(t *testing.T, f wireFrame) [][]byte {
 	return entries
 }
 
-// D1 and D5 BSSCI §3.12.1 l.614-633: dlDataQue carries epEui, queId, cntDepend
+// D1 and D5 BSSCI §5.12.1: dlDataQue carries epEui, queId, cntDepend
 // and userData; packetCnt only with cntDepend, and one userData entry without.
 func TestConformanceD1D5_DLDataQueFields(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)
@@ -71,14 +71,14 @@ func TestConformanceD1D5_DLDataQueFields(t *testing.T) {
 	require.Len(t, counters, len(userDataEntries(t, cnt)))
 }
 
-// D2 BSSCI §3.12.1 l.620: queId is 64-bit, so an AC may choose one above 2^63.
+// D2 BSSCI §5.12.1: queId is 64-bit, so an AC may choose one above 2^63.
 func TestConformanceD2_QueueID64Bit(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
 	ac := newAC(t)
 	requireRsp(t, ac.request(t, acDLDataQue(ep, uint64AboveInt64, []byte{0x01})), cmdDLDataQue)
 }
 
-// D3 BSSCI §3.12.1 l.620, SCACI §3.10.1 l.509: an AC's queId never collides
+// D3 BSSCI §5.12.1, SCACI §3.10.1 l.509: an AC's queId never collides
 // with another tenant's downlink, and the SC's BSSCI queIds stay unique.
 func TestConformanceD3_QueueIDAcrossTenants(t *testing.T) {
 	foreign := newEndpoint(t, tenantSecondary)
@@ -93,7 +93,7 @@ func TestConformanceD3_QueueIDAcrossTenants(t *testing.T) {
 	require.NotEqual(t, foreignQueID, bssciQueID, "BSSCI queId reused the other tenant's")
 }
 
-// D6 BSSCI §3.12 l.610-611: an empty userData queues a pure acknowledgement,
+// D6 BSSCI §5.12: an empty userData queues a pure acknowledgement,
 // sent as userData [[]].
 func TestConformanceD6_AckOnlyDownlink(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)
@@ -107,7 +107,7 @@ func TestConformanceD6_AckOnlyDownlink(t *testing.T) {
 	require.Equal(t, [][]byte{{}}, userDataEntries(t, que))
 }
 
-// D7 BSSCI §3.12.1 l.624 and H8 APP §2.1: format is passed through as an
+// D7 BSSCI §5.12.1 and H8 APP §2.1: format is passed through as an
 // 8-bit value.
 func TestConformanceD7H8_DLFormat(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)
@@ -121,7 +121,7 @@ func TestConformanceD7H8_DLFormat(t *testing.T) {
 	require.EqualValues(t, formatCustom, format)
 }
 
-// D8 BSSCI §3.12.1 l.625: prio is a finite single-precision priority; NaN is an
+// D8 BSSCI §5.12.1: prio is a finite single-precision priority; NaN is an
 // invalid value and is refused at the API.
 func TestConformanceD8_PriorityNaN(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -132,7 +132,7 @@ func TestConformanceD8_PriorityNaN(t *testing.T) {
 	require.Equal(t, codes.InvalidArgument, status.Code(err), "SendDownlink with prio NaN: %v", err)
 }
 
-// D9 BSSCI §3.12.1 l.626-633 and H7 RADIO §3.6.6.1: responseExp, responsePrio,
+// D9 BSSCI §5.12.1 and H7 RADIO §3.6.6.1: responseExp, responsePrio,
 // dlWindReq and expOnly reach the station.
 func TestConformanceD9H7_DLFlagsPassThrough(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)
@@ -147,7 +147,7 @@ func TestConformanceD9H7_DLFlagsPassThrough(t *testing.T) {
 	}
 }
 
-// D10 and F8 SCACI §3.10.1 l.519, BSSCI §3.16: an AC's dlRxStatQry becomes a
+// D10 and F8 SCACI §3.10.1 l.519, BSSCI §5.16: an AC's dlRxStatQry becomes a
 // BSSCI dlRxStatQry operation ahead of the dlDataQue, never a dlDataQue field.
 func TestConformanceD10F8_DLRxStatQryPairing(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)
@@ -163,7 +163,7 @@ func TestConformanceD10F8_DLRxStatQryPairing(t *testing.T) {
 	require.Greater(t, qry.opID, que.opID, "dlRxStatQry must precede dlDataQue (SC opIds decrement)")
 }
 
-// D11 BSSCI §3.2 l.231-235: SC operations use negative, strictly decrementing
+// D11 BSSCI §5.2: SC operations use negative, strictly decrementing
 // opIds.
 func TestConformanceD11_SCOperationIDs(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)
@@ -175,7 +175,7 @@ func TestConformanceD11_SCOperationIDs(t *testing.T) {
 	require.Less(t, second.opID, first.opID)
 }
 
-// D13 BSSCI §3.17 l.773-781, SCACI §3.12 l.562-564: a dlDataQue the station
+// D13 BSSCI §5.17, SCACI §3.12: a queued downlink the station
 // answers with error is discarded; the SC records the failure and reports
 // invalid to the originating AC.
 func TestConformanceD13_StationRejectsQueue(t *testing.T) {
@@ -190,7 +190,7 @@ func TestConformanceD13_StationRejectsQueue(t *testing.T) {
 	require.False(t, res.has(keyBsEui) || res.has(keyTxTime), "invalid result carries sent-only fields: %v", res.fields)
 }
 
-// D14 BSSCI §1 l.131-137: a new session discards the station's state, so a
+// D14 BSSCI §3: a new session discards the station's state, so a
 // downlink it held is queued again or reported failed.
 func TestConformanceD14_HeldDownlinkAfterFreshSession(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)
@@ -226,7 +226,7 @@ func TestConformanceD15I10_QueueAtServingStation(t *testing.T) {
 	bsA.assertQuiet(t, fromA, cmdDLDataQue, forQueue(ep.eui, queID))
 }
 
-// D16 RADIO §3.6.1 l.346-348, BSSCI §3.12 l.603-605: one downlink window gets
+// D16 RADIO §3.6.1 l.346-348, BSSCI §5.12: one downlink window gets
 // at most one deferred downlink, even when two stations receive the uplink.
 func TestConformanceD16_OneDownlinkPerWindow(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -243,7 +243,7 @@ func TestConformanceD16_OneDownlinkPerWindow(t *testing.T) {
 	require.LessOrEqual(t, sent, 1, "dlDataQue frames for one downlink window")
 }
 
-// D19 BSSCI §3.13 l.649-675: revoking a downlink the station holds sends
+// D19 BSSCI §5.13: revoking a downlink the station holds sends
 // dlDataRev(epEui, queId), completes it after dlDataRevRsp, and records the
 // row as revoked.
 func TestConformanceD19_RevokeHeldDownlink(t *testing.T) {
@@ -265,7 +265,7 @@ func TestConformanceD19_RevokeHeldDownlink(t *testing.T) {
 	require.Equal(t, revokedResult, res.GetResult())
 }
 
-// D20 BSSCI §3.14.1 l.690-696: txTime and packetCnt are required exactly when
+// D20 BSSCI §5.14.1: txTime and packetCnt are required exactly when
 // the result is sent.
 func TestConformanceD20_ResultConditionalFields(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)
@@ -278,7 +278,7 @@ func TestConformanceD20_ResultConditionalFields(t *testing.T) {
 	requireRsp(t, bs.request(t, dlDataResMsg(ep.eui, expiredQueID, resultExpired)), cmdDLDataRes)
 }
 
-// D23 BSSCI §3.15 l.712-743: dlRxStat is answered and stored.
+// D23 BSSCI §5.15: dlRxStat is answered and stored.
 func TestConformanceD23_DLRxStatStored(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
 	bs := connectStation(t, stationA)
@@ -293,7 +293,7 @@ func TestConformanceD23_DLRxStatStored(t *testing.T) {
 	require.InDelta(t, dlRxRssiReport, statuses[0].GetDlRxRssi(), 1e-9)
 }
 
-// D24 BSSCI §3.16 l.745-771: a standalone DL RX status query is a dlRxStatQry
+// D24 BSSCI §5.16: a standalone DL RX status query is a dlRxStatQry
 // operation completed with dlRxStatQryCmp.
 func TestConformanceD24_DLRxStatQuery(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)
@@ -311,7 +311,7 @@ func TestConformanceD24_DLRxStatQuery(t *testing.T) {
 	bs.awaitCommand(t, from, cmdDLRxStatQryCmp, func(f wireFrame) bool { return f.opID == qry.opID })
 }
 
-// D25 BSSCI §3.11 l.564-599: ulDataTx carries the §3.11.1 fields in their
+// D25 BSSCI §5.11: ulDataTx carries the §5.11.1 fields in their
 // spec shapes and is completed with ulDataTxCmp.
 func TestConformanceD25_ULDataTransmit(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -336,7 +336,7 @@ func TestConformanceD25_ULDataTransmit(t *testing.T) {
 	bs.awaitCommand(t, from, cmdULDataTxCmp, func(f wireFrame) bool { return f.opID == tx.opID })
 }
 
-// D27 CLAUDE.md note 9, BSSCI §3.3.1: a downlink needs a bidirectional
+// D27 CLAUDE.md note 9, BSSCI §5.3.1: a downlink needs a bidirectional
 // endpoint; one for a unidirectional endpoint is refused.
 func TestConformanceD27_DownlinkNeedsBidiEndpoint(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, unidirectional)
@@ -346,7 +346,7 @@ func TestConformanceD27_DownlinkNeedsBidiEndpoint(t *testing.T) {
 	require.Equal(t, codes.FailedPrecondition, status.Code(err), "SendDownlink for a unidirectional endpoint: %v", err)
 }
 
-// D28 BSSCI §3.14, SCACI §3.12: a downlink past its lifetime is not sent and
+// D28 BSSCI §5.14, SCACI §3.12: a downlink past its lifetime is not sent and
 // is reported expired.
 func TestConformanceD28_DownlinkLifetime(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
@@ -388,7 +388,7 @@ func acDLDataQue(ep testEndpoint, queID uint64, payload []byte) map[string]inter
 	}
 }
 
-// D18 BSSCI §3.12.1 l.625: a downlink's priority reaches the station as prio,
+// D18 BSSCI §5.12.1: a downlink's priority reaches the station as prio,
 // so the station can send the higher value first.
 func TestConformanceD18_PriorityReachesStation(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)

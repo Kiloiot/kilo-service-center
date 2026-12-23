@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // MIOTYMessageWriter persists protocol messages that are not uplinks (uplinks go
@@ -19,6 +20,11 @@ type MIOTYMessageReader interface {
 	GetULDataMessage(ctx context.Context, id string, tenantID int64) (*mioty.ULDataMessage, error)
 	ListULDataMessages(ctx context.Context, filter mioty.ULDataMessageFilter) ([]*mioty.ULDataMessage, int64, error)
 	GetBaseStationMessageStats(ctx context.Context, tenantID int64, bsEui []byte, startTime, endTime *time.Time) (*mioty.BaseStationMessageStats, error)
+}
+
+// DecodeHistoryReader counts the uplinks an owner has stored by decoding outcome.
+type DecodeHistoryReader interface {
+	CountDecodeHistory(ctx context.Context, tenantID int64) ([]models.DecodeHistoryCount, error)
 }
 
 // MIOTYMessageAnalytics aggregates tenant-wide message activity for dashboards

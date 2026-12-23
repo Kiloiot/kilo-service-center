@@ -58,7 +58,7 @@ func NewDLRXHandlers(d DLRXHandlerDeps, log logger.Logger) (*DLRXHandlers, error
 	}, nil
 }
 
-// GetDLRXStatus retrieves DL RX status reports for an endpoint (BSSCI §3.15)
+// GetDLRXStatus retrieves DL RX status reports for an endpoint (BSSCI §5.15)
 func (s *DLRXHandlers) GetDLRXStatus(ctx context.Context, req *pb.GetDLRXStatusRequest) (*pb.GetDLRXStatusResponse, error) {
 	tenantID, err := GetTenantFromContext(ctx)
 	if err != nil {

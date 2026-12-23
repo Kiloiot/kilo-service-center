@@ -197,7 +197,7 @@ func (w *Worker) deliverUplink(ctx context.Context, row models.MessageDeliveryRe
 }
 
 // publishDownlinkAck publishes the endpoint acknowledgement the row carries
-// (BSSCI §3.10.1 dlAck) to the organization that queued the downlink, which
+// (BSSCI §5.10.1 dlAck) to the organization that queued the downlink, which
 // under roaming need not own the uplink that carried it.
 func (w *Worker) publishDownlinkAck(ctx context.Context, row models.MessageDeliveryRecord) error {
 	if w.deps.Channels.DownlinkAcks == nil {

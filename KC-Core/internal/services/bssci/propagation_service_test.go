@@ -27,7 +27,7 @@ var (
 )
 
 // A reconnecting base station is sent attPrp for the endpoints the service
-// center holds attached only, unidirectional ones included (BSSCI §3.8); one
+// center holds attached only, unidirectional ones included (BSSCI §5.8); one
 // deregistered, detached or never attached stays off the station.
 func TestReconcileResendsOnlyAttachedEndpoints(t *testing.T) {
 	t.Parallel()
@@ -51,7 +51,7 @@ func TestReconcileResendsOnlyAttachedEndpoints(t *testing.T) {
 	assert.ElementsMatch(t, []int64{1001, 1002}, resent, "only the attached endpoints are propagated again")
 }
 
-// TestUnidirectionalEndpointPropagated verifies BSSCI §3.8: unidirectional (Class Z)
+// TestUnidirectionalEndpointPropagated verifies BSSCI §5.8: unidirectional (Class Z)
 // endpoints are propagated to base stations. The spec states attPrp is "required for
 // unidirectional End Points" for offline preattachment.
 func TestUnidirectionalEndpointPropagated(t *testing.T) {
@@ -80,13 +80,13 @@ func TestUnidirectionalEndpointPropagated(t *testing.T) {
 
 	require.NoError(t, err, "reconciliation should succeed")
 
-	// BSSCI §3.8: Unidirectional endpoints MUST be propagated
+	// BSSCI §5.8: Unidirectional endpoints MUST be propagated
 	require.Len(t, env.sender.calls, 1, "unidirectional endpoint should receive propagate")
 	assert.Equal(t, "session-1", env.sender.calls[0].sessionID)
 	assert.False(t, env.sender.calls[0].endpoint.Bidi, "bidi should be false in attPrp")
 }
 
-// TestMultiBSPropagation verifies BSSCI §3.8: an attached endpoint another base
+// TestMultiBSPropagation verifies BSSCI §5.8: an attached endpoint another base
 // station already confirmed is still propagated to a NEW base station.
 func TestMultiBSPropagation(t *testing.T) {
 	t.Parallel()
@@ -119,7 +119,7 @@ func TestMultiBSPropagation(t *testing.T) {
 
 	require.NoError(t, err, "reconciliation should succeed")
 
-	// BSSCI §3.8: BS-B MUST receive attPrp even though PropagateStatus is "attached"
+	// BSSCI §5.8: BS-B MUST receive attPrp even though PropagateStatus is "attached"
 	require.Len(t, env.sender.calls, 1, "new BS should receive attPrp for already-attached endpoint")
 	assert.Equal(t, "session-bs-b", env.sender.calls[0].sessionID)
 }
@@ -367,7 +367,7 @@ func TestReconcileSendsEveryAttachmentAPageAtATime(t *testing.T) {
 	for _, call := range env.sender.calls {
 		require.Equal(t, &attachmentDecidedAt, call.endpoint.AttachmentChangedAt)
 	}
-	maxPage := 0
+	var maxPage int
 	for _, size := range env.repo.pageSizes {
 		maxPage = max(maxPage, size)
 	}

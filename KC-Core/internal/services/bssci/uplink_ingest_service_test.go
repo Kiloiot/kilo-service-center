@@ -433,7 +433,7 @@ func TestUplinkIngest_FederationUsesSyntheticBaseStation(t *testing.T) {
 		"tenant-visible records must never reference the relaying CE base station")
 }
 
-// TestUplinkIngest_RecordsTheEndpointAckOfEveryPath pins BSSCI §3.10.1: an
+// TestUplinkIngest_RecordsTheEndpointAckOfEveryPath pins BSSCI §5.10.1: an
 // uplink with dlAck acknowledges its owner's downlink of the previous window
 // whichever path delivered it, a federation relay included, against the
 // message stored for it.

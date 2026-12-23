@@ -834,7 +834,7 @@ func TestHandleDeregisterComplete_CleanSuccess(t *testing.T) {
 // TestHandleRegisterComplete_UnidirectionalPreAttach verifies that unidirectional endpoints
 // with preAttach=true trigger attach propagation.
 //
-// Spec: BSSCI §3.8 - "attach propagate is required for unidirectional End Points"
+// Spec: BSSCI §5.8 - "attach propagate is required for unidirectional End Points"
 func TestHandleRegisterComplete_UnidirectionalPreAttach(t *testing.T) {
 	const testEpEui = uint64(0x70B3D59CD00008C1)
 
@@ -846,7 +846,7 @@ func TestHandleRegisterComplete_UnidirectionalPreAttach(t *testing.T) {
 			ID:        1,
 			TenantID:  1,
 			PreAttach: true,
-			Bidi:      false, // UNIDIRECTIONAL - must still trigger propagation per BSSCI §3.8
+			Bidi:      false, // UNIDIRECTIONAL - must still trigger propagation per BSSCI §5.8
 		}, "",
 	)
 

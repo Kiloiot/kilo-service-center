@@ -75,7 +75,7 @@ func ackDeliveryRows(t *testing.T, db *sqlx.DB) []ackDeliveryRow {
 }
 
 // TestMarkEndpointAcknowledged_MarksTheDownlinkOfThePreviousWindow pins
-// BSSCI §3.10.1: dlAck acknowledges the downlink sent in the window of
+// BSSCI §5.10.1: dlAck acknowledges the downlink sent in the window of
 // packetCnt - 1, under the endpoint owner's tenant only, and only once.
 func TestMarkEndpointAcknowledged_MarksTheDownlinkOfThePreviousWindow(t *testing.T) {
 	downlinks, db, orgs := applicationQueueIDFixture(t)

@@ -16,7 +16,7 @@ import (
 // Message represents a BSSCI protocol message
 type Message struct {
 	Command    string      `json:"command" msgpack:"command"`
-	OpId       int64       `json:"opId" msgpack:"opId"` //nolint:revive // BSSCI §2.5 requires lowercase 'd' (opId not opId)
+	OpId       int64       `json:"opId" msgpack:"opId"` //nolint:revive // BSSCI §4.5 requires lowercase 'd' (opId not opId)
 	Data       interface{} `json:"-" msgpack:"-"`
 	RawPayload []byte      `json:"-" msgpack:"-"` // Original wire bytes (MessagePack/JSON) for forensic analysis
 }

@@ -571,7 +571,7 @@ const (
 	// CmdDLDataRevokeComplete is the downlink data revoke complete per §3.11
 	CmdDLDataRevokeComplete = "dlDataRevCmp"
 
-	// CmdDLDataResult is the downlink data result command per §3.12.1 (shared with BSSCI §3.14)
+	// CmdDLDataResult is the downlink data result command per §3.12.1 (shared with BSSCI §5.14)
 	CmdDLDataResult = mioty.CmdDLDataResult
 	// CmdDLDataResultResponse is the downlink data result response per §3.12.2 (SCACI-specific)
 	CmdDLDataResultResponse = mioty.CmdDLDataResultResponseSCACI

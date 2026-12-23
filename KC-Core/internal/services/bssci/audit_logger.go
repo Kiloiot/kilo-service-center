@@ -27,7 +27,7 @@ type lookupWarner interface {
 }
 
 // DownlinkAuditLog records the downlink lifecycle in the owner tenant's
-// events (BSSCI §3.12-§3.14, §3.10.1 dlAck): every event names the queue id,
+// events (BSSCI §5.12-§5.14, §5.10.1 dlAck): every event names the queue id,
 // the endpoint, the base station involved and the user data. It implements
 // bssci.AuditLogger and the result reporter's event recorder.
 type DownlinkAuditLog struct {
@@ -65,7 +65,7 @@ func NewAuditLogger(deps AuditLogDeps) (*DownlinkAuditLog, error) {
 	return &DownlinkAuditLog{eventStore: deps.Events, downlinks: deps.Downlinks, stations: deps.Stations, clock: deps.Clock, log: deps.Logger}, nil
 }
 
-// RecordQueueAck records the base station accepting a downlink into its queue (dlDataQueRsp, BSSCI §3.12).
+// RecordQueueAck records the base station accepting a downlink into its queue (dlDataQueRsp, BSSCI §5.12).
 func (a *DownlinkAuditLog) RecordQueueAck(ctx context.Context, tenant string, session *bssci.Session,
 	epEui uint64, queueID int64, opID int64,
 ) error {
@@ -80,7 +80,7 @@ func (a *DownlinkAuditLog) RecordQueueAck(ctx context.Context, tenant string, se
 }
 
 // RecordDLResult records the result a base station reported for a downlink
-// (dlDataRes, BSSCI §3.14): for a sent downlink its transmit time and the
+// (dlDataRes, BSSCI §5.14): for a sent downlink its transmit time and the
 // packet counter of the uplink it followed.
 func (a *DownlinkAuditLog) RecordDLResult(ctx context.Context, tenant string, session *bssci.Session,
 	result *mioty.DLDataResult,
@@ -140,7 +140,7 @@ func (a *DownlinkAuditLog) RecordStationExpiry(ctx context.Context, downlink *st
 	})
 }
 
-// RecordDLRevokeResponse records a base station revoking a downlink (BSSCI §3.13).
+// RecordDLRevokeResponse records a base station revoking a downlink (BSSCI §5.13).
 func (a *DownlinkAuditLog) RecordDLRevokeResponse(ctx context.Context, tenant string, session *bssci.Session,
 	epEui uint64, queueID int64, opID int64,
 ) error {
@@ -156,7 +156,7 @@ func (a *DownlinkAuditLog) RecordDLRevokeResponse(ctx context.Context, tenant st
 }
 
 // RecordDownlinkAcknowledged records the endpoint acknowledging, in the uplink
-// after packetCnt, the downlink (BSSCI §3.10.1 dlAck).
+// after packetCnt, the downlink (BSSCI §5.10.1 dlAck).
 func (a *DownlinkAuditLog) RecordDownlinkAcknowledged(ctx context.Context, downlink *storage.DownlinkMessage, packetCnt uint32) error {
 	queID, tenantID, err := queueOwner(downlink.QueID, downlink.TenantID)
 	if err != nil {

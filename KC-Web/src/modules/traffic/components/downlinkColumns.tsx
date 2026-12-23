@@ -65,7 +65,7 @@ const userDataCell = (d: Downlink) => (
   </Box>
 );
 
-// The station holding a queued downlink and whether it accepted it (dlDataQueRsp, BSSCI §3.12).
+// The station holding a queued downlink and whether it accepted it (dlDataQueRsp, BSSCI §5.12).
 const holdingStationCell = (d: Downlink) =>
   d.bsEui ? (
     <Box sx={{ display: "flex", flexDirection: "column" }}>

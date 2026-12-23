@@ -15,6 +15,8 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
+const hardeningTestEstablishment = 300 * time.Millisecond
+
 var errStationNotRegistered = errors.New("base station not registered")
 
 // refusingStationRegistry refuses every base station and counts the
@@ -115,7 +117,7 @@ func TestEstablishedSessionCoalescesLastSeenWrites(t *testing.T) {
 }
 
 func TestRefusedConnectionCannotOutliveTheEstablishmentDeadline(t *testing.T) {
-	const establishment = 300 * time.Millisecond
+	const establishment = hardeningTestEstablishment
 	h := startInteropServerWithConfig(t, EncodingJSON, func(cfg *Config) {
 		cfg.ConnectionEstablishmentTimeout = establishment
 		cfg.OperationAckTimeout = establishment

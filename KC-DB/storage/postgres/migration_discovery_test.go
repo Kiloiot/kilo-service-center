@@ -12,10 +12,9 @@ import (
 func TestMigrationDiscovery(t *testing.T) {
 	migrations := discoverMigrations(t)
 
-	// We have 190 migration files (numbered 1-199 with gaps at 24, 25, 26, 52,
-	// 78, 79 and 141 reserved for the downlink dispatch saga, and 197 and 198
-	// taken by changes not merged yet)
-	assert.Len(t, migrations, 190, "Should discover exactly 190 migrations")
+	// We have 192 migration files (numbered 1-199 with gaps at 24, 25, 26, 52,
+	// 78, 79 and 141 reserved for the downlink dispatch saga)
+	assert.Len(t, migrations, 192, "Should discover exactly 192 migrations")
 
 	// Verify migrations are sorted by number
 	for i := 1; i < len(migrations); i++ {
@@ -151,6 +150,8 @@ func TestMigrationDiscovery(t *testing.T) {
 		194: "users_external_provider",
 		195: "endpoint_attachment_paging",
 		196: "basestation_session_network_wide",
+		197: "current_bssci_comments",
+		198: "event_list_order_index",
 		199: "basestation_network_approval",
 	}
 

@@ -8,7 +8,7 @@ import { formatDecodedValues } from "@utils/uplink-summary";
 /** A blueprint-decoded payload reads as its values, the hex beneath; otherwise the hex alone. */
 export function UplinkUserDataCell({ uplink }: { uplink: UplinkUI }) {
   const hex = <HexText>{formatUserData(uplink.userData)}</HexText>;
-  const decoded = formatDecodedValues(uplink);
+  const decoded = formatDecodedValues(uplink.decodedPayload);
   if (!decoded) return hex;
   return (
     <Box>

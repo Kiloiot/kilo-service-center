@@ -23,5 +23,5 @@ const (
 )
 
 // failureReasonStationErrorFmt records a base station's error answer (POSIX
-// code and message, BSSCI §3.17.1) as a downlink's failure reason.
+// code and message, BSSCI §5.17.1) as a downlink's failure reason.
 const failureReasonStationErrorFmt = "base station error %d: %s"

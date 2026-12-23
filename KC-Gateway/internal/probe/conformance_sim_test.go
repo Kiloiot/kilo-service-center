@@ -38,14 +38,14 @@ type simBS struct {
 
 // connectStation opens a fresh BSSCI session for the station (a new
 // snBsUuid): TLS with the station's CA-signed certificate, con (opId 0),
-// conRsp, conCmp (BSSCI §3.3).
+// conRsp, conCmp (BSSCI §5.3).
 func connectStation(t *testing.T, st station) *simBS {
 	t.Helper()
 	return openStation(t, st, randomBytes(t, sessionKeyLen), 0)
 }
 
 // resumeStation reconnects the station under prev's snBsUuid, so the SC
-// resumes prev's session (BSSCI §1), with operation ids continuing from prev's.
+// resumes prev's session (BSSCI §3), with operation ids continuing from prev's.
 func resumeStation(t *testing.T, st station, prev *simBS) *simBS {
 	t.Helper()
 	return openStation(t, st, prev.session, prev.nextOp.Load())
@@ -92,7 +92,7 @@ func connectServing(t *testing.T, st station, eps ...testEndpoint) *simBS {
 
 // syncActive returns once the SC has processed everything the peer sent: the
 // SC handles one connection's frames in order, so the answer to a ping means
-// the preceding conCmp activated the session (BSSCI §3.4, SCACI §3.4).
+// the preceding conCmp activated the session (BSSCI §5.3, SCACI §3.3).
 func (p *peer) syncActive(t *testing.T) {
 	t.Helper()
 	requireRsp(t, p.request(t, map[string]interface{}{keyCommand: cmdPing}), cmdPing)

@@ -122,7 +122,7 @@ func createPreAttachEndpoint(svc *CoreService, preAttach bool) (*pb.EndPoint, er
 }
 
 // An endpoint created with pre-attachment is attached through the attachment
-// service when it is created (BSSCI §3.8 offline pre-attachment); one
+// service when it is created (BSSCI §5.8 offline pre-attachment); one
 // created without it stays detached until an explicit or over-the-air
 // attach, whatever status the request names.
 func TestCreateEndPoint_PreAttachmentAttachesTheNewEndpoint(t *testing.T) {

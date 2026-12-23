@@ -92,7 +92,7 @@ var (
 )
 
 // TestDownlinkResultOnlyFromHolder pins that only the station holding a
-// downlink, reserved or queued, records its result (BSSCI §3.14): another
+// downlink, reserved or queued, records its result (BSSCI §5.14): another
 // station reporting the downlink's own ids, a station the downlink was taken
 // from, and a result for a downlink back in the queue leave its state and
 // holder alone and are answered like an unknown queue id.

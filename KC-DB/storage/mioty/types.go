@@ -25,7 +25,7 @@ import (
 )
 
 // ============================================================================
-// MIOTY Binary Framing (Section 4 of BSSCI spec)
+// MIOTY Binary Framing (BSSCI §5.1)
 // ============================================================================
 
 // MIOTYFrameIdentifier is the 8-byte ASCII identifier for MIOTY frames
@@ -76,7 +76,7 @@ const (
 )
 
 // Message Encoding Constants
-// BSSCI Section 1 - Dual encoding support (JSON and MessagePack). These are the
+// BSSCI Section 3 - Dual encoding support (JSON and MessagePack). These are the
 // persisted encoding identifiers stored with base station sessions.
 const (
 	// EncodingMessagePack is the default MIOTY message encoding (binary)
@@ -99,7 +99,7 @@ const (
 	DLDataResultRevoked = "revoked"
 )
 
-// resultQueueStatuses stores each BSSCI §3.14.1 result as the queue status it
+// resultQueueStatuses stores each BSSCI §5.14.1 result as the queue status it
 // ends a downlink in.
 var resultQueueStatuses = map[string]DLQueueStatus{
 	DLDataResultSent:    DLQueueStatusTransmitted,
@@ -109,7 +109,7 @@ var resultQueueStatuses = map[string]DLQueueStatus{
 }
 
 // QueueStatusForResult names the queue status a downlink result is stored as;
-// ok is false for a name that is no BSSCI §3.14.1 result.
+// ok is false for a name that is no BSSCI §5.14.1 result.
 func QueueStatusForResult(result string) (DLQueueStatus, bool) {
 	status, ok := resultQueueStatuses[result]
 	return status, ok
@@ -140,7 +140,7 @@ const (
 	// DLQueueStatusQueued was sent to the BS via dlDataQue, awaiting transmission
 	DLQueueStatusQueued DLQueueStatus = "queued"
 	// DLQueueStatusRevoking means its lifetime ended while a BS held it queued:
-	// the BS was asked to drop it (dlDataRev, BSSCI 3.13) and its outcome waits
+	// the BS was asked to drop it (dlDataRev, BSSCI 5.13) and its outcome waits
 	// for that BS's answer, a result it reports first, or its new session
 	DLQueueStatusRevoking DLQueueStatus = "revoking"
 	// DLQueueStatusTransmitted means the BS reported successful transmission via dlDataRes (BSSCI 5.14)
@@ -286,7 +286,7 @@ type UplinkUserData []byte
 
 // DownlinkUserData is the userData of a downlink queue request: n bytes of
 // End Point user data for each of m packet counters, Numeric[m][n] on the
-// wire (SCACI §3.10.1, BSSCI §3.12.1). JSON encoding keeps the base64 entries
+// wire (SCACI §3.10.1, BSSCI §5.12.1). JSON encoding keeps the base64 entries
 // the persisted queue rows already use; JSON decoding reads either shape.
 type DownlinkUserData [][]byte
 
@@ -486,11 +486,11 @@ type AttachPropagateComplete struct {
 }
 
 // ============================================================================
-// 3.9 Detach Propagate (SC → BS) - BSSCI §3.9.1
+// 3.9 Detach Propagate (SC → BS) - BSSCI §5.9.1
 // ============================================================================
 
 // DetachPropagate represents the "detPrp" message from Service Center
-// Per BSSCI §3.9.1: only command, opId, epEui are required (shAddr is NOT in spec)
+// Per BSSCI §5.9.1: only command, opId, epEui are required (shAddr is NOT in spec)
 type DetachPropagate struct {
 	BaseMessage
 	EpEui uint64 `json:"epEui" msgpack:"epEui"` // End Point EUI64
@@ -610,7 +610,7 @@ type DLDataQueueComplete struct {
 // 5.13 DL Data Revoke (SC → BS) - BSSCI Protocol
 // ============================================================================
 
-// DLDataRevoke represents the "dlDataRev" message per BSSCI §3.13.1
+// DLDataRevoke represents the "dlDataRev" message per BSSCI §5.13.1
 // Note: BSSCI uses queId, while SCACI uses packetCnt - different protocols!
 type DLDataRevoke struct {
 	BaseMessage
@@ -706,7 +706,7 @@ type DLRxStatusQueryComplete struct {
 }
 
 // ============================================================================
-// VM Operations (Virtual MAC Mode per BSSCI §5.17-5.20)
+// VM Operations (Variable MAC, VM attachment 1.0.0 §3.2-3.6)
 // ============================================================================
 
 // VMActivate represents the "vmAct" message from Service Center
@@ -757,10 +757,10 @@ type ErrorAck struct {
 }
 
 // ============================================================================
-// Outbound Field Validation Catalog (BSSCI §2.5.3)
+// Outbound Field Validation Catalog (BSSCI §4.5)
 // ============================================================================
 
-// outboundFieldCatalog defines allowed fields for SC→BS messages per BSSCI §2.5.3
+// outboundFieldCatalog defines allowed fields for SC→BS messages per BSSCI §4.5
 // Each entry lists exact field names from struct json/msgpack tags (source: types.go)
 // Built from actual sendMessage call sites - verified via:
 // rg -n "sendMessage\(session" in the bssci package source
@@ -772,7 +772,7 @@ var outboundFieldCatalog = map[string][]string{
 	CmdPingResponse:    {},
 	CmdPingComplete:    {},
 
-	// Status operations (SC-initiated status request per §5.8)
+	// Status operations (SC-initiated status request per BSSCI §5.5)
 	CmdStatus:         {}, // SC-initiated status request
 	CmdStatusComplete: {},
 
@@ -780,7 +780,7 @@ var outboundFieldCatalog = map[string][]string{
 	CmdAttachResponse: {"nwkSnKey", "shAddr"},
 	CmdAttachComplete: {},
 
-	// Attach propagate (SC-initiated command per §5.6)
+	// Attach propagate (SC-initiated command per BSSCI §5.8)
 	CmdAttachPropagate:         {"epEui", "bidi", "nwkSnKey", "shAddr", "lastPacketCnt", "dualChan", "repetition", "wideCarrOff", "longBlkDist"},
 	CmdAttachPropagateResponse: {},
 	CmdAttachPropagateComplete: {},
@@ -789,7 +789,7 @@ var outboundFieldCatalog = map[string][]string{
 	CmdDetachResponse: {"sign"},
 	CmdDetachComplete: {},
 
-	// Detach propagate (SC-initiated command) - BSSCI §3.9.1: only epEui required
+	// Detach propagate (SC-initiated command) - BSSCI §5.9.1: only epEui required
 	CmdDetachPropagate:         {"epEui"},
 	CmdDetachPropagateResponse: {},
 	CmdDetachPropagateComplete: {},
@@ -812,7 +812,7 @@ var outboundFieldCatalog = map[string][]string{
 	CmdDLDataResultComplete: {},
 
 	// DL RX Status (BS→SC status report + SC-initiated query)
-	CmdDLRxStatusResponse:      {}, // SC responds to dlRxStat with command+opId only (§3.15.2)
+	CmdDLRxStatusResponse:      {}, // SC responds to dlRxStat with command+opId only (BSSCI §5.15.2)
 	CmdDLRxStatusComplete:      {}, // BS sends dlRxStat, SC sends dlRxStatCmp
 	CmdDLRxStatusQuery:         {"epEui", "startTime", "endTime", "limit", "offset"},
 	CmdDLRxStatusQueryResponse: {},
@@ -846,37 +846,37 @@ func AllowedOutboundFields(command string) ([]string, bool) {
 // outboundMandatoryFields defines required fields for SC→BS commands (non-pointer struct fields per BSSCI spec)
 // Used by validateOutboundMessage to enforce mandatory field presence before transmission
 var outboundMandatoryFields = map[string][]string{
-	// §5.3.2 Connect Response - version, scEui, snResume, snScUuid are mandatory
+	// BSSCI §5.3.2 Connect Response - version, scEui, snResume, snScUuid are mandatory
 	CmdConnectResponse: {"version", "scEui", "snResume", "snScUuid"},
 
-	// §5.5.2 Status Response - code, message, time, dutyCycle are mandatory
+	// BSSCI §5.5.2 Status Response - code, message, time, dutyCycle are mandatory
 	CmdStatusResponse: {"code", "message", "time", "dutyCycle"},
 
-	// §3.6.2 Attach Response - nwkSnKey is mandatory; shAddr is sent only when the base station did not assign one
+	// BSSCI §5.6.2 Attach Response - nwkSnKey is mandatory; shAddr is sent only when the base station did not assign one
 	CmdAttachResponse: {"nwkSnKey"},
 
-	// §5.7.2 Detach Response - sign is mandatory
+	// BSSCI §5.7.2 Detach Response - sign is mandatory
 	CmdDetachResponse: {"sign"},
 
-	// §5.8.1 Attach Propagate - all base configuration fields mandatory
+	// BSSCI §5.8.1 Attach Propagate - all base configuration fields mandatory
 	CmdAttachPropagate: {"epEui", "bidi", "nwkSnKey", "shAddr", "lastPacketCnt", "dualChan", "repetition", "wideCarrOff", "longBlkDist"},
 
-	// §3.9.1 Detach Propagate - only epEui mandatory per BSSCI spec
+	// BSSCI §5.9.1 Detach Propagate - only epEui mandatory
 	CmdDetachPropagate: {"epEui"},
 
-	// §5.11.1 UL Data Transmit - epEui, nwkSnKey, shAddr, packetCnt, userData mandatory
+	// BSSCI §5.11.1 UL Data Transmit - epEui, nwkSnKey, shAddr, packetCnt, userData mandatory
 	CmdULDataTransmit: {"epEui", "nwkSnKey", "shAddr", "packetCnt", "userData"},
 
-	// §5.12.1 DL Data Queue - epEui, queId, cntDepend, userData mandatory
+	// BSSCI §5.12.1 DL Data Queue - epEui, queId, cntDepend, userData mandatory
 	CmdDLDataQueue: {"epEui", "queId", "cntDepend", "userData"},
 
-	// §5.13.1 DL Data Revoke - epEui, queId mandatory
+	// BSSCI §5.13.1 DL Data Revoke - epEui, queId mandatory
 	CmdDLDataRevoke: {"epEui", "queId"},
 
-	// §5.14.1 DL Data Result - epEui, queId, result mandatory
+	// BSSCI §5.14.1 DL Data Result - epEui, queId, result mandatory
 	CmdDLDataResult: {"epEui", "queId", "result"},
 
-	// §5.16.1 DL RX Status Query - epEui mandatory
+	// BSSCI §5.16.1 DL RX Status Query - epEui mandatory
 	CmdDLRxStatusQuery: {"epEui"},
 
 	// VM operations - epEui, macType mandatory for activate/deactivate/dlData
@@ -885,7 +885,7 @@ var outboundMandatoryFields = map[string][]string{
 	CmdVMStatus:     {"epEui"},
 	CmdVMDLData:     {"epEui", "macType", "userData"},
 
-	// §5.17.1 Error - code, message mandatory
+	// BSSCI §5.17.1 Error - code, message mandatory
 	CmdError: {"code", "message"},
 
 	// Commands with no mandatory fields beyond command/opId (already enforced in validateOutboundMessage)
@@ -988,13 +988,13 @@ const (
 	CmdDLDataRevokeResponse = "dlDataRevRsp" // Direction: BStoSC - response for downlink revoke
 	CmdDLDataRevokeComplete = "dlDataRevCmp" // Direction: SCtoBS - SC-sent completion for downlink revoke
 
-	// DL data result operations (BSSCI §3.14). Note: SCACI §3.12 uses different response/complete names.
-	CmdDLDataResult         = "dlDataRes"    // Direction: BStoSC - initiates downlink data result (shared: BSSCI §3.14 + SCACI §3.12.1)
-	CmdDLDataResultResponse = "dlDataResRsp" // Direction: SCtoBS - response for downlink result (BSSCI §3.14 only)
-	CmdDLDataResultComplete = "dlDataResCmp" // Direction: BStoSC - completion for downlink result (BSSCI §3.14 only)
+	// DL data result operations (BSSCI §5.14). Note: SCACI §3.12 uses different response/complete names.
+	CmdDLDataResult         = "dlDataRes"    // Direction: BStoSC - initiates downlink data result (shared: BSSCI §5.14 + SCACI §3.12.1)
+	CmdDLDataResultResponse = "dlDataResRsp" // Direction: SCtoBS - response for downlink result (BSSCI §5.14 only)
+	CmdDLDataResultComplete = "dlDataResCmp" // Direction: BStoSC - completion for downlink result (BSSCI §5.14 only)
 
-	// SCACI §3.12.2-3.12.3 DL Data Result response/complete (distinct from BSSCI §3.14 names above).
-	// Note: dlDataRes (§3.12.1) reuses CmdDLDataResult - same wire string for both protocols.
+	// SCACI §3.12.2-3.12.3 DL Data Result response/complete (distinct from BSSCI §5.14 names above).
+	// Note: dlDataRes (SCACI §3.12.1) reuses CmdDLDataResult - same wire string for both protocols.
 	CmdDLDataResultResponseSCACI = "txDataResRsp" // Direction: BStoSC - response for downlink result (SCACI §3.12.2, AC→SC)
 	CmdDLDataResultCompleteSCACI = "txDataResCmp" // Direction: SCtoBS - completion for downlink result (SCACI §3.12.3, SC→AC)
 
@@ -1012,7 +1012,7 @@ const (
 	CmdError    = "error"    // Direction: Bidirectional - error message
 	CmdErrorAck = "errorAck" // Direction: Bidirectional - error acknowledgment
 
-	// Variable MAC (VM) sublayer commands (BSSCI Attachment VM v0.4).
+	// Variable MAC (VM) sublayer commands (VM attachment 1.0.0 §3).
 	CmdVMActivate           = "vm.activate"      // Direction: SCtoBS - initiates VM activation
 	CmdVMActivateResponse   = "vm.activateRsp"   // Direction: BStoSC - response for VM activation
 	CmdVMActivateComplete   = "vm.activateCmp"   // Direction: BStoSC - completion for VM activation
@@ -1028,8 +1028,8 @@ const (
 )
 
 // EndpointFrameCommands lists the operations a base station opens with a
-// frame an endpoint transmitted: attach (BSSCI §3.6), detach (§3.7) and
-// uplink data (§3.10). The propagations the service center sends are not
+// frame an endpoint transmitted: attach (BSSCI §5.6), detach (§5.7) and
+// uplink data (§5.10). The propagations the service center sends are not
 // among them.
 func EndpointFrameCommands() []string {
 	return []string{CmdAttach, CmdDetach, CmdULData}
@@ -1149,8 +1149,8 @@ const (
 // MaxDLUserDataBytes is the maximum downlink payload size per MIOTY radio protocol §3.6.6.3
 const MaxDLUserDataBytes = 200
 
-// MaxULUserDataBytes is the maximum uplink payload size per MIOTY radio protocol §3.6.5.5
-const MaxULUserDataBytes = 200
+// MaxULUserDataBytes is the maximum uplink payload size (BS CVT rev1.0.0 Table 6: a 255-byte telegram carries 245 bytes)
+const MaxULUserDataBytes = 245
 
 // DL RX Status field validation ranges (BSSCI §5.15.1)
 const (
@@ -1261,7 +1261,7 @@ type BaseStationReception struct {
 type ULDataMessage struct {
 	// Required fields per BSSCI v1.0.0
 	CommandType string  `json:"command" db:"command_type" msgpack:"command"`
-	OpId        int64   `json:"opId" db:"op_id" msgpack:"opId"` // Signed per BSSCI §3.2: positive for BS, negative for SC
+	OpId        int64   `json:"opId" db:"op_id" msgpack:"opId"` // Signed per BSSCI §5.2: positive for BS, negative for SC
 	EpEui       uint64  `json:"epEui" db:"ep_eui" msgpack:"epEui"`
 	RxTime      int64   `json:"rxTime" db:"rx_time" msgpack:"rxTime"`
 	PacketCnt   uint32  `json:"packetCnt" db:"packet_cnt" msgpack:"packetCnt"`
@@ -1350,7 +1350,7 @@ type DetachMessage struct {
 	UpdatedAt      time.Time  `json:"updatedAt" db:"updated_at"`               // TIMESTAMPTZ
 }
 
-// BaseStationStatusRecord represents a base station status snapshot per BSSCI v1.0.0 §3.5.2
+// BaseStationStatusRecord represents a base station status snapshot per BSSCI v1.0.0 §5.5.2
 type BaseStationStatusRecord struct {
 	ID             int64           `db:"id" json:"id"`
 	TenantID       int64           `db:"tenant_id" json:"tenantId"`

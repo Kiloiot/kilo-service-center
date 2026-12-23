@@ -241,7 +241,6 @@ const (
 	FieldRestoredScOpID        = "restoredScOpId"
 	FieldRestoredBsOpID        = "restoredBsOpId"
 	FieldResponseExp           = "responseExp"
-	FieldRequiredBytes         = "required_bytes"
 	FieldRequiredBsOpID        = "requiredBsOpId"
 	FieldRequestVersion        = "requestVersion"
 	FieldRequestsPerMin        = "requestsPerMin"

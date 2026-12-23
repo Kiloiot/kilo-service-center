@@ -91,7 +91,7 @@ func (s *Server) requestPeriodicStatus(sess *Session) (int64, error) {
 }
 
 // prepareStatusRequest allocates the operation ID and persists the pending
-// record with its metadata. Durable order (BSSCI rev1 §5.2 / classic §3.2):
+// record with its metadata. Durable order (BSSCI rev1 §5.2):
 // allocate the ID, persist the counter, persist the pending record, then
 // write the frame; the counter is never rolled back on failure.
 func (s *Server) prepareStatusRequest(sess *Session, metadata map[string]interface{}) (int64, map[string]interface{}, error) {

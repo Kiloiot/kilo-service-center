@@ -13,6 +13,7 @@ import (
 var (
 	ErrSpecInvalidTypeEUI  = errors.New(ResolveErrorMessage(ErrInvalidTypeEUIFormat))
 	ErrSpecMissingTypeEUI  = errors.New(ResolveErrorMessage(ErrMissingTypeEUI))
+	ErrSpecTooLarge        = errors.New(ResolveErrorMessage(ErrBlueprintTooLarge))
 	ErrRegistryPathSegment = errors.New(ResolveErrorMessage(ErrInvalidRegistryPathSegment))
 	ErrModelCodeFormat     = errors.New(ResolveErrorMessage(ErrInvalidModelCode))
 )
@@ -64,8 +65,11 @@ func CanonicalModelCode(code string) (string, error) {
 	return canonical, nil
 }
 
-// TypeEUIFromSpec reads the mandatory typeEui field of a blueprint spec.
+// TypeEUIFromSpec reads the mandatory typeEui field of a blueprint spec that is about to be saved.
 func TypeEUIFromSpec(specJSON []byte) ([]byte, error) {
+	if err := CheckSpecSize(specJSON); err != nil {
+		return nil, err
+	}
 	var peek struct {
 		TypeEUI string `json:"typeEui"`
 	}

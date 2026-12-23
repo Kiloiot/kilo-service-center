@@ -20,7 +20,7 @@ export interface DownlinkPayloadLine {
 
 /**
  * The payloads of a downlink: every payload of a counter-dependent downlink
- * paired with its packet counter (BSSCI §3.12.1), else the one payload.
+ * paired with its packet counter (BSSCI §5.12.1), else the one payload.
  */
 export const downlinkPayloadLines = (
   downlink: Pick<SCACIDownlinkQueueDTO, "payloads" | "packetCnt" | "cntDepend">,

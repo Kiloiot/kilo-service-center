@@ -14,7 +14,7 @@ import { HexText } from "@components/common/HexText";
 import { JsonPreview } from "@components/common/JsonPreview";
 import { formatUserData } from "@utils/formatters";
 import { subpacketRows, toUlDataMessage } from "@utils/ul-data";
-import { withDecodeErrorCode } from "@utils/uplink-summary";
+import { formatDecodeStatus } from "@utils/uplink-summary";
 import { DATA_TABLE_LAYOUT, DECODE_STATUS } from "@constants/app";
 import { SCACI_FIELD, UPLINK_TABLE } from "@constants/messages";
 
@@ -64,9 +64,7 @@ function DecodeResult({ uplink }: { uplink: UplinkUI }) {
   return (
     <>
       <LabeledValue label={UPLINK_TABLE.DECODE_STATUS}>
-        <Typography variant="body2">
-          {withDecodeErrorCode(uplink.decodeStatus, uplink.decodeErrorCode)}
-        </Typography>
+        <Typography variant="body2">{formatDecodeStatus(uplink)}</Typography>
       </LabeledValue>
       {uplink.decodedPayload && (
         <JsonPreview

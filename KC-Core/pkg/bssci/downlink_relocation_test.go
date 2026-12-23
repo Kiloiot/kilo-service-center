@@ -105,7 +105,7 @@ func (r relocationRoute) answer(t *testing.T, opID int64, command string, data m
 func revokeCount(conn *testutil.TestConn) int {
 	conn.Mu.Lock()
 	defer conn.Mu.Unlock()
-	count := 0
+	var count int
 	for _, frame := range conn.SentMessages {
 		if frame["command"] == mioty.CmdDLDataRevoke {
 			count++
@@ -114,7 +114,7 @@ func revokeCount(conn *testutil.TestConn) int {
 	return count
 }
 
-// BSSCI §3.13, radio §3.6.1: only a station that hears the endpoint can use
+// BSSCI §5.13, radio §3.6.1: only a station that hears the endpoint can use
 // its downlink window. A downlink queued at the station that heard it first
 // is given up there by dlDataRev once another station of the owner hears the
 // endpoint, returns to pending and is sent through the hearing station; it is
@@ -140,7 +140,7 @@ func TestHeldDownlinkIsDeliveredThroughTheHearingStation(t *testing.T) {
 	assert.Equal(t, 1, revokeCount(route.holderTx), "a downlink already at the serving station is not moved again")
 }
 
-// BSSCI §3.17: a holder that answers the relocation dlDataRev with an error
+// BSSCI §5.17: a holder that answers the relocation dlDataRev with an error
 // that does not say it no longer holds the downlink may already have sent
 // it, so it stays where it is for its dlDataRes to settle; a later uplink may
 // try again.

@@ -28,7 +28,7 @@ func PropagatedEndpointOf(endpoint *models.EndPoint) PropagatedEndpoint {
 
 func (e PropagatedEndpoint) hasOwner() bool { return e.TenantID > 0 && e.ID > 0 }
 
-// AttachPropagate is the attPrp of an attachment decision (BSSCI §3.8.1); a
+// AttachPropagate is the attPrp of an attachment decision (BSSCI §5.8.1); a
 // base station is sent it only while exactly that decision stands.
 type AttachPropagate struct {
 	Endpoint      PropagatedEndpoint

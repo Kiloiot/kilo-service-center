@@ -890,7 +890,7 @@ func TestReserveNextPendingDownlink_BothDlRxStatQryAndOrgID(t *testing.T) {
 }
 
 // =============================================================================
-// §3.11 DL Data Revoke - GetDownlinksByPacketCnt Tests
+// BSSCI §5.13 DL Data Revoke - GetDownlinksByPacketCnt Tests
 // =============================================================================
 
 // DownlinkWithPacketCntParams extends DownlinkInsertParams for packet counter tests

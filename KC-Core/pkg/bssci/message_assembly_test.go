@@ -42,7 +42,7 @@ type assemblyStorage struct{ capturingStorage }
 func (s *assemblyStorage) MIOTYMessages() interfaces.MIOTYMessageRepository { return nil }
 func (s *assemblyStorage) DLRXStatus() interfaces.DLRXStatusRepository      { return assemblyDLRXRepo{} }
 
-// TestSCOriginatedMessageAssembly verifies BSSCI §2.5-01:
+// TestSCOriginatedMessageAssembly verifies BSSCI §4.5:
 // Every mandatory field must be populated when assembling Service Center-originated
 // protocol messages. Tests use real send helpers and capture actual bytes in both
 // JSON and MessagePack encodings to verify the implementation.
@@ -86,7 +86,7 @@ func (m *assemblyMockConn) SetWriteDeadline(_ time.Time) error { return nil }
 func (m *assemblyMockConn) Read(_ []byte) (n int, err error)   { return 0, nil }
 
 // TestSCOriginatedOperations tests all SC-originated operations via real send helpers
-// in both JSON and MessagePack encodings per BSSCI §1 dual encoding requirement.
+// in both JSON and MessagePack encodings per BSSCI §3 dual encoding requirement.
 func TestSCOriginatedOperations(t *testing.T) {
 	testLogger := logger.NewNop()
 
@@ -158,7 +158,7 @@ func TestSCOriginatedOperations(t *testing.T) {
 
 				// Verify exact command constant (not just presence)
 				assert.Equal(t, op.expectedCmd, msg["command"],
-					"Must emit exact command constant per §2.5-01")
+					"Must emit exact command constant per BSSCI §4.5")
 
 				// Verify opId is present and numeric
 				assert.Contains(t, msg, "opId", "Message must have opId field")
@@ -356,7 +356,7 @@ func (m *mockEventStore) CountActiveAlerts(_ context.Context, _ models.AlertFilt
 }
 
 // TestComplexSCOperations tests complex SC-originated operations that require repository seeding.
-// Per BSSCI §2.5-01: Every mandatory field must be populated when Service Center originates messages.
+// Per BSSCI §4.5: Every mandatory field must be populated when Service Center originates messages.
 // This test inspects actual serializer output to verify field presence.
 // newAssemblySession builds a registered, handshake-complete bidirectional
 // session and its server/connection for SC-originated assembly tests in the
@@ -410,7 +410,7 @@ func assertNegativeOpID(t *testing.T, msg map[string]interface{}) {
 
 // TestComplexSCOperations drives every SC-originated send helper in both JSON
 // and MessagePack encodings, verifying the assembled wire message carries the
-// mandatory fields per BSSCI §2.5-01.
+// mandatory fields per BSSCI §4.5.
 func TestComplexSCOperations(t *testing.T) {
 	cases := []struct {
 		name string
@@ -463,13 +463,13 @@ func testSendAttachPropagate(t *testing.T, encoding string) {
 	require.Len(t, mockConn.sentMessages, 1, "Should send exactly one message")
 	msg := mockConn.sentMessages[0]
 
-	// Verify mandatory fields per BSSCI §3.6
+	// Verify mandatory fields per BSSCI §5.8
 	assert.Equal(t, mioty.CmdAttachPropagate, msg["command"],
 		"Must use exact command constant")
 	assert.Contains(t, msg, "opId", "Message must have opId")
 	assertNegativeOpID(t, msg)
 
-	// Verify ALL 11 mandatory fields per BSSCI §2.5-01
+	// Verify ALL 11 mandatory fields per BSSCI §4.5
 	assert.Contains(t, msg, "epEui", "Must include epEui")
 	assert.Contains(t, msg, "nwkSnKey", "Must include nwkSnKey (16 bytes)")
 	assert.Contains(t, msg, "shAddr", "Must include shAddr")
@@ -494,7 +494,7 @@ func testSendDetachPropagate(t *testing.T, encoding string) {
 	require.Len(t, mockConn.sentMessages, 1, "Should send exactly one message")
 	msg := mockConn.sentMessages[0]
 
-	// Verify mandatory fields per BSSCI §3.7
+	// Verify mandatory fields per BSSCI §5.9
 	assert.Equal(t, mioty.CmdDetachPropagate, msg["command"],
 		"Must use exact command constant")
 	assert.Contains(t, msg, "opId", "Message must have opId")
@@ -521,7 +521,7 @@ func testSendDLDataQueue(t *testing.T, encoding string) {
 	require.Len(t, mockConn.sentMessages, 1, "Should send exactly one message")
 	msg := mockConn.sentMessages[0]
 
-	// Verify mandatory fields per BSSCI §3.9
+	// Verify mandatory fields per BSSCI §5.12
 	assert.Equal(t, mioty.CmdDLDataQueue, msg["command"],
 		"Must use exact command constant")
 	assert.Contains(t, msg, "opId", "Message must have opId")
@@ -636,7 +636,7 @@ func testSendDLDataQueueCounterDependent(t *testing.T, encoding string) {
 	t.Logf("SendDLDataQueue counter-dependent (%s) emitted fields: %v", encoding, getFieldNames(msg))
 }
 
-// testSendDLDataQueueACKOnly pins the BSSCI §3.12.1 ACK-only wire shape
+// testSendDLDataQueueACKOnly pins the BSSCI §5.12.1 ACK-only wire shape
 // ("If user data is empty, a pure acknowledgement downlink is queued").
 // Even with no payload, the outer slice MUST have one zero-length inner
 // entry; sending an empty outer ([]) makes base stations reject the message
@@ -669,7 +669,7 @@ func testSendDLDataQueueACKOnly(t *testing.T, encoding string) {
 }
 
 // testSendDLDataQueueOptionalFlagsTrue locks the wire-presence guarantee for
-// every optional bool field defined in BSSCI §3.12.1 when set true, so
+// every optional bool field defined in BSSCI §5.12.1 when set true, so
 // BS-side behaviour claims have factual grounding about what was sent.
 func testSendDLDataQueueOptionalFlagsTrue(t *testing.T, encoding string) {
 	server, mockConn, session := newAssemblySession(t, encoding, "test-session")
@@ -707,7 +707,7 @@ func testSendDLDataQueueOptionalFlagsFalse(t *testing.T, encoding string) {
 	}
 }
 
-// testSendDLDataQueueFormatBoundary checks both extremes of the BSSCI §3.12.1
+// testSendDLDataQueueFormatBoundary checks both extremes of the BSSCI §5.12.1
 // format identifier: 0 (default → omitted) and 255 (max u8 → present with
 // full value).
 func testSendDLDataQueueFormatBoundary(t *testing.T, encoding string) {
@@ -796,7 +796,7 @@ func testSendDLDataRevoke(t *testing.T, encoding string) {
 	require.Len(t, mockConn.sentMessages, 1, "Should send exactly one message")
 	msg := mockConn.sentMessages[0]
 
-	// Verify mandatory fields per BSSCI §3.10
+	// Verify mandatory fields per BSSCI §5.13
 	assert.Equal(t, mioty.CmdDLDataRevoke, msg["command"],
 		"Must use exact command constant")
 	assert.Contains(t, msg, "opId", "Message must have opId")
@@ -820,7 +820,7 @@ func testSendDLRXStatusQuery(t *testing.T, encoding string) {
 	require.Len(t, mockConn.sentMessages, 1, "Should send exactly one message")
 	msg := mockConn.sentMessages[0]
 
-	// Verify mandatory fields per BSSCI §3.11
+	// Verify mandatory fields per BSSCI §5.16
 	assert.Equal(t, mioty.CmdDLRxStatusQuery, msg["command"],
 		"Must use exact command constant")
 	assert.Contains(t, msg, "opId", "Message must have opId")
@@ -849,7 +849,7 @@ func testSendULDataTransmit(t *testing.T, encoding string) {
 	require.Len(t, mockConn.sentMessages, 1, "Should send exactly one message")
 	msg := mockConn.sentMessages[0]
 
-	// Verify mandatory fields per BSSCI §3.8
+	// Verify mandatory fields per BSSCI §5.11
 	assert.Equal(t, mioty.CmdULDataTransmit, msg["command"],
 		"Must use exact command constant")
 	assert.Contains(t, msg, "opId", "Message must have opId")

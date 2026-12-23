@@ -147,7 +147,7 @@ func (d *mqttTestDownlinkService) ProcessDLDataResult(_ context.Context, _ *Sess
 
 func (d *mqttTestDownlinkService) ProcessRevokeResponse(_ context.Context, _ *Session, opId int64, _ int64, _ uint64) (map[string]interface{}, bool, error) {
 	return map[string]interface{}{
-		"command": "dlDataRevRsp",
+		"command": mioty.CmdDLDataRevokeComplete,
 		"opId":    opId,
 	}, true, nil
 }

@@ -246,7 +246,7 @@ func TestListenerLifecycle(t *testing.T) {
 			Addr:             testLoopbackAddr,
 			Files:            pki.files,
 			CertPollInterval: testPollInterval,
-			Admission:        AdmissionLimits{MaxPending: 1},
+			Admission:        AdmissionLimits{MaxPending: testMaxPending},
 		}, logger.NewNop(), closeConn)
 		require.ErrorIs(t, l.Start(testutil.TestContext()), ErrInvalidAdmissionLimits)
 	})

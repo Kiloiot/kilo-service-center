@@ -11,7 +11,7 @@ import (
 
 // TestDetectEncoding verifies that the detectEncoding helper correctly
 // identifies JSON and MessagePack messages based on first byte inspection.
-// Per BSSCI Section 1, messages can be either JSON or MessagePack.
+// Per BSSCI Section 3, messages can be either JSON or MessagePack.
 func TestDetectEncoding(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -140,7 +140,7 @@ func TestEncodeMessage(t *testing.T) {
 	t.Run("StructEncoding", func(t *testing.T) {
 		type TestStruct struct {
 			Command string `json:"command" msgpack:"command"`
-			OpId    int64  `json:"opId" msgpack:"opId"` //nolint:revive // BSSCI §2.5 requires lowercase 'd'
+			OpId    int64  `json:"opId" msgpack:"opId"` //nolint:revive // BSSCI §4.5 requires lowercase 'd'
 		}
 
 		testStruct := TestStruct{

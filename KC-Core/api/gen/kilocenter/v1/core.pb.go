@@ -91,7 +91,7 @@ type EndPoint struct {
 	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	LastSeenAt  *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
-	// MIOTY protocol fields per BSSCI v1.0.0 Section 3.8.1
+	// MIOTY protocol fields per BSSCI v1.0.0 Section 5.8.1
 	AttachStatus      string                  `protobuf:"bytes,13,opt,name=attach_status,json=attachStatus,proto3" json:"attach_status,omitempty"`                // attached, detached, attaching, pending
 	ShAddr            uint32                  `protobuf:"varint,14,opt,name=sh_addr,json=shAddr,proto3" json:"sh_addr,omitempty"`                                 // Short address
 	DualChan          bool                    `protobuf:"varint,15,opt,name=dual_chan,json=dualChan,proto3" json:"dual_chan,omitempty"`                           // Dual-channel mode
@@ -106,8 +106,8 @@ type EndPoint struct {
 	DeviceModelId     string                  `protobuf:"bytes,24,opt,name=device_model_id,json=deviceModelId,proto3" json:"device_model_id,omitempty"`           // UUID reference to device_models.id for blueprint decoding
 	BlueprintId       string                  `protobuf:"bytes,25,opt,name=blueprint_id,json=blueprintId,proto3" json:"blueprint_id,omitempty"`                   // Input selector (not a stored FK); materialized into blueprint_snapshot, echoed on read.
 	BlueprintSnapshot []byte                  `protobuf:"bytes,26,opt,name=blueprint_snapshot,json=blueprintSnapshot,proto3" json:"blueprint_snapshot,omitempty"` // Read-only materialized snapshot; empty = follows catalog default.
-	ReattachPending   bool                    `protobuf:"varint,27,opt,name=reattach_pending,json=reattachPending,proto3" json:"reattach_pending,omitempty"`      // Read-only: an edit changed the attach propagate parameters (BSSCI §3.8.1) after the last completed attach propagate.
-	LastRssi          *wrapperspb.DoubleValue `protobuf:"bytes,28,opt,name=last_rssi,json=lastRssi,proto3" json:"last_rssi,omitempty"`                            // Read-only: RSSI (dBm) of the latest reception (uplink or attach, BSSCI §3.6.1/§3.10.1); absent until heard
+	ReattachPending   bool                    `protobuf:"varint,27,opt,name=reattach_pending,json=reattachPending,proto3" json:"reattach_pending,omitempty"`      // Read-only: an edit changed the attach propagate parameters (BSSCI §5.8.1) after the last completed attach propagate.
+	LastRssi          *wrapperspb.DoubleValue `protobuf:"bytes,28,opt,name=last_rssi,json=lastRssi,proto3" json:"last_rssi,omitempty"`                            // Read-only: RSSI (dBm) of the latest reception (uplink or attach, BSSCI §5.6.1/§5.10.1); absent until heard
 	LastSnr           *wrapperspb.DoubleValue `protobuf:"bytes,29,opt,name=last_snr,json=lastSnr,proto3" json:"last_snr,omitempty"`                               // Read-only: SNR (dB) of the latest reception; absent until heard
 	LastEqSnr         *wrapperspb.DoubleValue `protobuf:"bytes,30,opt,name=last_eq_snr,json=lastEqSnr,proto3" json:"last_eq_snr,omitempty"`                       // Read-only: AWGN equivalent SNR (dB) of the latest reception; absent until heard
 	ServingBsEui      string                  `protobuf:"bytes,31,opt,name=serving_bs_eui,json=servingBsEui,proto3" json:"serving_bs_eui,omitempty"`              // Read-only, GetEndPoint only: the base station a downlink queued now would go to; empty when none serves the endpoint
@@ -453,7 +453,7 @@ type BaseStation struct {
 	TemperatureCelsius   *wrapperspb.DoubleValue `protobuf:"bytes,16,opt,name=temperature_celsius,json=temperatureCelsius,proto3" json:"temperature_celsius,omitempty"`         // System temperature
 	CpuLoad              *wrapperspb.DoubleValue `protobuf:"bytes,17,opt,name=cpu_load,json=cpuLoad,proto3" json:"cpu_load,omitempty"`                                          // CPU utilization (0.0-1.0)
 	MemoryLoad           *wrapperspb.DoubleValue `protobuf:"bytes,18,opt,name=memory_load,json=memoryLoad,proto3" json:"memory_load,omitempty"`                                 // Memory utilization (0.0-1.0)
-	BsConfig             *structpb.Struct        `protobuf:"bytes,19,opt,name=bs_config,json=bsConfig,proto3" json:"bs_config,omitempty"`                                       // Configuration object (MIOTY §5.5.2)
+	BsConfig             *structpb.Struct        `protobuf:"bytes,19,opt,name=bs_config,json=bsConfig,proto3" json:"bs_config,omitempty"`                                       // Configuration object (BSSCI §5.5.2)
 	LastStatusAt         *timestamppb.Timestamp  `protobuf:"bytes,20,opt,name=last_status_at,json=lastStatusAt,proto3" json:"last_status_at,omitempty"`                         // Last status reception time
 	ServiceCenterUrl     string                  `protobuf:"bytes,21,opt,name=service_center_url,json=serviceCenterUrl,proto3" json:"service_center_url,omitempty"`             // BSSCI Service Center URL (tls://host:port)
 	LocationSource       string                  `protobuf:"bytes,22,opt,name=location_source,json=locationSource,proto3" json:"location_source,omitempty"`                     // "gps" or "manual"
@@ -2642,8 +2642,8 @@ type SendDownlinkRequest struct {
 	EpEui    string                 `protobuf:"bytes,1,opt,name=epEui,proto3" json:"epEui,omitempty"`
 	TenantId string                 `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
 	Payloads [][]byte               `protobuf:"bytes,3,rep,name=payloads,proto3" json:"payloads,omitempty"`   // User data payloads (single entry if not counter-dependent, multiple if counter-dependent)
-	Priority float32                `protobuf:"fixed32,5,opt,name=priority,proto3" json:"priority,omitempty"` // MIOTY BSSCI §3.12.1: single precision float (0.0-1.0)
-	// MIOTY fields from BSSCI §3.12.1
+	Priority float32                `protobuf:"fixed32,5,opt,name=priority,proto3" json:"priority,omitempty"` // BSSCI §5.12.1: single precision, higher values first, default 0
+	// MIOTY fields from BSSCI §5.12.1
 	CntDepend     bool    `protobuf:"varint,7,opt,name=cnt_depend,json=cntDepend,proto3" json:"cnt_depend,omitempty"`            // True if userData is counter dependent
 	PacketCnt     []int64 `protobuf:"varint,8,rep,packed,name=packet_cnt,json=packetCnt,proto3" json:"packet_cnt,omitempty"`     // End Point packet counters (must match payloads length when cnt_depend is true)
 	Format        uint32  `protobuf:"varint,9,opt,name=format,proto3" json:"format,omitempty"`                                   // User data format identifier, 8 bit
@@ -3234,15 +3234,15 @@ type DownlinkMessage struct {
 	EpEui         string                 `protobuf:"bytes,2,opt,name=epEui,proto3" json:"epEui,omitempty"`
 	TenantId      string                 `protobuf:"bytes,3,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
 	Payload       []byte                 `protobuf:"bytes,4,opt,name=payload,proto3" json:"payload,omitempty"`
-	Priority      float32                `protobuf:"fixed32,6,opt,name=priority,proto3" json:"priority,omitempty"` // MIOTY BSSCI §3.12.1: single precision float
+	Priority      float32                `protobuf:"fixed32,6,opt,name=priority,proto3" json:"priority,omitempty"` // BSSCI §5.12.1: single precision, higher values first, default 0
 	Status        string                 `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"`       // pending, scheduled, transmitted, expired, failed (internal status)
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	ScheduledAt   *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=scheduled_at,json=scheduledAt,proto3" json:"scheduled_at,omitempty"`
 	TransmittedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=transmitted_at,json=transmittedAt,proto3" json:"transmitted_at,omitempty"`
-	Result        string                 `protobuf:"bytes,11,opt,name=result,proto3" json:"result,omitempty"`                // "sent", "expired", "invalid" per BSSCI §3.14
+	Result        string                 `protobuf:"bytes,11,opt,name=result,proto3" json:"result,omitempty"`                // "sent", "expired", "invalid" per BSSCI §5.14
 	TxTime        int64                  `protobuf:"varint,12,opt,name=tx_time,json=txTime,proto3" json:"tx_time,omitempty"` // Unix nanoseconds when transmitted
 	BsEui         string                 `protobuf:"bytes,13,opt,name=bs_eui,json=bsEui,proto3" json:"bs_eui,omitempty"`     // Base Station EUI that transmitted
-	// MIOTY fields from BSSCI §3.12.1
+	// MIOTY fields from BSSCI §5.12.1
 	CntDepend             bool                   `protobuf:"varint,14,opt,name=cnt_depend,json=cntDepend,proto3" json:"cnt_depend,omitempty"`
 	PacketCnt             []int64                `protobuf:"varint,15,rep,packed,name=packet_cnt,json=packetCnt,proto3" json:"packet_cnt,omitempty"`
 	Format                uint32                 `protobuf:"varint,16,opt,name=format,proto3" json:"format,omitempty"`
@@ -3250,14 +3250,14 @@ type DownlinkMessage struct {
 	ResponsePrio          bool                   `protobuf:"varint,18,opt,name=response_prio,json=responsePrio,proto3" json:"response_prio,omitempty"`
 	DlWindReq             bool                   `protobuf:"varint,19,opt,name=dl_wind_req,json=dlWindReq,proto3" json:"dl_wind_req,omitempty"`
 	ExpOnly               bool                   `protobuf:"varint,20,opt,name=exp_only,json=expOnly,proto3" json:"exp_only,omitempty"`
-	QueId                 int64                  `protobuf:"varint,22,opt,name=que_id,json=queId,proto3" json:"que_id,omitempty"`                                                   // Queue ID per BSSCI §3.14.1 for operator traceability
+	QueId                 int64                  `protobuf:"varint,22,opt,name=que_id,json=queId,proto3" json:"que_id,omitempty"`                                                   // Queue ID per BSSCI §5.14.1 for operator traceability
 	Attempts              int32                  `protobuf:"varint,23,opt,name=attempts,proto3" json:"attempts,omitempty"`                                                          // Internal queue management
 	MaxAttempts           int32                  `protobuf:"varint,24,opt,name=max_attempts,json=maxAttempts,proto3" json:"max_attempts,omitempty"`                                 // Internal queue management
-	TransmissionPacketCnt int64                  `protobuf:"varint,25,opt,name=transmission_packet_cnt,json=transmissionPacketCnt,proto3" json:"transmission_packet_cnt,omitempty"` // End Point packet counter when transmitted per BSSCI §3.14.1
+	TransmissionPacketCnt int64                  `protobuf:"varint,25,opt,name=transmission_packet_cnt,json=transmissionPacketCnt,proto3" json:"transmission_packet_cnt,omitempty"` // End Point packet counter when transmitted per BSSCI §5.14.1
 	Payloads              [][]byte               `protobuf:"bytes,26,rep,name=payloads,proto3" json:"payloads,omitempty"`                                                           // Full payload array (mirrors SendDownlinkRequest.payloads)
 	DlRxStatQry           bool                   `protobuf:"varint,27,opt,name=dl_rx_stat_qry,json=dlRxStatQry,proto3" json:"dl_rx_stat_qry,omitempty"`                             // SCACI §3.10.1: True to query DL RX status from endpoint
-	EndpointAckedAt       *timestamppb.Timestamp `protobuf:"bytes,28,opt,name=endpoint_acked_at,json=endpointAckedAt,proto3" json:"endpoint_acked_at,omitempty"`                    // BSSCI §3.10.1 dlAck: when the endpoint acknowledged the transmitted downlink; unset until acknowledged
-	AcceptedAt            *timestamppb.Timestamp `protobuf:"bytes,29,opt,name=accepted_at,json=acceptedAt,proto3" json:"accepted_at,omitempty"`                                     // BSSCI §3.12 dlDataQueRsp: when bs_eui accepted the downlink; unset until a station accepts it
+	EndpointAckedAt       *timestamppb.Timestamp `protobuf:"bytes,28,opt,name=endpoint_acked_at,json=endpointAckedAt,proto3" json:"endpoint_acked_at,omitempty"`                    // BSSCI §5.10.1 dlAck: when the endpoint acknowledged the transmitted downlink; unset until acknowledged
+	AcceptedAt            *timestamppb.Timestamp `protobuf:"bytes,29,opt,name=accepted_at,json=acceptedAt,proto3" json:"accepted_at,omitempty"`                                     // BSSCI §5.12 dlDataQueRsp: when bs_eui accepted the downlink; unset until a station accepts it
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -3818,7 +3818,7 @@ func (x *SendULTransmitResponse) GetMessage() string {
 	return ""
 }
 
-// Base Station Status Request (BSSCI 3.5)
+// Base Station Status Request (BSSCI 5.5)
 type BaseStationStatusRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Deprecated: uint64 loses precision above 2^53 in browser JavaScript clients; use bs_eui_hex.

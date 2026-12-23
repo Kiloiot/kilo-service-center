@@ -56,7 +56,7 @@ func (s *DownlinkHandlers) ListDownlinkQueue(ctx context.Context, req *pb.ListDo
 }
 
 // GetDownlinkResults lists the organization's finished downlinks with the
-// result each ended with (BSSCI §3.14).
+// result each ended with (BSSCI §5.14).
 func (s *DownlinkHandlers) GetDownlinkResults(ctx context.Context, req *pb.GetDownlinkResultsRequest) (*pb.GetDownlinkResultsResponse, error) {
 	tenantID, err := GetTenantFromContext(ctx)
 	if err != nil {
@@ -115,7 +115,7 @@ func downlinkQueueFilterFromRequest(req *pb.ListDownlinkQueueRequest) (storage.D
 }
 
 // downlinkResultFilterFromRequest validates the optional results predicates.
-// The status filter is a BSSCI §3.14.1 result name, which selects the queue
+// The status filter is a BSSCI §5.14.1 result name, which selects the queue
 // status the result is stored as, or a final queue status; an in-flight
 // state belongs to the queue listing and is refused.
 func downlinkResultFilterFromRequest(req *pb.GetDownlinkResultsRequest) (storage.DownlinkResultFilter, error) {

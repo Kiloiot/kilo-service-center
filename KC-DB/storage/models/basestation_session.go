@@ -22,20 +22,20 @@ const (
 	SessionStatusTerminated BaseStationSessionStatus = "terminated"
 )
 
-// BaseStationSession represents a MIOTY BSSCI session per Section 3.3
+// BaseStationSession represents a MIOTY BSSCI session per Section 5.3
 // This implements session management for connection resumption and operation ID tracking
 //
-//revive:disable:var-naming SnBsOpId/SnScOpId use lowercase 'd' per MIOTY BSSCI §3.2
+//revive:disable:var-naming SnBsOpId/SnScOpId use lowercase 'd' per MIOTY BSSCI §5.2
 type BaseStationSession struct {
 	ID            int64 `json:"id" db:"id"`
 	BaseStationID int64 `json:"basestation_id" db:"basestation_id"`
 	TenantID      int64 `json:"tenant_id" db:"tenant_id"`
 
-	// MIOTY Session identifiers per BSSCI 3.3.1
+	// MIOTY Session identifiers per BSSCI 5.3.1
 	SnBsUuid [16]byte `json:"sn_bs_uuid" db:"sn_bs_uuid"` // Base Station session UUID
 	SnScUuid [16]byte `json:"sn_sc_uuid" db:"sn_sc_uuid"` // Service Center session UUID
 
-	// Operation ID tracking for session resumption per BSSCI 3.2
+	// Operation ID tracking for session resumption per BSSCI 5.2
 	SnBsOpId int64 `json:"sn_bs_op_id" db:"sn_bs_op_id"` // Last known BS operation ID
 	SnScOpId int64 `json:"sn_sc_op_id" db:"sn_sc_op_id"` // Last known SC operation ID
 
@@ -51,7 +51,7 @@ type BaseStationSession struct {
 
 	// Session parameters
 	CanResume       bool     `json:"can_resume" db:"can_resume"`                       // Whether session can be resumed after disconnect
-	Encoding        string   `json:"encoding" db:"encoding"`                           // Message encoding: "json" or "msgpack" (BSSCI Section 1)
+	Encoding        string   `json:"encoding" db:"encoding"`                           // Message encoding: "json" or "msgpack" (BSSCI Section 3)
 	ProtocolVersion *string  `json:"protocol_version,omitempty" db:"protocol_version"` // Negotiated MIOTY protocol version (BSSCI §4-4.5)
 	ConnectInfo     NullJSON `json:"connect_info,omitempty" db:"connect_info"`         // BSSCI §5.3 arbitrary key-value pairs from connect message
 

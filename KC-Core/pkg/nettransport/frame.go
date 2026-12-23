@@ -11,7 +11,7 @@ import (
 
 // FrameCodec reads and writes the length-prefixed frames both MIOTY
 // interfaces use: an 8-byte ASCII identifier, a little-endian uint32 payload
-// size and the encoded message (BSSCI §2.1, SCACI §3.1).
+// size and the encoded message (BSSCI §5.1, SCACI §3.1).
 type FrameCodec struct {
 	identifier [8]byte
 	maxPayload uint32

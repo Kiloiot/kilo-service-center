@@ -46,7 +46,7 @@ type classifierRow struct {
 	DuplicateCount int    `db:"duplicate_count"`
 }
 
-// sameTelegram windows on radio time (BSSCI §3.10.1 rxTime) so a late-arriving copy of the telegram still merges.
+// sameTelegram windows on radio time (BSSCI §5.10.1 rxTime) so a late-arriving copy of the telegram still merges.
 func (r classifierRow) sameTelegram(rxTime int64, window time.Duration) bool {
 	spread := rxTime - r.FirstRxTime
 	if spread < 0 {

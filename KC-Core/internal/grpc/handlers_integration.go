@@ -117,6 +117,10 @@ func (s *IntegrationHandlers) CreateIntegration(ctx context.Context, req *pb.Cre
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidIntegrationType),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidIntegrationType))
 	}
+	if errors.Is(err, integrations.ErrSettingsTooLarge) {
+		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenIntegrationSettingsTooLarge),
+			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenIntegrationSettingsTooLarge))
+	}
 	if err != nil {
 		s.log.ErrorContext(ctx, LogCreateIntegrationFailed, logger.FieldName, req.Name, logger.FieldError, err)
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenCreateIntegrationFailed),
@@ -233,6 +237,10 @@ func (s *IntegrationHandlers) UpdateIntegration(ctx context.Context, req *pb.Upd
 		if errors.Is(err, integrations.ErrInvalidStatus) {
 			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidIntegrationStatus),
 				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidIntegrationStatus))
+		}
+		if errors.Is(err, integrations.ErrSettingsTooLarge) {
+			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenIntegrationSettingsTooLarge),
+				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenIntegrationSettingsTooLarge))
 		}
 		s.log.ErrorContext(ctx, LogUpdateIntegrationFailed, logger.FieldID, req.Id, logger.FieldError, err)
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenUpdateIntegrationFailed),

@@ -66,7 +66,7 @@ func (d *endpointAttachmentDecider) Decide(ctx context.Context, decision bssci.A
 
 // record stores the decision. An attach restates the keys and parameters the
 // base stations hold even when the endpoint was attached already, so its time
-// is always recorded (BSSCI §3.8); a detach carries nothing and records its
+// is always recorded (BSSCI §5.8); a detach carries nothing and records its
 // time only when it changes the status.
 func (d *endpointAttachmentDecider) record(ctx context.Context, decision bssci.AttachmentDecision) (bool, error) {
 	switch decision.Status {

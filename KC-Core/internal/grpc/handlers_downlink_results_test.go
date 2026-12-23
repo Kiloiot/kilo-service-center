@@ -60,7 +60,7 @@ func TestGetDownlinkResults_MalformedPageTokenIsRefused(t *testing.T) {
 	assert.Zero(t, results.calls, "a refused page reaches no store")
 }
 
-// TestGetDownlinkResults_ResultNamesAndFinalStatesFilter: the BSSCI §3.14.1
+// TestGetDownlinkResults_ResultNamesAndFinalStatesFilter: the BSSCI §5.14.1
 // result names select the queue status they are stored as; a final queue
 // state filters as itself.
 func TestGetDownlinkResults_ResultNamesAndFinalStatesFilter(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// A propagate reaches every station of the radio network (BSSCI §3.8, §3.9)
+// A propagate reaches every station of the radio network (BSSCI §5.8, §5.9)
 // on a bounded number of workers: a station that does not take its propagate
 // holds one worker for at most propagateStationTimeout and never the others.
 func TestFanOutBoundsWorkersAndEachStationsWait(t *testing.T) {

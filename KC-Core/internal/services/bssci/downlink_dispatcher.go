@@ -40,8 +40,7 @@ type DownlinkWindowClaimer interface {
 	ReleaseDownlinkWindow(ctx context.Context, ownerTenantID int64, messageID string) error
 }
 
-// downlinkDispatcher implements bssci.DownlinkDispatcher (BSSCI rev1 §5.12 /
-// classic §3.12).
+// downlinkDispatcher implements bssci.DownlinkDispatcher (BSSCI rev1 §5.12).
 //
 // The dispatcher is the single owner of the downlink queue status lifecycle
 // pending → reserved → queued for both delivery paths: DispatchIfAvailable
@@ -276,7 +275,7 @@ func (d *downlinkDispatcher) dispatchReserved(
 	}
 
 	// Dispatch via SendDLDataQueue (three-way handshake; pairs the §5.16 /
-	// §3.16 dlRxStatQry ahead of the queue frame when the row requests it)
+	// §5.16 dlRxStatQry ahead of the queue frame when the row requests it)
 	err := d.sendFn(
 		session.ID,
 		epEUI,

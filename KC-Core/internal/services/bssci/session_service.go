@@ -212,9 +212,9 @@ func (s *sessionService) hydrateSessionFromDB(dbSession *models.BaseStationSessi
 			DbSessionID:       dbSession.ID,          // int64 → int64
 			SessionUUID:       dbSession.SnScUuid[:], // [16]byte → []byte
 			BsUUID:            dbSession.SnBsUuid[:], // [16]byte → []byte
-			LastBsOpId:        dbSession.SnBsOpId,    // int64 → int64 (BSSCI §3.2)
-			LastScOpId:        dbSession.SnScOpId,    // int64 → int64 (BSSCI §3.2)
-			Encoding:          dbSession.Encoding,    // string → string (BSSCI §1)
+			LastBsOpId:        dbSession.SnBsOpId,    // int64 → int64 (BSSCI §5.2)
+			LastScOpId:        dbSession.SnScOpId,    // int64 → int64 (BSSCI §5.2)
+			Encoding:          dbSession.Encoding,    // string → string (BSSCI §3)
 			ClientVersion:     clientVersion,         // string → string (BSSCI §4-4.5)
 			NegotiatedVersion: negotiatedVersion,     // string → string (BSSCI §4-4.5)
 			OrganizationID:    orgID,                 // *uuid.UUID → uuid.UUID (nil-safe)
@@ -230,7 +230,7 @@ func (s *sessionService) hydrateSessionFromDB(dbSession *models.BaseStationSessi
 // PersistSession writes to basestation_sessions table using repository interface
 // Refactored from raw SQL to use BaseStationSessionRepository
 func (s *sessionService) PersistSession(ctx context.Context, session *bssci.Session, baseStation *basestation.BaseStation, isResume bool, connectInfo json.RawMessage) error {
-	// BSSCI §3.3.1: Connect info overwritten on each resume (user decision)
+	// BSSCI §5.3.1: Connect info overwritten on each resume (user decision)
 	// Only update connect_info when provided - avoid NULL overwrites
 	if connectInfo != nil {
 		session.ConnectInfo = connectInfo
@@ -301,7 +301,7 @@ func (s *sessionService) PersistSession(ctx context.Context, session *bssci.Sess
 			ConnectionId:    &connID,
 			RemoteAddr:      remoteAddr,
 			CanResume:       true,
-			Encoding:        session.Encoding,    // BSSCI Section 1: persist negotiated encoding
+			Encoding:        session.Encoding,    // BSSCI Section 3: persist negotiated encoding
 			ProtocolVersion: &negotiated,         // BSSCI §4-4.5: persist negotiated protocol version
 			ConnectInfo:     connectInfoNullJSON, // BSSCI §5.3: persist connect metadata
 			OrganizationID:  orgIDPtr,
@@ -328,7 +328,7 @@ func (s *sessionService) PersistSession(ctx context.Context, session *bssci.Sess
 		session.LastScOpId = 0
 		session.LastBsOpId = 0
 
-		// Persist initial counter values to support resume (BSSCI §3.3)
+		// Persist initial counter values to support resume (BSSCI §5.3)
 		zero := int64(0)
 		updateReq := &models.BaseStationSessionUpdateRequest{
 			SnBsOpId: &zero,
@@ -377,10 +377,10 @@ func (s *sessionService) PersistSession(ctx context.Context, session *bssci.Sess
 			logger.FieldRestoredScOpID, session.LastScOpId,
 			logger.FieldRestoredBsOpID, session.LastBsOpId)
 
-		// Preserve negotiated encoding over stale DB value (BSSCI Section 1)
+		// Preserve negotiated encoding over stale DB value (BSSCI Section 3)
 		// Only restore from DB if encoding hasn't been negotiated yet
 		if session.Encoding == "" {
-			// Validate encoding from DB is legal per BSSCI §1
+			// Validate encoding from DB is legal per BSSCI §3
 			if dbSession.Encoding == bssci.EncodingJSON || dbSession.Encoding == bssci.EncodingMessagePack {
 				session.Encoding = dbSession.Encoding
 			} else {
@@ -533,7 +533,7 @@ func (s *sessionService) StoreSessionByUUID(session *bssci.Session) {
 // MarkHandshakeComplete sets HandshakeComplete=true
 // Real handshake marker
 func (s *sessionService) MarkHandshakeComplete(session *bssci.Session) {
-	// BSSCI-3.3-03: Mark handshake as complete BEFORE reissuing any pending operations
+	// BSSCI-R1-5.3-03: Mark handshake as complete BEFORE reissuing any pending operations
 	// This allows resumed operations to proceed without being blocked
 	session.HandshakeComplete = true
 }
@@ -575,7 +575,7 @@ func (s *sessionService) RemoveSession(session *bssci.Session) {
 }
 
 // UpdateEncoding persists the negotiated message encoding to the database
-// Called when encoding is detected on first message per BSSCI Section 1
+// Called when encoding is detected on first message per BSSCI Section 3
 func (s *sessionService) UpdateEncoding(ctx context.Context, tenantID, sessionID int64, encoding string) error {
 	return s.bsSessionRepo.UpdateEncoding(ctx, tenantID, sessionID, encoding)
 }

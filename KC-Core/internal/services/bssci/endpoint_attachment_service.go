@@ -64,7 +64,7 @@ func NewEndpointAttachmentService(
 
 // AttachEndPoint attaches the endpoint when it is called, announcing a change
 // once, and propagates it to the connected base stations; one that connects
-// later is sent it on connect (BSSCI §3.8).
+// later is sent it on connect (BSSCI §5.8).
 func (s *endpointAttachmentService) AttachEndPoint(ctx context.Context, epEui string, tenantID int64) (*grpcservices.EndpointOperationResult, error) {
 	ep, err := s.tenantEndpoint(ctx, epEui, tenantID)
 	if err != nil {
@@ -93,7 +93,7 @@ func (s *endpointAttachmentService) DetachEndPoint(ctx context.Context, epEui st
 	return s.propagation.PropagateDetach(ctx, tenantID, ep), nil
 }
 
-// CreateAttached stores a pre-attached endpoint attached (BSSCI §3.8): the
+// CreateAttached stores a pre-attached endpoint attached (BSSCI §5.8): the
 // endpoint and its attachment are stored together or not at all, and only
 // then is the owner told and the connected base stations sent it.
 func (s *endpointAttachmentService) CreateAttached(ctx context.Context, ep *models.EndPoint) (*models.EndPoint, error) {

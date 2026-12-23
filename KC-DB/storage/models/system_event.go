@@ -150,7 +150,7 @@ const (
 	EventTypeDLDataUnknownResult   = "dl_data_unknown_result"
 	EventTypeDLDataRevokeInitiated = "dl_data_revoke_initiated"
 	EventTypeDLDataRevoked         = "dl_data_revoked"
-	// EventTypeDLDataAcknowledged records an uplink's dlAck for a transmitted downlink (BSSCI §3.10.1).
+	// EventTypeDLDataAcknowledged records an uplink's dlAck for a transmitted downlink (BSSCI §5.10.1).
 	EventTypeDLDataAcknowledged = "dl_data_acknowledged"
 	// EventTypeDLDataEnqueued records a downlink entering the service center queue (SCACI §3.10).
 	EventTypeDLDataEnqueued = "dl_data_enqueued"
@@ -331,7 +331,7 @@ const (
 	EventTitleDLDataRevoke = "Downlink revoke sent to base station"
 	// EventTitleDLDataRevoked is the title of a downlink a base station revoked.
 	EventTitleDLDataRevoked = "Downlink revoked"
-	// EventTitleDLDataAcknowledged is the title of a downlink the endpoint acknowledged (BSSCI §3.10.1 dlAck).
+	// EventTitleDLDataAcknowledged is the title of a downlink the endpoint acknowledged (BSSCI §5.10.1 dlAck).
 	EventTitleDLDataAcknowledged = "Downlink acknowledged by endpoint"
 	// EventTitleDLDataEnqueued is the title of a downlink the service center queued.
 	EventTitleDLDataEnqueued = "Downlink queued at service center"

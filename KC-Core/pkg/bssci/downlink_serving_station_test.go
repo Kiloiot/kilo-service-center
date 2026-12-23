@@ -90,8 +90,8 @@ func queueServingDownlink(server *Server, tenantID int64) (uint64, error) {
 	return bsEUI, err
 }
 
-// TestQueueDownlink_GoesToTheStationThatLastHeardTheEndpoint pins radio
-// §3.6.1: a downlink queued ahead of time is only useful at a station that
+// TestQueueDownlink_GoesToTheStationThatLastHeardTheEndpoint pins
+// radio protocol §3.6.1: a downlink queued ahead of time is only useful at a station that
 // hears the endpoint's next uplink, so it goes to the station that received
 // the endpoint last, not to the tenant's lowest-EUI station.
 func TestQueueDownlink_GoesToTheStationThatLastHeardTheEndpoint(t *testing.T) {

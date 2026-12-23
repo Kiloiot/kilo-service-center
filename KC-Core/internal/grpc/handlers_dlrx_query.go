@@ -32,7 +32,7 @@ var sessionLookupMessages = []struct {
 	{bssci.ErrSessionNotBidirectional, grpcerrors.MsgFmtBSNotBidirectional},
 }
 
-// QueryDLRXStatus initiates a DL RX status query to an endpoint (BSSCI §3.16)
+// QueryDLRXStatus initiates a DL RX status query to an endpoint (BSSCI §5.16)
 func (s *DLRXHandlers) QueryDLRXStatus(ctx context.Context, req *pb.QueryDLRXStatusRequest) (*pb.QueryDLRXStatusResponse, error) {
 	tenantID, err := GetTenantFromContext(ctx)
 	if err != nil {

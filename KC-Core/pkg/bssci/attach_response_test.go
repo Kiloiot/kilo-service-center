@@ -38,7 +38,7 @@ func (f *attachFixture) attachResponse(t *testing.T) map[string]interface{} {
 	return response
 }
 
-// BSSCI §3.6.2: attRsp carries shAddr only when the base station did not
+// BSSCI §5.6.2: attRsp carries shAddr only when the base station did not
 // assign one in the att.
 func TestAttachResponseOmitsShortAddressTheBaseStationAssigned(t *testing.T) {
 	const stationShAddr = 0x1234

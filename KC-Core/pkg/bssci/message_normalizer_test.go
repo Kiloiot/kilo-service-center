@@ -13,9 +13,9 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 )
 
-// TestDetachEqSnrDefaulting verifies BSSCI §5.7.1 eqSnr defaulting behavior
-// When eqSnr is absent, it should default to snr value (special case for detach)
-func TestDetachEqSnrDefaulting(t *testing.T) {
+// TestDetachEqSnrIsOptionalWithoutDefault verifies that an eqSnr the base
+// station left out stays absent (BSSCI §5.7.1 states no default for it).
+func TestDetachEqSnrIsOptionalWithoutDefault(t *testing.T) {
 	testLogger := logger.NewNop()
 	ctx := testutil.TestContext()
 
@@ -26,7 +26,7 @@ func TestDetachEqSnrDefaulting(t *testing.T) {
 		description   string
 	}{
 		{
-			name: "eqSnr absent - should default to snr value",
+			name: "eqSnr absent - stays absent",
 			inputData: map[string]interface{}{
 				"command":   "det",
 				"opId":      int64(1),
@@ -38,8 +38,8 @@ func TestDetachEqSnrDefaulting(t *testing.T) {
 				"sign":      []byte{0xAA, 0xBB, 0xCC, 0xDD},
 				// eqSnr absent
 			},
-			expectedEqSnr: float64(10.5), // Should default to snr value
-			description:   "Per BSSCI §5.7.1, eqSnr defaults to snr when absent",
+			expectedEqSnr: nil,
+			description:   "BSSCI §5.7.1 states no default for eqSnr",
 		},
 		{
 			name: "eqSnr present - should use provided value",
@@ -55,7 +55,7 @@ func TestDetachEqSnrDefaulting(t *testing.T) {
 				"eqSnr":     float64(11.2), // Explicit eqSnr value
 			},
 			expectedEqSnr: float64(11.2), // Should use provided value, not snr
-			description:   "Explicit eqSnr value should override default",
+			description:   "a reported eqSnr is kept as reported",
 		},
 		{
 			name: "eqSnr=0 present - should preserve zero value",
@@ -306,7 +306,7 @@ func TestDetachSignatureByteArrayValidation(t *testing.T) {
 	}
 }
 
-// TestDetachUnknownFieldDropping verifies BSSCI §2.4 forward compatibility
+// TestDetachUnknownFieldDropping verifies BSSCI §4.4 forward compatibility
 // Unknown fields should be logged (WARN) and dropped without failing normalization
 func TestDetachUnknownFieldDropping(t *testing.T) {
 	testLogger := logger.NewNop()

@@ -18,6 +18,7 @@ var (
 	ErrOwnershipMismatch    = errors.New("ownership mismatch: is_system must match parent")
 	ErrInvalidTypeEUIFormat = blueprintconstants.ErrSpecInvalidTypeEUI
 	ErrMissingTypeEUI       = blueprintconstants.ErrSpecMissingTypeEUI
+	ErrBlueprintTooLarge    = blueprintconstants.ErrSpecTooLarge
 	ErrSlugGenerationFailed = errors.New("slug generation exhausted all suffix attempts")
 	// ErrTxRunnerNotConfigured reports a combined create attempted without a transaction runner.
 	ErrTxRunnerNotConfigured = errors.New("transaction starter not configured")

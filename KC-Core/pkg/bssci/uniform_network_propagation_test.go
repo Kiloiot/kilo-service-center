@@ -180,7 +180,7 @@ func (f *uniformFixture) eventsNamingTheEndpoint() []string {
 // A station approved for the shared network is a propagation target of every
 // tenant's endpoint (RADIO §3.7.1.2); any other station only of its own
 // tenant's. A station in its handshake is no target, and the station an
-// over-the-air operation was heard at is left out (BSSCI §3.8).
+// over-the-air operation was heard at is left out (BSSCI §5.8).
 func TestPropagationTargetsAreTheStationsWhoseReachIncludesTheEndpoint(t *testing.T) {
 	f := newUniformFixture(t, false)
 	f.connect("station-of-the-owner", TestBsEui01, uniformOwnerTenant, true, true)
@@ -242,7 +242,7 @@ func TestPropagateToAStationOutsideTheEndpointsReachIsRefused(t *testing.T) {
 	assert.Empty(t, f.endpoints.propagatedMarks)
 }
 
-// A propagate only informs the station (BSSCI §3.8, §3.9): completing one at
+// A propagate only informs the station (BSSCI §5.8, §5.9): completing one at
 // a station of another tenant marks the attachment propagated for the owner
 // without making that station the serving one, writes no counter, key or
 // session, and names the endpoint in no event of any tenant.
@@ -269,7 +269,7 @@ func TestPropagateToAnotherTenantsStationOnlyMarksTheOwnersAttachment(t *testing
 }
 
 // A unidirectional station still receives a bidirectional endpoint's uplinks,
-// so it is sent the attachment (BSSCI §3.8.1 bidi describes the endpoint).
+// so it is sent the attachment (BSSCI §5.8.1 bidi describes the endpoint).
 func TestUnidirectionalStationIsSentABidirectionalEndpointsAttachment(t *testing.T) {
 	f := newUniformFixture(t, true)
 	session, conn := f.connectShared("unidirectional-station", TestBsEui02, uniformStationTenant, false, true)
@@ -323,7 +323,7 @@ func TestAttachPropagateWithoutAnOwnerIsRefused(t *testing.T) {
 }
 
 // A deleted endpoint's key is still revoked at every station, approved for
-// the shared network or not (BSSCI §3.9.1); its recovery record names no
+// the shared network or not (BSSCI §5.9.1); its recovery record names no
 // tenant rather than the station's.
 func TestDetachPropagateOfADeletedEndpointIsSentWithoutAnOwner(t *testing.T) {
 	f := newUniformFixture(t, false)
@@ -374,7 +374,7 @@ func TestPropagateRejectedByAnotherTenantsStationIsReportedToTheOwnerOnly(t *tes
 }
 
 // A ulDataTx leaves only through the caller's own stations and only for an
-// endpoint the caller owns (BSSCI §3.11): another tenant's station is refused
+// endpoint the caller owns (BSSCI §5.11): another tenant's station is refused
 // when named and never picked, and another tenant's endpoint is refused.
 func TestULDataTransmitStaysWithinTheCallersTenant(t *testing.T) {
 	f := newUniformFixture(t, true)
@@ -399,6 +399,21 @@ func TestULDataTransmitStaysWithinTheCallersTenant(t *testing.T) {
 	assert.Equal(t, uint64(TestBsEui03), bsEUI)
 }
 
+// A ulDataTx carries what an uplink can carry, whichever service asks for it.
+func TestULDataTransmitPayloadLimit(t *testing.T) {
+	f := newUniformFixture(t, true)
+	_, conn := f.connect("station-of-the-owner", TestBsEui03, uniformOwnerTenant, true, true)
+	transmit := &mioty.ULDataTransmit{EpEui: TestEpEui01, ShAddr: 0x1505, UserData: make([]byte, mioty.MaxULUserDataBytes+1)}
+
+	_, _, err := f.server.ScheduleULDataTransmit(testutil.TestContext(), uniformOwnerTenant, transmit, nil)
+	require.ErrorIs(t, err, ErrULUserDataTooLong)
+	assert.Empty(t, conn.SentMessages, "nothing reached the station")
+
+	transmit.UserData = transmit.UserData[:mioty.MaxULUserDataBytes]
+	_, _, err = f.server.ScheduleULDataTransmit(testutil.TestContext(), uniformOwnerTenant, transmit, nil)
+	require.NoError(t, err)
+}
+
 // sessionRecordingPropagation records the stations each endpoint propagate is sent to.
 type sessionRecordingPropagation struct {
 	noopPropagationService
@@ -416,7 +431,7 @@ func (p *sessionRecordingPropagation) TriggerEndpointPropagate(_ context.Context
 }
 
 // After a completed over-the-air attach the attachment is sent to the other
-// stations of every tenant (BSSCI §3.8, §5.8.2); the station that heard the
+// stations of every tenant (BSSCI §5.8, §5.8.2); the station that heard the
 // attach already holds it.
 func TestOverTheAirAttachIsPropagatedToTheOtherStationsOfEveryTenant(t *testing.T) {
 	f := newAttachRoamingFixture(t, nil)

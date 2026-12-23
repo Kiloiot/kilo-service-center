@@ -21,7 +21,7 @@ func (s *Server) SendDLDataRevoke(sessionID string, epEui uint64, queId uint64, 
 	return s.sendDLDataRevoke(sessionID, epEui, queId, ownerTenantID, false)
 }
 
-// sendDLDataRevoke sends dlDataRev (BSSCI §3.13.1); a relocation revoke is
+// sendDLDataRevoke sends dlDataRev (BSSCI §5.13.1); a relocation revoke is
 // recorded as one and files no revoke event, since the downlink is moved,
 // not ended.
 func (s *Server) sendDLDataRevoke(sessionID string, epEui uint64, queId uint64, ownerTenantID int64, relocation bool) error {
@@ -31,12 +31,12 @@ func (s *Server) sendDLDataRevoke(sessionID string, epEui uint64, queId uint64, 
 		return fmt.Errorf("%s: %s", ResolveErrorMessage(errSessionNotFound), sessionID)
 	}
 
-	// Check if handshake is complete (BSSCI-3.3-03)
+	// Check if handshake is complete (BSSCI-R1-5.3-03)
 	if !session.HandshakeComplete {
 		return fmt.Errorf("%s", ResolveErrorMessage(errCannotSendDlDataRev))
 	}
 
-	// Durable order (BSSCI rev1 §5.2 / classic §3.2): allocate the ID, persist
+	// Durable order (BSSCI rev1 §5.2): allocate the ID, persist
 	// the counter, persist the pending record, then write the frame. The
 	// counter is never rolled back.
 	opId, err := s.pendingOps.begin(s.sessionContext(session), session)
@@ -134,7 +134,7 @@ func (s *Server) handleDLDataRevokeResponse(session *Session, msg *Message, _ ma
 	// Fail fast if queue ID is invalid (BSSCI §5.13 requires valid queId).
 	// The error replaces this SC-initiated operation's normal completion, so
 	// the base station's errorAck finalizes the pending dlDataRev row
-	// (BSSCI rev1 §5.17 / classic §3.17).
+	// (BSSCI rev1 §5.17).
 	if queueID == 0 {
 		s.logger.ErrorContext(s.sessionContext(session), LogBSSCIInvalidQueueIDInRevokeResponse,
 			logger.FieldOpID, msg.OpId)
@@ -168,7 +168,7 @@ func (s *Server) handleDLDataRevokeResponse(session *Session, msg *Message, _ ma
 	s.recordRevocation(ctx, session, target, msg.OpId, revoked)
 
 	// The service center completes its own SC-initiated dlDataRev operation
-	// (BSSCI §3.13): it sends dlDataRevCmp and finalizes the pending operation.
+	// (BSSCI §5.13): it sends dlDataRevCmp and finalizes the pending operation.
 	// A spec-compliant base station never returns dlDataRevCmp, so the pending
 	// row is removed here or it leaks.
 	if err := s.sendMessage(session, responseMsg); err != nil {
@@ -186,7 +186,7 @@ func (s *Server) reconstitueDLDataRevMessage(msg, metadata map[string]interface{
 	// Enforce command field
 	msg["command"] = mioty.CmdDLDataRevoke
 
-	// Restore epEui from metadata (mandatory field per BSSCI §3.13.1).
+	// Restore epEui from metadata (mandatory field per BSSCI §5.13.1).
 	// Canonical numeric coercion preserves the full uint64 EUI range under the
 	// strict json.Number resume decode.
 	if _, present := metadata[models.EventDetailKeyEpEui]; !present {

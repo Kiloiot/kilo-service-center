@@ -1,5 +1,5 @@
 /**
- * DL RX status of an end point (BSSCI §3.15): the statuses it reported through
+ * DL RX status of an end point (BSSCI §5.15): the statuses it reported through
  * a base station, the queries still waiting for an answer, and a new query.
  */
 

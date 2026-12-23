@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"testing"
 	"time"
 
@@ -639,4 +640,86 @@ func TestGetEvents_ResolvesActorEmailsOfThePageOnly(t *testing.T) {
 		titles = append(titles, event.Title)
 	}
 	assert.Equal(t, []string{"Event 25", "Event 26", "Event 27", "Event 28", "Event 29"}, titles, "the page keeps its order")
+}
+
+// The deepest page of a tenant's events is cut from the order index alone,
+// without reading the table rows it skips.
+func TestGetEvents_DeepPageIsCutFromTheOrderIndex(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test")
+	}
+	db := setupSystemEventsTestDB(t)
+	const (
+		tenantID = 703
+		total    = 5000
+		pageSize = 25
+	)
+	createSystemEventsTestTenant(t, db, tenantID, "DeepPageFromIndex")
+	_, err := db.Exec(`INSERT INTO system_events (
+			tenant_id, event_type, event_category, severity, source_type, source_name,
+			title, description, data, status, occurred_at, recorded_at)
+		SELECT $1, 'endpoint.attached', 'endpoint', 'info', 'service_center', 'test',
+			'Event ' || n, repeat('x', 200), '{}'::jsonb, 'new',
+			NOW() - make_interval(secs => n), NOW()
+		FROM generate_series(1, $2::int) AS n`, tenantID, total)
+	require.NoError(t, err)
+	_, err = db.Exec(`VACUUM ANALYZE system_events`)
+	require.NoError(t, err)
+
+	query, args, err := eventListQuery(models.SystemEventFilter{TenantID: "703", Limit: pageSize, Offset: total - pageSize})
+	require.NoError(t, err)
+	var plan string
+	rows, err := db.Query("EXPLAIN "+query, args...)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, rows.Close()) }()
+	for rows.Next() {
+		var line string
+		require.NoError(t, rows.Scan(&line))
+		plan += line + "\n"
+	}
+	require.NoError(t, rows.Err())
+	assert.Contains(t, plan, "Index Only Scan using idx_system_events_tenant_order")
+}
+
+// A deep, filtered page of one tenant lists exactly that tenant's matching
+// events, in order, while another tenant holds events of the same kind and time.
+func TestGetEvents_DeepFilteredPageKeepsToItsTenant(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test")
+	}
+	db := setupSystemEventsTestDB(t)
+	const (
+		tenantA  = int64(710)
+		tenantB  = int64(720)
+		perKind  = 30
+		pageSize = 5
+		offset   = 20
+	)
+	createSystemEventsTestTenant(t, db, tenantA, "DeepPageTenantA")
+	createSystemEventsTestTenant(t, db, tenantB, "DeepPageTenantB")
+	now := time.Now()
+	for n := 1; n <= perKind; n++ {
+		at := now.Add(-time.Duration(n) * time.Second)
+		insertTestEvent(t, db, tenantA, "endpoint.attached", "endpoint", fmt.Sprintf("A %d", n), at, nil)
+		insertTestEvent(t, db, tenantA, "user.login", "security", fmt.Sprintf("A security %d", n), at, nil)
+		insertTestEvent(t, db, tenantB, "endpoint.attached", "endpoint", fmt.Sprintf("B %d", n), at, nil)
+	}
+
+	store := NewSystemEventStore(db.DB, clock.SystemClock{}, logger.Get())
+	ctx, cancel := context.WithTimeout(testutil.TestContext(), testContextTimeout)
+	defer cancel()
+	events, err := store.GetEvents(ctx, models.SystemEventFilter{
+		TenantID:   strconv.FormatInt(tenantA, 10),
+		Categories: []string{"endpoint"},
+		Limit:      pageSize,
+		Offset:     offset,
+	})
+	require.NoError(t, err)
+
+	var titles []string
+	for _, e := range events {
+		assert.Equal(t, strconv.FormatInt(tenantA, 10), e.TenantID)
+		titles = append(titles, e.Title)
+	}
+	assert.Equal(t, []string{"A 21", "A 22", "A 23", "A 24", "A 25"}, titles)
 }

@@ -302,13 +302,14 @@ func ulTransmitRequest(bsEUI string) *pb.SendULTransmitRequest {
 
 // A refusal of the shared check reaches the client as an unknown resource, so
 // another tenant's station or endpoint is not told apart from a missing one.
-func TestSendULTransmit_RefusalsReadAsUnknownResources(t *testing.T) {
+func TestSendULTransmit_RefusalsAreMapped(t *testing.T) {
 	for name, tc := range map[string]struct {
 		err   error
 		token string
 	}{
 		"station of another tenant": {bssci.ErrBaseStationTenantMismatch, grpcerrors.ErrTokenBaseStationNotFound},
 		"station not connected":     {scheduler.ErrSchedulerResourceMissing, grpcerrors.ErrTokenBaseStationNotFound},
+		"payload too long":          {bssci.ErrULUserDataTooLong, grpcerrors.ErrTokenULPayloadTooLarge},
 		"endpoint not owned":        {bssci.ErrEndpointNotOwned, grpcerrors.ErrTokenEndpointNotFound},
 		"no station of the tenant":  {scheduler.ErrSchedulerNoResources, grpcerrors.ErrTokenNoBaseStationsConnected},
 		"send failure":              {errors.New(testMsgDatabaseConnectionFailed), grpcerrors.ErrTokenULTransmitFailed},
@@ -502,7 +503,7 @@ func TestQueryDLRXStatus_SessionNotFound(t *testing.T) {
 }
 
 // TestQueryDLRXStatus_SessionNotReady verifies error handling when base station
-// session exists but handshake hasn't completed (BSSCI §3.3)
+// session exists but handshake hasn't completed (BSSCI §5.3)
 func TestQueryDLRXStatus_SessionNotReady(t *testing.T) {
 	mockMsgSvc := &mockMessageSvc{
 		getEndpointBSFunc: func(_ context.Context, _ int64, _ uint64) (uint64, error) {
@@ -1096,7 +1097,7 @@ func TestDetachEndPoint_Success(t *testing.T) {
 // ============================================================================
 
 // TestEndpointToProto_MapsAllFields verifies endpointToProto maps all MIOTY configuration
-// fields from models.EndPoint to proto EndPoint per BSSCI v1.0.0 §3.8.1
+// fields from models.EndPoint to proto EndPoint per BSSCI v1.0.0 §5.8.1
 func TestEndpointToProto_MapsAllFields(t *testing.T) {
 	svc := testCoreService(coreFields{log: &mockLogger{}})
 

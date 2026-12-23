@@ -15,7 +15,7 @@ import (
 	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
 )
 
-// ConnectState tracks the connect operation handshake per BSSCI §3.3/§5.17:
+// ConnectState tracks the connect operation handshake per BSSCI §5.3/§5.17:
 // con initiates the operation, conCmp completes it, and an error replaces the
 // normal sequence with error followed by errorAck.
 type ConnectState int
@@ -40,7 +40,7 @@ const (
 // and operation counters. Application services (connect, lifecycle, resume)
 // operate on this state and never on the transport-bearing Session.
 //
-//revive:disable:var-naming BsOpId/ScOpId/LastBsOpId/LastScOpId use lowercase 'd' per MIOTY BSSCI §3.2
+//revive:disable:var-naming BsOpId/ScOpId/LastBsOpId/LastScOpId use lowercase 'd' per MIOTY BSSCI §5.2
 type ProtocolSessionState struct {
 	ID                string
 	BaseStationEUI    uint64
@@ -55,11 +55,11 @@ type ProtocolSessionState struct {
 	DisconnectedAt *time.Time
 	CanResume      bool            // True if session can be resumed (from DB)
 	ConnectInfo    json.RawMessage // BSSCI §5.3 connect message data (from DB)
-	// Handshake tracking (BSSCI-3.3-03)
+	// Handshake tracking (BSSCI-R1-5.3-03)
 	HandshakeComplete bool  // True when connect operation is fully completed
 	LastBsOpId        int64 // Last seen BS operation ID for validation
 	LastScOpId        int64 // Last issued SC operation ID
-	// Message encoding (BSSCI Section 1)
+	// Message encoding (BSSCI Section 3)
 	Encoding string // Message encoding: "json" or "msgpack" (negotiated on first message)
 	// Organization resolution
 	OrganizationID   uuid.UUID // Kilo Cloud org UUID (from TLS cert or community fallback)
@@ -67,7 +67,7 @@ type ProtocolSessionState struct {
 	// NetworkApproved is the station's approval for the shared network as the
 	// connect read it; it holds for the session's whole life.
 	NetworkApproved bool
-	// Connect handshake state machine (BSSCI §3.3/§5.17)
+	// Connect handshake state machine (BSSCI §5.3/§5.17)
 	ConnectState ConnectState
 	// openBsOps holds the base station operations started and not yet
 	// completed on this connection.
@@ -86,7 +86,7 @@ func (p *ProtocolSessionState) OperationCounters() (lastBsOpID, lastScOpID int64
 
 // startBaseStationOperation admits a base-station operation initiation: a new
 // operation needs an ID above every earlier one, an operation already open
-// may be initiated again (rev1 §5.2 / classic §3.2).
+// may be initiated again (rev1 §5.2).
 func (p *ProtocolSessionState) startBaseStationOperation(opID int64) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -139,7 +139,7 @@ func (p *ProtocolSessionState) markBaseStationOperationOpen(opID int64) {
 }
 
 // NextScOpID allocates the next Service Center operation ID for this session
-// (negative, strictly decrementing per BSSCI rev1 §5.2 / classic §3.2). The
+// (negative, strictly decrementing per BSSCI rev1 §5.2). The
 // consumed ID is never rolled back on a later failure: a rollback would race
 // concurrent allocations and reissue an ID already held by an in-flight
 // operation, so a failed operation simply leaves a harmless gap.
@@ -151,7 +151,7 @@ func (p *ProtocolSessionState) NextScOpID() int64 {
 }
 
 // errorAckDisposition classifies what the errorAck answering a sent error
-// frame is allowed to do (BSSCI rev1 §5.17 / classic §3.17).
+// frame is allowed to do (BSSCI rev1 §5.17).
 type errorAckDisposition int
 
 const (
@@ -190,7 +190,7 @@ type Session struct {
 	admissionEpoch uint64
 	// pendingErrorAcks tracks the operation IDs for which this service center
 	// has sent an error frame and awaits the base station's errorAck (BSSCI
-	// rev1 §5.17 / classic §3.17). The exchange is connection-scoped and never
+	// rev1 §5.17). The exchange is connection-scoped and never
 	// survives resume; connect handshake errors (opId 0 before the handshake
 	// completed) are tracked by ConnectState instead. Guarded by the
 	// ProtocolSessionState mutex.
@@ -235,7 +235,7 @@ func (s *Session) ownedBy(tenantID int64) bool {
 
 // resumeOffer is the previous session a resuming conRsp offered and its
 // strictly decoded pending-operation snapshot, which conCmp activation
-// restores and reissues (BSSCI rev1 §5.3.1 / classic §3.3.1).
+// restores and reissues (BSSCI rev1 §5.3.1).
 type resumeOffer struct {
 	previous   *Session
 	pendingOps []*PendingOperation

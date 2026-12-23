@@ -36,6 +36,7 @@ const (
 	ulTestBsEui1   = uint64(0x0000000087654321)
 	ulTestBsEui2   = uint64(0x0000000087654322)
 	ulTestBsEui3   = uint64(0x0000000087654323)
+	ulTestProfile  = "DC927W"
 
 	// sendMessage writes each response as one frame
 	ulWritesPerResponse = 1
@@ -731,7 +732,7 @@ func TestULDataIngest_CounterRefusalsAnswerFromTheCatalog(t *testing.T) {
 func TestULDataIngest_CounterRefusalsCiteTheULDataOperation(t *testing.T) {
 	t.Parallel()
 	for _, token := range []string{bssci.ErrTokenPacketCounterCollision} {
-		assert.Equal(t, "§3.10", bssci.GetErrorDefinition(token).SpecSection, "%s is a ulData refusal (BSSCI §3.10)", token)
+		assert.Equal(t, "§5.10", bssci.GetErrorDefinition(token).SpecSection, "%s is a ulData refusal (BSSCI §5.10)", token)
 	}
 }
 
@@ -878,4 +879,25 @@ func TestULDataIngest_UserDataBeyondTheRadioLimitIsAProtocolError(t *testing.T) 
 			assert.Equal(t, bssci.ResolveErrorMessage(bssci.ErrTokenULUserDataTooLong), message)
 		})
 	}
+}
+
+// BSSCI §5.8.1: the regional profile is an opaque name, so one this service
+// center has never seen is stored unchanged.
+func TestULDataIngest_KeepsTheReportedRegionalProfile(t *testing.T) {
+	t.Parallel()
+	store := newULFakeUplinkStore()
+	server, _ := setupULTestServer(t, store, registeredEndpoint(ulTestTenantID))
+	session, _ := openSession(server, ulTestBsEui1, ulTestTenantID, "ul-profile")
+	data := buildTestULDataPayload(ulTestEpEui, 42, time.Now().UnixNano(), 15.5, -80.0, []byte{0x01})
+	data["profile"] = ulTestProfile
+
+	require.NoError(t, server.CallHandleULData(session, buildTestMessage(1000, data), data))
+
+	stored := store.StoredMessages()
+	require.Len(t, stored, 1)
+	require.NotNil(t, stored[0].Profile)
+	assert.Equal(t, ulTestProfile, *stored[0].Profile)
+	require.Len(t, stored[0].BaseStations, 1)
+	require.NotNil(t, stored[0].BaseStations[0].Profile)
+	assert.Equal(t, ulTestProfile, *stored[0].BaseStations[0].Profile)
 }

@@ -244,7 +244,7 @@ func TestSweepOnce_AReportFailureDoesNotStopTheSweep(t *testing.T) {
 
 // TestSweepOnce_AsksTheHoldingStationAndReportsNothing: a downlink whose
 // lifetime ended while a base station held it is revoked there with dlDataRev
-// (BSSCI §3.13), batch by batch, and neither reported nor forgotten: only the
+// (BSSCI §5.13), batch by batch, and neither reported nor forgotten: only the
 // station's answer, or a result it reports first, decides its outcome.
 func TestSweepOnce_AsksTheHoldingStationAndReportsNothing(t *testing.T) {
 	f := newWorkerFixture()

@@ -24,7 +24,7 @@ type DLRXStatusRepository interface {
 	GetAverageDLRXMetrics(ctx context.Context, tenantID int64, epEui []byte,
 		startTime, endTime *time.Time) (avgSnr, avgRssi float64, count int, err error)
 
-	// CreateDLRXStatusQuery tracks a dlRxStatQry request for correlation (BSSCI §5.15 audit trail)
+	// CreateDLRXStatusQuery tracks a dlRxStatQry request for correlation (BSSCI §5.16 audit trail)
 	// orgUUID is nullable for backward compatibility (nil if not available from context)
 	CreateDLRXStatusQuery(ctx context.Context, tenantID int64, orgUUID *uuid.UUID, epEui, bsEui []byte, opId int64) error
 

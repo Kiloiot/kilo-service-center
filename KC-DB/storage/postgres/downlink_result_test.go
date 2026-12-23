@@ -239,7 +239,7 @@ func TestDownlinkResultsTenantIsolation(t *testing.T) {
 }
 
 // TestDownlinkResultSecurityBoundaries verifies the tenant and endpoint match
-// requirements of UpdateDownlinkResult (BSSCI section 3.14 cross-tenant guard).
+// requirements of UpdateDownlinkResult (BSSCI section 5.14 cross-tenant guard).
 func TestDownlinkResultSecurityBoundaries(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test in short mode")

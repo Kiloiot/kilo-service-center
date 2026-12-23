@@ -2,6 +2,7 @@ package bssci
 
 import (
 	"encoding/base64"
+	"fmt"
 	"testing"
 
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
@@ -97,6 +98,23 @@ func TestReconstituteDLDataQueUserDataShape(t *testing.T) {
 				require.True(t, ok, "entry %d must be a Numeric[n] array", i)
 				assert.Equal(t, expectedEntry, server.normalizeUserDataField(inner))
 			}
+		})
+	}
+}
+
+func TestNormalizeUserData_ReportsAFrameOnceWithoutItsContent(t *testing.T) {
+	for name, userData := range map[string]interface{}{
+		"elements that are not bytes": []interface{}{"secret", "secret", 300},
+		"text":                        "secret",
+	} {
+		t.Run(name, func(t *testing.T) {
+			log := newRecordingLogger()
+			server := &Server{logger: log}
+
+			server.normalizeUserDataField(userData)
+
+			require.Len(t, log.entries, 1)
+			assert.NotContains(t, fmt.Sprint(log.entries[0].msg, log.entries[0].fields), "secret")
 		})
 	}
 }

@@ -26,7 +26,7 @@ type DownlinkStationOutcomes struct {
 
 // UpdateDownlinkResult records the result a base station reported for the
 // tenant's downlink it holds, reserved, queued or asked to drop (BSSCI
-// §3.14): only a result proves what became of a downlink being revoked, so a
+// §5.14): only a result proves what became of a downlink being revoked, so a
 // "sent" it reports first is its outcome. It returns the row for its
 // originators. The endpoint, the tenant and the holding station are part of
 // the match, so a station cannot finish another endpoint's, another tenant's
@@ -130,7 +130,7 @@ const sqlFinishedDownlink = `
 	SELECT status, EXISTS (SELECT 1 FROM reported) FROM finished`
 
 // UpdateDownlinkBaseStation records the base station's acceptance of the
-// tenant's downlink (dlDataQueRsp, BSSCI §3.12) while that station still holds
+// tenant's downlink (dlDataQueRsp, BSSCI §5.12) while that station still holds
 // it, reserved, queued or asked to drop; a late answer from a station that no longer holds
 // the row, like one arriving after a reconnect released it, matches nothing.
 // storage.ErrDownlinkNotFound covers that, an unknown queue id and another
@@ -182,7 +182,7 @@ func (r *DownlinkStationOutcomes) FailQueuedDownlink(ctx context.Context, queID 
 
 // MarkEndpointAcknowledged records that the endpoint acknowledged the
 // downlink the tenant transmitted in the window of ack.WindowPacketCnt (BSSCI
-// §3.10.1 dlAck) and, in the same statement, queues the acknowledgement on
+// §5.10.1 dlAck) and, in the same statement, queues the acknowledgement on
 // ack.Channels. It returns the row it marked for the downlink's originators;
 // false when no unacknowledged one matched, and then nothing is queued.
 func (r *DownlinkStationOutcomes) MarkEndpointAcknowledged(ctx context.Context, ack models.EndpointAckRequest) (*storage.DownlinkMessage, bool, error) {

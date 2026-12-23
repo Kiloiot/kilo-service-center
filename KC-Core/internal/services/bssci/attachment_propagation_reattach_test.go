@@ -59,7 +59,7 @@ func propagateDetachOf(t *testing.T, readBack models.EndPoint) []bssci.Propagate
 	return stations.detached()
 }
 
-// BSSCI §3.9: an endpoint detached and attached again before its detachment
+// BSSCI §5.9: an endpoint detached and attached again before its detachment
 // reached the base stations holds the attachment; no station is sent detPrp,
 // which would detach it there.
 func TestPropagateDetachSendsNothingForAnEndpointAttachedAgain(t *testing.T) {

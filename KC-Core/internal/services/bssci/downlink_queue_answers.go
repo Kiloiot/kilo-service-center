@@ -20,7 +20,7 @@ type DownlinkHolderWriter interface {
 }
 
 // ProcessQueueAck records the base station that answered a dlDataQue with
-// dlDataQueRsp (BSSCI §3.12) as the holder of the downlink and repeats the
+// dlDataQueRsp (BSSCI §5.12) as the holder of the downlink and repeats the
 // idempotent reserved-to-queued confirmation, repairing a row whose
 // dispatcher confirmation was lost. Both writes are attempted.
 func (d *downlinkService) ProcessQueueAck(ctx context.Context, session *bssci.Session, ack bssci.QueueAcknowledgement) error {
@@ -40,7 +40,7 @@ func (d *downlinkService) ProcessQueueAck(ctx context.Context, session *bssci.Se
 }
 
 // ProcessQueueError fails a downlink whose dlDataQue the base station
-// answered with error (BSSCI §3.17): it will never be transmitted, so its
+// answered with error (BSSCI §5.17): it will never be transmitted, so its
 // originators learn it was discarded as invalid (SCACI §3.12).
 func (d *downlinkService) ProcessQueueError(ctx context.Context, session *bssci.Session, rejection bssci.QueueRejection) error {
 	queueID, tenantID, err := queueOwner(rejection.QueueID, rejection.OwnerTenant)

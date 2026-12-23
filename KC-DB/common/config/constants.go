@@ -29,16 +29,16 @@ const (
 	// bytes (nwkSnKey/appSnKey wire arrays are Numeric[16]).
 	SessionKeySize = 16
 
-	// Attach operation field sizes (BSSCI §3.6): nonce and signature are
+	// Attach operation field sizes (BSSCI §5.6): nonce and signature are
 	// 4-byte arrays on the wire.
 	AttachNonceSize = 4
 	AttachSignSize  = 4
 
 	// AttachCounterMax is the highest attachment counter value the 24-bit
-	// wire field can carry (BSSCI §3.6).
+	// wire field can carry (BSSCI §5.6).
 	AttachCounterMax = 0xFFFFFF
 
-	// Attachment counter rollover window (BSSCI §3.6): a stored counter near
+	// Attachment counter rollover window (BSSCI §5.6): a stored counter near
 	// the 24-bit ceiling followed by a low received counter is a rollover,
 	// not a replay.
 	AttachCounterRolloverHigh = 0xFFFF00

@@ -310,3 +310,9 @@ func TestRateLimiter_AFloodOfOneClassKeepsAnotherClassesBudgets(t *testing.T) {
 	assert.Equal(t, codes.ResourceExhausted, status.Code(err), "the sign-in budget was not evicted")
 	assert.LessOrEqual(t, rl.buckets[config.RateLimitClassCertificate].len(), testMaxClients)
 }
+
+func (b *clientBuckets) len() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.order.Len()
+}

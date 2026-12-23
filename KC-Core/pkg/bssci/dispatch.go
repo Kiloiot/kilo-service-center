@@ -13,8 +13,8 @@ import (
 
 // handleMessage routes messages to appropriate handlers
 func (s *Server) handleMessage(session *Session, msg *Message, data map[string]interface{}) error {
-	// BSSCI §2.4: Normalize incoming payload to validate fields and detect unknown fields
-	// Forward compatibility per §2.4-01
+	// BSSCI §4.4: Normalize incoming payload to validate fields and detect unknown fields
+	// Forward compatibility per §4.4-01
 	// Issue #3-4 Fix: Only normalize BS→SC commands (inbound) to avoid validating our own SC→BS responses
 	ctx := s.sessionContext(session)
 
@@ -29,7 +29,7 @@ func (s *Server) handleMessage(session *Session, msg *Message, data map[string]i
 				logger.FieldOpID, msg.OpId,
 				logger.FieldError, err)
 
-			// BSSCI §2.4: All normalization errors are protocol violations (EPROTO)
+			// BSSCI §4.4: All normalization errors are protocol violations (EPROTO)
 			// Per spec: "Missing mandatory fields or present optional fields with invalid values
 			// must be considered a protocol error"
 			errToken := errInvalidMessageFormat
@@ -51,7 +51,11 @@ func (s *Server) handleMessage(session *Session, msg *Message, data map[string]i
 			if !session.HandshakeComplete {
 				return s.rejectConnect(session, msg.OpId, POSIX_EPROTO, errToken)
 			}
-			if sendErr := s.sendError(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errToken)); sendErr != nil {
+			refuse := s.sendError
+			if open, lookupErr := s.statusSvc.GetPendingOperation(session, msg.OpId); lookupErr == nil && s.commands.refusalCompletes(msg.Command, open.OperationType) {
+				refuse = s.sendErrorReplacingOperation
+			}
+			if sendErr := refuse(session, msg.OpId, POSIX_EPROTO, ResolveErrorMessage(errToken)); sendErr != nil {
 				s.logger.ErrorContext(ctx, LogBSSCIFailedToSendErrorResponse, logger.FieldError, sendErr)
 			}
 			return nil // Error sent via protocol, don't close connection
@@ -60,7 +64,7 @@ func (s *Server) handleMessage(session *Session, msg *Message, data map[string]i
 		data = normalizedData
 	}
 
-	// BSSCI-3.3-03: until the connect operation completes only its own
+	// BSSCI-R1-5.3-03: until the connect operation completes only its own
 	// messages and the error exchange are legal (an inbound conRsp included,
 	// since only the service center sends it); afterwards its messages are
 	// unexpected on the active session
@@ -89,7 +93,7 @@ func (s *Server) handleMessage(session *Session, msg *Message, data map[string]i
 		return nil
 	}
 
-	// Check for sublayer prefixes (BSSCI-4-02)
+	// Check for sublayer prefixes (BSSCI-R1-2.1-02)
 	// Allow both rc.* (remote control) and vm.* (virtual machine) sublayers
 	if strings.Contains(msg.Command, ".") {
 		// Only allow known sublayer prefixes
@@ -123,7 +127,7 @@ func (s *Server) handleMessage(session *Session, msg *Message, data map[string]i
 
 	handler, ok := s.commands.inboundHandler(msg.Command)
 	if !ok {
-		// Send BSSCI error message instead of closing socket (BSSCI-4-01)
+		// Send BSSCI error message instead of closing socket (BSSCI-R1-2.1-01)
 		if err := s.sendError(session, msg.OpId, POSIX_ENOTSUP, ResolveErrorMessage(errUnsupportedCommand)); err != nil {
 			s.logger.ErrorContext(s.safeCtx(), LogBSSCIFailedToSendErrorResponse, logger.FieldError, err)
 		}
@@ -141,7 +145,7 @@ func (s *Server) sendMessage(session *Session, msg interface{}) error {
 		return fmt.Errorf(errFmtWrapOutboundMessage, err)
 	}
 
-	// BSSCI §2.5.1: Validate outbound message fields before encoding.
+	// BSSCI §4.5: Validate outbound message fields before encoding.
 	// Validation inspects a projection only; failures are returned to the
 	// caller - an invalid outbound frame must never trigger sending a protocol
 	// error in its place.
@@ -161,7 +165,7 @@ func (s *Server) sendMessage(session *Session, msg interface{}) error {
 	}
 
 	// Encode the original payload (typed or map) using the negotiated encoding
-	// (BSSCI Section 1); uint64 fields survive exactly
+	// (BSSCI Section 3); uint64 fields survive exactly
 	payload, err := encodeMessage(outMsg.Data, session.Encoding)
 	if err != nil {
 		return fmt.Errorf("%s: %w", ResolveErrorMessage(errFailedToEncode), err)
@@ -177,8 +181,8 @@ func (s *Server) sendMessage(session *Session, msg interface{}) error {
 
 	// A write that failed after bytes may have reached the wire is ambiguous:
 	// the connection's framing can no longer be trusted and callers must close
-	// it and rely on session resume for recovery (BSSCI rev1 §5.3.1 / classic
-	// §3.3.1). A connection closed before the frame was written in full cannot
+	// it and rely on session resume for recovery (BSSCI rev1 §5.3.1).
+	// A connection closed before the frame was written in full cannot
 	// have delivered it and leaves no framing to protect: a definite failure.
 	session.mu.Lock()
 	defer session.mu.Unlock()
@@ -238,9 +242,9 @@ func (s *Server) rejectConnect(session *Session, opId int64, posix int, errToken
 	return nil
 }
 
-// sendError sends a BSSCI error message (BSSCI-4-01, BSSCI-4-02)
+// sendError sends a BSSCI error message (BSSCI-R1-2.1-01, BSSCI-R1-2.1-02)
 func (s *Server) sendError(session *Session, opId int64, code int, message string) error {
-	// Use canonical Error struct (BSSCI §4-4.5)
+	// Use canonical Error struct (BSSCI §5.17-4.5)
 	errorMsg := mioty.Error{
 		BaseMessage: mioty.BaseMessage{
 			CommandType: mioty.CmdError,
@@ -264,8 +268,8 @@ func (s *Server) sendError(session *Session, opId int64, code int, message strin
 		return err
 	}
 
-	// The base station will answer with errorAck (BSSCI rev1 §5.17 / classic
-	// §3.17). Record the expectation so handleErrorAck only acts on
+	// The base station will answer with errorAck (BSSCI rev1 §5.17).
+	// Record the expectation so handleErrorAck only acts on
 	// acknowledgements this service center actually solicited. Plain
 	// rejections are ack-only; sendErrorReplacingOperation registers the
 	// finalizing disposition for errors that replace a pending SC operation.
@@ -275,7 +279,7 @@ func (s *Server) sendError(session *Session, opId int64, code int, message strin
 
 // sendErrorReplacingOperation sends an error frame that replaces the normal
 // response/completion sequence of a known pending SC operation (BSSCI rev1
-// §5.17 / classic §3.17). The base station's errorAck then completes that
+// §5.17). The base station's errorAck then completes that
 // operation, so the errorAck is registered with the finalizing disposition.
 func (s *Server) sendErrorReplacingOperation(session *Session, opId int64, code int, message string) error {
 	if err := s.sendError(session, opId, code, message); err != nil {
@@ -301,8 +305,8 @@ func (s *Server) sendCatalogError(session *Session, opId int64, err *CatalogErro
 		logger.FieldError, sendErr)
 }
 
-// sequenceOperation applies the operation ID rules of rev1 §5.2 / classic
-// §3.2 by the command's role and records the base station's open operations:
+// sequenceOperation applies the operation ID rules of rev1 §5.2
+// by the command's role and records the base station's open operations:
 // a new base-station operation needs a positive ID above every earlier one, a
 // completion must name an open operation, and a response to a service-center
 // operation carries a negative ID the service center has issued.
@@ -315,7 +319,7 @@ func (s *Server) sequenceOperation(session *Session, command string, opId int64)
 		return ""
 	}
 
-	// Connect operation must use ID 0 (BSSCI-3.2-03)
+	// Connect operation must use ID 0 (BSSCI-R1-5.2-03)
 	if session.BaseStationEUI == 0 && opId != 0 {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCIInvalidConnectOperationID,
 			logger.FieldOpIDSnake, opId)

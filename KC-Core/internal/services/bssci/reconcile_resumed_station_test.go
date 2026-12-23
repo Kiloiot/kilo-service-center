@@ -31,7 +31,7 @@ func reconcileEndpoint(id int64, eui uint64, epStatus string) *models.EndPoint {
 	return &models.EndPoint{ID: id, TenantID: reconcileTenant, EUI: models.EUI(mioty.EUI64(eui).ToBytes()), EpStatus: epStatus, Bidi: true}
 }
 
-// BSSCI §1, §3.9: a station that resumes its session kept the endpoints it
+// BSSCI §3, §5.9: a station that resumes its session kept the endpoints it
 // held, so it is sent detPrp for each endpoint the service center detached
 // while it was away. A station that was still connected when the endpoint was
 // detached was sent the detachment then, and a new session discarded what it
@@ -70,7 +70,7 @@ func TestReconcileSendsAResumedStationOnlyTheDetachmentsItMissed(t *testing.T) {
 		"only the new session is sent the endpoint attached before either station left")
 }
 
-// BSSCI §1, §3.8: a resumed station kept the attachments it held and the
+// BSSCI §3, §5.8: a resumed station kept the attachments it held and the
 // downlinks it queued for them, and an attPrp for an endpoint it holds makes
 // it discard those downlinks. It is sent attPrp only for the endpoints whose
 // attachment changed while it was away, or for every attached endpoint when

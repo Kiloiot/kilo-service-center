@@ -7,7 +7,7 @@ import (
 )
 
 // StationProfile is the endpoint configuration base stations hold: the
-// attach propagate parameters of BSSCI §3.8.1. Base stations keep the profile
+// attach propagate parameters of BSSCI §5.8.1. Base stations keep the profile
 // they were last sent until the endpoint is attached again.
 type StationProfile struct {
 	bidi          bool

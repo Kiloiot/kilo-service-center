@@ -48,7 +48,7 @@ func (f *attachFixture) completeOperation(t *testing.T, sessionID string, conn *
 }
 
 // The service center decides an endpoint's attachment (SCACI §3.13, BSSCI
-// §3.8): a station confirming an attPrp sent before the endpoint was detached
+// §5.8): a station confirming an attPrp sent before the endpoint was detached
 // neither attaches it again nor announces it, whichever station confirms.
 func TestLateAttachPropagateDoesNotUndoADetachment(t *testing.T) {
 	f, broadcaster, second := newServiceCenterStatusFixture(t, endpoint.EndpointStatusDetached)

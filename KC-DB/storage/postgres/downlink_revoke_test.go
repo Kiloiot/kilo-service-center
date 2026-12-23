@@ -54,7 +54,7 @@ func revokeFixture(t *testing.T) (*MIOTYDownlinkRepository, *sqlx.DB, func(queID
 }
 
 // TestRevokeDownlink_MarksTheRowRevoked pins the base station confirmed
-// revoke (BSSCI §3.13): a row the station holds becomes revoked. The result
+// revoke (BSSCI §5.13): a row the station holds becomes revoked. The result
 // column holds the dlDataRes outcome (sent, expired, invalid) and is left alone.
 func TestRevokeDownlink_MarksTheRowRevoked(t *testing.T) {
 	downlinks, sqlxDB, seed := revokeFixture(t)
@@ -94,7 +94,7 @@ func TestRevokeDownlink_LeavesAFinishedDownlinkAlone(t *testing.T) {
 }
 
 // TestRevokeDownlink_LateStationAnswerLeavesAnotherStationsDownlink pins
-// BSSCI §3.13 and §3.17: a base station's answer to dlDataRev ends only the
+// BSSCI §5.13 and §5.17: a base station's answer to dlDataRev ends only the
 // downlink it holds, so a row dispatched to another station since survives a
 // late confirmation or refusal from the station that held it before, and the
 // station holding it now still ends it.
@@ -172,7 +172,7 @@ func TestRevokeDownlink_InTheQueueOnlyRevokesAPendingRow(t *testing.T) {
 	assert.Equal(t, "reserved", status(840012))
 }
 
-// TestFailQueuedDownlink_RecordsTheStationError pins the BSSCI §3.17 outcome
+// TestFailQueuedDownlink_RecordsTheStationError pins the BSSCI §5.17 outcome
 // of a dlDataQue a base station answered with error: the row it held fails
 // with the station's error, and no other row, another station's included,
 // is touched.

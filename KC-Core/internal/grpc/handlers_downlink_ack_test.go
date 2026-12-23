@@ -28,7 +28,7 @@ func (m *ackResultsMessageSvc) GetDownlinkResults(context.Context, int64, *uuid.
 }
 
 // TestGetDownlinkResults_ReportsTheEndpointAcknowledgement: a downlink the
-// endpoint acknowledged with dlAck (BSSCI §3.10.1) carries the time of that
+// endpoint acknowledged with dlAck (BSSCI §5.10.1) carries the time of that
 // acknowledgement; one it did not acknowledge carries none.
 func TestGetDownlinkResults_ReportsTheEndpointAcknowledgement(t *testing.T) {
 	svc := newRetainedService(t, &retainedFakes{})
@@ -59,7 +59,7 @@ func (m *acceptedQueueMessageSvc) ListDownlinkQueue(context.Context, int64, stor
 
 // TestListDownlinkQueue_ReportsTheStationThatAcceptedADownlink: a queued
 // downlink names the station holding it and when that station accepted it
-// (dlDataQueRsp, BSSCI §3.12); one not yet accepted carries no time.
+// (dlDataQueRsp, BSSCI §5.12); one not yet accepted carries no time.
 func TestListDownlinkQueue_ReportsTheStationThatAcceptedADownlink(t *testing.T) {
 	svc := newRetainedService(t, &retainedFakes{})
 	acceptedAt := time.Date(2026, 9, 28, 12, 50, 0, 0, time.UTC)

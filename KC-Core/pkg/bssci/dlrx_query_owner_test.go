@@ -34,7 +34,7 @@ func newQueryServer(endpoints ...*models.EndPoint) (*Server, *queryRecorder) {
 // TestSendDLRXStatusQuery_CorrelatesUnderTheEndpointOwner: a query sent
 // through another tenant's station is tracked under the endpoint owner, so
 // the station owner never lists the foreign endpoint and the owner matches
-// the later dlRxStat (BSSCI §3.15/§3.16).
+// the later dlRxStat (BSSCI §5.15/§5.16).
 func TestSendDLRXStatusQuery_CorrelatesUnderTheEndpointOwner(t *testing.T) {
 	server, queries := newQueryServer(&models.EndPoint{EUI: models.EUIFromString(revokeEndpointEUI), TenantID: revokeOwnerTenant})
 	session, _ := registerRoamingStation(server)

@@ -25,7 +25,7 @@ func handshakeOverLoopback(t *testing.T, serverCfg *tls.Config, pki *testPKI, ca
 		if err != nil {
 			return
 		}
-		_ = raw.SetDeadline(time.Now().Add(5 * time.Second))
+		_ = raw.SetDeadline(time.Now().Add(testDialTimeout))
 		client := tls.Client(raw, &tls.Config{
 			RootCAs:            pki.caPool,
 			Certificates:       []tls.Certificate{pki.clientCert},
@@ -41,7 +41,7 @@ func handshakeOverLoopback(t *testing.T, serverCfg *tls.Config, pki *testPKI, ca
 
 	conn, err := ln.Accept()
 	require.NoError(t, err)
-	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	_ = conn.SetDeadline(time.Now().Add(testDialTimeout))
 	server := tls.Server(conn, serverCfg)
 	err = server.Handshake()
 	resumed := false

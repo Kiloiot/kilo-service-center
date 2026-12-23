@@ -117,7 +117,7 @@ export interface BaseStationDetailAPI extends BaseStationAPI {
   sessionUuid?: string;
   createdAt: string;
   updatedAt: string;
-  // MIOTY status metrics per BSSCI v1.0.0 §3.5.2
+  // MIOTY status metrics per BSSCI v1.0.0 §5.5.2
   systemTime?: number;
   dutyCycle?: number;
   uptimeSeconds?: number;
@@ -198,7 +198,7 @@ export interface EndpointAPI {
   batteryLevel?: number;
   shAddr?: number;
   bidi?: boolean; // Derived from ep_class: 'A' = true, 'Z' = false
-  // MIOTY configuration fields per BSSCI v1.0.0 §3.8.1
+  // MIOTY configuration fields per BSSCI v1.0.0 §5.8.1
   preAttach?: boolean;
   carrierOffset?: number;
   /** A network session key is stored; reads never carry the key. */
@@ -214,7 +214,7 @@ export interface EndpointAPI {
   lastPacketCnt?: number; // Packet counter (last received)
   // Attach status from ep_status column (replaces propagated/propagatedAt/propagationCount)
   attachStatus?: EndpointAttachStatus;
-  // Base stations hold an earlier attach propagate profile (BSSCI §3.8.1)
+  // Base stations hold an earlier attach propagate profile (BSSCI §5.8.1)
   reattachPending?: boolean;
   // Type EUI (8-byte device type identifier)
   typeEui?: string;
@@ -227,7 +227,7 @@ export interface EndpointAPI {
   servingBsEui?: string;
 }
 
-// CreateEndpointRequest - all MIOTY protocol fields required per BSSCI §3.8.1, SCACI §3.6.1
+// CreateEndpointRequest - all MIOTY protocol fields required per BSSCI §5.8.1, SCACI §3.6.1
 // No auto-derivation - values must be provided from device provisioning.
 export interface CreateEndpointRequest {
   epEui: string; // Required: 16-char hex
@@ -241,7 +241,7 @@ export interface CreateEndpointRequest {
   repetition: boolean;
   wideCarrOff: boolean;
   longBlkDist: boolean;
-  // Counter fields (required per BSSCI §3.8.1, SCACI §3.6.1)
+  // Counter fields (required per BSSCI §5.8.1, SCACI §3.6.1)
   lastPacketCnt: number; // Required: 0-4294967295
   attachCnt: number; // Required: 0-4294967295
   // Optional fields (validated when provided)
@@ -346,7 +346,7 @@ export interface BaseStationUI {
   altitude?: number;
   locationSource?: LocationSource;
   locationUpdatedAt?: string;
-  // MIOTY status metrics (available in detail view) per BSSCI v1.0.0 §3.5.2
+  // MIOTY status metrics (available in detail view) per BSSCI v1.0.0 §5.5.2
   systemTime?: number;
   dutyCycle?: number;
   uptimeSeconds?: number;
@@ -381,7 +381,7 @@ export interface EndpointUI {
   // Attach status from ep_status column (replaces propagated/propagatedAt/propagationCount)
   attachStatus: EndpointAttachStatus;
   reattachPending?: boolean;
-  // MIOTY configuration fields per BSSCI v1.0.0 §3.8.1
+  // MIOTY configuration fields per BSSCI v1.0.0 §5.8.1
   shAddr?: number;
   bidi?: boolean; // Derived from ep_class: 'A' = true, 'Z' = false
   preAttach?: boolean;
@@ -491,8 +491,8 @@ export interface SCACIDownlinkQueueDTO {
   scheduledAt?: string;
   transmittedAt?: string;
   transmissionPacketCnt?: number;
-  endpointAckedAt?: string; // ISO time the device acknowledged the transmitted downlink (BSSCI §3.10.1 dlAck)
-  acceptedAt?: string; // ISO time bsEui accepted the downlink (BSSCI §3.12 dlDataQueRsp)
+  endpointAckedAt?: string; // ISO time the device acknowledged the transmitted downlink (BSSCI §5.10.1 dlAck)
+  acceptedAt?: string; // ISO time bsEui accepted the downlink (BSSCI §5.12 dlDataQueRsp)
 }
 
 /** The SCACI §3.10.1 dlDataQue fields an operator composes or edits. */
@@ -684,7 +684,7 @@ export interface TrafficSummaryUI {
   activeDays?: number;
 }
 
-/** A DL RX status an end point reported through a base station (BSSCI §3.15). */
+/** A DL RX status an end point reported through a base station (BSSCI §5.15). */
 export interface DlRxStatusDTO {
   bsEui: string;
   rxTime?: string; // Unix UTC nanoseconds, carried as a string
@@ -698,7 +698,7 @@ export interface DlRxStatusResponse {
   totalCount: number;
 }
 
-/** A DL RX status query the service center sent to a base station (BSSCI §3.15). */
+/** A DL RX status query the service center sent to a base station (BSSCI §5.15). */
 export interface DlRxStatusQueryDTO {
   bsEui: string;
   opId?: string;

@@ -7,9 +7,9 @@ import (
 )
 
 // BaseStationSessionRepository defines the interface for Base Station session management
-// This implements MIOTY BSSCI v1.0.0 Section 3.3 session management requirements
+// This implements MIOTY BSSCI v1.0.0 Section 5.3 session management requirements
 type BaseStationSessionRepository interface {
-	// CreateSession creates a new Base Station session per MIOTY BSSCI 3.3
+	// CreateSession creates a new Base Station session per MIOTY BSSCI 5.3
 	CreateSession(ctx context.Context, req *models.BaseStationSessionCreateRequest) (*models.BaseStationSession, error)
 
 	// GetSessionByID retrieves a session by ID
@@ -28,7 +28,7 @@ type BaseStationSessionRepository interface {
 	UpdateOperationIDs(ctx context.Context, tenantID, sessionID int64, bsOpId, scOpId int64) error
 
 	// UpdateEncoding updates the message encoding for a session (json or msgpack)
-	// This is called when encoding is negotiated on first message per BSSCI Section 1
+	// This is called when encoding is negotiated on first message per BSSCI Section 3
 	UpdateEncoding(ctx context.Context, tenantID, sessionID int64, encoding string) error
 
 	// TerminateSession marks a session as terminated

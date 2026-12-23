@@ -67,7 +67,7 @@ func (s *Server) reconstitueAttachPropagateMessage(sanitizedMsg, metadata map[st
 }
 
 // SendAttachPropagateBySessionID sends one session a stored endpoint's
-// attachment decision (BSSCI §3.8).
+// attachment decision (BSSCI §5.8).
 func (s *Server) SendAttachPropagateBySessionID(ctx context.Context, sessionID string, endpoint *models.EndPoint) error {
 	nwkSnKey, err := s.sessionKeys.NetworkSessionKey(ctx, endpoint)
 	if err != nil {
@@ -77,7 +77,7 @@ func (s *Server) SendAttachPropagateBySessionID(ctx context.Context, sessionID s
 }
 
 // SendAttachPropagate sends one session an endpoint's attachment (BSSCI
-// §3.8.1), waiting for the station's propagate turn at most
+// §5.8.1), waiting for the station's propagate turn at most
 // propagateStationTimeout.
 func (s *Server) SendAttachPropagate(sessionID string, p AttachPropagate) error {
 	ctx, cancel := context.WithTimeout(s.safeCtx(), propagateStationTimeout)
@@ -118,7 +118,7 @@ func (s *Server) sendAttachPropagate(ctx context.Context, sessionID string, p At
 		return nil
 	}
 
-	// Durable order (BSSCI rev1 §5.2 / classic §3.2): allocate the ID, persist
+	// Durable order (BSSCI rev1 §5.2): allocate the ID, persist
 	// the counter, persist the pending record, then write the frame. The
 	// counter is never rolled back.
 	opID, err := s.pendingOps.begin(s.sessionContext(session), session)
@@ -156,7 +156,7 @@ func (s *Server) sendAttachPropagate(ctx context.Context, sessionID string, p At
 }
 
 // propagationSession returns the session a propagate may be sent on: one that
-// completed its handshake (BSSCI-3.3-03) the audience admits, whoever asks
+// completed its handshake (BSSCI-R1-5.3-03) the audience admits, whoever asks
 // for the send.
 func (s *Server) propagationSession(sessionID string, admits audience) (*Session, error) {
 	session, exists := s.sessions.get(sessionID)
@@ -186,7 +186,7 @@ func propagateRecordMetadata(endpoint PropagatedEndpoint) map[string]interface{}
 	return metadata
 }
 
-// attachPropagateFrame builds the attPrp frame (BSSCI §3.8.1); nwkSnKey is a
+// attachPropagateFrame builds the attPrp frame (BSSCI §5.8.1); nwkSnKey is a
 // Numeric[16] array, not Binary.
 func attachPropagateFrame(opID int64, p AttachPropagate) map[string]interface{} {
 	nwkSnKey := make([]interface{}, dbconfig.SessionKeySize)
@@ -234,7 +234,7 @@ func (s *Server) persistAndSendPropagate(session *Session, opID int64, command s
 	return err
 }
 
-// handleAttachPropagateResponse answers an attPrpRsp (BSSCI §3.8.2) for an
+// handleAttachPropagateResponse answers an attPrpRsp (BSSCI §5.8.2) for an
 // attPrp in flight on this session: an accepted one is completed with
 // attPrpCmp, a rejected one is replaced by an error.
 func (s *Server) handleAttachPropagateResponse(session *Session, msg *Message, data map[string]interface{}) error {
@@ -253,7 +253,7 @@ func (s *Server) handleAttachPropagateResponse(session *Session, msg *Message, d
 	return nil
 }
 
-// handleDetachPropagateResponse answers a detPrpRsp (BSSCI §3.9.2) for a
+// handleDetachPropagateResponse answers a detPrpRsp (BSSCI §5.9.2) for a
 // detPrp in flight on this session; the detachment was recorded before it
 // was sent, so completion records nothing.
 func (s *Server) handleDetachPropagateResponse(session *Session, msg *Message, data map[string]interface{}) error {
@@ -294,7 +294,7 @@ func (s *Server) propagateInFlight(session *Session, msg *Message, command strin
 }
 
 // completePropagate sends the completion the service center owes an accepted
-// propagate (BSSCI §3.8.3, §3.9.3); a failed write keeps the record, which a
+// propagate (BSSCI §5.8.3, §5.9.3); a failed write keeps the record, which a
 // resumed session reissues.
 func (s *Server) completePropagate(session *Session, opID int64, completeCommand, acceptedLog, sendFailedLog string) error {
 	s.logger.InfoContext(s.safeCtx(), acceptedLog,
@@ -368,7 +368,7 @@ func attachPropagateRecordOf(metadata map[string]interface{}) (PropagatedEndpoin
 }
 
 // SendDetachPropagate sends one session an endpoint's detachment (BSSCI
-// §3.9.1), waiting for the station's propagate turn at most
+// §5.9.1), waiting for the station's propagate turn at most
 // propagateStationTimeout.
 func (s *Server) SendDetachPropagate(sessionID string, endpoint PropagatedEndpoint) error {
 	ctx, cancel := context.WithTimeout(s.safeCtx(), propagateStationTimeout)
@@ -403,7 +403,7 @@ func (s *Server) sendDetachPropagate(ctx context.Context, sessionID string, endp
 		return nil
 	}
 
-	// Durable order (BSSCI rev1 §5.2 / classic §3.2): allocate the ID, persist
+	// Durable order (BSSCI rev1 §5.2): allocate the ID, persist
 	// the counter, persist the pending record, then write the frame. The
 	// counter is never rolled back.
 	opID, err := s.pendingOps.begin(s.sessionContext(session), session)
@@ -465,7 +465,7 @@ var (
 // rejectPropagate resolves a propagate the base station rejected with a
 // non-zero result, an extension of attPrpRsp/detPrpRsp: the record is
 // removed, the endpoint owner gets one event, and the station is answered
-// with an error its errorAck completes (BSSCI §3.17). The session stays open.
+// with an error its errorAck completes (BSSCI §5.17). The session stays open.
 func (s *Server) rejectPropagate(session *Session, op *PendingOperation, result int, kind propagateRejection) error {
 	s.logger.ErrorContext(s.safeCtx(), kind.rejectedLog,
 		logger.FieldBaseStation, session.BaseStationEUI,

@@ -3,6 +3,7 @@ package grpc
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -29,6 +30,8 @@ const (
 	inputSpecDuplicateFormatID  = `{"version":"2.1","typeEui":"70B3D59CD00000A1",
 		"uplink":[{"id":3,"payload":[{"name":"a","size":8,"type":"uint"}]},
 		          {"id":3,"payload":[{"name":"b","size":8,"type":"uint"}]}]}`
+	inputSpecUnknownFieldType = `{"version":"2.1","typeEui":"70B3D59CD00000A1",
+		"uplink":[{"id":0,"payload":[{"name":"t","size":8,"type":"bitmap"}]}]}`
 	inputSpecBadTypeEUI = `{"version":"2.1","typeEui":"zz",
 		"uplink":[{"id":0,"payload":[{"name":"t","size":8,"type":"uint"}]}]}`
 	inputTestEUI       = "1122334455667788"
@@ -170,8 +173,12 @@ func blueprintInputRefusals() []blueprintInputRefusal {
 		{name: "with device_model_id", spec: inputSpec, deviceModelID: uuid.NewString(), wantToken: grpcerrors.ErrTokenBlueprintInputConflict},
 		{name: "without uplink and downlink", spec: inputSpecNoUplinkNoDownlink, wantToken: grpcerrors.ErrTokenBlueprintInputSpecInvalid,
 			wantDetail: pkgblueprint.ResolveErrorMessage(pkgblueprint.ErrMissingUplinkDefs)},
+		{name: "unknown field type", spec: inputSpecUnknownFieldType, wantToken: grpcerrors.ErrTokenBlueprintInputSpecInvalid,
+			wantDetail: pkgblueprint.ResolveErrorMessage(pkgblueprint.ErrInvalidFieldType)},
 		{name: "duplicate format id", spec: inputSpecDuplicateFormatID, wantToken: grpcerrors.ErrTokenBlueprintInputSpecInvalid,
 			wantDetail: pkgblueprint.ResolveErrorMessage(pkgblueprint.ErrDuplicateFormatID)},
+		{name: "too large", spec: inputSpec + strings.Repeat(" ", pkgblueprint.MaxSpecBytes), wantToken: grpcerrors.ErrTokenBlueprintTooLarge},
+		{name: "far too large", spec: strings.Repeat("[", 5*pkgblueprint.MaxSpecBytes), wantToken: grpcerrors.ErrTokenBlueprintTooLarge},
 		{name: "typeEui not 16 hex", spec: inputSpecBadTypeEUI, wantToken: grpcerrors.ErrTokenBlueprintInputTypeEUIInvalid},
 	}
 }

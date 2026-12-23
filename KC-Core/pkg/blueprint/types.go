@@ -58,6 +58,8 @@ type PayloadFormat struct {
 	Crypto       string             `json:"crypto,omitempty"`       // Encryption scheme/code (accepts numeric or string on input)
 	LittleEndian bool               `json:"littleEndian,omitempty"` // Format-level byte order (section 2.2.10)
 	Virtual      []VirtualValue     `json:"virtual,omitempty"`      // Computed virtual values
+
+	hasID bool // an absent "id" reads as format 0
 }
 
 // payloadFormatJSON is the raw JSON shape used for unmarshalling PayloadFormat.
@@ -76,9 +78,6 @@ type payloadFormatJSON struct {
 	Virtual      []VirtualValue  `json:"virtual,omitempty"`
 }
 
-// parseCryptoValue accepts either a numeric or string "crypto" field.
-// Manufacturer blueprints commonly use numeric codes (e.g. 0), while legacy
-// payloads may use string values.
 // Validation and decode error detail fragments.
 const (
 	componentDetailOpen  = " (component: "
@@ -87,11 +86,21 @@ const (
 	detailFmtDuplicateUplinkFormatID = "duplicate uplink format ID: %d"
 	detailDuplicateDownlinkFormatID  = "duplicate downlink format ID"
 	detailFmtComponentRefUndefined   = "component %q references undefined key %q"
+
+	jsonNull      = "null"
+	jsonEmptyText = `""`
 )
 
+// parseCryptoValue accepts either a numeric or string "crypto" field.
+// Manufacturer blueprints commonly use numeric codes (e.g. 0), while legacy
+// payloads may use string values. A null or empty value is kept as its JSON text,
+// so it stays different from an absent field.
 func parseCryptoValue(raw json.RawMessage) (string, error) {
 	if len(raw) == 0 {
 		return "", nil
+	}
+	if undeclared := string(raw); undeclared == jsonNull || undeclared == jsonEmptyText {
+		return undeclared, nil
 	}
 
 	var intVal int
@@ -110,6 +119,9 @@ func parseCryptoValue(raw json.RawMessage) (string, error) {
 func marshalCryptoValue(crypto string) (json.RawMessage, error) {
 	if crypto == "" {
 		return nil, nil
+	}
+	if crypto == jsonNull || crypto == jsonEmptyText {
+		return json.RawMessage(crypto), nil
 	}
 	// Preserve numeric representation when possible.
 	if _, err := strconv.Atoi(crypto); err == nil {
@@ -132,6 +144,7 @@ func (f *PayloadFormat) UnmarshalJSON(data []byte) error {
 
 	if raw.ID != nil {
 		f.FormatID = *raw.ID
+		f.hasID = true
 	}
 
 	f.Name = raw.Name
@@ -215,10 +228,6 @@ type DecodeResult struct {
 // component-level values (Size, Type, Unit, Func, Hidden) are inherited from the definition
 // unless explicitly overridden on the payload component.
 func (s *Spec) ResolveComponents() error {
-	if len(s.Component) == 0 {
-		return nil
-	}
-
 	resolveList := func(formats []PayloadFormat) error {
 		for fi := range formats {
 			for ci := range formats[fi].Components {
@@ -264,6 +273,12 @@ func (s *Spec) ResolveComponents() error {
 // After unmarshalling, it resolves component references.
 // Returns an error with ErrInvalidBlueprintJSON token if parsing fails.
 func ParseSpec(specJSON []byte) (*Spec, error) {
+	if len(specJSON) > maxReadSpecBytes {
+		return nil, &ParseError{
+			Token:  ErrBlueprintTooLarge,
+			Detail: fmt.Sprintf(detailFmtSpecBytes, len(specJSON), maxReadSpecBytes),
+		}
+	}
 	var spec Spec
 	if err := json.Unmarshal(specJSON, &spec); err != nil {
 		return nil, &ParseError{

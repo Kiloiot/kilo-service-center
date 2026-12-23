@@ -125,6 +125,9 @@ export const TAB_A11Y_ID = {
 /** Id of the index.html element the app mounts into. */
 export const APP_ROOT_ELEMENT_ID = "root";
 
+/** Browsers ignore "off" on password inputs and fill in the saved sign-in; this value stops them. */
+export const NEW_SECRET_AUTOCOMPLETE = "new-password";
+
 // UI Configuration
 export const DRAWER_WIDTH = 240;
 
@@ -549,7 +552,6 @@ export const FRACTION_DIGITS = {
   COORDINATE: 6,
   COMPACT_COUNT: 1,
   DOWNLINK_PRIORITY: 2,
-  DECODED_VALUE: 2,
 } as const;
 
 /** Thresholds and divisors of compact counts (1.2K, 3.4M). */
@@ -756,6 +758,13 @@ export const DECODE_STATUS = {
   SUCCESS: "success",
   FAILED: "failed",
   SKIPPED: "skipped",
+} as const;
+
+/** Blueprint error tokens (KC-Core pkg/blueprint) that have a text of their own. */
+export const DECODE_ERROR_CODE = {
+  PROTECTED_PAYLOAD: "blueprint.error.protected_payload_requires_ac",
+  PAYLOAD_SIZE_MISMATCH: "blueprint.error.payload_size_mismatch",
+  PAYLOAD_TOO_SHORT: "blueprint.error.payload_too_short",
 } as const;
 
 /** Hex characters of an uplink payload an Activity caption shows before it is cut short. */
@@ -1180,7 +1189,7 @@ export type EndpointAttachStatus =
   (typeof ENDPOINT_ATTACH_STATUS)[keyof typeof ENDPOINT_ATTACH_STATUS];
 
 /**
- * MIOTY protocol validation constants per BSSCI v1.0.0 §3.8.1 and SCACI §3.6.1.
+ * MIOTY protocol validation constants per BSSCI v1.0.0 §5.8.1 and SCACI §3.6.1.
  * Shared across Add/Edit endpoint dialogs.
  */
 /** Sizes of the text encodings the UI reads and writes. */

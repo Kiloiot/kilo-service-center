@@ -15,7 +15,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/pkg/logger"
 )
 
-// DLRXStatusRepository handles DL RX status persistence per BSSCI §3.15
+// DLRXStatusRepository handles DL RX status persistence per BSSCI §5.15
 type DLRXStatusRepository struct {
 	db     *sqlx.DB
 	logger logger.Logger
@@ -198,7 +198,7 @@ func (r *DLRXStatusRepository) GetAverageDLRXMetrics(ctx context.Context, tenant
 	return avgSnr, avgRssi, count, nil
 }
 
-// CreateDLRXStatusQuery tracks a dlRxStatQry request for correlation (BSSCI §5.15 audit trail)
+// CreateDLRXStatusQuery tracks a dlRxStatQry request for correlation (BSSCI §5.16 audit trail)
 func (r *DLRXStatusRepository) CreateDLRXStatusQuery(ctx context.Context, tenantID int64, orgUUID *uuid.UUID, epEui, bsEui []byte, opId int64) error {
 	ctx, cancel := context.WithTimeout(ctx, dbconfig.DefaultQueryTimeout)
 	defer cancel()

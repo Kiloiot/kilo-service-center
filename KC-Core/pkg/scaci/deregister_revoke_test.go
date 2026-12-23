@@ -13,7 +13,7 @@ import (
 )
 
 // SCACI §3.7: a deregistered endpoint's downlinks are revoked through the one
-// revoke path (BSSCI §3.13), which revokes a downlink still pending in the
+// revoke path (BSSCI §5.13), which revokes a downlink still pending in the
 // queue there and asks the base station holding one to drop it with dlDataRev.
 func TestHandleDeregisterComplete_RevokesDownlinksThroughTheRevokePath(t *testing.T) {
 	const (

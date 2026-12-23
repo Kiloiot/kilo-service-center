@@ -52,7 +52,7 @@ func NewEndpointAckRecorder(store EndpointAckStore, events DownlinkAckEvents, ch
 
 // RecordEndpointAck records that the endpoint acknowledged, in the uplink
 // stored as messageID, the downlink its owner transmitted in the window of
-// packetCnt - 1 (BSSCI §3.10.1 dlAck). Only the reception that marks the
+// packetCnt - 1 (BSSCI §5.10.1 dlAck). Only the reception that marks the
 // downlink queues and records the acknowledgement, so it is published once.
 func (r *EndpointAckRecorder) RecordEndpointAck(ctx context.Context, ownerTenantID int64, epEUI uint64, packetCnt uint32, messageID string) error {
 	// Counter 0 follows an over-the-air attach, which restarts the counter, so no earlier window exists.

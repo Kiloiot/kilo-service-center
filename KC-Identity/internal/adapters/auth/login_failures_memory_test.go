@@ -113,3 +113,9 @@ func BenchmarkMemoryLoginFailureStore_NewAccountWhenFull(b *testing.B) {
 		_, _ = store.ReserveAttempt(ctx, testAccountC+strconv.Itoa(i), testClientX, testLimits)
 	}
 }
+
+func (s *MemoryLoginFailureStore) len() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.byUse.Len()
+}

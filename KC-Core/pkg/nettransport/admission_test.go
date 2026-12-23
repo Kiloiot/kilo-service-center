@@ -260,3 +260,9 @@ func TestAdmissionTableAttributesAForwardedConnection(t *testing.T) {
 	ok, _ = table.attribute(second, "203.0.113.8")
 	assert.False(t, ok, "a released connection is not attributed")
 }
+
+func (t *admissionTable) len() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.byAge.Len()
+}

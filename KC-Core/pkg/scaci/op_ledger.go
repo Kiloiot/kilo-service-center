@@ -114,14 +114,15 @@ func (l *opLedger) acceptAC(opId int64) error {
 // operation IDs contradicts the counters the service center stored for the
 // session, or returns "" when both agree (SCACI §3.3.1): snAcOpId is the
 // minimum AC operation ID the service center must know, snScOpId the maximum
-// SC operation ID the application center knows. The operations beyond those
-// bounds are the ones a resume reissues (§1).
-func ResumeOpIDConflict(snAcOpID, snScOpID int64, stored OpIDPair) string {
-	if snAcOpID < 0 || snAcOpID > stored.AC {
-		return fmt.Sprintf(resumeReasonFmtACOpIDUnknown, snAcOpID, stored.AC)
+// SC operation ID the application center knows. Each is optional, and an
+// absent one (nil) sets no bound. The operations beyond the bounds are the
+// ones a resume reissues (§1).
+func ResumeOpIDConflict(snAcOpID, snScOpID *int64, stored OpIDPair) string {
+	if snAcOpID != nil && (*snAcOpID < 0 || *snAcOpID > stored.AC) {
+		return fmt.Sprintf(resumeReasonFmtACOpIDUnknown, *snAcOpID, stored.AC)
 	}
-	if snScOpID > 0 || snScOpID < stored.SC {
-		return fmt.Sprintf(resumeReasonFmtSCOpIDNeverIssued, snScOpID, stored.SC)
+	if snScOpID != nil && (*snScOpID > 0 || *snScOpID < stored.SC) {
+		return fmt.Sprintf(resumeReasonFmtSCOpIDNeverIssued, *snScOpID, stored.SC)
 	}
 	return ""
 }

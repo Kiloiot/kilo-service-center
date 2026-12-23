@@ -44,8 +44,8 @@ func TestConformanceF1_DLDataQueMandatoryUserData(t *testing.T) {
 func TestConformanceF4_DLPayloadLimit(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
 	ac := newAC(t)
-	requireProtocolError(t, ac.request(t, acDLDataQue(ep, acQueID(), make([]byte, oversizedRadioLen))))
-	requireRsp(t, ac.request(t, acDLDataQue(ep, acQueID(), make([]byte, maxRadioPayload))), cmdDLDataQue)
+	requireProtocolError(t, ac.request(t, acDLDataQue(ep, acQueID(), make([]byte, oversizedDLLen))))
+	requireRsp(t, ac.request(t, acDLDataQue(ep, acQueID(), make([]byte, maxDLPayload))), cmdDLDataQue)
 }
 
 // F5 SCACI §3.10.2-3: dlDataQue is answered with dlDataQueRsp and the AC's

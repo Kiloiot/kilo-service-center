@@ -26,7 +26,7 @@ type DownlinkRevoking struct {
 
 // ExpireRevokedDownlink ends expired the revoking downlink the answering
 // station holds, the one a revocation names, once that station confirmed the
-// revoke or answered it does not hold it (BSSCI §3.13, §3.17), and returns it
+// revoke or answered it does not hold it (BSSCI §5.13, §5.17), and returns it
 // for its originators; false when no such downlink is revoking, such as one a
 // dlDataRes ended first or another station's.
 func (r *DownlinkRevoking) ExpireRevokedDownlink(ctx context.Context, revocation storage.DownlinkRevocation) (*storage.DownlinkMessage, bool, error) {
@@ -51,7 +51,7 @@ func (r *DownlinkRevoking) ExpireRevokedDownlink(ctx context.Context, revocation
 // ExpireStationRevocations ends expired every downlink the base station was
 // asked to drop, of every tenant, and returns them for their originators: its
 // new session is not resumed, so it discarded them with the previous one
-// (BSSCI §1) and will never transmit them.
+// (BSSCI §3) and will never transmit them.
 func (r *DownlinkRevoking) ExpireStationRevocations(ctx context.Context, bsEUI uint64) (expired []*storage.DownlinkMessage, err error) {
 	scope := newSQLScope(mioty.DLQueueStatusExpired, mioty.ResultExpired, r.clock.Now())
 	scope.equals(colStatus, mioty.DLQueueStatusRevoking)

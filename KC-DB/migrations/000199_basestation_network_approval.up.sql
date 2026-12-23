@@ -9,8 +9,8 @@
 --
 -- basestation_sessions.is_network_wide now records whether the session began
 -- approved, and a session is resumed only while its station's approval still
--- matches it: a resumed station keeps the attachments it held (BSSCI §1,
--- §3.8), so a session begun approved must not continue unapproved, and one
+-- matches it: a resumed station keeps the attachments it held (BSSCI §3,
+-- §5.8), so a session begun approved must not continue unapproved, and one
 -- begun unapproved would never receive the other tenants' endpoints.
 
 ALTER TABLE basestations

@@ -15,7 +15,7 @@ import (
 
 // statusAnswer is a well-formed statusRsp payload (BSSCI §5.5.2).
 func statusAnswer() map[string]interface{} {
-	return map[string]interface{}{"code": int64(0), "message": "ok", "time": int64(1)}
+	return map[string]interface{}{"code": int64(0), "message": "ok", "time": int64(1), "dutyCycle": 0.02}
 }
 
 func answerStatus(t *testing.T, server *Server, session *Session, opID int64) {

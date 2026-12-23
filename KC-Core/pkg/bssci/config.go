@@ -21,7 +21,7 @@ type Config struct {
 	Name                             string
 	SoftwareVersion                  string
 	OrgEnforcementEnabled            bool   // Require valid X-Organization-ID in gRPC metadata
-	MessageEncoding                  string // BSSCI Section 1: default message encoding (json/msgpack)
+	MessageEncoding                  string // BSSCI Section 3: default message encoding (json/msgpack)
 	DetachSignatureValidationEnabled bool   // BSSCI §5.7.1: Enable detach signature validation
 	// OperationAckTimeout bounds how long the service center waits for the
 	// next handshake message (conCmp or errorAck) after sending conRsp or a

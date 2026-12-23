@@ -46,7 +46,7 @@ func (s *Server) validateOutboundMessage(session *Session, msgMap map[string]int
 		return &CatalogError{Token: errOutboundMissingCommand, Posix: POSIX_EPROTO}
 	}
 
-	// Validate opId presence and type (MIOTY requires opId on all outbound frames per §2.5.1)
+	// Validate opId presence and type (MIOTY requires opId on all outbound frames per BSSCI §5.2)
 	opIdVal, hasOpId := msgMap["opId"]
 	if !hasOpId {
 		return &CatalogError{Token: errOutboundMissingField, Posix: POSIX_EPROTO}
@@ -124,7 +124,7 @@ func trimJSONWhitespace(data []byte) []byte {
 }
 
 // detectEncoding performs a non-mutating syntax check to detect message encoding
-// Per BSSCI Section 1, messages can be either JSON or MessagePack
+// Per BSSCI Section 3, messages can be either JSON or MessagePack
 // Returns "json" or "msgpack" based on first byte inspection
 // Falls back to configDefault for empty or ambiguous payloads
 func detectEncoding(rawFrame []byte, configDefault string) string {
@@ -159,7 +159,7 @@ func detectEncoding(rawFrame []byte, configDefault string) string {
 }
 
 // encodeMessage encodes a message using the specified encoding
-// Per BSSCI Section 1, supports both JSON and MessagePack encoding
+// Per BSSCI Section 3, supports both JSON and MessagePack encoding
 func encodeMessage(msg interface{}, encoding string) ([]byte, error) {
 	switch encoding {
 	case EncodingJSON:
@@ -173,7 +173,7 @@ func encodeMessage(msg interface{}, encoding string) ([]byte, error) {
 }
 
 // decodeMessage decodes a raw frame using the specified encoding
-// Per BSSCI Section 1, supports both JSON and MessagePack encoding
+// Per BSSCI Section 3, supports both JSON and MessagePack encoding
 func decodeMessage(rawFrame []byte, encoding string) (map[string]interface{}, error) {
 	if encoding == EncodingJSON {
 		return decodeJSONFrame(rawFrame)

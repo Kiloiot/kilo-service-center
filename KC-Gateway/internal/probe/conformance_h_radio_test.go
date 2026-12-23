@@ -20,14 +20,14 @@ const dlWindowDelay = 6880 * time.Millisecond
 // refused at the API, 200 is queued and sent whole.
 func TestConformanceH1_DLPayloadLimitAPI(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)
-	req := dlRequest(make([]byte, oversizedRadioLen))
+	req := dlRequest(make([]byte, oversizedDLLen))
 	req.EpEui = euiHex(ep.eui)
 	_, err := coreClient(t).SendDownlink(apiCtx(t, ep.tenant), req)
 	require.Equal(t, codes.InvalidArgument, status.Code(err), "201-byte downlink: %v", err)
 
 	bs := connectServing(t, stationA, ep)
 	from := bs.mark()
-	payload := randomBytes(t, maxRadioPayload)
+	payload := randomBytes(t, maxDLPayload)
 	que := bs.dlDataQueFor(t, from, ep, queueDownlink(t, ep, &pb.SendDownlinkRequest{Payloads: [][]byte{payload}}))
 	require.Equal(t, [][]byte{payload}, userDataEntries(t, que))
 }

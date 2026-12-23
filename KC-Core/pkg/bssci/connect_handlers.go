@@ -52,7 +52,7 @@ func (s *Server) handleConnect(session *Session, msg *Message, data map[string]i
 		return s.rejectConnect(session, msg.OpId, POSIX_EPROTO, errInvalidHandshakeState)
 	}
 
-	// BSSCI-3.2-03: Connect operation MUST use opId=0
+	// BSSCI-R1-5.2-03: Connect operation MUST use opId=0
 	if msg.OpId != 0 {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCIInvalidConnectOperationID,
 			logger.FieldOpIDSnake, msg.OpId)
@@ -126,7 +126,7 @@ func (s *Server) readConnectRequest(session *Session, data map[string]interface{
 
 // negotiateConnectVersion selects the version the service center will speak;
 // the conRsp carries it and the base station agrees via conCmp or rejects
-// (BSSCI-2.1-01, BSSCI-2.2-02, rev1 §4.2, §5.3.2).
+// (minor version rule of BSSCI §4.2, conRsp in §5.3.2).
 func (s *Server) negotiateConnectVersion(version string) (string, *CatalogError) {
 	selectedVersion, negErr := s.versionNegotiator.Negotiate(s.safeCtx(), version)
 	if negErr == nil {

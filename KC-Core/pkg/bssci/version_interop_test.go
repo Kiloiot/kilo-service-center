@@ -336,7 +336,7 @@ func TestBSSCIVersionInterop_MissingAndMalformedVersion(t *testing.T) {
 	}
 }
 
-// TestBSSCIVersionInterop_UnknownFieldsIgnored verifies §2.4 forward
+// TestBSSCIVersionInterop_UnknownFieldsIgnored verifies §4.4 forward
 // compatibility: BSSCI 1.1 fields such as bsClass and subchan are dropped
 // with a warning and the connect succeeds.
 func TestBSSCIVersionInterop_UnknownFieldsIgnored(t *testing.T) {

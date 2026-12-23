@@ -381,6 +381,11 @@ func TestULService_SchedulerError_MapsToToken(t *testing.T) {
 			expectedToken: scaci.ErrBaseStationNotFound,
 		},
 		{
+			name:          "PayloadTooLong",
+			schedulerErr:  bssci.ErrULUserDataTooLong,
+			expectedToken: scaci.ErrULPayloadTooLarge,
+		},
+		{
 			name:          "EndpointNotOwned",
 			schedulerErr:  bssci.ErrEndpointNotOwned,
 			expectedToken: scaci.ErrEndpointNotFound,

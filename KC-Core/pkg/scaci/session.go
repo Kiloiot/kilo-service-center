@@ -79,7 +79,7 @@ type Session struct {
 	// LastSeen.
 	stateMu sync.Mutex
 
-	// Write synchronization per SCACI §1.6
+	// Keeps frames whole when several goroutines write
 	WriteMu sync.Mutex // Protects concurrent writes to connection
 
 	// issueMu serializes the SC operations the session issues, so a resume

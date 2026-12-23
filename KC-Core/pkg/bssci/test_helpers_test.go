@@ -654,7 +654,7 @@ func (s *Server) CallHandleDLRXStatusResponse(session *Session, msg *Message, da
 func (s *Server) WaitBackground() { s.wg.Wait() }
 
 // CallHandleMessage exposes the unexported handleMessage method for testing.
-// Used to test sublayer error handling per BSSCI §4-01.
+// Used to test sublayer error handling per BSSCI §2.1-01.
 func (s *Server) CallHandleMessage(session *Session, msg *Message, data map[string]interface{}) error {
 	return s.handleMessage(session, msg, data)
 }

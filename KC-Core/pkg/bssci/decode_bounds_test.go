@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport"
-	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport/nettransporttest"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport/testsupport"
 )
 
 // maxDecodeAllocBytes is far above any real frame's decode cost and far below
@@ -38,8 +38,8 @@ func TestDecodeMessageRefusesForgedSizesWithoutAllocating(t *testing.T) {
 
 func TestDecodeMessageRefusesAmplifyingStructuresWithoutAllocating(t *testing.T) {
 	encodings := map[string]map[string][]byte{
-		EncodingMessagePack: nettransporttest.AmplifyingMessagePackFrames(),
-		EncodingJSON:        nettransporttest.AmplifyingJSONFrames(),
+		EncodingMessagePack: testsupport.AmplifyingMessagePackFrames(),
+		EncodingJSON:        testsupport.AmplifyingJSONFrames(),
 	}
 	for encoding, frames := range encodings {
 		for name, frame := range frames {

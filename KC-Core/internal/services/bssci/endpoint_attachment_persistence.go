@@ -69,7 +69,7 @@ type PrimaryStationLookup interface {
 }
 
 // endpointAttachmentPersistence is the transactional owner of over-the-air
-// attach endpoint-session persistence (BSSCI rev1 §5.7 / classic §3.7).
+// attach endpoint-session persistence (BSSCI rev1 §5.6).
 type endpointAttachmentPersistence struct {
 	tx       EndpointSessionTransactionRunner
 	stations PrimaryStationLookup

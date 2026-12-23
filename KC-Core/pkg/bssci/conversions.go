@@ -18,7 +18,7 @@ import (
 //	}
 //
 // POSIX mapping: Always use mioty.ErrorInvalid (EINVAL = 22) for field range violations
-// per BSSCI §4 error handling.
+// per BSSCI §5.17 error handling.
 func safeUint8(v int64) (uint8, string) {
 	if v < 0 || v > math.MaxUint8 {
 		return 0, errInvalidFieldValue

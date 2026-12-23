@@ -85,7 +85,7 @@ func (m *mqttTap) publishDownlink(t *testing.T, eui uint64, data []byte, confirm
 	require.NoError(t, tok.Error(), "MQTT publish")
 }
 
-// I2 BSSCI §3.12.1: an MQTT downlink becomes a spec-correct dlDataQue, with
+// I2 BSSCI §5.12.1: an MQTT downlink becomes a spec-correct dlDataQue, with
 // confirmed mapped to responseExp.
 func TestConformanceI2_MQTTDownlink(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary, preAttached)
@@ -104,12 +104,12 @@ func TestConformanceI2_MQTTDownlink(t *testing.T) {
 func TestConformanceI3_MQTTRejectionReported(t *testing.T) {
 	ep := newEndpoint(t, tenantPrimary)
 	tap := newMQTTTap(t, ep.eui)
-	tap.publishDownlink(t, ep.eui, make([]byte, oversizedRadioLen), false)
+	tap.publishDownlink(t, ep.eui, make([]byte, oversizedDLLen), false)
 	require.True(t, eventually(func() bool { return len(tap.messages()) > 0 }),
 		"no MQTT event tells the publisher the downlink was refused")
 }
 
-// I4 BSSCI §3.12 l.610, SCACI §3.10 l.499: every ingress accepts an empty
+// I4 BSSCI §5.12, SCACI §3.10 l.499: every ingress accepts an empty
 // userData as a pure acknowledgement (the SCACI forms are F7).
 func TestConformanceI4_EmptyUserDataAllIngresses(t *testing.T) {
 	t.Run("grpc", func(t *testing.T) {
@@ -179,7 +179,7 @@ func TestConformanceI9_ForeignResultRefused(t *testing.T) {
 	require.Empty(t, row.GetResult())
 }
 
-// I11 BSSCI §3.14, tenant isolation (CLAUDE.md): only the station holding a
+// I11 BSSCI §5.14, tenant isolation (CLAUDE.md): only the station holding a
 // downlink reports its result. Another station naming the downlink's own
 // endpoint and queue id, or the station it was taken from, is refused and
 // leaves the downlink queued at its holder without telling any originator;

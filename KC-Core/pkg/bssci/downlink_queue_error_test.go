@@ -49,7 +49,7 @@ func answerWithError(t *testing.T, operation string) (*rejectionRecorder, *bssci
 }
 
 // TestHandleError_RejectedDLDataQueueFailsTheDownlink: a dlDataQue the base
-// station answered with error will never be transmitted (BSSCI §3.17), so
+// station answered with error will never be transmitted (BSSCI §5.17), so
 // its downlink is failed with the station's error.
 func TestHandleError_RejectedDLDataQueueFailsTheDownlink(t *testing.T) {
 	recorder, conn := answerWithError(t, mioty.CmdDLDataQueue)

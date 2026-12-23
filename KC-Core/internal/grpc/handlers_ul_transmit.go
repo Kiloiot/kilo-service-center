@@ -17,7 +17,7 @@ import (
 )
 
 // ULTransmitHandlers serves SendULTransmit, the uplink transmission a
-// service center asks a base station for (BSSCI §3.11).
+// service center asks a base station for (BSSCI §5.11).
 type ULTransmitHandlers struct {
 	scheduler scheduler.ULTransmitScheduler
 	log       logger.Logger
@@ -82,6 +82,8 @@ func (s *ULTransmitHandlers) SendULTransmit(ctx context.Context, req *pb.SendULT
 func (s *ULTransmitHandlers) scheduleStatus(ctx context.Context, err error) error {
 	var token string
 	switch {
+	case errors.Is(err, bssci.ErrULUserDataTooLong):
+		token = grpcerrors.ErrTokenULPayloadTooLarge
 	case errors.Is(err, bssci.ErrEndpointNotOwned):
 		token = grpcerrors.ErrTokenEndpointNotFound
 	case errors.Is(err, bssci.ErrBaseStationTenantMismatch), errors.Is(err, scheduler.ErrSchedulerResourceMissing):
@@ -119,7 +121,7 @@ func parseULTransmitTarget(tenantID int64, req *pb.SendULTransmitRequest) (ulTra
 
 // checkULTransmitIdentity refuses a network session key that is not one and
 // the zero short address. Empty user data is allowed: a control telegram
-// carries none (BSSCI §3.11.1).
+// carries none (BSSCI §5.11.1).
 func checkULTransmitIdentity(req *pb.SendULTransmitRequest) error {
 	token := ""
 	switch {

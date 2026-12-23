@@ -130,7 +130,7 @@ func (s *Server) recordStationCapabilities(ctx context.Context, session *Session
 	updates := map[string]interface{}{
 		"bidi": session.Bidirectional,
 	}
-	// Persist GPS coordinates from connect handshake (BSSCI §3.3.1)
+	// Persist GPS coordinates from connect handshake (BSSCI §5.3.1)
 	if len(session.GeoLocation) == 3 {
 		updates["latitude"] = session.GeoLocation[0]
 		updates["longitude"] = session.GeoLocation[1]
@@ -150,7 +150,7 @@ func (s *Server) recordStationCapabilities(ctx context.Context, session *Session
 		logger.FieldBidi, session.Bidirectional)
 }
 
-// completeHandshake marks the connect operation complete (BSSCI-3.3-03).
+// completeHandshake marks the connect operation complete (BSSCI-R1-5.3-03).
 func (s *Server) completeHandshake(ctx context.Context, session *Session) {
 	s.sessionSvc.MarkHandshakeComplete(session)
 	session.ConnectState = ConnectStateComplete

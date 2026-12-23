@@ -476,7 +476,7 @@ func attPrpAccepted(opID int64) (*bssci.Message, map[string]interface{}) {
 	return &bssci.Message{Command: mioty.CmdAttachPropagateResponse, OpId: opID, Data: data}, data
 }
 
-// An accepted attPrp completes (BSSCI §3.8.3) and marks the owner's
+// An accepted attPrp completes (BSSCI §5.8.3) and marks the owner's
 // attachment propagated as decided; it stores no message row, rewrites no
 // endpoint and raises no event.
 func TestAttachPropagateCompletionIntegration_WithPendingOp(t *testing.T) {
@@ -531,7 +531,7 @@ func TestAttachPropagateCompletionIntegration_NoPendingOp(t *testing.T) {
 // TestEUIPrecisionValidation verifies that the EUI precision check correctly
 // identifies values that exceed float64's safe integer range (>2^53) and would
 // lose precision when cast from float64 to uint64.
-// BSSCI §3.8: Verifies fail-fast behavior for large EUIs.
+// BSSCI §5.8: Verifies fail-fast behavior for large EUIs.
 func TestEUIPrecisionValidation(t *testing.T) {
 	t.Parallel()
 
@@ -708,11 +708,11 @@ func TestHandleAttachPropagateResponse_Rejected(t *testing.T) {
 	require.NoError(t, msgpack.Unmarshal(frames[0][mioty.FrameHeaderSize:], &wireResp), "payload must be msgpack-decodable")
 	assert.Equal(t, mioty.CmdError, wireResp["command"], "rejected propagate must reply with mioty.CmdError")
 	assert.Equal(t, testOpId, testInt64(t, wireResp["opId"]), "response opId must echo the request")
-	assert.Equal(t, int64(bssci.POSIX_EPROTO), testInt64(t, wireResp["code"]), "POSIX code must be EPROTO per BSSCI-4-01")
+	assert.Equal(t, int64(bssci.POSIX_EPROTO), testInt64(t, wireResp["code"]), "POSIX code must be EPROTO per BSSCI-R1-2.1-01")
 	assert.Equal(t, wireMsgAttachPropagateFailed, wireResp["message"],
 		"wire message must be the cataloged attach-propagate failure text")
 
-	// The rejection resolves the operation (BSSCI §3.17): its recovery record is removed, not kept as failed.
+	// The rejection resolves the operation (BSSCI §5.17): its recovery record is removed, not kept as failed.
 	remaining, err := statusSvc.GetPendingOperation(session, testOpId)
 	assert.True(t, err != nil || remaining == nil, "a rejected propagate leaves no recovery record")
 

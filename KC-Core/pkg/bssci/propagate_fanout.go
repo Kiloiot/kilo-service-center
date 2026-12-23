@@ -13,7 +13,7 @@ import (
 )
 
 // SendAttachPropagateToAll sends an endpoint's attachment to every
-// propagation target (BSSCI §3.8, BSSCI-3.3-03).
+// propagation target (BSSCI §5.8, BSSCI-R1-5.3-03).
 func (s *Server) SendAttachPropagateToAll(p AttachPropagate) []error {
 	sessionIDs := s.propagationTargetIDs(noExcludedSession, attachmentAudience(p.Endpoint.TenantID))
 	if len(sessionIDs) == 0 {
@@ -33,7 +33,7 @@ func (s *Server) SendAttachPropagateToAll(p AttachPropagate) []error {
 }
 
 // SendAttachPropagateToSessions sends a stored endpoint's attachment decision
-// to the given sessions at once (BSSCI §3.8).
+// to the given sessions at once (BSSCI §5.8).
 func (s *Server) SendAttachPropagateToSessions(ctx context.Context, sessionIDs []string, endpoint *models.EndPoint) []error {
 	nwkSnKey, err := s.sessionKeys.NetworkSessionKey(ctx, endpoint)
 	if err != nil {
@@ -50,7 +50,7 @@ func (s *Server) sendAttachPropagateTo(sessionIDs []string, p AttachPropagate) [
 }
 
 // SendDetachPropagateToAll sends an endpoint's detachment to every
-// propagation target (BSSCI §3.9, BSSCI-3.3-03).
+// propagation target (BSSCI §5.9, BSSCI-R1-5.3-03).
 func (s *Server) SendDetachPropagateToAll(endpoint PropagatedEndpoint) []error {
 	sessionIDs := s.propagationTargetIDs(noExcludedSession, detachmentAudience(endpoint.TenantID))
 	if len(sessionIDs) == 0 {
@@ -86,9 +86,9 @@ func detachmentAudience(endpointTenantID int64) audience {
 }
 
 // propagationTargets decides which base stations are sent a propagate: every
-// session that completed its handshake (BSSCI-3.3-03) the audience admits.
+// session that completed its handshake (BSSCI-R1-5.3-03) the audience admits.
 // The excluded session, the station an over-the-air operation was heard at,
-// already holds its outcome (BSSCI §3.8).
+// already holds its outcome (BSSCI §5.8).
 func (s *Server) propagationTargets(excluded string, admits audience) []*Session {
 	live := s.sessions.snapshot()
 	targets := make([]*Session, 0, len(live))
@@ -112,7 +112,7 @@ func (s *Server) propagationTargetIDs(excluded string, admits audience) []string
 
 // reachOf is the set of endpoints the session may be sent attachments for:
 // every tenant's when its station was approved for the shared network as it
-// connected, otherwise only its own tenant's (RADIO §3.7.1.2, BSSCI §3.8).
+// connected, otherwise only its own tenant's (RADIO §3.7.1.2, BSSCI §5.8).
 func (s *Server) reachOf(session *Session) propagation.Reach {
 	return propagation.NewReach(session.NetworkApproved, resolvedTenant(session, s.tenantID))
 }

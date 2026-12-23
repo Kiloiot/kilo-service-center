@@ -6,7 +6,6 @@ const (
 	LogBlueprintSpecParseFailed        = "Failed to parse blueprint specification"
 	LogBlueprintValidationFailed       = "Blueprint validation failed"
 	LogBlueprintFormatIDNotFound       = "Format ID not found in blueprint"
-	LogBlueprintPayloadTooShort        = "Payload too short for format"
 	LogBlueprintPayloadDecodeFailed    = "Payload decode failed"
 	LogBlueprintPayloadDecoded         = "Payload decoded successfully"
 	LogBlueprintNoTypeEUI              = "No Type EUI provided, skipping blueprint resolution"

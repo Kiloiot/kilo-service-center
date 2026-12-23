@@ -371,7 +371,7 @@ func (s *Server) SendVMActivate(sessionID string, epEui uint64, macType uint8) e
 		return fmt.Errorf("%s: %s", ResolveErrorMessage(errSessionNotFound), sessionID)
 	}
 
-	// Durable order (BSSCI rev1 §5.2 / classic §3.2): allocate the ID, persist
+	// Durable order (BSSCI rev1 §5.2): allocate the ID, persist
 	// the counter, persist the pending record, then write the frame. The
 	// counter is never rolled back.
 	opId, err := s.pendingOps.begin(s.sessionContext(session), session)
@@ -435,7 +435,7 @@ func (s *Server) SendVMDeactivate(sessionID string, epEui uint64, macType uint8)
 		return fmt.Errorf("%s: %s", ResolveErrorMessage(errSessionNotFound), sessionID)
 	}
 
-	// Durable order (BSSCI rev1 §5.2 / classic §3.2): allocate the ID, persist
+	// Durable order (BSSCI rev1 §5.2): allocate the ID, persist
 	// the counter, persist the pending record, then write the frame. The
 	// counter is never rolled back.
 	opId, err := s.pendingOps.begin(s.sessionContext(session), session)
@@ -499,7 +499,7 @@ func (s *Server) SendVMStatus(sessionID string, epEui uint64) error {
 		return fmt.Errorf("%s: %s", ResolveErrorMessage(errSessionNotFound), sessionID)
 	}
 
-	// Durable order (BSSCI rev1 §5.2 / classic §3.2): allocate the ID, persist
+	// Durable order (BSSCI rev1 §5.2): allocate the ID, persist
 	// the counter, persist the pending record, then write the frame. The
 	// counter is never rolled back.
 	opId, err := s.pendingOps.begin(s.sessionContext(session), session)
@@ -560,7 +560,7 @@ func (s *Server) SendVMDownlinkData(sessionID string, epEui uint64, macType uint
 		return fmt.Errorf("%s: %s", ResolveErrorMessage(errSessionNotFound), sessionID)
 	}
 
-	// Durable order (BSSCI rev1 §5.2 / classic §3.2): allocate the ID, persist
+	// Durable order (BSSCI rev1 §5.2): allocate the ID, persist
 	// the counter, persist the pending record, then write the frame. The
 	// counter is never rolled back.
 	opId, err := s.pendingOps.begin(s.sessionContext(session), session)

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+> **Upgrade note:** migration 000198 builds an index on the event log in its default order. It
+> builds without blocking writes, and on a large events table it takes a while. If the build fails,
+> the migration is left marked as failed with an unusable index: drop the index with
+> `DROP INDEX CONCURRENTLY IF EXISTS idx_system_events_tenant_order;`, run
+> `migrate -command=force -force=197`, then start the services again.
+>
 > **Upgrade note:** migration 000199 adds the base station setting `is_network_approved`, off for
 > every base station, existing ones included. After the upgrade a base station receives and
 > serves only the endpoints of its own tenant; endpoints that roam to a base station of another
@@ -103,15 +109,83 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A station frame holds memory only for the bytes that arrived.** A frame that declares a large
   payload and sends nothing holds at most 64 KiB, no longer the declared size.
 
+### Changed
+
+- **Blueprints are read as the MIOTY Application Layer Specification 1.1.0 defines them.** Virtual
+  values, 16-bit floats, `size: -1`, hidden components, the full set of operators and functions,
+  hexadecimal, octal and exponent literals, the constants `pi` and `e`, the variable `size` and
+  little-endian components that are not whole bytes now work. A component whose condition is not
+  met no longer takes bits of the payload, and functions and conditions use the values as sent.
+  A payload longer than its blueprint describes is now reported as not decoded
+  (`blueprint.error.payload_size_mismatch`) instead of being decoded in part; so is one whose
+  component sizes do not add up to whole bytes. A function that uses a calibration value the
+  blueprint and the endpoint do not have is reported too, instead of counting it as 1. A value is
+  left out when its function divides by zero, has no finite result or uses a component that is not
+  in the payload; before, such a component counted as 0. `$value`, `true` and `false` still work beside the
+  specification's own names.
+- **Stored blueprints that contradict the specification no longer decode.** The uplinks are kept and
+  delivered, and each is marked with the reason. This applies to a component name used twice in one
+  format, an unknown component type, a size the type cannot have, a `func` on a `string` or `binary`
+  component, a reference to a component that is not defined, an invalid expression, an unknown
+  `crypto` mode or one that is not written as a decimal or `0x` number, more than 65,536 characters
+  of functions and conditions in one format, components that read the same payload bits more than
+  eight times the largest payload, and a stored blueprint over 256 KB. Run
+  `migrate -command decode-history -tenant <id>` before and after the upgrade to compare the
+  decoding outcomes of one owner's uplinks. `"crypto": null` and `"crypto": ""` read as
+  no protection, as before.
+- **Protected payloads are no longer shown as decoded values.** A payload whose blueprint declares
+  application layer cryptography is reported with `blueprint.error.protected_payload_requires_ac`
+  and delivered unchanged to the application center.
+- **An uplink can carry up to 245 bytes of payload** instead of 200. A longer one is refused whichever
+  service center the endpoint belongs to.
+- **`blueprint_input` refuses a specification the decoder could not use**: an unknown component type
+  or size, a missing format id, an unknown crypto mode, or an invalid or repeated component name.
+- **A blueprint can be saved up to 64 KB**, with a number such as `1e1000` counted at its full
+  length, because the database returns it written out. A larger one is refused with
+  `KC-GRPC-ERR-0B5`. Before, a small blueprint with a few such numbers could take hundreds of
+  megabytes of memory for every uplink.
+- **The config and the event filter of an integration can have 64 KB each**, counted the same way. A
+  larger one is refused with `KC-GRPC-ERR-413`.
+- **The functions and conditions of one payload format can have 65,536 characters in total**, where a
+  shared function counts for every component that uses it. `blueprint_input` refuses more; a saved
+  blueprint with more is reported when an uplink is decoded (`blueprint.error.expressions_too_long`).
+- **An uplink sent through a base station (`ulDataTx`) can carry up to 245 bytes.** A longer one is
+  refused with `KC-GRPC-ERR-237`, or `EINVAL` to an application center, before it reaches the station.
+- **A base station must report its duty cycle.** BSSCI §5.5.2 makes `dutyCycle` mandatory in
+  `statusRsp`. An answer without it is refused with a protocol error, as one without `code`,
+  `message` or `time` already was, and none of its readings are stored. Once the base
+  station acknowledges the refusal, the status request is complete and is not sent again after a
+  reconnect.
+
 ### Fixed
 
+- **An application center can resume with one operation counter.** SCACI §3.3.1 makes `snAcOpId` and
+  `snScOpId` optional separately; a `con` that carried only one of them was refused.
+- **A detach without `eqSnr` is stored without one.** The `snr` was copied into it and shown as if
+  the base station had measured it.
+- **A float between -1 and 1 no longer drops the base station's connection.** Decoding such a 32- or
+  64-bit value stopped the connection handler of the base station that delivered the uplink.
 - **The Events and Audit logs open again when they hold events from before an upgrade.** Events
   stored before migration 000185 carry no stored time, which failed the whole page. They are
   listed again. The live event stream, which such events kept from starting, works again too and
   still delivers only events stored after it opened.
-- **The oldest pages of a large event log open in time.** The user behind an event is looked up only
-  for the events on the page, not for every event before it, so the last page of a log with hundreds
-  of thousands of events no longer runs into the request timeout.
+- **The oldest pages of a large event log open in time.** Two things made them slow. The user behind an
+  event is now looked up only for the events on the page, not for every event before it. The page is
+  also cut from a new index on the list's own order, so skipping to the last page of a log with
+  hundreds of thousands of events no longer reads the whole table and no longer runs into the
+  request timeout.
+- **Notices are readable in dark mode.** The text of success, info, warning and error notices uses the
+  normal text color, so the reason a save was refused can be read. The warning notice of light mode
+  is readable too.
+- **Test Decode shows values unrounded.** Decoded numbers keep every decimal, as in the traffic list,
+  instead of being cut to two, and lists are written out.
+- **A saved sign-in password no longer lands in a device key.** Browsers filled it into the Network Key
+  of the Add End Point form, hidden behind dots. Key fields, and every field for a new password, now
+  tell the browser to leave them empty.
+- **The web interface no longer opens as a blank page after an upgrade.** Browsers kept the start page
+  of the version before, whose files are gone. They now check the start page on every visit, and a
+  missing file answers 404 instead of the start page. An own web server in front of KC-Web should
+  pass its `Cache-Control` headers on.
 
 ## [2.1.0] - 2026-10-23
 

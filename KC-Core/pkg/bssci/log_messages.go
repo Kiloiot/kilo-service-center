@@ -661,7 +661,7 @@ const (
 	LogBSSCIBaseStationReconciliationFailed = "Base station reconciliation failed after handshake"
 
 	// ========================================================================
-	// Outbound Message Validation (BSSCI §2.5)
+	// Outbound Message Validation (BSSCI §4.5)
 	// ========================================================================
 
 	// LogBSSCIOutboundValidationFailed is logged when outbound message validation fails
@@ -847,7 +847,7 @@ const (
 	// LogBSSCIVMDLDataCompleteNotSupported rejects a VM downlink data complete in the community edition.
 	LogBSSCIVMDLDataCompleteNotSupported = "VM downlink data complete not supported in community edition"
 
-	// LogBSSCIUnknownFieldDropped notes a dropped unknown field per the BSSCI §2.4 forward-compatibility rule.
+	// LogBSSCIUnknownFieldDropped notes a dropped unknown field per the BSSCI §4.4 forward-compatibility rule.
 	LogBSSCIUnknownFieldDropped = "Unknown field in message - dropping for forward compatibility"
 	// LogBSSCIFailedToSendErrorResponse is logged when failed to send error response.
 	LogBSSCIFailedToSendErrorResponse = "Failed to send error response"

@@ -58,7 +58,7 @@ func newQueueAckService(t *testing.T, holders DownlinkHolderWriter) bssci.Downli
 	return svc
 }
 
-// TestProcessQueueAck_RecordsTheHolderAndConfirmsTheRow pins BSSCI §3.12: the
+// TestProcessQueueAck_RecordsTheHolderAndConfirmsTheRow pins BSSCI §5.12: the
 // station that answered dlDataQueRsp holds the owner's downlink, and the
 // reserved row is confirmed queued under the organization it was enqueued in.
 func TestProcessQueueAck_RecordsTheHolderAndConfirmsTheRow(t *testing.T) {

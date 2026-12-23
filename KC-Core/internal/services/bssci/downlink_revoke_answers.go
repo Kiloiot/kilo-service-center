@@ -10,7 +10,7 @@ import (
 )
 
 // DownlinkRevocationWriter records a base station's answer to a dlDataRev
-// (BSSCI §3.13, §3.17): it ends expired a downlink the station was asked to
+// (BSSCI §5.13, §5.17): it ends expired a downlink the station was asked to
 // drop when its lifetime ended, returning it for its originators, and ends
 // revoked one an operator or Application Center revoked.
 type DownlinkRevocationWriter interface {
@@ -19,7 +19,7 @@ type DownlinkRevocationWriter interface {
 }
 
 // RevokeAnswerer handles a base station's answers to the service center's
-// dlDataRev (BSSCI §3.13, §3.17).
+// dlDataRev (BSSCI §5.13, §5.17).
 type RevokeAnswerer interface {
 	ProcessRevokeResponse(ctx context.Context, session *bssci.Session, opId int64, queueID int64, endpointEUI uint64) (map[string]interface{}, bool, error)
 	ProcessRevokeRefusal(ctx context.Context, session *bssci.Session, refusal bssci.RevokeRefusal) (bool, error)
@@ -78,7 +78,7 @@ func NewRevokeAnswers(deps RevokeAnswerDeps) (RevokeAnswerer, error) {
 }
 
 // ProcessRevokeResponse records a base station's confirmation of a dlDataRev
-// (BSSCI §3.13) and answers with dlDataRevCmp; revoked reports whether the
+// (BSSCI §5.13) and answers with dlDataRevCmp; revoked reports whether the
 // downlink became revoked. A downlink the station was asked to drop when its
 // lifetime ended ends expired and is reported so; one that already ended
 // keeps its outcome and is reported to nobody again.
@@ -97,9 +97,9 @@ func (r *revokeAnswers) ProcessRevokeResponse(ctx context.Context, session *bssc
 }
 
 // ProcessRevokeRefusal records a base station's error answer to a dlDataRev
-// (BSSCI §3.17). A refusal whose POSIX code says the station does not hold
+// (BSSCI §5.17). A refusal whose POSIX code says the station does not hold
 // the downlink means it will never be transmitted, and it ends as a confirmed
-// revoke would (§3.13). Any other refusal proves nothing about the downlink,
+// revoke would (§5.13). Any other refusal proves nothing about the downlink,
 // which stays in flight until a result, another answer or a new session of
 // the station settles it; the expiry sweep asks the station again.
 func (r *revokeAnswers) ProcessRevokeRefusal(ctx context.Context, session *bssci.Session, refusal bssci.RevokeRefusal) (bool, error) {
@@ -117,7 +117,7 @@ func (r *revokeAnswers) ProcessRevokeRefusal(ctx context.Context, session *bssci
 }
 
 // revoke records under its owner tenant that the answering station no longer
-// holds the downlink, persisted before the operation completes (BSSCI §3.13),
+// holds the downlink, persisted before the operation completes (BSSCI §5.13),
 // and reports whether it ended revoked.
 func (r *revokeAnswers) revoke(ctx context.Context, session *bssci.Session, queueID int64, endpointEUI uint64) (bool, error) {
 	ownerTenantID, err := r.owner(ctx, queueID)

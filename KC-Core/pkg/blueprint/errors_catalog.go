@@ -20,14 +20,23 @@ const (
 	ErrMissingUplinkDefs    = "blueprint.error.missing_uplink_definitions"
 	ErrInvalidSpecVersion   = "blueprint.error.invalid_spec_version"
 	ErrDuplicateFormatID    = "blueprint.error.duplicate_format_id"
+	ErrMissingFormatID      = "blueprint.error.missing_format_id"
+	ErrInvalidCryptoMode    = "blueprint.error.invalid_crypto_mode"
+	ErrBlueprintTooLarge    = "blueprint.error.too_large"
+	ErrPayloadReadLimit     = "blueprint.error.payload_read_limit"
+	ErrExpressionsTooLong   = "blueprint.error.expressions_too_long"
+
+	ErrInvalidComponentName   = "blueprint.error.invalid_component_name"
+	ErrDuplicateComponentName = "blueprint.error.duplicate_component_name"
 
 	// Decode errors
 	ErrFormatIDNotFound     = "blueprint.error.format_id_not_found"
 	ErrPayloadTooShort      = "blueprint.error.payload_too_short"
-	ErrBitExtractionFailed  = "blueprint.error.bit_extraction_failed"
+	ErrPayloadSizeMismatch  = "blueprint.error.payload_size_mismatch"
+	ErrProtectedPayload     = "blueprint.error.protected_payload_requires_ac"
+	ErrInvalidExpression    = "blueprint.error.invalid_expression"
 	ErrTypeConversionFailed = "blueprint.error.type_conversion_failed"
 	ErrExpressionEvalFailed = "blueprint.error.expression_eval_failed"
-	ErrConditionEvalFailed  = "blueprint.error.condition_eval_failed"
 	ErrCalibrationNotFound  = "blueprint.error.calibration_not_found"
 	ErrInvalidFieldType     = "blueprint.error.invalid_field_type"
 	ErrInvalidBitOffset     = "blueprint.error.invalid_bit_offset"
@@ -61,14 +70,23 @@ var errorMessages = map[string]string{
 	ErrMissingUplinkDefs:    "Blueprint must have at least one uplink definition",
 	ErrInvalidSpecVersion:   "Blueprint specification version is not supported",
 	ErrDuplicateFormatID:    "Duplicate format ID found in blueprint definitions",
+	ErrMissingFormatID:      "Payload format is missing required 'id' field",
+	ErrInvalidCryptoMode:    "Crypto mode is not one of the application layer modes",
+	ErrBlueprintTooLarge:    "Blueprint is too large",
+	ErrPayloadReadLimit:     "Components read the same payload bits too many times",
+	ErrExpressionsTooLong:   "Functions and conditions of a payload format are too long in total",
+
+	ErrInvalidComponentName:   "Component name must start with a letter and contain only letters, digits and underscores",
+	ErrDuplicateComponentName: "Component name is used more than once in a payload format",
 
 	// Decode errors
 	ErrFormatIDNotFound:     "No payload format found for the given format ID",
 	ErrPayloadTooShort:      "Payload is too short for the blueprint definition",
-	ErrBitExtractionFailed:  "Failed to extract bits from payload",
+	ErrPayloadSizeMismatch:  "Payload size does not match the blueprint definition",
+	ErrProtectedPayload:     "Payload is protected by application layer cryptography",
+	ErrInvalidExpression:    "Expression in the blueprint is invalid",
 	ErrTypeConversionFailed: "Failed to convert extracted value to target type",
 	ErrExpressionEvalFailed: "Failed to evaluate func expression",
-	ErrConditionEvalFailed:  "Failed to evaluate condition expression",
 	ErrCalibrationNotFound:  "Referenced calibration key not found in endpoint data",
 	ErrInvalidFieldType:     "Unknown or unsupported field type in blueprint",
 	ErrInvalidBitOffset:     "Bit offset is invalid or out of range",

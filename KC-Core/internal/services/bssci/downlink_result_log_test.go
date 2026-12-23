@@ -56,7 +56,7 @@ func TestProcessDLDataResult_LogsTheReportedValues(t *testing.T) {
 }
 
 // TestProcessDLDataResult_OmitsAbsentOptionalFields: an expired downlink
-// carries neither txTime nor packetCnt (BSSCI §3.14.1), so neither is logged.
+// carries neither txTime nor packetCnt (BSSCI §5.14.1), so neither is logged.
 func TestProcessDLDataResult_OmitsAbsentOptionalFields(t *testing.T) {
 	log := processLoggedResult(t, &mioty.DLDataResult{
 		EpEui: 0x70b3d59cd0000341, QueId: resultLogQueueID, Result: mioty.ResultExpired,

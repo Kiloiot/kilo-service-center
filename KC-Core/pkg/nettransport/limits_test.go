@@ -7,7 +7,7 @@ import (
 
 	"github.com/vmihailenco/msgpack/v5"
 
-	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport/nettransporttest"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport/testsupport"
 	dbconfig "github.com/Kiloiot/kilo-service-center/KC-DB/common/config"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
@@ -20,8 +20,8 @@ const largestUplinkRadioBursts = 2 * 3 * 255
 // payloads MaxPayloadElements admits.
 const dlDataQueBatchAtLimit = 320
 
-func fullPayload() []int {
-	payload := make([]int, mioty.MaxDLUserDataBytes)
+func fullPayload(size int) []int {
+	payload := make([]int, size)
 	for i := range payload {
 		payload[i] = 0xff
 	}
@@ -38,7 +38,7 @@ func largestLegitimateMessages() map[string]interface{} {
 	acks := make([][]int, MaxPayloadHeavyValues-3)
 	for i := range payloads {
 		counters[i] = uint32(i)
-		payloads[i] = fullPayload()
+		payloads[i] = fullPayload(mioty.MaxDLUserDataBytes)
 	}
 	for i := range acks {
 		acks[i] = []int{}
@@ -47,7 +47,7 @@ func largestLegitimateMessages() map[string]interface{} {
 		"bssci ulData": map[string]interface{}{
 			"command": "ulData", "opId": int64(1), "epEui": uint64(1), "rxTime": uint64(1), "rxDuration": nil,
 			"packetCnt": uint32(1), "snr": 1.0, "rssi": -100.0, "eqSnr": nil, "profile": nil, "mode": nil,
-			"userData": fullPayload()[:mioty.MaxULUserDataBytes], "format": nil,
+			"userData": fullPayload(mioty.MaxULUserDataBytes), "format": nil,
 			"subpackets": map[string]interface{}{
 				"snr": subpacketArray(), "rssi": subpacketArray(), "frequency": subpacketArray(), "phase": subpacketArray(),
 			},
@@ -71,7 +71,7 @@ func largestLegitimateMessages() map[string]interface{} {
 			"packetCnt": make([]uint32, len(acks)), "userData": acks,
 		},
 		"scaci register": map[string]interface{}{
-			"command": "register", "opId": int64(1), "epEui": uint64(1), "nwkKey": fullPayload()[:16],
+			"command": "register", "opId": int64(1), "epEui": uint64(1), "nwkKey": fullPayload(dbconfig.SessionKeySize),
 			"shAddr": 1, "lastPacketCnt": 0, "bidi": true,
 		},
 		"scaci connect": map[string]interface{}{
@@ -109,14 +109,14 @@ func TestPayloadLimitsAdmitTheLargestLegitimateMessages(t *testing.T) {
 }
 
 func TestPayloadLimitsRefuseAmplifyingStructures(t *testing.T) {
-	for name, frame := range nettransporttest.AmplifyingMessagePackFrames() {
+	for name, frame := range testsupport.AmplifyingMessagePackFrames() {
 		t.Run("msgpack "+name, func(t *testing.T) {
 			if err := ValidateMessagePack(frame); !errors.Is(err, ErrPayloadStructureTooLarge) {
 				t.Fatalf("expected ErrPayloadStructureTooLarge, got %v", err)
 			}
 		})
 	}
-	for name, frame := range nettransporttest.AmplifyingJSONFrames() {
+	for name, frame := range testsupport.AmplifyingJSONFrames() {
 		t.Run("json "+name, func(t *testing.T) {
 			if err := ValidateJSON(frame); !errors.Is(err, ErrPayloadStructureTooLarge) {
 				t.Fatalf("expected ErrPayloadStructureTooLarge, got %v", err)

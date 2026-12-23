@@ -457,7 +457,7 @@ func (r *EndPointRepository) MarkAttachmentPropagated(ctx context.Context, tenan
 }
 
 // endpointPropagationColumns are the columns an attach or detach propagate
-// carries (BSSCI §3.8.1, §3.9.1); the application key is not read. Column
+// carries (BSSCI §5.8.1, §5.9.1); the application key is not read. Column
 // order MUST match scanEndpointPropagationRow.
 const endpointPropagationColumns = `id, ep_eui, tenant_id, owner_tenant_id, nwk_key,
 	sh_addr, bidi, last_packet_cnt, dual_chan, repetition, wide_carr_off, long_blk_dist,

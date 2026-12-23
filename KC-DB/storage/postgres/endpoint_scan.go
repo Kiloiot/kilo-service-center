@@ -115,7 +115,7 @@ func assignDetachFields(ep *models.EndPoint, n detachNullables) {
 	}
 }
 
-// radioNullables groups the nullable scan targets for the BSSCI §3.6.1/3.7.1
+// radioNullables groups the nullable scan targets for the BSSCI §5.6.1/5.7.1
 // radio metrics.
 type radioNullables struct {
 	LastSNR     sql.NullFloat64
@@ -456,7 +456,7 @@ func scanEndpointTenantLookupRow(scanner interface {
 		// Detach fields (BSSCI §5.7)
 		&attach.LastAttachedBsEui, &detach.LastPropagateTime, &detach.LastDetachTime,
 		&detach.LastDetachSign, &detach.LastDetachPacketCnt, &detach.PropagateStatus,
-		// Radio metrics (BSSCI §3.6.1/3.7.1)
+		// Radio metrics (BSSCI §5.6.1/5.7.1)
 		&attach.LastAttachRxTime, &attach.LastAttachRxDuration,
 		&radio.LastSNR, &radio.LastRSSI, &radio.LastEqSNR, &radio.LastProfile, &attach.LastAttachSubpackets,
 		&endpoint.EpStatus,

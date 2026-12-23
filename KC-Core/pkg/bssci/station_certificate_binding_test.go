@@ -71,7 +71,7 @@ func (c communityConnect) assertRefused(t *testing.T, why string) {
 	assert.False(t, c.conn.SeenCommand(mioty.CmdConnectResponse), "no conRsp is offered")
 }
 
-// BSSCI §1 mutual TLS in the community edition: a station whose certificate
+// BSSCI §3 mutual TLS in the community edition: a station whose certificate
 // names another station is refused, so it cannot take over the registered
 // station's endpoints and downlinks.
 func TestConnectCommunity_CertificateOfAnotherStationRefused(t *testing.T) {

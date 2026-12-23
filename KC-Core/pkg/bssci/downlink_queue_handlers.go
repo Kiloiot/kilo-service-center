@@ -41,7 +41,7 @@ func (s *Server) handleDLDataQueueResponse(session *Session, msg *Message, _ map
 	s.recordQueueAcknowledgement(s.sessionContext(session), session, msg.OpId)
 
 	// The service center completes its own SC-initiated dlDataQue operation
-	// (BSSCI §3.12): it sends dlDataQueCmp and finalizes the pending operation.
+	// (BSSCI §5.12): it sends dlDataQueCmp and finalizes the pending operation.
 	// A spec-compliant base station never returns dlDataQueCmp, so the pending
 	// row is removed here or it leaks.
 	complete := s.queueSerializer.BuildDLDataQueueComplete(msg.OpId)
@@ -82,7 +82,7 @@ func (s *Server) recordQueueAcknowledgement(ctx context.Context, session *Sessio
 }
 
 // rejectQueuedDownlink fails the downlink of a dlDataQue the base station
-// answered with error: the station will never transmit it (BSSCI §3.17).
+// answered with error: the station will never transmit it (BSSCI §5.17).
 func (s *Server) rejectQueuedDownlink(ctx context.Context, session *Session, opID int64, code int, message string) {
 	endpointEUI, queueID, recordedTenant, _ := s.statusSvc.ExtractQueueMetadata(session, opID)
 	if queueID <= 0 {
@@ -122,8 +122,7 @@ func (s *Server) queueOwnerTenant(ctx context.Context, recorded string, queueID 
 // persisted with status 'pending'. Delivery goes through the downlink
 // dispatcher's DispatchQueue so both the immediate (SCACI) and deferred
 // (dlOpen auto-dispatch) paths share one pending→reserved→queued lifecycle
-// and both honor the dlRxStatQry pairing (SCACI §3.10.1, BSSCI rev1 §5.16 /
-// classic §3.16).
+// and both honor the dlRxStatQry pairing (SCACI §3.10.1, BSSCI rev1 §5.16).
 //
 // Returns:
 //   - queuedQueId: Actual queue ID assigned (same as requested if no collision)

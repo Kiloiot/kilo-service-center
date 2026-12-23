@@ -300,7 +300,7 @@ func TestValidateSCACIConfig_Valid_BoundaryPorts(t *testing.T) {
 }
 
 // =============================================================================
-// ValidateServiceCenterConfig Tests (BSSCI §1 compliance)
+// ValidateServiceCenterConfig Tests (BSSCI §3 compliance)
 // =============================================================================
 
 func TestValidateServiceCenterConfig_EmptyHost(t *testing.T) {

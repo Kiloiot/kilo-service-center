@@ -52,16 +52,16 @@ service KiloCenterService {
   // Rewrites a downlink that is still pending in the queue (SCACI §3.10.1 fields).
   rpc UpdatePendingDownlink(UpdatePendingDownlinkRequest) returns (DownlinkMessage);
 
-  // UL Data Transmit operations (BSSCI 3.11)
+  // UL Data Transmit operations (BSSCI 5.11)
   rpc SendULTransmit(SendULTransmitRequest) returns (SendULTransmitResponse);
 
-  // Base Station operations (BSSCI 3.5)
+  // Base Station operations (BSSCI 5.5)
   rpc RequestBaseStationStatus(BaseStationStatusRequest) returns (BaseStationStatusResponse);
 
   // Base Station Ping operation (BSSCI §5.4)
   rpc InitiatePing(InitiatePingRequest) returns (InitiatePingResponse);
 
-  // DL RX Status operations (BSSCI 3.15-3.16)
+  // DL RX Status operations (BSSCI 5.15-5.16)
   rpc GetDLRXStatus(GetDLRXStatusRequest) returns (GetDLRXStatusResponse);
   rpc QueryDLRXStatus(QueryDLRXStatusRequest) returns (QueryDLRXStatusResponse);
   rpc GetDLRXStatusQueries(GetDLRXStatusQueriesRequest) returns (GetDLRXStatusQueriesResponse);

@@ -20,7 +20,7 @@ const (
 )
 
 // writeFramePayload frames a JSON/MessagePack payload with the 8-byte
-// protocol identifier and the little-endian payload size (BSSCI §3.1, SCACI
+// protocol identifier and the little-endian payload size (BSSCI §5.1, SCACI
 // §3.1).
 func writeFramePayload(conn net.Conn, identifier [8]byte, payload []byte) error {
 	frame := mioty.Frame{Identifier: identifier, Payload: payload}

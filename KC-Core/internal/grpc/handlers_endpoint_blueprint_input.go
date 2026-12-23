@@ -22,7 +22,14 @@ func inputSnapshot(ep *pb.EndPoint, adoptedAt time.Time) (json.RawMessage, error
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintInputConflict),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintInputConflict))
 	}
+	if err := pkgblueprint.CheckSpecSize(spec); err != nil {
+		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintTooLarge),
+			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintTooLarge))
+	}
 	parsed, err := pkgblueprint.ParseAndValidate(spec)
+	if err == nil {
+		err = parsed.CheckDefinition()
+	}
 	if err != nil {
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintInputSpecInvalid),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintInputSpecInvalid)+": "+err.Error())

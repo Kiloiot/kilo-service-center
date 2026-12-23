@@ -166,7 +166,7 @@ func TestSessionOpIdIncrement(t *testing.T) {
 }
 
 // TestSessionOpIdResume verifies that operation ID counters are correctly
-// maintained across session resume scenarios per BSSCI §3.3 and §5.2.
+// maintained across session resume scenarios per BSSCI §5.3 and §5.2.
 // This is a unit test that verifies the logic; integration tests should
 // verify actual database persistence.
 func TestSessionOpIdResume(t *testing.T) {

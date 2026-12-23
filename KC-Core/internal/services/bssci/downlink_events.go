@@ -95,7 +95,7 @@ var (
 		}}
 )
 
-// resultKinds maps a base station's dlDataRes result onto its event (BSSCI §3.14.1).
+// resultKinds maps a base station's dlDataRes result onto its event (BSSCI §5.14.1).
 var resultKinds = map[string]downlinkEventKind{
 	mioty.ResultSent:    dlSentKind,
 	mioty.ResultExpired: dlExpiredKind,

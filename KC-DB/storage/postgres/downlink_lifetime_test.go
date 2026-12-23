@@ -148,7 +148,7 @@ func TestExpireOverdueUnheld_HonorsTheBatchLimit(t *testing.T) {
 
 // TestOverdueSweep_RevokesQueuedRowsAndLeavesReservedOnes: a downlink a base
 // station holds queued past its lifetime becomes revoking, keeps the station
-// as its holder and names it so it is asked to drop it (BSSCI §3.13); its
+// as its holder and names it so it is asked to drop it (BSSCI §5.13); its
 // outcome is not decided yet. A reserved downlink, whose dlDataQue may not be
 // on the wire, is left to its dispatch. A pending row expires naming no
 // station, even with the station of a released reservation still on it.

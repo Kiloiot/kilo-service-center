@@ -23,7 +23,7 @@ type ulDataTransmitWire struct {
 	ulDataTransmitFields `msgpack:",inline"`
 }
 
-// MandatoryFields is the ulDataTx table of §3.9.1 (lines 471-476) without its
+// MandatoryFields is the ulDataTx table of SCACI §3.9.1 without its
 // optional rows bsEui and profile.
 func (w *ulDataTransmitWire) MandatoryFields() map[string]Presence {
 	return map[string]Presence{
@@ -74,7 +74,7 @@ type dlDataQueueWire struct {
 	dlDataQueueFields `msgpack:",inline"`
 }
 
-// MandatoryFields is the dlDataQue table of §3.10.1 (lines 508-512) without
+// MandatoryFields is the dlDataQue table of SCACI §3.10.1 without
 // packetCnt, which the table omits when cntDepend is false.
 func (w *dlDataQueueWire) MandatoryFields() map[string]Presence {
 	return map[string]Presence{

@@ -113,7 +113,7 @@ func (r relocationRoute) assertRevokedNotMoved(t *testing.T) {
 }
 
 func (r relocationRoute) revokeInitiatedEvents() int {
-	count := 0
+	var count int
 	for _, event := range r.events.CapturedEvents() {
 		if event.EventType == models.EventTypeDLDataRevokeInitiated {
 			count++
@@ -122,7 +122,7 @@ func (r relocationRoute) revokeInitiatedEvents() int {
 	return count
 }
 
-// BSSCI §3.13: an owner who revokes a downlink while its holder is asked to
+// BSSCI §5.13: an owner who revokes a downlink while its holder is asked to
 // give it up for relocation revokes it; the relocation dlDataRev in flight
 // becomes the revocation, recorded so a resumed session keeps it, and the
 // holder's answer ends the downlink instead of moving it.
@@ -142,7 +142,7 @@ func TestOwnerRevokeDuringRelocationRevokesTheDownlink(t *testing.T) {
 	assert.Equal(t, opID, lastOpID(t, route.holderTx, mioty.CmdDLDataRevokeComplete))
 }
 
-// BSSCI §3.17: a holder that refuses the converted relocation as not holding
+// BSSCI §5.17: a holder that refuses the converted relocation as not holding
 // the downlink ends it revoked, as an owner's dlDataRev refused so would.
 func TestOwnerRevokeDuringRelocationRefusedAsNotHeldRevokesTheDownlink(t *testing.T) {
 	route := newRevocableRoute(t)
@@ -211,7 +211,7 @@ func TestRelocationThatCannotRequeueIsRetried(t *testing.T) {
 	assert.Equal(t, ulTestBsEui3, route.queue.row(relocatedDownlink).holder)
 }
 
-// BSSCI §3.13: a dlDataRevRsp names the operation id of a dlDataRev; one that
+// BSSCI §5.13: a dlDataRevRsp names the operation id of a dlDataRev; one that
 // names the station's dlDataQue revokes nothing.
 func TestRevokeResponseNamingADownlinkQueueRevokesNothing(t *testing.T) {
 	route := newRevocableRoute(t)
@@ -226,7 +226,7 @@ func TestRevokeResponseNamingADownlinkQueueRevokesNothing(t *testing.T) {
 func framesOf(conn *testutil.TestConn, command string) int {
 	conn.Mu.Lock()
 	defer conn.Mu.Unlock()
-	count := 0
+	var count int
 	for _, frame := range conn.SentMessages {
 		if frame["command"] == command {
 			count++

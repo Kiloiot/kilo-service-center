@@ -118,6 +118,31 @@ func TestDetachOptionalFieldsPreserved(t *testing.T) {
 	}
 }
 
+// TestDetachWithoutEqSnr_IsAcceptedAndStoresNone verifies that a detach without
+// the optional eqSnr is processed, and no value is made up for it (BSSCI §5.7.1).
+func TestDetachWithoutEqSnr_IsAcceptedAndStoresNone(t *testing.T) {
+	t.Parallel()
+
+	const opID = int64(204)
+	env := newDetachTestEnv(t, &Config{
+		DetachSignatureValidationEnabled: detachSigValidationOff,
+		MessageEncoding:                  EncodingJSON,
+	}, buildTestEndpoint(TestEpEui01, 1))
+	payload := buildDetachPayload(TestEpEui01)
+	payload["command"] = mioty.CmdDetach
+	payload["opId"] = opID
+	delete(payload, wireFieldEqSnr)
+
+	normalized, err := CallNormalizePayload(testutil.TestContext(), logger.NewNop(), mioty.CmdDetach, payload)
+	require.NoError(t, err)
+	require.NoError(t, env.server.handleDetach(env.session, &Message{Command: mioty.CmdDetach, OpId: opID, Data: normalized}, normalized))
+
+	pending, err := env.server.statusSvc.GetPendingOperation(env.session, opID)
+	require.NoError(t, err, "the detach is processed, not refused")
+	require.NotNil(t, pending)
+	assert.Nil(t, pending.Metadata[wireFieldEqSnr])
+}
+
 // TestDetachTelemetryUpdates verifies the detach-state update receives detach telemetry.
 func TestDetachTelemetryUpdates(t *testing.T) {
 	t.Parallel()
@@ -1094,7 +1119,7 @@ func TestDetachCrossTenantContextIsolation(t *testing.T) {
 }
 
 // TestDetachUnknownEndpointMetadataPersistence verifies that a det of an
-// endpoint no tenant owns is answered (BSSCI §3.7) but stored for no tenant:
+// endpoint no tenant owns is answered (BSSCI §5.7) but stored for no tenant:
 // the tenant of the station that heard it never receives it.
 func TestDetachUnknownEndpointMetadataPersistence(t *testing.T) {
 	t.Parallel()
