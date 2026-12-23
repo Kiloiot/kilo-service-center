@@ -7,6 +7,8 @@ const (
 	LogInvalidNetworkKeyBypassedValidation = "invalid network key bypassed synchronous validation"
 	LogFailedToLogFailureEvent             = "failed to log failure event"
 	LogFailedToLogStartEvent               = "failed to log start event"
+	// LogStationViewFailed is logged when the base stations of a tenant cannot be found, so none is named to it.
+	LogStationViewFailed = "finding the tenant's base stations failed: no station is named"
 	// LogAttachmentPropagationStarted is logged with the number of base stations an attach or detach is propagated to.
 	LogAttachmentPropagationStarted = "attachment propagation started"
 	// LogAttachmentPropagationFailed is logged with the cause when a propagation fails at one or more base stations.

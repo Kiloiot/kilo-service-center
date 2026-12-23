@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/workers/delivery"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
@@ -87,6 +88,7 @@ func deliverThroughOutbox(t *testing.T, server *Server) (*outboxFake, uuid.UUID)
 		Messages:  storedUplinks{uplink: broadcastULDataFixture()},
 		Downlinks: noDownlinks{},
 		Channels:  delivery.Channels{SCACI: server},
+		Stations:  stationtest.Directory(stationtest.Everyone{}),
 		Events:    noEvents{},
 		Clock:     clock.SystemClock{},
 		Logger:    logger.NewNop(),

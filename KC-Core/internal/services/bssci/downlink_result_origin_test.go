@@ -37,7 +37,7 @@ func TestReportStationResult_RoutesWithoutTheOperationLog(t *testing.T) {
 	acs := &recordingApplicationCenters{}
 	work := NewBackgroundWork()
 	audit := mustAuditLogger(t, &mockEventStore{}, queuedDownlinks{}, ownersStation)
-	reporter, err := NewDownlinkResultReporter(acs, DownlinkResultsWithoutMQTT{}, audit, audit, work, logger.NewNop())
+	reporter, err := NewDownlinkResultReporter(acs, DownlinkResultsWithoutMQTT{}, audit, audit, everyStation(), work, logger.NewNop())
 	require.NoError(t, err)
 	acQueID := reporterACQueueID
 	row := reportedRow(reporterOrg, &acQueID)

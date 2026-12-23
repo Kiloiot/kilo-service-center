@@ -35,6 +35,7 @@ const (
 var (
 	errLoadMessage          = errors.New("delivery worker: load message")
 	errLoadDownlink         = errors.New("delivery worker: load acknowledged downlink")
+	errStationView          = errors.New("delivery worker: find the owner's base stations")
 	errUnpublishableAck     = errors.New("delivery worker: acknowledgement names no publishable downlink")
 	errChannelNotConfigured = errors.New("delivery worker: channel not configured")
 	errUnknownChannel       = errors.New("delivery worker: unknown channel")

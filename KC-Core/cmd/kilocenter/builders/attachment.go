@@ -31,7 +31,7 @@ func buildAttachmentDecisions(
 	}
 	notifiers := []bssciservices.EndpointStatusNotifier{epStat}
 	if mqttEvents != nil {
-		mqttNotifier, err := bssciservices.NewMQTTAttachmentNotifier(mqttEvents, bssciInfra.OrgResolver, infra.LoggerIface)
+		mqttNotifier, err := bssciservices.NewMQTTAttachmentNotifier(mqttEvents, bssciInfra.OrgResolver, infra.StationView(), infra.LoggerIface)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
 		}

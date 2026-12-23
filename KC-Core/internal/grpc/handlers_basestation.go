@@ -14,6 +14,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/basestation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -392,7 +393,7 @@ func (s *BaseStationHandlers) CreateBaseStation(ctx context.Context, req *pb.Cre
 	}
 
 	eui := models.EUIFromString(req.Basestation.BsEui)
-	if eui == (models.EUI{}) {
+	if !registrableEUI(eui) {
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidBasestationEUIFormat),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidBasestationEUIFormat))
 	}
@@ -741,11 +742,17 @@ func parseEUIChange(req *pb.UpdateBaseStationEuiRequest) (models.EUI, models.EUI
 	}
 	oldEui := models.EUIFromString(req.BsEui)
 	newEui := models.EUIFromString(req.NewBsEui)
-	if oldEui == (models.EUI{}) || newEui == (models.EUI{}) {
+	if oldEui == (models.EUI{}) || !registrableEUI(newEui) {
 		return models.EUI{}, models.EUI{}, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidBasestationEUIFormat),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidBasestationEUIFormat))
 	}
 	return oldEui, newEui, nil
+}
+
+// registrableEUI reports whether a station can be registered under eui: an
+// unparsable EUI reads as zero, and the stand-in names other tenants' stations.
+func registrableEUI(eui models.EUI) bool {
+	return eui != (models.EUI{}) && eui.ToUint64() != stationview.StandInStation
 }
 
 // retireOldIdentitySession closes the live BSSCI session held under the

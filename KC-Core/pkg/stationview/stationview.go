@@ -22,6 +22,11 @@ const ForeignSignalVisible = true
 // NoStation is the stand-in that leaves another tenant's station unnamed.
 const NoStation uint64 = 0
 
+// StandInStation names another tenant's station where a protocol requires a
+// station EUI; its group bit marks it as no single station's, and no station
+// can be registered under it.
+const StandInStation uint64 = 0xFFFFFFFFFFFFFFFF
+
 // Viewer is who is shown base stations: a tenant, or a system administrator
 // acting in it.
 type Viewer struct {

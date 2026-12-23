@@ -8,6 +8,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/scaci"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/common/validation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
@@ -57,6 +58,7 @@ type DownlinkResultReporter struct {
 	mqtt               DownlinkResultPublisher
 	events             DownlinkResultEvents
 	lateResults        LateResultEvents
+	stations           StationSight
 	work               BackgroundRunner
 	logger             logger.Logger
 }
@@ -67,6 +69,7 @@ func NewDownlinkResultReporter(
 	mqtt DownlinkResultPublisher,
 	events DownlinkResultEvents,
 	lateResults LateResultEvents,
+	stations StationSight,
 	work BackgroundRunner,
 	log logger.Logger,
 ) (*DownlinkResultReporter, error) {
@@ -79,6 +82,8 @@ func NewDownlinkResultReporter(
 		return nil, ErrNilDownlinkResultEvents
 	case lateResults == nil:
 		return nil, ErrNilLateResultEvents
+	case stations == nil:
+		return nil, ErrNilReporterStations
 	case work == nil:
 		return nil, ErrNilReporterRunner
 	case log == nil:
@@ -89,6 +94,7 @@ func NewDownlinkResultReporter(
 		mqtt:               mqtt,
 		events:             events,
 		lateResults:        lateResults,
+		stations:           stations,
 		work:               work,
 		logger:             log,
 	}, nil
@@ -162,13 +168,33 @@ func (r *DownlinkResultReporter) deliver(ctx context.Context, downlink *storage.
 		return
 	}
 	r.deliverToQueuer(ctx, context.WithoutCancel(ctx), tenantID, downlink, result)
-	r.publishToOrganization(ctx, downlink, result)
+	r.publishToOrganization(ctx, tenantID, downlink, result)
+}
+
+// seenBy is the result as the downlink's tenant may see it: a transmitting
+// station of another tenant, or one that cannot be told apart from it, is
+// named standIn, and none at all when standIn is no station.
+func (r *DownlinkResultReporter) seenBy(ctx context.Context, tenantID int64, result mioty.DLDataResult, standIn uint64) mioty.DLDataResult {
+	if result.BsEui == nil {
+		return result
+	}
+	sight, err := r.stations.Sight(ctx, stationview.Tenant(tenantID), *result.BsEui)
+	if err != nil {
+		r.logger.WarnContext(ctx, LogStationViewFailed, logger.FieldTenantIDCamel, tenantID, logger.FieldError, err)
+		sight = stationview.Sight{}
+	}
+	named := sight.Station(*result.BsEui, standIn)
+	result.BsEui = nil
+	if named != stationview.NoStation {
+		result.BsEui = &named
+	}
+	return result
 }
 
 // publishToOrganization publishes the result in the background, detached
 // from the caller's cancellation, for the organization that queued the
 // downlink; a downlink whose organization is unknown is published to none.
-func (r *DownlinkResultReporter) publishToOrganization(ctx context.Context, downlink *storage.DownlinkMessage, result mioty.DLDataResult) {
+func (r *DownlinkResultReporter) publishToOrganization(ctx context.Context, tenantID int64, downlink *storage.DownlinkMessage, result mioty.DLDataResult) {
 	if downlink.OrganizationID == nil {
 		r.logger.WarnContext(ctx, bssci.LogBSSCIMQTTPublishSkippedOrgUnresolved,
 			logger.FieldQueID, downlink.QueID, logger.FieldEvent, bssci.MQTTEventKeyDownlinkResult)
@@ -178,7 +204,8 @@ func (r *DownlinkResultReporter) publishToOrganization(ctx context.Context, down
 	r.work.Go(context.WithoutCancel(ctx), func(ctx context.Context) {
 		ctx, cancel := context.WithTimeout(ctx, downlinkResultDeliveryTimeout)
 		defer cancel()
-		if err := r.mqtt.PublishDownlinkResult(ctx, orgUUID, downlink.Ref, &result); err != nil {
+		seen := r.seenBy(ctx, tenantID, result, stationview.NoStation)
+		if err := r.mqtt.PublishDownlinkResult(ctx, orgUUID, downlink.Ref, &seen); err != nil {
 			r.logger.WarnContext(ctx, bssci.LogBSSCIFailedToPublishDLResultToMQTT,
 				logger.FieldQueID, downlink.QueID, logger.FieldError, err)
 		}
@@ -216,7 +243,8 @@ func (r *DownlinkResultReporter) deliverToQueuer(ctx, detached context.Context, 
 	r.work.Go(detached, func(ctx context.Context) {
 		ctx, cancel := context.WithTimeout(ctx, downlinkResultDeliveryTimeout)
 		defer cancel()
-		if err := r.applicationCenters.BroadcastDLDataResult(ctx, queuer, applicationQueueID, &result); err != nil {
+		seen := r.seenBy(ctx, tenantID, result, stationview.StandInStation)
+		if err := r.applicationCenters.BroadcastDLDataResult(ctx, queuer, applicationQueueID, &seen); err != nil {
 			r.logger.WarnContext(ctx, bssci.LogBSSCIFailedToBroadcastDLResultToSCACI,
 				logger.FieldQueID, result.QueId, logger.FieldError, err)
 		}

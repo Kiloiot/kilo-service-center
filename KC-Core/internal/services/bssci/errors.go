@@ -120,6 +120,8 @@ var (
 	ErrNilDownlinkResultEvents = errors.New("downlink result reporter: event recorder is nil")
 	// ErrNilLateResultEvents rejects a result reporter built without the recorder of results that contradict an expiry.
 	ErrNilLateResultEvents = errors.New("downlink result reporter: late result recorder is nil")
+	// ErrNilReporterStations rejects a result reporter built without the station view.
+	ErrNilReporterStations = errors.New("downlink result reporter: station view is nil")
 	// ErrNilReporterRunner rejects a result reporter built without its background runner.
 	ErrNilReporterRunner = errors.New("downlink result reporter: background runner is nil")
 	// ErrNilReporterLogger rejects a result reporter built without a logger.
@@ -184,6 +186,8 @@ var (
 	errNilAttachmentEventPublisher = errors.New("MQTT attachment notifier: publisher is nil")
 	// errNilOwnerOrganizations rejects an MQTT attachment notifier built without the owner organizations.
 	errNilOwnerOrganizations = errors.New("MQTT attachment notifier: owner organizations are nil")
+	// errNilAttachmentStations rejects an MQTT attachment notifier built without the station view.
+	errNilAttachmentStations = errors.New("MQTT attachment notifier: station view is nil")
 	// errNilEndpointStatusLogger rejects an endpoint status notifier built without a logger.
 	errNilEndpointStatusLogger = errors.New("endpoint status notifier: logger is nil")
 	// errNilEndpointOwnerLookup rejects an endpoint owner resolver built without its endpoint lookup.

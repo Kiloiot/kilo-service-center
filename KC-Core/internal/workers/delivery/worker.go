@@ -17,6 +17,7 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/common/validation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
@@ -63,6 +64,11 @@ type DownlinkAckPublisher interface {
 	PublishDownlinkAcknowledged(ctx context.Context, orgUUID, ref string, epEUI, queID uint64, packetCnt uint32) error
 }
 
+// StationSight resolves which base stations a tenant may know.
+type StationSight interface {
+	Sight(ctx context.Context, viewer stationview.Viewer, euis ...uint64) (stationview.Sight, error)
+}
+
 // EventRecorder records the system event written when a row is parked.
 type EventRecorder interface {
 	CreateEvent(ctx context.Context, event *models.SystemEvent) error
@@ -82,6 +88,7 @@ type Dependencies struct {
 	Messages  MessageReader
 	Downlinks AcknowledgedDownlinks
 	Channels  Channels
+	Stations  StationSight
 	Events    EventRecorder
 	Clock     clock.Clock
 	Logger    logger.Logger
@@ -103,7 +110,7 @@ type Worker struct {
 // NewWorker wires the drain loop and rejects a missing collaborator or an unusable configuration.
 func NewWorker(deps Dependencies, cfg Config) (*Worker, error) {
 	if deps.Outbox == nil || deps.Outcomes == nil || deps.Messages == nil || deps.Downlinks == nil ||
-		deps.Events == nil || deps.Clock == nil || deps.Logger == nil {
+		deps.Stations == nil || deps.Events == nil || deps.Clock == nil || deps.Logger == nil {
 		return nil, errMissingDependency
 	}
 	if cfg.PollInterval <= 0 || cfg.BatchSize <= 0 || cfg.Retry.Lease() <= 0 {
@@ -184,16 +191,20 @@ func (w *Worker) deliverUplink(ctx context.Context, row models.MessageDeliveryRe
 	if err != nil {
 		return fmt.Errorf("%w: %w", errLoadMessage, err)
 	}
+	sight, err := w.deps.Stations.Sight(ctx, stationview.Tenant(row.OwnerTenantID), stationview.UplinkStations(msg)...)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errStationView, err)
+	}
 	if row.Channel == models.DeliveryChannelSCACI {
 		if w.deps.Channels.SCACI == nil {
 			return errChannelNotConfigured
 		}
-		return w.deps.Channels.SCACI.BroadcastULData(ctx, row.OwnerTenantID, msg)
+		return w.deps.Channels.SCACI.BroadcastULData(ctx, row.OwnerTenantID, sight.Uplink(msg, stationview.StandInStation))
 	}
 	if w.deps.Channels.MQTT == nil || msg.OrgUUID == nil {
 		return errChannelNotConfigured
 	}
-	return w.deps.Channels.MQTT.PublishUplink(ctx, *msg.OrgUUID, msg)
+	return w.deps.Channels.MQTT.PublishUplink(ctx, *msg.OrgUUID, sight.Uplink(msg, stationview.NoStation))
 }
 
 // publishDownlinkAck publishes the endpoint acknowledgement the row carries

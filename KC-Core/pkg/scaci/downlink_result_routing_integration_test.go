@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	bssciservices "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/scaci"
@@ -104,7 +105,7 @@ func assertResultsReachOnlyTheirQueuer(t *testing.T, claimantAcEui uint64) {
 	h.downlinks.On("QueueDownlink", mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(scaci.DownlinkQueueOutcome{Deferred: true}, "")
 	reporter, err := bssciservices.NewDownlinkResultReporter(h.server, bssciservices.DownlinkResultsWithoutMQTT{},
-		noResultEvents{}, noResultEvents{}, synchronousWork{}, logger.NewNop())
+		noResultEvents{}, noResultEvents{}, stationtest.Directory(stationtest.Everyone{}), synchronousWork{}, logger.NewNop())
 	require.NoError(t, err)
 	ctx := testutil.TestContext()
 	owner := h.dialAs(t, h.ownerCert, harnessAcEui)
@@ -156,7 +157,7 @@ func TestSCACIServer_DownlinkResultRoutedWhenTheQueueRecordFails(t *testing.T) {
 	})).Return(&storage.DownlinkMessage{QueID: routingOwnerFirst}, nil).Once()
 	h.refuseQueueRecords(t)
 	reporter, err := bssciservices.NewDownlinkResultReporter(h.server, bssciservices.DownlinkResultsWithoutMQTT{},
-		noResultEvents{}, noResultEvents{}, synchronousWork{}, logger.NewNop())
+		noResultEvents{}, noResultEvents{}, stationtest.Directory(stationtest.Everyone{}), synchronousWork{}, logger.NewNop())
 	require.NoError(t, err)
 	owner := h.dialAs(t, h.ownerCert, harnessAcEui)
 	owner.connect(harnessUUID(harnessUUIDFirst))

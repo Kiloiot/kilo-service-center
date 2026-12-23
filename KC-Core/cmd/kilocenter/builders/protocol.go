@@ -165,6 +165,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		[]string{mioty.MIOTYProtocolVersion},
 		infra.Clock,
 		mqttResults,
+		infra.StationView(),
 		backgroundWork,
 		cfg.Protocol.DownlinkExpiry.RevokeNotHeldCodes,
 	)
@@ -918,6 +919,7 @@ func buildDeliveryWorker(infra *Infrastructure, channels []models.DeliveryChanne
 		Messages:  infra.Repos.Messages,
 		Downlinks: infra.Repos.Downlinks,
 		Channels:  senders,
+		Stations:  infra.StationView(),
 		Events:    events,
 		Clock:     infra.Clock,
 		Logger:    infra.LoggerIface,

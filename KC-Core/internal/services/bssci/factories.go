@@ -56,6 +56,7 @@ func NewBSSCIServices(
 	supportedProtocolVersions []string,
 	clk clock.Clock,
 	mqttResults DownlinkResultPublisher,
+	stations StationSight,
 	work BackgroundRunner,
 	revokeNotHeldCodes []int,
 ) (*BSSCIServiceBundle, error) {
@@ -95,7 +96,7 @@ func NewBSSCIServices(
 	epStatusBroadcaster := NewSCACIEPStatusAdapter(log)
 
 	// The broadcaster reaches Application Centers once the SCACI server is wired.
-	resultReporter, err := NewDownlinkResultReporter(broadcaster, mqttResults, auditLogger, auditLogger, work, log)
+	resultReporter, err := NewDownlinkResultReporter(broadcaster, mqttResults, auditLogger, auditLogger, stations, work, log)
 	if err != nil {
 		return nil, err
 	}
