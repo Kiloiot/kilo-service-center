@@ -12,29 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > the migration is left marked as failed with an unusable index: drop the index with
 > `DROP INDEX CONCURRENTLY IF EXISTS idx_system_events_tenant_order;`, run
 > `migrate -command=force -force=197`, then start the services again.
->
-> **Upgrade note:** migration 000199 adds the base station setting `is_network_approved`, off for
-> every base station, existing ones included. After the upgrade a base station receives and
-> serves only the endpoints of its own tenant; endpoints that roam to a base station of another
-> tenant are served there again once an administrator approves that station for the shared
-> network. Approve the stations you operate before or right after the upgrade.
 
 ### Security
-
-- **A base station receives another organization's endpoint keys only when an administrator
-  approved it.** Any organization could register a base station, download its certificate and
-  receive the network session keys of every tenant's endpoints. Base stations now start not
-  approved for the shared network and receive and serve only their own tenant's endpoints;
-  attaches and uplinks of another tenant's endpoints are answered as for an unknown endpoint, and
-  such a station never carries their downlinks. An administrator approves a station, or withdraws the approval, on the
-  base station page (**Shared network** card) or with the new Admin-only API call
-  `SetBaseStationNetworkApproval`; `BaseStation.is_network_approved` reports it. A change
-  disconnects the station, and it reconnects with a new session instead of resuming the old one.
-  Issuing an approved station a new certificate withdraws its approval in the same step and
-  records that in the station's Activity table, since its organization holds the new key; approve
-  it again once you trust whoever holds that key. A station without a certificate cannot be
-  approved (`KC-GRPC-ERR-0B7`, `FAILED_PRECONDITION`). Any change to a station (approval,
-  certificate, EUI, deletion) also refuses a connect that was admitted before it.
 
 - **Signing in with a provider to an account linked before the provider was recorded passes the
   same checks as a new link.** Such an account is refused while it has a password and an email
@@ -92,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   configuration can name a client of its own.
 - **Reissuing a base station's certificate ends its live session.** The station reconnects at once
   and has to present the new certificate, instead of keeping the old one until it next connects.
+  A new certificate or EUI, or deleting the station, also refuses a connect admitted before it.
 - **A certificate of another organization never binds itself to a base station.** With
   organization enforcement on, a connect whose certificate belongs to another organization, such
   as one issued to a previous owner of the EUI, is refused before the station records it, so it
@@ -111,6 +91,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Every base station of every organization serves every device of the shared radio network,
+  with no approval.**
 - **Blueprints are read as the MIOTY Application Layer Specification 1.1.0 defines them.** Virtual
   values, 16-bit floats, `size: -1`, hidden components, the full set of operators and functions,
   hexadecimal, octal and exponent literals, the constants `pi` and `e`, the variable `size` and
