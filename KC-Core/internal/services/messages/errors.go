@@ -26,4 +26,6 @@ var (
 	ErrSearchMessages = errors.New("search messages")
 	// ErrExportMessages wraps store failures while exporting messages.
 	ErrExportMessages = errors.New("export messages")
+	// ErrStationView wraps failures finding which base stations the caller may know.
+	ErrStationView = errors.New("find the caller's base stations")
 )

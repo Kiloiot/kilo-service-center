@@ -1,4 +1,4 @@
-package adapters
+package messages
 
 import (
 	"bytes"
@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"strconv"
 
-	messagesservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/messages"
 	miotyformat "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
@@ -42,7 +42,7 @@ func newUplinkExportRow(m *mioty.ULDataMessage) uplinkExportRow {
 		ID:          m.ID,
 		OpID:        strconv.FormatInt(m.OpId, 10),
 		EpEui:       mioty.FormatEUI64(m.EpEui),
-		BsEui:       mioty.FormatEUI64(m.BsEui),
+		BsEui:       exportStation(m.BsEui),
 		RxTime:      miotyformat.FormatTimestampRFC3339(m.RxTime),
 		RxDuration:  m.RxDuration,
 		PacketCnt:   m.PacketCnt,
@@ -61,7 +61,7 @@ func newUplinkExportRow(m *mioty.ULDataMessage) uplinkExportRow {
 	}
 }
 
-// csvRecord lists the row in messagesservice.ExportCSVHeaders order; an absent
+// csvRecord lists the row in ExportCSVHeaders order; an absent
 // optional field is empty and the subpackets are their JSON text.
 func (r uplinkExportRow) csvRecord() ([]string, error) {
 	subpackets := ""
@@ -82,6 +82,26 @@ func (r uplinkExportRow) csvRecord() ([]string, error) {
 	}, nil
 }
 
+// exportStation leaves a station the viewer may not know empty.
+func exportStation(eui uint64) string {
+	if eui == stationview.NoStation {
+		return ""
+	}
+	return mioty.FormatEUI64(eui)
+}
+
+// encodeExport renders the uplinks in the format.
+func encodeExport(msgs []*mioty.ULDataMessage, format string) ([]byte, error) {
+	switch format {
+	case ExportFormatJSON:
+		return exportJSON(msgs)
+	case ExportFormatCSV:
+		return exportCSV(msgs)
+	default:
+		return nil, ErrExportUnsupportedFormat
+	}
+}
+
 func uplinkExportRows(msgs []*mioty.ULDataMessage) []uplinkExportRow {
 	rows := make([]uplinkExportRow, len(msgs))
 	for i, m := range msgs {
@@ -97,7 +117,7 @@ func exportJSON(msgs []*mioty.ULDataMessage) ([]byte, error) {
 func exportCSV(msgs []*mioty.ULDataMessage) ([]byte, error) {
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
-	if err := w.Write(messagesservice.ExportCSVHeaders); err != nil {
+	if err := w.Write(ExportCSVHeaders); err != nil {
 		return nil, err
 	}
 	for _, row := range uplinkExportRows(msgs) {

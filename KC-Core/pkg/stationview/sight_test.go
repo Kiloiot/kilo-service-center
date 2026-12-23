@@ -48,9 +48,7 @@ func (r *registry) OwnedStations(_ context.Context, tenantID int64, euis []uint6
 
 func directory(t *testing.T, r *registry) *Directory {
 	t.Helper()
-	d, err := NewDirectory(r)
-	require.NoError(t, err)
-	return d
+	return NewDirectory(r)
 }
 
 func uplinkHeardByBoth() *mioty.ULDataMessage {
@@ -63,11 +61,6 @@ func uplinkHeardByBoth() *mioty.ULDataMessage {
 			{BsEui: ownStation2, RxTime: 102, Snr: 4, Rssi: -99},
 		},
 	}
-}
-
-func TestNewDirectory_RefusesNoOwnership(t *testing.T) {
-	_, err := NewDirectory(nil)
-	assert.Error(t, err)
 }
 
 func TestSight_OneLookupForEveryStationAsked(t *testing.T) {

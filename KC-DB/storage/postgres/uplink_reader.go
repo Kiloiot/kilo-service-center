@@ -28,8 +28,9 @@ const (
 	// primary receiver or as one of the SCACI §3.8.1 receptions.
 	sqlReceivedByStationFmt = "(bs_eui = %s OR base_stations @> %s::jsonb)"
 	// sqlUplinkSearchFmt matches the search pattern in the hex of the
-	// endpoint, the base station or the payload, ignoring case.
-	sqlUplinkSearchFmt = "(encode(ep_eui, 'hex') ILIKE %[1]s OR encode(bs_eui, 'hex') ILIKE %[1]s OR encode(user_data, 'hex') ILIKE %[1]s)"
+	// endpoint or the payload, ignoring case; never in a station EUI, which
+	// may be another tenant's.
+	sqlUplinkSearchFmt = "(encode(ep_eui, 'hex') ILIKE %[1]s OR encode(user_data, 'hex') ILIKE %[1]s)"
 	// sqlContainsPatternFmt is the LIKE pattern matching the term anywhere.
 	sqlContainsPatternFmt = "%%%s%%"
 	// sqlULDataOrder lists newest first; uplinks sharing a reception time

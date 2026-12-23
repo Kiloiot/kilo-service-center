@@ -228,6 +228,7 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 	messagesSvc := messagesservice.New(
 		coreAdapters.NewMessageListingStoreAdapter(infra.Repos.Messages),
 		registrationWindow,
+		infra.StationView(),
 		cfg.GRPC.StreamPollInterval,
 		cfg.GRPC.StreamOverlap,
 		wakes.uplinks,

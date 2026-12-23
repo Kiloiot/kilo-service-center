@@ -141,8 +141,8 @@ func downlinkQueueEntryToProto(msg *storage.DownlinkMessage) *pb.DownlinkMessage
 	return protoMsg
 }
 
-// baseStationEUI renders a stored base station EUI; zero, no station, renders
-// empty.
+// baseStationEUI renders a base station EUI; zero, no station or one the caller
+// may not know, renders empty.
 func baseStationEUI(eui uint64) string {
 	if eui == 0 {
 		return ""

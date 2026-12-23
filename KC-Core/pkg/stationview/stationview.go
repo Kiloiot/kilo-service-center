@@ -8,7 +8,6 @@ package stationview
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/authz"
@@ -22,8 +21,6 @@ const ForeignSignalVisible = true
 
 // NoStation is the stand-in that leaves another tenant's station unnamed.
 const NoStation uint64 = 0
-
-var errNilOwnership = errors.New("station view: station ownership is nil")
 
 // Viewer is who is shown base stations: a tenant, or a system administrator
 // acting in it.
@@ -54,11 +51,8 @@ type Directory struct {
 }
 
 // NewDirectory builds the directory over the registered stations.
-func NewDirectory(owners Ownership) (*Directory, error) {
-	if owners == nil {
-		return nil, errNilOwnership
-	}
-	return &Directory{owners: owners}, nil
+func NewDirectory(owners Ownership) *Directory {
+	return &Directory{owners: owners}
 }
 
 // Sight resolves the stations for the viewer in one lookup; an

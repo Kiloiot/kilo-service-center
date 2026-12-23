@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/adapters/streamwake"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
@@ -47,7 +48,7 @@ func receivedTwice() *Service {
 			{BsEui: stationSecondaryEUI, Rssi: stationSecondaryRssi, Snr: stationSecondarySnr},
 		},
 	}
-	return New(tenantMessages{uplink: uplink}, nil, testPollInterval, testOverlap, streamwake.NewSignal(), testBatchSize, logger.NewNop())
+	return New(tenantMessages{uplink: uplink}, nil, stationtest.Directory(stationtest.Everyone{}), testPollInterval, testOverlap, streamwake.NewSignal(), testBatchSize, logger.NewNop())
 }
 
 // Every station that received the uplink, primary or secondary, retrieves it.

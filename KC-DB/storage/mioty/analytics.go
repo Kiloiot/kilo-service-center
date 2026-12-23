@@ -9,7 +9,7 @@ type ULDataMessageFilter struct {
 	BsEui      *uint64
 	StartTime  *time.Time
 	EndTime    *time.Time
-	SearchTerm *string // Optional search term for ep_eui, bs_eui, or user_data
+	SearchTerm *string // Optional search term for ep_eui or user_data
 	Direction  *string // Filter by direction: "uplink" | "downlink" | nil (all)
 	Duplicate  *bool   // SCACI §3.8.1 multi-base-station reception flag
 	DlOpen     *bool   // SCACI §3.8.1 dlOpen

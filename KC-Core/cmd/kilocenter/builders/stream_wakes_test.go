@@ -15,6 +15,7 @@ import (
 	messagesservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/messages"
 	pkgconfig "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -136,7 +137,7 @@ func TestStreamWakes_AStoredRowReachesItsStreamLongBeforeThePoll(t *testing.T) {
 		adapters.NewEUIResolver(repos.BaseStations, repos.Endpoints), nil, wakeTestPoll, wakeTestOverlap, wakes.events, 0, log)
 	eventStream, err := events.Stream(ctx, tenantID, nil)
 	require.NoError(t, err)
-	messages := messagesservice.New(adapters.NewMessageListingStoreAdapter(repos.Messages), nil, wakeTestPoll, wakeTestOverlap, wakes.uplinks, 0, log)
+	messages := messagesservice.New(adapters.NewMessageListingStoreAdapter(repos.Messages), nil, stationview.NewDirectory(repos.BaseStations), wakeTestPoll, wakeTestOverlap, wakes.uplinks, 0, log)
 	uplinkStream, err := messages.StreamMessages(ctx, tenantID, &grpcservices.MessageFilters{})
 	require.NoError(t, err)
 

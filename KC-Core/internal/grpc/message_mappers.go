@@ -64,7 +64,7 @@ func ulDataMessageToProto(msg *mioty.ULDataMessage) *pb.Message {
 	pbMsg := &pb.Message{
 		Id:               msg.ID,
 		EpEui:            mioty.FormatEUI64(msg.EpEui),
-		BsEui:            mioty.FormatEUI64(msg.BsEui),
+		BsEui:            baseStationEUI(msg.BsEui),
 		TenantId:         strconv.FormatInt(msg.TenantID, 10),
 		Payload:          msg.UserData,
 		Rssi:             msg.RSSI,
@@ -100,7 +100,7 @@ func ulDataMessageToBaseStationMessageProto(msg *mioty.ULDataMessage, bsEui uint
 	}
 	pbMsg := &pb.BaseStationMessage{
 		Id:              msg.ID,
-		BsEui:           mioty.FormatEUI64(msg.BsEui),
+		BsEui:           baseStationEUI(msg.BsEui),
 		EpEui:           mioty.FormatEUI64(msg.EpEui),
 		Payload:         msg.UserData,
 		Rssi:            msg.RSSI,
@@ -122,7 +122,7 @@ func ulDataMessageToBaseStationMessageProto(msg *mioty.ULDataMessage, bsEui uint
 		DecodeErrorCode: msg.DecodeErrorCode,
 	}
 	if reception, ok := msg.ReceptionAt(bsEui); ok {
-		pbMsg.BsEui = mioty.FormatEUI64(reception.BsEui)
+		pbMsg.BsEui = baseStationEUI(reception.BsEui)
 		pbMsg.Rssi = reception.Rssi
 		pbMsg.Snr = reception.Snr
 		pbMsg.EqSnr = valueOrZero(reception.EqSnr)
@@ -138,7 +138,7 @@ func baseStationReceptionsToProto(receptions []mioty.BaseStationReception) []*pb
 	result := make([]*pb.BaseStationReceptionInfo, 0, len(receptions))
 	for _, bs := range receptions {
 		info := &pb.BaseStationReceptionInfo{
-			BsEui:      mioty.FormatEUI64(bs.BsEui),
+			BsEui:      baseStationEUI(bs.BsEui),
 			RxTime:     bs.RxTime,
 			Snr:        bs.Snr,
 			Rssi:       bs.Rssi,
