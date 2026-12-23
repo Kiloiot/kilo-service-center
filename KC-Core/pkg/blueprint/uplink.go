@@ -17,4 +17,6 @@ type ApplicationSession struct {
 	Key []byte
 	// AppKeyCheck identifies the application key the session derives from.
 	AppKeyCheck []byte
+	// SessionKeyCheck identifies the session key itself, which a new over-the-air attachment changes.
+	SessionKeyCheck []byte
 }

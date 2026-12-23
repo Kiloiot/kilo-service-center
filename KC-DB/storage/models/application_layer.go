@@ -26,8 +26,9 @@ type ApplicationPacketCounter struct {
 	EndpointID int64
 	TenantID   int64
 	Kind       PacketCounterKind
-	// AppKeyCheck identifies the application key the counter was accepted under.
-	AppKeyCheck []byte
+	// KeyCheck identifies the key the count belongs to: the application key for the application counter,
+	// the application session key for the network counter, which an over-the-air attach resets.
+	KeyCheck []byte
 	// Counter is the full 32-bit counter of the last accepted telegram.
 	Counter uint32
 	// PacketCnt and RxTime identify the telegram that carried the counter.

@@ -11,9 +11,13 @@
 -- application_packet_counters holds, per endpoint and counter_kind, the last
 -- packet counter accepted: the application packet counter of the agnosticity
 -- modes (§3.5) and the network packet counter of the other protected modes
--- (§3.3); a counter that does not advance is refused. The counter is never
--- reused while the same application key is used, so app_key_check binds it to
--- that key and only a re-provisioned key starts a new count. packet_cnt and
+-- (§3.3); a counter that does not advance is refused. The application
+-- counter is never reused while the same application key is used, so
+-- key_check binds it to that key and only a re-provisioned key starts a new
+-- count. The network counter restarts with each over-the-air attach (radio
+-- protocol 1.1.1), so key_check binds it to the application session key:
+-- a new session starts a new count, and a pre-attached endpoint, whose
+-- session key is its application key, never does. packet_cnt and
 -- rx_time identify the telegram that carried it, so its receptions at other
 -- base stations are still decoded.
 --
@@ -49,7 +53,7 @@ CREATE TABLE IF NOT EXISTS application_packet_counters (
     endpoint_id BIGINT NOT NULL,
     tenant_id BIGINT NOT NULL,
     counter_kind VARCHAR(32) NOT NULL CHECK (counter_kind IN ('network', 'application')),
-    app_key_check BYTEA NOT NULL CHECK (octet_length(app_key_check) = 32),
+    key_check BYTEA NOT NULL CHECK (octet_length(key_check) = 32),
     counter BIGINT NOT NULL CHECK (counter BETWEEN 0 AND 4294967295),
     packet_cnt BIGINT NOT NULL CHECK (packet_cnt BETWEEN 0 AND 4294967295),
     rx_time BIGINT NOT NULL,
@@ -66,7 +70,7 @@ COMMENT ON TABLE application_packet_counters IS
     'Last packet counter of each kind accepted from an endpoint under its application key (AL 1.1.0 §3.3, §3.5)';
 COMMENT ON COLUMN application_packet_counters.counter_kind IS
     'network: the network packet counter of the other protected modes; application: the application packet counter of the agnosticity modes';
-COMMENT ON COLUMN application_packet_counters.app_key_check IS
+COMMENT ON COLUMN application_packet_counters.key_check IS
     'HMAC-SHA256 check value of the application key the counter was accepted under';
 COMMENT ON COLUMN application_packet_counters.counter IS
     'Full 32-bit counter of the last accepted telegram';

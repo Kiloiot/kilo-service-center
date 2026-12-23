@@ -121,6 +121,7 @@ func TestApplicationSession_PreAttachedUsesTheApplicationKey(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, endpoint.AppKey, got.Key)
 			assert.Equal(t, applayer.KeyCheckValue(endpoint.AppKey), got.AppKeyCheck)
+			assert.Equal(t, got.AppKeyCheck, got.SessionKeyCheck, "the session key of a pre-attached endpoint is its application key")
 
 			_, err = source.ApplicationSession(testutil.TestContext(), alUplink(), true)
 			requireToken(t, err, pkgblueprint.ErrForwardSecrecyNeedsAttach)
@@ -147,6 +148,8 @@ func TestApplicationSession_OverTheAirDerivesTheAnnexKey(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, alAnnexSessionKey, hex.EncodeToString(got.Key))
 	assert.Zero(t, chain.saves, "a static session key is derived, not kept")
+	assert.Equal(t, applayer.KeyCheckValue(got.Key), got.SessionKeyCheck)
+	assert.NotEqual(t, got.AppKeyCheck, got.SessionKeyCheck, "an over-the-air attach has a session key of its own")
 }
 
 // An edited network key does not end the over-the-air session: the endpoint

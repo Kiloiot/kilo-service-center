@@ -88,7 +88,7 @@ func (s *ApplicationSessionKeySource) ApplicationSession(
 	if err != nil {
 		return nil, sessionKeyRefusal(err)
 	}
-	return &pkgblueprint.ApplicationSession{Key: key, AppKeyCheck: appKeyCheck}, nil
+	return &pkgblueprint.ApplicationSession{Key: key, AppKeyCheck: appKeyCheck, SessionKeyCheck: applayer.KeyCheckValue(key)}, nil
 }
 
 // overTheAirAttachment is the attach counter of the over-the-air attachment in

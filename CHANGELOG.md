@@ -142,7 +142,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `blueprint.error.application_signature_mismatch`; a decode preview has no endpoint and reports
   `blueprint.error.application_key_missing`. Because another organization's base station can
   replay a captured telegram, the modes that count with the network packet counter refuse one that
-  is not ahead of the last accepted for the endpoint's application key, with
+  is not ahead of the last accepted in the endpoint's current session (a new over-the-air attach restarts the count), with
   `blueprint.error.network_counter_reused`; the receptions of one telegram by several stations
   still decode. Use the authenticity or agnosticity modes on a shared network: the
   confidentiality-only modes have no signature and cannot detect a wrong key.

@@ -12,22 +12,22 @@ import (
 )
 
 const sqlGetApplicationPacketCounter = `
-	SELECT app_key_check, counter, packet_cnt, rx_time
+	SELECT key_check, counter, packet_cnt, rx_time
 	FROM application_packet_counters
 	WHERE endpoint_id = $1 AND tenant_id = $2 AND counter_kind = $3`
 
 // sqlAdvanceApplicationPacketCounter records a counter only above the stored
 // one of the same application key, so concurrent receptions advance it once.
 const sqlAdvanceApplicationPacketCounter = `
-	INSERT INTO application_packet_counters (endpoint_id, tenant_id, counter_kind, app_key_check, counter, packet_cnt, rx_time)
+	INSERT INTO application_packet_counters (endpoint_id, tenant_id, counter_kind, key_check, counter, packet_cnt, rx_time)
 	VALUES ($1, $2, $3, $4, $5, $6, $7)
 	ON CONFLICT (endpoint_id, counter_kind) DO UPDATE
-	SET app_key_check = EXCLUDED.app_key_check,
+	SET key_check = EXCLUDED.key_check,
 	    counter = EXCLUDED.counter,
 	    packet_cnt = EXCLUDED.packet_cnt,
 	    rx_time = EXCLUDED.rx_time,
 	    updated_at = NOW()
-	WHERE application_packet_counters.app_key_check <> EXCLUDED.app_key_check
+	WHERE application_packet_counters.key_check <> EXCLUDED.key_check
 	   OR application_packet_counters.counter < EXCLUDED.counter`
 
 // ApplicationPacketCounterRepository stores the last packet counter of each
@@ -47,7 +47,7 @@ func (r *ApplicationPacketCounterRepository) Get(
 ) (*models.ApplicationPacketCounter, error) {
 	counter := &models.ApplicationPacketCounter{EndpointID: endpointID, TenantID: tenantID, Kind: kind}
 	err := r.db.QueryRowxContext(ctx, sqlGetApplicationPacketCounter, endpointID, tenantID, kind).
-		Scan(&counter.AppKeyCheck, &counter.Counter, &counter.PacketCnt, &counter.RxTime)
+		Scan(&counter.KeyCheck, &counter.Counter, &counter.PacketCnt, &counter.RxTime)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, storage.ErrNotFound
 	}
@@ -62,7 +62,7 @@ func (r *ApplicationPacketCounterRepository) Get(
 // is not below it.
 func (r *ApplicationPacketCounterRepository) Advance(ctx context.Context, counter *models.ApplicationPacketCounter) (bool, error) {
 	result, err := r.db.ExecContext(ctx, sqlAdvanceApplicationPacketCounter,
-		counter.EndpointID, counter.TenantID, counter.Kind, counter.AppKeyCheck,
+		counter.EndpointID, counter.TenantID, counter.Kind, counter.KeyCheck,
 		counter.Counter, counter.PacketCnt, counter.RxTime)
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", errWrapAdvanceApplicationPacketCounter, err)

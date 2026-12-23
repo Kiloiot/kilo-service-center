@@ -43,14 +43,14 @@ type payloadOpener interface {
 func newPayloadOpeners(layer ApplicationLayer) map[blueprint.CryptoMode]payloadOpener {
 	static := sessionKeys{keys: layer.Keys}
 	forward := sessionKeys{keys: layer.Keys, forwardSecret: true}
-	ledger := func(kind models.PacketCounterKind) counterLedger {
-		return counterLedger{counters: layer.Counters, window: layer.DuplicateWindow, kind: kind}
+	ledger := func(kind models.PacketCounterKind, boundTo func(*blueprint.ApplicationSession) []byte) counterLedger {
+		return counterLedger{counters: layer.Counters, window: layer.DuplicateWindow, kind: kind, boundTo: boundTo}
 	}
 	networkCounted := func(keys sessionKeys, inner sessionOpener) networkCountedPayload {
-		return networkCountedPayload{keys: keys, inner: inner, ledger: ledger(models.PacketCounterNetwork)}
+		return networkCountedPayload{keys: keys, inner: inner, ledger: ledger(models.PacketCounterNetwork, sessionKeyCheck)}
 	}
 	counted := func(keys sessionKeys) countedPayload {
-		return countedPayload{keys: keys, ledger: ledger(models.PacketCounterApplication)}
+		return countedPayload{keys: keys, ledger: ledger(models.PacketCounterApplication, applicationKeyCheck)}
 	}
 	return map[blueprint.CryptoMode]payloadOpener{
 		blueprint.CryptoModeNone:               plaintextPayload{},
@@ -197,7 +197,13 @@ type counterLedger struct {
 	// window is how far apart the receptions of one telegram can be.
 	window time.Duration
 	kind   models.PacketCounterKind
+	// boundTo names the key a count belongs to; another key starts a new count.
+	boundTo func(*blueprint.ApplicationSession) []byte
 }
+
+func applicationKeyCheck(session *blueprint.ApplicationSession) []byte { return session.AppKeyCheck }
+
+func sessionKeyCheck(session *blueprint.ApplicationSession) []byte { return session.SessionKeyCheck }
 
 // accept takes counter when it is above the last one or belongs to the telegram that carried it, and refuses it with token otherwise.
 func (l counterLedger) accept(
@@ -224,7 +230,7 @@ func (l counterLedger) advance(
 	ctx context.Context, uplink *blueprint.Uplink, session *blueprint.ApplicationSession, counter uint32, token string,
 ) error {
 	advanced, err := l.counters.Advance(ctx, &models.ApplicationPacketCounter{
-		EndpointID: uplink.EndpointID, TenantID: uplink.TenantID, Kind: l.kind, AppKeyCheck: session.AppKeyCheck,
+		EndpointID: uplink.EndpointID, TenantID: uplink.TenantID, Kind: l.kind, KeyCheck: l.boundTo(session),
 		Counter: counter, PacketCnt: uplink.PacketCnt, RxTime: uplink.RxTime,
 	})
 	if err != nil {
@@ -254,7 +260,7 @@ func (l counterLedger) last(
 	if err != nil {
 		return nil, unavailable(err)
 	}
-	if !bytes.Equal(stored.AppKeyCheck, session.AppKeyCheck) {
+	if !bytes.Equal(stored.KeyCheck, l.boundTo(session)) {
 		return nil, nil
 	}
 	return stored, nil

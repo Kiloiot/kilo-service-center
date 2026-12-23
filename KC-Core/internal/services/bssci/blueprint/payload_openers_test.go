@@ -37,6 +37,7 @@ const (
 var (
 	errTestStoreDown = errors.New("store down")
 	testAppKeyCheck  = bytes.Repeat([]byte{0x5A}, 32)
+	testSessionCheck = bytes.Repeat([]byte{0x6B}, 32)
 )
 
 // annexFormat reads the 3-byte annex plaintext abcdef.
@@ -108,7 +109,7 @@ func (c *memoryCounters) Advance(_ context.Context, counter *models.ApplicationP
 	if c.beforeAdvance != nil && c.beforeAdvance.Kind == counter.Kind {
 		*slot, c.beforeAdvance = c.beforeAdvance, nil
 	}
-	if *slot != nil && bytes.Equal((*slot).AppKeyCheck, counter.AppKeyCheck) && (*slot).Counter >= counter.Counter {
+	if *slot != nil && bytes.Equal((*slot).KeyCheck, counter.KeyCheck) && (*slot).Counter >= counter.Counter {
 		return false, nil
 	}
 	stored := *counter
@@ -125,7 +126,7 @@ func unhexTest(t *testing.T, s string) []byte {
 
 func annexKeys(t *testing.T) *recordedKeys {
 	t.Helper()
-	return &recordedKeys{session: &pkgblueprint.ApplicationSession{Key: unhexTest(t, annexSessionKey), AppKeyCheck: testAppKeyCheck}}
+	return &recordedKeys{session: &pkgblueprint.ApplicationSession{Key: unhexTest(t, annexSessionKey), AppKeyCheck: testAppKeyCheck, SessionKeyCheck: testSessionCheck}}
 }
 
 func newTestDecoder(t *testing.T, keys ApplicationSessionKeys, counters ApplicationPacketCounters) *DecoderService {
@@ -226,7 +227,7 @@ func TestDecode_AgnosticityAcceptsEachCounterOnce(t *testing.T) {
 			assert.Equal(t, unhexTest(t, "23456789aabbccddeeff001122"), result.DecodedData["b"])
 			assert.Equal(t, forwardSecret, keys.forwardSecret[0])
 			assert.Equal(t, models.ApplicationPacketCounter{
-				EndpointID: 70, TenantID: 7, Kind: models.PacketCounterApplication, AppKeyCheck: testAppKeyCheck, Counter: 0x102, PacketCnt: 40, RxTime: testRxTime,
+				EndpointID: 70, TenantID: 7, Kind: models.PacketCounterApplication, KeyCheck: testAppKeyCheck, Counter: 0x102, PacketCnt: 40, RxTime: testRxTime,
 			}, *counters.stored)
 
 			another := decodeProtected(t, decoder, mode, countedFormat, countedFirstEpoch, annexUplink(40, testRxTime+testDupWindow.Nanoseconds()))
@@ -243,7 +244,7 @@ func TestDecode_AgnosticityAcceptsEachCounterOnce(t *testing.T) {
 
 func TestDecode_AgnosticityRecoversTheUpperCounterBits(t *testing.T) {
 	counters := &memoryCounters{stored: &models.ApplicationPacketCounter{
-		Kind: models.PacketCounterApplication, AppKeyCheck: testAppKeyCheck, Counter: 0x00FFFFF0, PacketCnt: 9, RxTime: testRxTime,
+		Kind: models.PacketCounterApplication, KeyCheck: testAppKeyCheck, Counter: 0x00FFFFF0, PacketCnt: 9, RxTime: testRxTime,
 	}}
 	decoder := newTestDecoder(t, annexKeys(t), counters)
 
@@ -259,7 +260,7 @@ func TestDecode_AgnosticityRecoversTheUpperCounterBits(t *testing.T) {
 
 func TestDecode_AgnosticityRefusesADeviceThatRestartedItsApplicationCounter(t *testing.T) {
 	counters := &memoryCounters{stored: &models.ApplicationPacketCounter{
-		Kind: models.PacketCounterApplication, AppKeyCheck: testAppKeyCheck, Counter: 0x200, PacketCnt: 9, RxTime: testRxTime,
+		Kind: models.PacketCounterApplication, KeyCheck: testAppKeyCheck, Counter: 0x200, PacketCnt: 9, RxTime: testRxTime,
 	}}
 	decoder := newTestDecoder(t, annexKeys(t), counters)
 	for _, mode := range []int{0x41, 0x51} {
@@ -271,11 +272,11 @@ func TestDecode_AgnosticityRefusesADeviceThatRestartedItsApplicationCounter(t *t
 
 func TestDecode_AgnosticityStartsOverForAnotherApplicationKey(t *testing.T) {
 	counters := &memoryCounters{stored: &models.ApplicationPacketCounter{
-		Kind: models.PacketCounterApplication, AppKeyCheck: bytes.Repeat([]byte{0x01}, 32), Counter: 0x00FFFFF0,
+		Kind: models.PacketCounterApplication, KeyCheck: bytes.Repeat([]byte{0x01}, 32), Counter: 0x00FFFFF0,
 	}}
 	result := decodeProtected(t, newTestDecoder(t, annexKeys(t), counters), 0x41, countedFormat, countedFirstEpoch, annexUplink(3, testRxTime))
 	require.True(t, result.Success, result.ErrorDetail)
-	assert.Equal(t, testAppKeyCheck, counters.stored.AppKeyCheck)
+	assert.Equal(t, testAppKeyCheck, counters.stored.KeyCheck)
 	assert.Equal(t, uint32(0x102), counters.stored.Counter)
 }
 
@@ -291,12 +292,12 @@ func TestDecode_AgnosticityRefusesATamperedPayloadWithoutCountingIt(t *testing.T
 }
 
 func TestDecode_AgnosticityRaceWithAnotherReception(t *testing.T) {
-	first := &models.ApplicationPacketCounter{Kind: models.PacketCounterApplication, AppKeyCheck: testAppKeyCheck, Counter: 0x102, PacketCnt: 40, RxTime: testRxTime}
+	first := &models.ApplicationPacketCounter{Kind: models.PacketCounterApplication, KeyCheck: testAppKeyCheck, Counter: 0x102, PacketCnt: 40, RxTime: testRxTime}
 	result := decodeProtected(t, newTestDecoder(t, annexKeys(t), &memoryCounters{beforeAdvance: first}),
 		0x41, countedFormat, countedFirstEpoch, annexUplink(40, testRxTime+1))
 	assert.True(t, result.Success, "the other reception of the same telegram counted first: %s", result.ErrorDetail)
 
-	other := &models.ApplicationPacketCounter{Kind: models.PacketCounterApplication, AppKeyCheck: testAppKeyCheck, Counter: 0x102, PacketCnt: 39, RxTime: testRxTime}
+	other := &models.ApplicationPacketCounter{Kind: models.PacketCounterApplication, KeyCheck: testAppKeyCheck, Counter: 0x102, PacketCnt: 39, RxTime: testRxTime}
 	assertRefused(t, decodeProtected(t, newTestDecoder(t, annexKeys(t), &memoryCounters{beforeAdvance: other}),
 		0x41, countedFormat, countedFirstEpoch, annexUplink(40, testRxTime+1)), pkgblueprint.ErrApplicationCounterReplayed)
 }
@@ -387,15 +388,53 @@ func TestDecode_NetworkCounterModesAcceptACounterAheadAndKeepTheStateAfterARefus
 	assert.Equal(t, uint32(6), before.Counter)
 }
 
-func TestDecode_NetworkCounterModesCountUnderTheApplicationKey(t *testing.T) {
+func attachedSession(t *testing.T, key []byte, sessionCheck byte) *recordedKeys {
+	t.Helper()
+	return &recordedKeys{session: &pkgblueprint.ApplicationSession{
+		Key: key, AppKeyCheck: testAppKeyCheck, SessionKeyCheck: bytes.Repeat([]byte{sessionCheck}, 32),
+	}}
+}
+
+func TestDecode_NetworkCounterRestartsWithANewOverTheAirSession(t *testing.T) {
 	counters := &memoryCounters{}
 	require.True(t, decodeProtected(t, newTestDecoder(t, annexKeys(t), counters), 0x01, annexFormat, annexCiphertext,
-		annexUplink(9, testRxTime)).Success)
+		annexUplink(900, testRxTime)).Success)
+
+	reattached := attachedSession(t, unhexTest(t, annexSessionKey), 0x7C)
+	result := decodeProtected(t, newTestDecoder(t, reattached, counters), 0x01, annexFormat, annexCiphertext,
+		annexUplink(1, testRxTime+testDupWindow.Nanoseconds()+1))
+	assert.True(t, result.Success, "the packet counter resets with an over-the-air attach: %s", result.ErrorDetail)
+	assert.Equal(t, uint32(1), counters.counterOf(models.PacketCounterNetwork).Counter)
+}
+
+func TestDecode_ATelegramOfAnEarlierSessionIsRefusedAfterAReattach(t *testing.T) {
+	counters := &memoryCounters{}
+	require.True(t, decodeProtected(t, newTestDecoder(t, annexKeys(t), counters), 0x11, annexFormat, annexSigned,
+		annexUplink(0, testRxTime)).Success)
+
+	reattached := attachedSession(t, bytes.Repeat([]byte{0x33}, 16), 0x7C)
+	assertRefused(t, decodeProtected(t, newTestDecoder(t, reattached, counters), 0x11, annexFormat, annexSigned,
+		annexUplink(0, testRxTime+testDupWindow.Nanoseconds()+1)), pkgblueprint.ErrApplicationSignatureMismatch)
+}
+
+func TestDecode_APreAttachedEndpointNeverRestartsItsNetworkCounter(t *testing.T) {
+	counters := &memoryCounters{}
+	decoder := newTestDecoder(t, annexKeys(t), counters)
+	require.True(t, decodeProtected(t, decoder, 0x01, annexFormat, annexCiphertext, annexUplink(9, testRxTime)).Success)
+	assertRefused(t, decodeProtected(t, decoder, 0x01, annexFormat, annexCiphertext,
+		annexUplink(3, testRxTime+testDupWindow.Nanoseconds()+1)), pkgblueprint.ErrNetworkCounterReused)
+}
+
+func TestDecode_AReprovisionedApplicationKeyRestartsTheApplicationCount(t *testing.T) {
+	counters := &memoryCounters{}
+	require.True(t, decodeProtected(t, newTestDecoder(t, annexKeys(t), counters), 0x41, countedFormat, countedFirstEpoch,
+		annexUplink(40, testRxTime)).Success)
 	other := &recordedKeys{session: &pkgblueprint.ApplicationSession{
-		Key: unhexTest(t, annexSessionKey), AppKeyCheck: bytes.Repeat([]byte{0x01}, 32),
+		Key: unhexTest(t, annexSessionKey), AppKeyCheck: bytes.Repeat([]byte{0x01}, 32), SessionKeyCheck: testSessionCheck,
 	}}
-	result := decodeProtected(t, newTestDecoder(t, other, counters), 0x01, annexFormat, annexCiphertext, annexUplink(3, testRxTime+1))
-	assert.True(t, result.Success, "a re-provisioned application key starts a new count: %s", result.ErrorDetail)
+	result := decodeProtected(t, newTestDecoder(t, other, counters), 0x41, countedFormat, countedFirstEpoch,
+		annexUplink(41, testRxTime+testDupWindow.Nanoseconds()+1))
+	assert.True(t, result.Success, "another application key starts a new count: %s", result.ErrorDetail)
 }
 
 func TestDecode_NetworkCounterModesKeepTheirCountApartFromTheApplicationCount(t *testing.T) {
@@ -408,14 +447,14 @@ func TestDecode_NetworkCounterModesKeepTheirCountApartFromTheApplicationCount(t 
 
 func TestDecode_NetworkCounterRaceWithAnotherReception(t *testing.T) {
 	first := &models.ApplicationPacketCounter{
-		Kind: models.PacketCounterNetwork, AppKeyCheck: testAppKeyCheck, Counter: 7, PacketCnt: 7, RxTime: testRxTime,
+		Kind: models.PacketCounterNetwork, KeyCheck: testSessionCheck, Counter: 7, PacketCnt: 7, RxTime: testRxTime,
 	}
 	result := decodeProtected(t, newTestDecoder(t, annexKeys(t), &memoryCounters{beforeAdvance: first}),
 		0x01, annexFormat, annexCiphertext, annexUplink(7, testRxTime+1))
 	assert.True(t, result.Success, "the other reception of the same telegram counted first: %s", result.ErrorDetail)
 
 	ahead := &models.ApplicationPacketCounter{
-		Kind: models.PacketCounterNetwork, AppKeyCheck: testAppKeyCheck, Counter: 8, PacketCnt: 8, RxTime: testRxTime,
+		Kind: models.PacketCounterNetwork, KeyCheck: testSessionCheck, Counter: 8, PacketCnt: 8, RxTime: testRxTime,
 	}
 	assertRefused(t, decodeProtected(t, newTestDecoder(t, annexKeys(t), &memoryCounters{beforeAdvance: ahead}),
 		0x01, annexFormat, annexCiphertext, annexUplink(7, testRxTime+1)), pkgblueprint.ErrNetworkCounterReused)
