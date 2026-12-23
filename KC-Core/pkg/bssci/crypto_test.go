@@ -1,13 +1,10 @@
 package bssci
 
 import (
-	"encoding/binary"
 	"encoding/hex"
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // Known-answer vectors computed outside this code base with OpenSSL
@@ -45,38 +42,4 @@ func TestDeriveSessionKey_KnownAnswer(t *testing.T) {
 	got, err := DeriveSessionKey(katEpEUI, katBytes(t, katNonceHex), katBytes(t, katSignHex), katBytes(t, katPresharedKeyHex))
 	require.NoError(t, err)
 	require.Equal(t, katSessionKeyHex, hex.EncodeToString(got))
-}
-
-func TestCurrentNetworkSessionKey(t *testing.T) {
-	presharedKey := katBytes(t, katPresharedKeyHex)
-	sessionKey := katBytes(t, katSessionKeyHex)
-	rotatedKey := katBytes(t, "000102030405060708090a0b0c0d0e0f")
-
-	endpoint := func(key []byte, attachedOverTheAir bool) *models.EndPoint {
-		ep := &models.EndPoint{NwkSnKey: key}
-		binary.BigEndian.PutUint64(ep.EUI[:], katEpEUI)
-		if attachedOverTheAir {
-			ep.Nonce = katBytes(t, katNonceHex)
-			ep.Sign = katBytes(t, katSignHex)
-		}
-		return ep
-	}
-
-	tests := []struct {
-		name          string
-		endpoint      *models.EndPoint
-		activeSession []byte
-		want          []byte
-	}{
-		{"never attached", endpoint(presharedKey, false), nil, presharedKey},
-		{"pre-attached session", endpoint(presharedKey, false), presharedKey, presharedKey},
-		{"over-the-air session", endpoint(presharedKey, true), sessionKey, sessionKey},
-		{"pre-attached after an earlier over-the-air attach", endpoint(presharedKey, true), presharedKey, presharedKey},
-		{"pre-shared key re-provisioned after the session began", endpoint(rotatedKey, true), sessionKey, rotatedKey},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.want, CurrentNetworkSessionKey(tc.endpoint, tc.activeSession))
-		})
-	}
 }

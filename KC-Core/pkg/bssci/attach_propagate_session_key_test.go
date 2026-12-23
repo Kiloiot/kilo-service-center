@@ -13,23 +13,19 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
-// attachedSessionKeys answers from what an attach persisted - the endpoint's
-// attach material and its active session key - the way the storage-backed
-// source does.
+// attachedSessionKeys answers from what an attach persisted - the active
+// session key once an over-the-air attach recorded one, otherwise the
+// pre-shared key - the way the storage-backed source does.
 type attachedSessionKeys struct {
 	endpoint    models.EndPoint
 	persistence *recordingAttachPersistence
 }
 
 func (k attachedSessionKeys) NetworkSessionKey(context.Context, *models.EndPoint) ([]byte, error) {
-	endpoint := k.endpoint
-	var activeSessionKey []byte
 	if attaches := k.persistence.persisted(); len(attaches) > 0 {
-		last := attaches[len(attaches)-1]
-		endpoint.Nonce, endpoint.Sign = last.EndpointUpdates.Nonce, last.EndpointUpdates.Sign
-		activeSessionKey = last.EncryptedKey
+		return attaches[len(attaches)-1].EncryptedKey, nil
 	}
-	return CurrentNetworkSessionKey(&endpoint, activeSessionKey), nil
+	return k.endpoint.NwkSnKey, nil
 }
 
 // wireKey reads a Numeric[16] key field of a captured frame.

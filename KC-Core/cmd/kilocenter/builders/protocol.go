@@ -282,7 +282,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
 	}
 
-	sessionKeys, err := bssciservices.NewNetworkSessionKeySource(bssciInfra.EndpointRepo, infra.Repos.EndpointSessions)
+	sessionKeys, err := bssciservices.NewNetworkSessionKeySource(infra.Repos.EndpointSessions)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
 	}

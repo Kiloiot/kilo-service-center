@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Base stations never receive the pre-shared key of an endpoint that attached over the air.**
+  When that key is edited after the attach, every base station keeps receiving the session key the
+  endpoint attached with, until it attaches again; before, they received the new pre-shared key.
+
 - **Signing in with a provider to an account linked before the provider was recorded passes the
   same checks as a new link.** Such an account is refused while it has a password and an email
   nobody confirmed, until an administrator marks the email verified on the user.
