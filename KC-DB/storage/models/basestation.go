@@ -88,6 +88,11 @@ type BaseStation struct {
 	TLSCertFingerprint      *string        `json:"tls_cert_fingerprint,omitempty" db:"tls_cert_fingerprint"`
 	TLSCertExpiresAt        *time.Time     `json:"tls_cert_expires_at,omitempty" db:"tls_cert_expires_at"`
 
+	// IsNetworkApproved is set only by a system administrator: an approved
+	// station is sent the attachments of every tenant, any other only its own
+	// tenant's.
+	IsNetworkApproved bool `json:"is_network_approved" db:"is_network_approved"`
+
 	// MQTT Configuration
 	MQTTBrokerURL   *string `json:"mqtt_broker_url,omitempty" db:"mqtt_broker_url"`
 	MQTTClientID    *string `json:"mqtt_client_id,omitempty" db:"mqtt_client_id"`
@@ -179,4 +184,14 @@ func (ct *ConnectionType) Scan(value interface{}) error {
 // Value implements the driver.Valuer interface for ConnectionType
 func (ct ConnectionType) Value() (driver.Value, error) {
 	return string(ct), nil
+}
+
+// IssuedCertificate is a client certificate issued for a base station, its
+// CA and its encrypted private key, as issuance stores them.
+type IssuedCertificate struct {
+	CACertificate string
+	Certificate   string
+	SealedKey     string
+	Fingerprint   string
+	ExpiresAt     time.Time
 }

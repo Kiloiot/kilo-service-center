@@ -8,10 +8,12 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/clientaddr"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/Kiloiot/kilo-service-center/KC-Identity/internal/services/grpcservices"
+	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
 )
 
 // Login authenticates user and returns tokens with user profile.
@@ -30,10 +32,17 @@ func (s *Service) Login(ctx context.Context, email, password string) (*grpcservi
 		return nil, ErrTokenGenerationDisabled
 	}
 
+	client := clientOf(ctx)
+	if err := s.reserveLoginAttempt(ctx, email, client); err != nil {
+		return nil, err
+	}
+	// Every refusal counts alike, so the lockout cannot tell a disabled or
+	// password-less account from an unknown one.
 	user, err := s.verifiedUser(ctx, email, password)
 	if err != nil {
 		return nil, err
 	}
+	s.recordLoginSuccess(ctx, email, client)
 
 	memberships, err := s.loginMemberships(ctx, user, email)
 	if err != nil {
@@ -64,19 +73,60 @@ func (s *Service) Login(ctx context.Context, email, password string) (*grpcservi
 	}, nil
 }
 
+// clientOf names the client a sign-in is counted under; without one every such sign-in shares a single budget.
+func clientOf(ctx context.Context) string {
+	client, err := pkgcontext.GetClientAddress(ctx)
+	if err != nil {
+		return clientaddr.Unknown
+	}
+	return client
+}
+
+// reserveLoginAttempt counts the attempt before the password is hashed, so
+// parallel guesses cannot pass the limits, and refuses it once the client, or
+// an unknown client of an account that reached its own limit, is locked. A
+// store that cannot answer refuses the sign-in.
+func (s *Service) reserveLoginAttempt(ctx context.Context, email, client string) error {
+	allowed, err := s.lockout.Attempts.ReserveAttempt(ctx, email, client, s.lockout.Limits)
+	if err != nil {
+		s.logger.ErrorContext(ctx, logAuthLoginFailed, logger.FieldEmail, email, logger.FieldError, err)
+		return fmt.Errorf("%s: %w", errPrefixLoginFailureLookup, err)
+	}
+	if !allowed {
+		s.logger.WarnContext(ctx, logAuthLoginFailed, logger.FieldEmail, email, logger.FieldReason, reasonTooManyAttempts)
+		return ErrTooManyLoginAttempts
+	}
+	return nil
+}
+
+func (s *Service) releaseLoginAttempt(ctx context.Context, email, client string) {
+	if err := s.lockout.Attempts.ReleaseAttempt(ctx, email, client); err != nil {
+		s.logger.WarnContext(ctx, logAuthLoginAttemptReleaseFailed, logger.FieldEmail, email, logger.FieldError, err)
+	}
+}
+
+func (s *Service) recordLoginSuccess(ctx context.Context, email, client string) {
+	if err := s.lockout.Attempts.RecordSuccess(ctx, email, client); err != nil {
+		s.logger.WarnContext(ctx, logAuthLoginSuccessRecordFailed, logger.FieldEmail, email, logger.FieldError, err)
+	}
+}
+
 // verifiedUser returns the active user with email whose password matches.
 func (s *Service) verifiedUser(ctx context.Context, email, password string) (*models.User, error) {
 	user, err := s.userStore.GetByEmail(ctx, email)
 	if err != nil {
 		// Don't reveal whether email exists
+		hashAsLong(password)
 		s.logger.WarnContext(ctx, logAuthLoginFailed, logger.FieldEmail, email, logger.FieldReason, reasonUserNotFound)
 		return nil, ErrInvalidCredentials
 	}
 	if err := requireActive(user); err != nil {
+		hashAsLong(password)
 		s.logger.WarnContext(ctx, logAuthLoginFailed, logger.FieldEmail, email, logger.FieldReason, reasonUserInactive)
 		return nil, err
 	}
 	if user.PasswordHash == nil || *user.PasswordHash == "" {
+		hashAsLong(password)
 		s.logger.WarnContext(ctx, logAuthLoginFailed, logger.FieldEmail, email, logger.FieldReason, reasonNoPasswordSet)
 		return nil, ErrNoPasswordSet
 	}

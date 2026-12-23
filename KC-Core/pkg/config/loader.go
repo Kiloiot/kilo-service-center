@@ -190,6 +190,10 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("protocol.ack_timeout", DefaultProtocolAckTimeout)
 	v.SetDefault("protocol.connection_establishment_timeout", DefaultProtocolConnectionEstablishmentTimeout)
 	v.SetDefault("protocol.socket_write_timeout", DefaultProtocolSocketWriteTimeout)
+	v.SetDefault("protocol.max_pending_connections", DefaultProtocolMaxPendingConnections)
+	v.SetDefault("protocol.tls_handshake_timeout", DefaultProtocolTLSHandshakeTimeout)
+	v.SetDefault("protocol.max_pending_per_source", DefaultProtocolMaxPendingPerSource)
+	v.SetDefault("protocol.proxy_trusted_proxies", []string{})
 	v.SetDefault("protocol.status_request_interval", DefaultProtocolStatusRequestInterval)
 	v.SetDefault("protocol.status_request_initial_delay", DefaultProtocolStatusRequestInitialDelay)
 	v.SetDefault("protocol.dlrx_query_timeout", DefaultProtocolDLRXQueryTimeout)
@@ -301,6 +305,10 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("auth.login_url", DefaultAuthLoginURL)
 	v.SetDefault("auth.login_label", AuthDefaultLoginLabel) // Existing constant
 	v.SetDefault("auth.login_redirect", DefaultAuthLoginRedirect)
+	v.SetDefault("auth.login_lockout.max_failures", DefaultAuthLoginLockoutMaxFailures)
+	v.SetDefault("auth.login_lockout.account_max_failures", DefaultAuthLoginLockoutAccountMaxFailures)
+	v.SetDefault("auth.login_lockout.window", DefaultAuthLoginLockoutWindowStr)
+	v.SetDefault("auth.login_lockout.known_client_ttl", DefaultAuthLoginLockoutKnownClientTTLStr)
 	v.SetDefault("auth.logout_url", DefaultAuthLogoutURL)
 
 	// External authentication provider defaults
@@ -343,6 +351,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("auth.oauth2.email_claim", AuthDefaultEmailClaim)    // Existing constant
 
 	// Redis defaults (required when OIDC or OAuth2 enabled)
+	v.SetDefault("redis.enabled", false)
 	v.SetDefault("redis.host", DefaultRedisHost)
 	v.SetDefault("redis.port", DefaultRedisPort)
 	v.SetDefault("redis.password", DefaultRedisPassword)
@@ -380,9 +389,14 @@ func setDefaults(v *viper.Viper) {
 
 	// Gateway rate limit defaults
 	v.SetDefault("gateway.rate_limit.enabled", DefaultGatewayRateLimitEnabled)
-	v.SetDefault("gateway.rate_limit.requests_per_min", DefaultGatewayRateLimitRequestsPerMin)
-	v.SetDefault("gateway.rate_limit.burst", DefaultGatewayRateLimitBurst)
 	v.SetDefault("gateway.rate_limit.cleanup_interval", DefaultGatewayRateLimitCleanupStr)
+	v.SetDefault("gateway.rate_limit.trusted_proxies", []string{})
+	v.SetDefault("gateway.rate_limit.cloudflare_proxies", []string{})
+	v.SetDefault("gateway.rate_limit.max_clients", DefaultGatewayRateLimitMaxClients)
+	setRateLimitClassDefault(v, RateLimitClassRegistration, DefaultGatewayRateLimitRegistrationRequestsPerMin, DefaultGatewayRateLimitRegistrationBurst)
+	setRateLimitClassDefault(v, RateLimitClassCredential, DefaultGatewayRateLimitCredentialRequestsPerMin, DefaultGatewayRateLimitCredentialBurst)
+	setRateLimitClassDefault(v, RateLimitClassRefresh, DefaultGatewayRateLimitRefreshRequestsPerMin, DefaultGatewayRateLimitRefreshBurst)
+	setRateLimitClassDefault(v, RateLimitClassCertificate, DefaultGatewayRateLimitCertificateRequestsPerMin, DefaultGatewayRateLimitCertificateBurst)
 
 	// Gateway resilience defaults
 	v.SetDefault("gateway.resilience.dial_timeout", DefaultGatewayResilienceDialTimeoutStr)
@@ -400,4 +414,18 @@ func setDefaults(v *viper.Viper) {
 
 	// Identity service defaults
 	v.SetDefault("identity.address", DefaultIdentityAddress)
+}
+
+// Viper key fragments addressing one gateway rate-limit class.
+const (
+	rateLimitClassesKey           = "gateway.rate_limit.classes."
+	rateLimitRequestsPerMinSuffix = ".requests_per_min"
+	rateLimitBurstSuffix          = ".burst"
+)
+
+// setRateLimitClassDefault registers the default budget of one gateway rate-limit class.
+func setRateLimitClassDefault(v *viper.Viper, class string, requestsPerMin, burst int) {
+	key := rateLimitClassesKey + class
+	v.SetDefault(key+rateLimitRequestsPerMinSuffix, requestsPerMin)
+	v.SetDefault(key+rateLimitBurstSuffix, burst)
 }

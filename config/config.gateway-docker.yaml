@@ -6,9 +6,23 @@ gateway:
   health_port: 8087
   rate_limit:
     enabled: true
-    requests_per_min: 5
-    burst: 3
     cleanup_interval: 10m
+    max_clients: 100000  # budgets kept at once; the least recently used client is dropped first
+    trusted_proxies: []  # docker-compose sets KILOCENTER_GATEWAY_RATE_LIMIT_TRUSTED_PROXIES to the kc-web (nginx) address
+    cloudflare_proxies: []  # Cloudflare's published CIDRs when Cloudflare is in front of kc-web; such a request counts under its CF-Connecting-IP
+    classes:
+      registration:      # RegisterAccount, CompleteCEOnboarding
+        requests_per_min: 5
+        burst: 3
+      credential:        # Login, ChangePassword, ExchangeOIDC, ExchangeOAuth2
+        requests_per_min: 20
+        burst: 10
+      refresh:           # RefreshTokens
+        requests_per_min: 300
+        burst: 60
+      certificate:       # GenerateCertificate
+        requests_per_min: 5
+        burst: 3
 
 internal_auth:
   peer_secret: ""

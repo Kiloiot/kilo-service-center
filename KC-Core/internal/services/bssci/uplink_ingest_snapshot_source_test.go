@@ -10,6 +10,7 @@ import (
 	pkgblueprint "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/google/uuid"
@@ -60,7 +61,7 @@ func TestUplinkIngest_SnapshotWithoutSourceWritesNoBlueprintReference(t *testing
 	payload.Format = &format
 
 	_, err = svc.Ingest(testutil.TestContextWithTenant(uplinkIngestTestTenantID), payload,
-		bssci.UplinkIngestOptions{Source: bssci.UplinkSourceBSSCI})
+		bssci.UplinkIngestOptions{Source: bssci.UplinkSourceBSSCI, Reach: propagation.NewReach(false, uplinkIngestTestTenantID)})
 	require.NoError(t, err)
 
 	require.Len(t, store.requests, 1)

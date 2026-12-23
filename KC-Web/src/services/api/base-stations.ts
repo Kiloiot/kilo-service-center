@@ -73,6 +73,7 @@ export const baseStationsApi = {
         certificateExpiresAt: bs.certificateExpiresAt?.toISOString(),
         tlsCertFingerprint: bs.tlsCertFingerprint,
         sessionStartedAt: bs.sessionStartedAt?.toISOString(),
+        isNetworkApproved: bs.isNetworkApproved,
       };
       return mapBaseStation(apiFormat);
     });
@@ -113,6 +114,7 @@ export const baseStationsApi = {
         certificateExpiresAt: bs.certificateExpiresAt?.toISOString(),
         tlsCertFingerprint: bs.tlsCertFingerprint,
         sessionStartedAt: bs.sessionStartedAt?.toISOString(),
+        isNetworkApproved: bs.isNetworkApproved,
       };
       return mapBaseStation(apiFormat);
     } catch (error) {
@@ -204,6 +206,11 @@ export const baseStationsApi = {
       locationUpdatedAt: response.locationUpdatedAt?.toISOString(),
     };
     return mapBaseStation(apiFormat);
+  },
+
+  /** Sets whether the base station serves the shared network (server administrators only). */
+  async setNetworkApproval(eui: string, approved: boolean): Promise<void> {
+    await baseStationsRpc.setBaseStationNetworkApproval(eui, approved);
   },
 
   /**

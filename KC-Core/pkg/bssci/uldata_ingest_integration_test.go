@@ -175,8 +175,15 @@ func (r *ulTestEndpointRepo) EndpointAttachmentStateUpdate(_ context.Context, _ 
 	return nil
 }
 
-func (r *ulTestEndpointRepo) EndpointAttachSessionUpdate(_ context.Context, _ int64, _ int64, _ models.EndpointAttachSessionParams) error {
-	r.updateFieldsCalls++
+func (r *ulTestEndpointRepo) AttachmentStands(context.Context, int64, int64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (r *ulTestEndpointRepo) DetachmentStands(context.Context, uint64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (r *ulTestEndpointRepo) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }
 
@@ -200,9 +207,6 @@ func (r *ulTestEndpointRepo) GetByID(context.Context, int64, int64) (*models.End
 	return nil, nil
 }
 
-func (r *ulTestEndpointRepo) GetByTenant(context.Context, int64) ([]*models.EndPoint, error) {
-	return nil, nil
-}
 func (r *ulTestEndpointRepo) CountByTenant(context.Context, int64) (int64, error) { return 0, nil }
 func (r *ulTestEndpointRepo) ListByTenantPaginated(context.Context, int64, int, int) ([]*models.EndPoint, error) {
 	return nil, nil
@@ -226,8 +230,20 @@ func (*ulTestEndpointRepo) LockAttachCounter(context.Context, int64, int64) (*ui
 	return nil, nil
 }
 
-func (*ulTestEndpointRepo) GetByAttachmentChangedSince(context.Context, int64, string, *time.Time) ([]*models.EndPoint, error) {
-	return nil, nil
+func (*ulTestEndpointRepo) ListByStatus(context.Context, string, int64, int) (models.EndpointPage, error) {
+	return models.EndpointPage{}, nil
+}
+
+func (*ulTestEndpointRepo) ListAttachmentChangedSince(context.Context, string, *time.Time, int64, int) (models.EndpointPage, error) {
+	return models.EndpointPage{}, nil
+}
+
+func (*ulTestEndpointRepo) ListTenantByStatus(context.Context, int64, string, int64, int) (models.EndpointPage, error) {
+	return models.EndpointPage{}, nil
+}
+
+func (*ulTestEndpointRepo) ListTenantAttachmentChangedSince(context.Context, int64, string, *time.Time, int64, int) (models.EndpointPage, error) {
+	return models.EndpointPage{}, nil
 }
 
 func (r *ulTestEndpointRepo) CreateWithStatus(ctx context.Context, ep *models.EndPoint, status string) error {
@@ -285,20 +301,31 @@ func (s *ulCapturingStorage) BeginTx(_ context.Context) (bssci.AttachTx, error) 
 	return ulAttachTx{endpoints: s.endpointRepo}, nil
 }
 
-// ulAttachTx commits an attach or attach propagate against the endpoint fake,
-// for an endpoint without an active session.
+// ulAttachTx commits an attach against the endpoint fake, for an endpoint
+// without an active session.
 type ulAttachTx struct {
 	endpoints *ulTestEndpointRepo
 }
 
 func (t ulAttachTx) EndPoints() interfaces.EndpointRepository { return t.endpoints }
 func (ulAttachTx) EndPointSessions() interfaces.EndPointSessionRepository {
-	return attPrpNoActiveSession{}
+	return ulNoActiveSession{}
 }
-func (ulAttachTx) Commit() error                           { return nil }
-func (ulAttachTx) Rollback() error                         { return nil }
-func (s *ulCapturingStorage) Ping(_ context.Context) error { return nil }
-func (s *ulCapturingStorage) Close() error                 { return nil }
+
+// ulNoActiveSession serves the endpoint-session calls the attach transaction makes.
+type ulNoActiveSession struct {
+	interfaces.EndPointSessionRepository
+}
+
+func (ulNoActiveSession) GetActive(context.Context, string) (*models.EndPointSession, error) {
+	return nil, nil
+}
+
+func (ulNoActiveSession) Create(context.Context, *models.EndPointSession) error { return nil }
+func (ulAttachTx) Commit() error                                                { return nil }
+func (ulAttachTx) Rollback() error                                              { return nil }
+func (s *ulCapturingStorage) Ping(_ context.Context) error                      { return nil }
+func (s *ulCapturingStorage) Close() error                                      { return nil }
 
 // ulCapturingEventStore captures system events for UL data tests
 type ulCapturingEventStore struct {

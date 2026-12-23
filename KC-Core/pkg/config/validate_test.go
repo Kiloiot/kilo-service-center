@@ -287,3 +287,34 @@ func TestValidate_CE_SCACIEnabledWithoutStrictFlags(t *testing.T) {
 		t.Fatalf("CE with SCACI keeps its default-tenant isolation, got: %v", err)
 	}
 }
+
+// TestValidate_RedisEnabled refuses a Redis the installation turned on but
+// cannot reach, and leaves an unused Redis setting alone.
+func TestValidate_RedisEnabled(t *testing.T) {
+	cases := []struct {
+		name    string
+		redis   RedisConfig
+		wantErr string
+	}{
+		{name: "off with no host", redis: RedisConfig{}},
+		{name: "on with host and port", redis: RedisConfig{Enabled: flagEnabled, Host: DefaultRedisHost, Port: DefaultRedisPort}},
+		{name: "on without host", redis: RedisConfig{Enabled: flagEnabled, Port: DefaultRedisPort}, wantErr: MsgRedisHostRequired},
+		{name: "on with port zero", redis: RedisConfig{Enabled: flagEnabled, Host: DefaultRedisHost}, wantErr: MsgRedisPortInvalid},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := minValidConfig()
+			cfg.Redis = tc.redis
+			err := cfg.Validate()
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("Validate() = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil || err.Error() != tc.wantErr {
+				t.Fatalf("Validate() = %v, want %q", err, tc.wantErr)
+			}
+		})
+	}
+}

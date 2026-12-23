@@ -35,6 +35,9 @@ const (
 	// serviceAccountIDKey stores the API key UUID of a caller that authenticated
 	// with an organization service-account key, which has no user
 	serviceAccountIDKey contextKey = "service_account_id"
+
+	// clientAddressKey stores the client key (an IPv4 address or an IPv6 /64) per-client limits are kept under
+	clientAddressKey contextKey = "client_address"
 )
 
 // Errors
@@ -50,6 +53,9 @@ var (
 
 	// errNoServiceAccountInContext is returned when no service-account key is in context
 	errNoServiceAccountInContext = errors.New("no service account in context")
+
+	// errNoClientAddressInContext is returned when no client address is in context
+	errNoClientAddressInContext = errors.New("no client address in context")
 
 	// errInvalidTenantIDFormat is returned when the string tenant ID in
 	// context cannot be parsed as an integer
@@ -144,4 +150,18 @@ func GetServiceAccountID(ctx context.Context) (uuid.UUID, error) {
 		return uuid.Nil, errNoServiceAccountInContext
 	}
 	return keyID, nil
+}
+
+// WithClientAddress records the client key per-client limits are kept under.
+func WithClientAddress(ctx context.Context, address string) context.Context {
+	return context.WithValue(ctx, clientAddressKey, address)
+}
+
+// GetClientAddress returns the client key per-client limits are kept under.
+func GetClientAddress(ctx context.Context) (string, error) {
+	address, ok := ctx.Value(clientAddressKey).(string)
+	if !ok || address == "" {
+		return "", errNoClientAddressInContext
+	}
+	return address, nil
 }

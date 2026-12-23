@@ -1,8 +1,10 @@
 package bssci
 
 import (
+	"slices"
 	"time"
-	// Shared MIOTY helpers (FormatEUI64, EPStatus)
+
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport"
 )
 
 // Config holds server configuration
@@ -43,6 +45,17 @@ type Config struct {
 	DLRXQueryTimeout time.Duration
 	// DLRXCleanupInterval is the dlRxStatQry expiry sweep cadence
 	DLRXCleanupInterval time.Duration
+	// Admission bounds the connections that have not completed their connect.
+	Admission nettransport.AdmissionLimits
+	// RevokeNotHeldCodes are the POSIX codes of a dlDataRev error answer that
+	// say the station does not hold the downlink.
+	RevokeNotHeldCodes []int
+}
+
+// revokeNotHeld tells whether a dlDataRev error answer's code says the
+// station does not hold the downlink.
+func (c *Config) revokeNotHeld(code int) bool {
+	return c != nil && slices.Contains(c.RevokeNotHeldCodes, code)
 }
 
 // operationAckTimeout returns the configured handshake wait bound, falling
@@ -70,6 +83,12 @@ func (c *Config) statusRequestInterval() time.Duration {
 		return c.StatusRequestInterval
 	}
 	return defaultStatusRequestInterval
+}
+
+// idleReadTimeout bounds the silence of an established session: a live base
+// station answers every status poll.
+func (c *Config) idleReadTimeout() time.Duration {
+	return c.statusRequestInitialDelay() + missedStatusPollsBeforeIdle*c.statusRequestInterval()
 }
 
 // statusRequestInitialDelay returns the configured delay before the first

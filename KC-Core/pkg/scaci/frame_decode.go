@@ -6,6 +6,8 @@ import (
 	"math"
 
 	"github.com/vmihailenco/msgpack/v5"
+
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport"
 )
 
 // normalizeInt64 converts a decoded frame integer to int64: MessagePack picks
@@ -54,7 +56,13 @@ func normalizeInt64(v interface{}) (int64, bool) {
 func decodePayload(payload []byte, v interface{}) error {
 	trimmed := bytes.TrimLeft(payload, jsonWhitespace)
 	if len(trimmed) == 0 || trimmed[0] != jsonObjectStart {
+		if err := nettransport.ValidateMessagePack(payload); err != nil {
+			return err
+		}
 		return msgpack.Unmarshal(payload, v)
+	}
+	if err := nettransport.ValidateJSON(trimmed); err != nil {
+		return err
 	}
 	decoder := json.NewDecoder(bytes.NewReader(trimmed))
 	decoder.UseNumber()

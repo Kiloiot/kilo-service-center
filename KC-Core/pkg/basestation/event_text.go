@@ -36,6 +36,10 @@ var eventDescribers = map[string]eventDescriber{
 		return eventText{models.EventSeverityInfo,
 			titleBSPingAnswered, fmt.Sprintf(descriptionFmtBSPingAnswered, stationName(data), euiStr, data[models.EventDetailKeyOpID])}
 	},
+	models.EventTypeEndpointUplinkUnregistered: func(euiStr string, data map[string]interface{}) eventText {
+		return eventText{models.EventSeverityWarning, titleBSUplinkUnregistered,
+			fmt.Sprintf(descriptionFmtBSUplinkUnregistered, stationName(data), euiStr, data[models.EventDetailKeyCount], data[models.EventDetailKeyEpEui])}
+	},
 	models.EventTypeBaseStationStatusAnswered: func(euiStr string, data map[string]interface{}) eventText {
 		return eventText{models.EventSeverityInfo,
 			titleBSStatusAnswered, fmt.Sprintf(descriptionFmtBSStatusAnswered, stationName(data), euiStr, data[models.EventDetailKeyOpID])}

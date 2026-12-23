@@ -19,6 +19,7 @@ export {
   useExportBaseStationMessages,
   useGenerateCertificate,
   useRetryCertificateGeneration,
+  useSetBaseStationNetworkApproval,
   useUpdateBaseStation,
   useUpdateBaseStationEui,
 } from "./useBaseStations";
@@ -80,7 +81,6 @@ export { useVersionInfo } from "./useVersionInfo";
 export {
   useChangeOwnPassword,
   useExchangeAuthCode,
-  useLoadAuthProfile,
   useLogin,
   useLogout,
   useRegisterAccount,

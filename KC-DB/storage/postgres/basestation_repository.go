@@ -30,14 +30,10 @@ type BaseStationRepository struct {
 	db    *sqlx.DB
 }
 
-const updateFixedArgs = 2
-
 // resourceBaseStation names this repository's resource in duplicate errors.
 const resourceBaseStation = "base station"
 
 // NewBaseStationRepository creates a new PostgreSQL Base Station repository
-// updateFixedArgs counts the leading fixed parameters (tenant, id) of the
-// dynamic update statement.
 func NewBaseStationRepository(db *sqlx.DB, clk clock.Clock, log logger.Logger) *BaseStationRepository {
 	return &BaseStationRepository{
 		log: log, clock: clk, db: db}
@@ -95,7 +91,7 @@ func (r *BaseStationRepository) GetByID(ctx context.Context, tenantID, id int64)
 			connection_type, service_center_url,
 			tls_ca_certificate, tls_certificate, tls_key,
 			tls_auth_required, tls_hostname_verification,
-			tls_cert_fingerprint, tls_cert_expires_at,
+			tls_cert_fingerprint, tls_cert_expires_at, is_network_approved,
 			mqtt_broker_url, mqtt_client_id, mqtt_username, mqtt_password_encrypted, mqtt_topic_prefix,
 			is_online, last_seen_at, session_uuid, session_started_at,
 			uptime, status_code, status_message,
@@ -125,7 +121,7 @@ const baseStationColumns = `
 			connection_type, service_center_url,
 			tls_ca_certificate, tls_certificate, tls_key,
 			tls_auth_required, tls_hostname_verification,
-			tls_cert_fingerprint, tls_cert_expires_at,
+			tls_cert_fingerprint, tls_cert_expires_at, is_network_approved,
 			mqtt_broker_url, mqtt_client_id, mqtt_username, mqtt_password_encrypted, mqtt_topic_prefix,
 			is_online, last_seen_at, session_uuid, session_started_at,
 			uptime, status_code, status_message,
@@ -142,6 +138,8 @@ const (
 	sqlGetBaseStationByEUI       = `SELECT` + baseStationColumns + ` FROM basestations WHERE tenant_id = $1 AND bs_eui = $2`
 	sqlGetBaseStationByEUIGlobal = `SELECT` + baseStationColumns + ` FROM basestations WHERE bs_eui = $1`
 	sqlDeleteBaseStationByEUI    = `DELETE FROM basestations WHERE tenant_id = $1 AND bs_eui = $2 RETURNING` + baseStationColumns
+	sqlLockNetworkApproval       = `SELECT is_network_approved, COALESCE(tls_cert_fingerprint, '') <> '' FROM basestations WHERE bs_eui = $1 FOR UPDATE`
+	sqlSetNetworkApproval        = `UPDATE basestations SET is_network_approved = $2, updated_at = NOW() WHERE bs_eui = $1`
 )
 
 // GetByEUI retrieves a Base Station by EUI
@@ -189,32 +187,33 @@ func (r *BaseStationRepository) ListAllLocations(ctx context.Context) ([]*models
 	return stations, nil
 }
 
+// baseStationUpdatableColumns are the base station columns Update may set:
+// every stored column except the row's identity, owner, EUI (UpdateEUI),
+// certificate (StoreIssuedCertificate, which withdraws the network approval)
+// and timestamps.
+var baseStationUpdatableColumns = newUpdatableColumns(
+	"name", "description", "connection_type", "service_center_url",
+	"tls_auth_required", "tls_hostname_verification",
+	"mqtt_broker_url", "mqtt_client_id", "mqtt_username", "mqtt_password_encrypted", "mqtt_topic_prefix",
+	"is_online", "last_seen_at", "session_uuid", "session_started_at",
+	"uptime", "status_code", "status_message", "tags", "bidi", "ul_load", "dl_load",
+	"last_modified_by", "last_modified_at", "vendor", "model", "sw_version",
+	"latitude", "longitude", "altitude", "location_source", "location_updated_at",
+	"config_file_content", "config_file_uploaded_at", "connection_status", "last_error", "retry_count", "next_retry_at",
+	"system_time", "duty_cycle", "uptime_seconds", "temperature_celsius", "cpu_load", "memory_load", "bs_config", "last_status_at",
+)
+
 // Update updates an existing Base Station
 func (r *BaseStationRepository) Update(ctx context.Context, tenantID, id int64, updates map[string]interface{}) error {
 	if len(updates) == 0 {
 		return nil
 	}
 
-	// Build dynamic update query
-	setClauses := make([]string, 0, len(updates))
-	args := make([]interface{}, 0, len(updates)+updateFixedArgs+1)
-	args = append(args, tenantID, id)
-
-	argIndex := len(args) + 1
-	for field, value := range updates {
-		setClauses = append(setClauses, fmt.Sprintf("%s = $%d", field, argIndex))
-		args = append(args, value)
-		argIndex++
+	setClause, args, err := baseStationUpdatableColumns.setClause(updates, tenantID, id)
+	if err != nil {
+		return err
 	}
-
-	// Always update updated_at
-	setClauses = append(setClauses, "updated_at = NOW()")
-
-	query := fmt.Sprintf(`
-		UPDATE basestations 
-		SET %s 
-		WHERE tenant_id = $1 AND id = $2`,
-		strings.Join(setClauses, ", "))
+	query := fmt.Sprintf("UPDATE basestations SET %s WHERE tenant_id = $1 AND id = $2", setClause)
 
 	result, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {
@@ -281,7 +280,7 @@ func (r *BaseStationRepository) List(ctx context.Context, filter *models.BaseSta
 				connection_type, service_center_url,
 				tls_ca_certificate, tls_certificate, tls_key,
 				tls_auth_required, tls_hostname_verification,
-				tls_cert_fingerprint, tls_cert_expires_at,
+				tls_cert_fingerprint, tls_cert_expires_at, is_network_approved,
 				mqtt_broker_url, mqtt_client_id, mqtt_username, mqtt_password_encrypted, mqtt_topic_prefix,
 				is_online, last_seen_at, session_uuid, session_started_at,
 				uptime, status_code, status_message,
@@ -307,7 +306,7 @@ func (r *BaseStationRepository) List(ctx context.Context, filter *models.BaseSta
 				connection_type, service_center_url,
 				tls_ca_certificate, tls_certificate, tls_key,
 				tls_auth_required, tls_hostname_verification,
-				tls_cert_fingerprint, tls_cert_expires_at,
+				tls_cert_fingerprint, tls_cert_expires_at, is_network_approved,
 				mqtt_broker_url, mqtt_client_id, mqtt_username, mqtt_password_encrypted, mqtt_topic_prefix,
 				is_online, last_seen_at, session_uuid, session_started_at,
 				uptime, status_code, status_message,
@@ -620,4 +619,42 @@ func (r *BaseStationRepository) DeleteByEUI(ctx context.Context, tenantID int64,
 		return nil, fmt.Errorf("%s: %w", errWrapOpDeleteBaseStation, err)
 	}
 	return &bs, nil
+}
+
+// SetNetworkApproval approves or withdraws the approval of the base station
+// with the given EUI for the shared network, whichever tenant owns it, and
+// returns the station and whether its approval changed. Only a system
+// administrator's request reaches it.
+func (r *BaseStationRepository) SetNetworkApproval(ctx context.Context, eui []byte, approved bool) (_ *models.BaseStation, changed bool, err error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, false, fmt.Errorf("%s: %w", errWrapBeginTransaction, err)
+	}
+	defer sqlcleanup.RollbackUncommitted(tx, errWrapRollbackTransaction, &err)
+
+	var current, pinned bool
+	err = tx.QueryRowxContext(ctx, sqlLockNetworkApproval, eui).Scan(&current, &pinned)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, fmt.Errorf("%s: %w", errWrapBaseStationNotFound, storage.ErrNotFound)
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("%s: %w", errWrapSetNetworkApproval, err)
+	}
+	// Without a pinned certificate the first certificate naming the EUI would be the approved one.
+	if approved && !current && !pinned {
+		return nil, false, fmt.Errorf("%s: %w", errWrapSetNetworkApproval, storage.ErrStationCertificateMissing)
+	}
+	if current != approved {
+		if _, err = tx.ExecContext(ctx, sqlSetNetworkApproval, eui, approved); err != nil {
+			return nil, false, fmt.Errorf("%s: %w", errWrapSetNetworkApproval, err)
+		}
+	}
+	var bs models.BaseStation
+	if err = tx.GetContext(ctx, &bs, sqlGetBaseStationByEUIGlobal, eui); err != nil {
+		return nil, false, fmt.Errorf("%s: %w", errWrapSetNetworkApproval, err)
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, false, fmt.Errorf("%s: %w", errWrapCommitTransaction, err)
+	}
+	return &bs, current != approved, nil
 }

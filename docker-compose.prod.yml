@@ -119,6 +119,7 @@ services:
       KILOCENTER_STORAGE_DATABASE: ${KILOCENTER_DB_NAME:-kilocenter}
       KILOCENTER_STORAGE_SSL_MODE: disable
       KILOCENTER_STORAGE_ENABLE_MIGRATIONS: "true"
+      KILOCENTER_REDIS_ENABLED: "true"
       KILOCENTER_REDIS_HOST: redis
       KILOCENTER_REDIS_PORT: 6379
       KILOCENTER_GRPC_PORT: 50052
@@ -222,6 +223,8 @@ services:
       KILOCENTER_INTERNAL_AUTH_PEER_SECRET: ${KILOCENTER_INTERNAL_PEER_SECRET:?KILOCENTER_INTERNAL_PEER_SECRET is required (openssl rand -hex 32)}
       KILOCENTER_GATEWAY_IDENTITY_ADDRESS: "kc-identity:50052"
       KILOCENTER_GATEWAY_HEALTH_PORT: 8087
+      # Only the bundled nginx (kc-web) may name the browser in X-Forwarded-For; rate limits are per browser
+      KILOCENTER_GATEWAY_RATE_LIMIT_TRUSTED_PROXIES: "${KILOCENTER_WEB_ADDRESS:-172.29.240.10}/32"
       KILOCENTER_GRPC_PORT: 9090
       KILOCENTER_GRPC_WEB_ENABLED: "true"
       KILOCENTER_GENERAL_LOG_LEVEL: ${KILOCENTER_LOG_LEVEL:-info}
@@ -257,7 +260,9 @@ services:
       timeout: 10s
       retries: 3
     networks:
-      - kilocenter
+      kilocenter:
+        # Fixed so the gateway can trust this one address and no other container
+        ipv4_address: ${KILOCENTER_WEB_ADDRESS:-172.29.240.10}
 
 volumes:
   postgres_data:
@@ -269,3 +274,8 @@ volumes:
 networks:
   kilocenter:
     driver: bridge
+    ipam:
+      config:
+        # Other containers draw addresses from ip_range, so KILOCENTER_WEB_ADDRESS (outside it) stays free for kc-web
+        - subnet: ${KILOCENTER_NETWORK_SUBNET:-172.29.240.0/24}
+          ip_range: ${KILOCENTER_NETWORK_DYNAMIC_RANGE:-172.29.240.128/25}

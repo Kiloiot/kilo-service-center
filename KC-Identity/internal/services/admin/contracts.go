@@ -24,6 +24,11 @@ type SessionRevoker interface {
 	RevokeByUserID(ctx context.Context, userID uuid.UUID) error
 }
 
+// LoginFailureClearer forgets an account's failed sign-in attempts.
+type LoginFailureClearer interface {
+	ResetAccount(ctx context.Context, account string) error
+}
+
 // OrganizationStore provides organization persistence operations.
 type OrganizationStore interface {
 	GetByID(ctx context.Context, id uuid.UUID, tenantID int64) (*models.Organization, error)

@@ -80,7 +80,7 @@ export function mapUserMembership(raw: RawUserMembership): UserMembershipAPI {
 /**
  * Map raw user profile from API to typed interface.
  */
-export function mapUserProfile(raw: RawUserProfile): UserProfileAPI {
+function mapUserProfile(raw: RawUserProfile): UserProfileAPI {
   return {
     id: raw.id,
     email: raw.email,

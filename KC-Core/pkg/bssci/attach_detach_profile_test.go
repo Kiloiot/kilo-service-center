@@ -91,7 +91,15 @@ func (f *profileTrackingEndpointRepo) EndpointAttachmentStateUpdate(_ context.Co
 	return nil
 }
 
-func (f *profileTrackingEndpointRepo) EndpointAttachSessionUpdate(_ context.Context, _ int64, _ int64, _ models.EndpointAttachSessionParams) error {
+func (f *profileTrackingEndpointRepo) AttachmentStands(context.Context, int64, int64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (f *profileTrackingEndpointRepo) DetachmentStands(context.Context, uint64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (f *profileTrackingEndpointRepo) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }
 
@@ -150,10 +158,6 @@ func (f *profileTrackingEndpointRepo) GetEndpoint(eui uint64) *models.EndPoint {
 }
 
 func (f *profileTrackingEndpointRepo) Create(context.Context, *models.EndPoint) error { return nil }
-func (f *profileTrackingEndpointRepo) GetByTenant(context.Context, int64) ([]*models.EndPoint, error) {
-	return nil, nil
-}
-
 func (f *profileTrackingEndpointRepo) CountByTenant(context.Context, int64) (int64, error) {
 	return 0, nil
 }

@@ -68,8 +68,6 @@ func (a *blockingArchiver) ArchiveOldMessages(ctx context.Context, _ time.Durati
 	}
 }
 
-func (a *blockingArchiver) CreateMonthlyPartitions(context.Context, int) error { return nil }
-
 func (a *blockingArchiver) PurgeArchivedMessages(context.Context, time.Time) (int64, error) {
 	return 0, nil
 }

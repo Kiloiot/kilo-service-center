@@ -10,21 +10,23 @@ import (
 )
 
 // admitStation finds the registered base station a connect names and admits
-// it only when the client certificate belongs to that station, in every
-// edition, and its tenant settles. A refusal reads like an unregistered
-// station, so it never reveals that the EUI is registered.
+// it only when its tenant settles and the client certificate belongs to that
+// station, in every edition. A refusal reads like an unregistered station, so
+// it never reveals that the EUI is registered. The tenant settles before the
+// certificate is bound, so a certificate of another tenant never pins itself
+// to the station; the approval is read again after the bind, so it is never an
+// approval that storing a newer certificate already withdrew. Every read
+// follows the admission epoch, so a change that lands in between keeps the
+// session from going live.
 func (s *Server) admitStation(ctx context.Context, session *Session) (*basestation.BaseStation, bool) {
-	euiBytes := mioty.EUI64(session.BaseStationEUI).ToBytes()
-	baseStation, err := s.connectionRegistry.GetBaseStationGlobal(ctx, euiBytes)
-	if err != nil || baseStation == nil {
-		s.logger.ErrorContext(ctx, LogBSSCIBaseStationNotFoundInDatabase,
-			logger.FieldEui, session.BaseStationEUI,
-			logger.FieldEuiHex, fmt.Sprintf("%X", euiBytes),
-			logger.FieldError, err)
+	session.admissionEpoch = s.sessions.admissionEpoch(session.BaseStationEUI)
+	registered, found := s.registeredStation(ctx, session)
+	if !found || !s.settleStationTenant(ctx, session, registered) {
 		return nil, false
 	}
 	claim := StationCertificateClaim{
 		BaseStationEUI: session.BaseStationEUI,
+		StationID:      registered.ID,
 		Certificate:    session.ClientCert,
 		SubjectEUI:     session.certSubjectEUI,
 	}
@@ -34,7 +36,26 @@ func (s *Server) admitStation(ctx context.Context, session *Session) (*basestati
 			logger.FieldError, err)
 		return nil, false
 	}
-	return baseStation, s.settleStationTenant(ctx, session, baseStation)
+	bound, found := s.registeredStation(ctx, session)
+	if !found || bound.ID != registered.ID {
+		return nil, false
+	}
+	session.NetworkApproved = bound.NetworkApproved
+	return bound, true
+}
+
+// registeredStation reads the base station registered under the connect's EUI.
+func (s *Server) registeredStation(ctx context.Context, session *Session) (*basestation.BaseStation, bool) {
+	euiBytes := mioty.EUI64(session.BaseStationEUI).ToBytes()
+	baseStation, err := s.connectionRegistry.GetBaseStationGlobal(ctx, euiBytes)
+	if err != nil || baseStation == nil {
+		s.logger.ErrorContext(ctx, LogBSSCIBaseStationNotFoundInDatabase,
+			logger.FieldEui, session.BaseStationEUI,
+			logger.FieldEuiHex, fmt.Sprintf("%X", euiBytes),
+			logger.FieldError, err)
+		return nil, false
+	}
+	return baseStation, true
 }
 
 // settleStationTenant applies the organization policy: under organization

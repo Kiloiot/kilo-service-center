@@ -16,9 +16,10 @@ import (
 
 const profileChangeTestTenant = int64(722)
 
-// An update stores the time an edit changed the station profile, a later
-// update without one keeps it, and every endpoint read carries it with the
-// last completed attach propagate it is compared against.
+// An update that changes the station profile records the change on the
+// database clock, the clock the last completed attach propagate it is compared
+// against was recorded on; a later update without one keeps it, and every
+// endpoint read carries both.
 func TestEndpointUpdate_KeepsTheProfileChangeTime(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test")
@@ -47,9 +48,12 @@ func TestEndpointUpdate_KeepsTheProfileChangeTime(t *testing.T) {
 	require.NotNil(t, read.PropagatedAt, "the lookup carries the last completed attach propagate")
 	assert.True(t, propagatedAt.Equal(*read.PropagatedAt))
 
-	changedAt := time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)
-	read.ProfileChangedAt = &changedAt
+	edited := time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)
+	read.ProfileChangedAt = &edited
 	require.NoError(t, repo.Update(ctx, read))
+	require.NotNil(t, read.ProfileChangedAt, "the update hands back the recorded change time")
+	changedAt := *read.ProfileChangedAt
+	assert.True(t, changedAt.After(propagatedAt), "the change is recorded on the database clock, after the earlier propagate")
 
 	read.ProfileChangedAt = nil
 	read.Name = "ProfileChg-renamed"

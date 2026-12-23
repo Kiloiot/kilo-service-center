@@ -179,6 +179,17 @@ func TestReclaim_AnnouncesEveryDownlinkReturnedToTheQueue(t *testing.T) {
 			},
 			wrapped: errReclaimEndpointQueue,
 		},
+		"downlink its holder gave up for relocation": {
+			reclaim: func(r bssci.DownlinkReclaimer) (int64, error) {
+				released, err := r.ReclaimRelocated(testutil.TestContext(), reclaimTestTenant, 777, reclaimTestStation)
+				return int64(len(released)), err
+			},
+			scope: func(t *testing.T, store *mockMIOTYDownlinksForDispatch) {
+				assert.Equal(t, []relocatedRelease{{tenantID: reclaimTestTenant, queID: 777, bsEUI: reclaimTestStation}}, store.relocatedReleases)
+				assert.Empty(t, store.endpointReleases, "the endpoint's other downlinks at the station are not touched")
+			},
+			wrapped: errReclaimRelocated,
+		},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

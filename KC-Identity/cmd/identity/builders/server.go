@@ -30,14 +30,11 @@ func RegisterAndServe(
 ) *grpc.Server {
 	log := logger.Get()
 
-	// Build method-aware interceptor chain
-	unaryInterceptor := buildUnaryInterceptor(cfg, infra)
-	streamInterceptor := buildStreamInterceptor(cfg, infra)
-
+	clients := interceptors.NewClientAddressInterceptor(cfg.InternalAuth.PeerSecret)
 	grpcServer := grpc.NewServer(
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
-		grpc.UnaryInterceptor(unaryInterceptor),
-		grpc.StreamInterceptor(streamInterceptor),
+		grpc.ChainUnaryInterceptor(clients.UnaryInterceptor(), buildUnaryInterceptor(cfg, infra)),
+		grpc.ChainStreamInterceptor(clients.StreamInterceptor(), buildStreamInterceptor(cfg, infra)),
 	)
 
 	// Register services

@@ -13,6 +13,13 @@ const (
 	// endpointKeyLength is the length of an endpoint's network session key,
 	// Numeric[16] (BSSCI §5.8.1).
 	endpointKeyLength = 16
+	// reconcilePageSize bounds the endpoints a base station reconciliation
+	// holds in memory at once.
+	reconcilePageSize = 500
+	// maxConcurrentReconciles bounds the base station reconciliations that read
+	// endpoint pages at once, so a mass reconnect does not exhaust the
+	// database connection pool.
+	maxConcurrentReconciles = 4
 )
 
 // failureReasonStationErrorFmt records a base station's error answer (POSIX

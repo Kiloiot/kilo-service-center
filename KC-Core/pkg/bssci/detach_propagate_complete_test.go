@@ -3,7 +3,6 @@ package bssci_test
 import (
 	"context"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -72,34 +71,8 @@ func (m *detPrpTestConn) SetReadDeadline(_ time.Time) error  { return nil }
 func (m *detPrpTestConn) SetWriteDeadline(_ time.Time) error { return nil }
 func (m *detPrpTestConn) Read(_ []byte) (n int, err error)   { return 0, nil }
 
-// capturingDetPrpMIOTYMessageRepo captures CreateDetachPropagateMessage calls
-type capturingDetPrpMIOTYMessageRepo struct {
-	mu                      sync.Mutex
-	detachPropagateMessages []*mioty.DetachPropagateMessage
-	createDetPrpCalls       int
-}
-
-func (r *capturingDetPrpMIOTYMessageRepo) CreateDetachPropagateMessage(_ context.Context, msg *mioty.DetachPropagateMessage) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.createDetPrpCalls++
-	r.detachPropagateMessages = append(r.detachPropagateMessages, msg)
-	return nil
-}
-
-// GetDetachMessages returns captured detach propagate messages (thread-safe)
-func (r *capturingDetPrpMIOTYMessageRepo) GetDetachMessages() []*mioty.DetachPropagateMessage {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	result := make([]*mioty.DetachPropagateMessage, len(r.detachPropagateMessages))
-	copy(result, r.detachPropagateMessages)
-	return result
-}
-
-// Stub implementations for other MIOTYMessageRepository methods
-func (r *capturingDetPrpMIOTYMessageRepo) CreateAttachPropagateMessage(_ context.Context, _ *mioty.AttachPropagateMessage) error {
-	return nil
-}
+// capturingDetPrpMIOTYMessageRepo is a message store that stores no message.
+type capturingDetPrpMIOTYMessageRepo struct{}
 
 func (r *capturingDetPrpMIOTYMessageRepo) CreateULDataMessage(_ context.Context, _ *mioty.ULDataMessage) error {
 	return nil
@@ -215,8 +188,15 @@ func (r *detPrpTestEndpointRepo) EndpointAttachmentStateUpdate(_ context.Context
 	return nil
 }
 
-func (r *detPrpTestEndpointRepo) EndpointAttachSessionUpdate(_ context.Context, _ int64, _ int64, _ models.EndpointAttachSessionParams) error {
-	r.endpointUpdateCalls++
+func (r *detPrpTestEndpointRepo) AttachmentStands(context.Context, int64, int64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (r *detPrpTestEndpointRepo) DetachmentStands(context.Context, uint64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (r *detPrpTestEndpointRepo) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }
 
@@ -240,10 +220,6 @@ func (r *detPrpTestEndpointRepo) Create(context.Context, *models.EndPoint) error
 }
 
 func (r *detPrpTestEndpointRepo) GetByID(context.Context, int64, int64) (*models.EndPoint, error) {
-	return nil, nil
-}
-
-func (r *detPrpTestEndpointRepo) GetByTenant(context.Context, int64) ([]*models.EndPoint, error) {
 	return nil, nil
 }
 
@@ -280,8 +256,20 @@ func (r *detPrpTestEndpointRepo) LockAttachCounter(context.Context, int64, int64
 	return nil, nil
 }
 
-func (*detPrpTestEndpointRepo) GetByAttachmentChangedSince(context.Context, int64, string, *time.Time) ([]*models.EndPoint, error) {
-	return nil, nil
+func (*detPrpTestEndpointRepo) ListByStatus(context.Context, string, int64, int) (models.EndpointPage, error) {
+	return models.EndpointPage{}, nil
+}
+
+func (*detPrpTestEndpointRepo) ListAttachmentChangedSince(context.Context, string, *time.Time, int64, int) (models.EndpointPage, error) {
+	return models.EndpointPage{}, nil
+}
+
+func (*detPrpTestEndpointRepo) ListTenantByStatus(context.Context, int64, string, int64, int) (models.EndpointPage, error) {
+	return models.EndpointPage{}, nil
+}
+
+func (*detPrpTestEndpointRepo) ListTenantAttachmentChangedSince(context.Context, int64, string, *time.Time, int64, int) (models.EndpointPage, error) {
+	return models.EndpointPage{}, nil
 }
 
 func (r *detPrpTestEndpointRepo) CreateWithStatus(ctx context.Context, ep *models.EndPoint, status string) error {
@@ -330,34 +318,14 @@ func (s *detPrpCapturingStorage) BaseStationSessions() interfaces.BaseStationSes
 }
 func (s *detPrpCapturingStorage) DLRXStatus() interfaces.DLRXStatusRepository { return nil }
 
-// detPrpUpdateMetadataCall captures a single UpdateMetadata invocation.
-type detPrpUpdateMetadataCall struct {
-	SessionID   int64
-	OperationID int64
-	Metadata    json.RawMessage
-}
-
-// detPrpCapturingPendingOps is a PendingOperationRepository that captures UpdateMetadata
-// calls so tests can assert on the failure metadata persisted by handlePropagateResponseFailure.
-type detPrpCapturingPendingOps struct {
-	mu      sync.Mutex
-	updates []detPrpUpdateMetadataCall
-}
+// detPrpCapturingPendingOps is a pending-operation store that keeps nothing.
+type detPrpCapturingPendingOps struct{}
 
 func (r *detPrpCapturingPendingOps) Create(_ context.Context, _ *models.PendingOperationRequest) error {
 	return nil
 }
 
 func (r *detPrpCapturingPendingOps) CreateBatch(_ context.Context, _ []*models.PendingOperationRequest) error {
-	return nil
-}
-
-func (r *detPrpCapturingPendingOps) UpdateMetadata(_ context.Context, sessionID, operationID int64, metadata json.RawMessage) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	dup := make(json.RawMessage, len(metadata))
-	copy(dup, metadata)
-	r.updates = append(r.updates, detPrpUpdateMetadataCall{SessionID: sessionID, OperationID: operationID, Metadata: dup})
 	return nil
 }
 
@@ -373,22 +341,6 @@ func (r *detPrpCapturingPendingOps) GetBySession(_ context.Context, _ int64) ([]
 	return nil, nil
 }
 
-// LastUpdate returns the most recent UpdateMetadata call, or nil if none captured.
-func (r *detPrpCapturingPendingOps) LastUpdate() *detPrpUpdateMetadataCall {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if len(r.updates) == 0 {
-		return nil
-	}
-	call := r.updates[len(r.updates)-1]
-	return &call
-}
-
-func (r *detPrpCapturingPendingOps) UpdateCalls() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return len(r.updates)
-}
 func (s *detPrpCapturingStorage) MIOTYDownlinks() interfaces.MIOTYDownlinkRepository { return nil }
 func (s *detPrpCapturingStorage) MIOTYBaseStationStatus() interfaces.MIOTYBaseStationStatusRepository {
 	return nil
@@ -466,209 +418,119 @@ func (s *detPrpCapturingEventStore) CountActiveAlerts(_ context.Context, _ model
 
 // --- Integration Tests ---
 
-// TestDetachPropagateCompletionIntegration_MessagePersistence verifies that when detPrpRsp
-// is received with result=0 (success), the handler:
-// 1. Persists a detPrpCmp message to the messages table
-// 2. Emits a detach_propagate_complete system event
-// 3. Has correct field values (OpId as int64, EpEui, TenantID, BasestationEui)
-func TestDetachPropagateCompletionIntegration_MessagePersistence(t *testing.T) {
-	t.Parallel()
-
-	const (
-		testTenantID = int64(100)
-		testOpId     = int64(-67890) // Negative for SC-initiated operations
-		// Use smaller EUI values to avoid float64 precision loss
-		testBsEui = uint64(0x0000000087654321)
-		testEpEui = uint64(0x0000000012345678)
-	)
-
-	// Create test endpoint for lookup
-	var epEUIBytes models.EUI
-	binary.BigEndian.PutUint64(epEUIBytes[:], testEpEui)
-	testEndpoint := &models.EndPoint{
-		ID:       1001,
-		EUI:      epEUIBytes,
-		TenantID: testTenantID,
-	}
-
-	// Create capturing storage with endpoint repo
-	msgRepo := &capturingDetPrpMIOTYMessageRepo{}
-	endpointRepo := &detPrpTestEndpointRepo{
-		endpoints: map[uint64]*models.EndPoint{
-			testEpEui: testEndpoint,
-		},
-	}
-	storageImpl := &detPrpCapturingStorage{miotyMessages: msgRepo, endpointRepo: endpointRepo}
-
-	// Create capturing event store
+// detPrpCompletionServer serves a station of the endpoint owner's tenant.
+func detPrpCompletionServer(t *testing.T) (*bssci.Server, *bssci.Session, *detPrpCapturingEventStore, bssci.StatusService, *detPrpTestConn, *detPrpTestEndpointRepo) {
+	t.Helper()
+	const testTenantID = int64(100)
+	endpointRepo := &detPrpTestEndpointRepo{endpoints: map[uint64]*models.EndPoint{}}
+	storageImpl := &detPrpCapturingStorage{miotyMessages: &capturingDetPrpMIOTYMessageRepo{}, endpointRepo: endpointRepo}
 	eventStore := &detPrpCapturingEventStore{}
-
-	// Create server using test infrastructure
 	testLogger := logger.NewNop()
 	sessionSvc, downlinkSvc, statusSvc, connectionSvc, broadcaster, queueSerializer, auditLogger, tenantResolver, _ := bssci.CreateTestServices(testLogger, eventStore)
-
 	server := bssci.NewTestServer(testLogger, storageImpl, eventStore, testTenantID,
 		sessionSvc, downlinkSvc, statusSvc, connectionSvc, broadcaster, queueSerializer, auditLogger, tenantResolver)
-
-	// Create mock connection
 	mockConn := &detPrpTestConn{}
 	session := &bssci.Session{
 		ProtocolSessionState: bssci.ProtocolSessionState{
 			ID:                "test-detprp-integration",
-			BaseStationEUI:    testBsEui,
+			BaseStationEUI:    0x0000000087654321,
 			Encoding:          "msgpack",
 			HandshakeComplete: true,
 			ResolvedTenantID:  testTenantID,
 			DbSessionID:       1,
 		},
 		Conn: mockConn,
-		// Required for pending operation processing
 	}
 	server.RegisterSession(session)
+	return server, session, eventStore, statusSvc, mockConn, endpointRepo
+}
 
-	// Register pending operation with metadata (using float64 for numbers as JSON deserializes)
+// detPrpAccepted is the station's detPrpRsp accepting the operation.
+func detPrpAccepted(opID int64) (*bssci.Message, map[string]interface{}) {
+	data := map[string]interface{}{"command": mioty.CmdDetachPropagateResponse, "opId": opID, "result": int64(0)}
+	return &bssci.Message{Command: mioty.CmdDetachPropagateResponse, OpId: opID, Data: data}, data
+}
+
+// An accepted detPrp completes (BSSCI §3.9.3) and clears its recovery record;
+// the detachment was recorded when it was decided, so completion stores no
+// message row, rewrites no endpoint and raises no event.
+func TestDetachPropagateCompletionIntegration_RecordsNothing(t *testing.T) {
+	t.Parallel()
+
+	const (
+		testTenantID = int64(100)
+		testOpId     = int64(-67890)
+	)
+	server, session, eventStore, statusSvc, mockConn, endpointRepo := detPrpCompletionServer(t)
 	pendingOp := &bssci.PendingOperation{
 		OperationType: mioty.CmdDetachPropagate,
 		OperationID:   testOpId,
 		CreatedAt:     time.Now(),
 		Metadata: map[string]interface{}{
-			"endpointEUI": float64(testEpEui),
-			"tenantId":    float64(testTenantID),
+			models.EventDetailKeyEpEui: mioty.FormatEUI64(0x70B3D56770111505),
+			"tenantId":                 float64(testTenantID),
 		},
 	}
-	err := statusSvc.RecordPendingOperation(testutil.TestContextWithTenant(testTenantID), session, testOpId, pendingOp, session.DbSessionID)
-	require.NoError(t, err, "RecordPendingOperation should succeed")
+	require.NoError(t, statusSvc.RecordPendingOperation(testutil.TestContextWithTenant(testTenantID), session, testOpId, pendingOp, session.DbSessionID))
 
-	// Verify pending op was recorded
-	retrievedOp, getErr := statusSvc.GetPendingOperation(session, testOpId)
-	require.NoError(t, getErr, "GetPendingOperation should succeed")
-	require.NotNil(t, retrievedOp, "Retrieved pending op should not be nil")
+	msg, data := detPrpAccepted(testOpId)
+	require.NoError(t, server.CallHandleDetachPropagateResponse(session, msg, data))
 
-	// Simulate detPrpRsp with result=0 (success)
-	// This triggers handleDetachPropagateResponse which calls handleDetachPropagateComplete
-	data := map[string]interface{}{
-		"command": mioty.CmdDetachPropagateResponse,
-		"opId":    testOpId,
-		"result":  int64(0), // Success
-	}
-	msg := &bssci.Message{
-		Command: mioty.CmdDetachPropagateResponse,
-		OpId:    testOpId,
-		Data:    data,
-	}
-
-	// Call the real handler
-	err = server.CallHandleDetachPropagateResponse(session, msg, data)
-	require.NoError(t, err, "CallHandleDetachPropagateResponse should succeed")
-
-	// Get captured events
-	capturedEvents := eventStore.CapturedEvents()
-
-	// Assert message persistence
-	persistedMsgs := msgRepo.GetDetachMessages()
-	require.Len(t, persistedMsgs, 1, "CreateDetachPropagateMessage should be called exactly once")
-	persistedMsg := persistedMsgs[0]
-
-	// Verify message fields
-	assert.Equal(t, mioty.CmdDetachPropagateComplete, persistedMsg.CommandType, "CommandType should be detPrpCmp")
-	assert.Equal(t, testOpId, persistedMsg.OpId, "OpId should match (int64)")
-	assert.Equal(t, testEpEui, persistedMsg.EpEui, "EpEui should match metadata")
-	assert.NotZero(t, persistedMsg.EpEui, "EpEui should be non-zero")
-	assert.Equal(t, testTenantID, persistedMsg.TenantID, "TenantID should match")
-
-	// Verify BaseStationEui
-	var expectedBsEUIBytes [8]byte
-	binary.BigEndian.PutUint64(expectedBsEUIBytes[:], testBsEui)
-	assert.Equal(t, expectedBsEUIBytes[:], persistedMsg.BasestationEui, "BasestationEui should match session")
-
-	// Verify metadata fields
-	assert.Equal(t, mioty.MessageTypeDetachPropagate, persistedMsg.MessageType, "MessageType should be detach_propagate")
-	assert.Equal(t, mioty.DirectionDownlink, persistedMsg.Direction, "Direction should be downlink")
-	assert.Equal(t, mioty.InterfaceBSSCI, persistedMsg.InterfaceType, "InterfaceType should be bssci")
-
-	// Assert event creation
-	require.GreaterOrEqual(t, len(capturedEvents), 1, "CreateEvent should be called at least once")
-
-	// Find the completion event
-	var foundCompletionEvent bool
-	expectedBsEuiStr := mioty.FormatEUI64(testBsEui)
-	for _, evt := range capturedEvents {
-		if evt.EventType == models.EventTypeDetachPropagateCompleted {
-			foundCompletionEvent = true
-			assert.Equal(t, mioty.CategoryEndpoint, evt.Category, "Event category should be endpoint")
-			assert.NotEmpty(t, evt.SourceName, "SourceName should not be empty")
-			// One event has endpoint source, one has basestation source
-			if evt.SourceType == mioty.SourceTypeBaseStation {
-				assert.Contains(t, evt.SourceName, expectedBsEuiStr, "BS event SourceName should contain BS EUI")
-			}
-			break
-		}
-	}
-	assert.True(t, foundCompletionEvent, "Should have detach_propagate_complete event")
+	assert.NotEmpty(t, mockConn.Frames(), "the detPrpCmp is sent")
+	remaining, err := statusSvc.GetPendingOperation(session, testOpId)
+	assert.True(t, remaining == nil || err != nil, "the recovery record is cleared")
+	assert.Zero(t, endpointRepo.endpointUpdateCalls, "no endpoint row is rewritten")
+	assert.Empty(t, eventStore.CapturedEvents())
 }
 
-// TestDetachPropagateCompletionIntegration_NoPendingOp verifies that when detPrpRsp
-// is received with result=0 but NO pendingOp exists, the handler:
-// 1. Does NOT persist a detPrpCmp message (no valid epEui)
-// 2. Does NOT crash (graceful handling)
+// A detPrpRsp that answers no detPrp in flight on the session, such as a
+// repeated one, is not completed again and records nothing.
 func TestDetachPropagateCompletionIntegration_NoPendingOp(t *testing.T) {
+	t.Parallel()
+
+	server, session, eventStore, _, mockConn, _ := detPrpCompletionServer(t)
+
+	msg, data := detPrpAccepted(-99999)
+	require.NoError(t, server.CallHandleDetachPropagateResponse(session, msg, data))
+
+	assert.Empty(t, mockConn.Frames(), "no detPrpCmp answers a response to nothing in flight")
+	assert.Empty(t, eventStore.CapturedEvents())
+}
+
+// An attPrpRsp carrying the opId of a detPrp in flight answers another
+// operation type (BSSCI §3.2): accepted or rejected, it sends nothing, raises
+// no event and leaves the detPrp's recovery record for its own answer.
+func TestPropagateResponseOfAnotherTypeLeavesTheRecord(t *testing.T) {
 	t.Parallel()
 
 	const (
 		testTenantID = int64(100)
-		testOpId     = int64(-99999)
-		testBsEui    = uint64(0x1122334455667788)
+		testOpId     = int64(-67891)
 	)
-
-	// Create capturing storage (no endpoint repo needed - we expect no persistence)
-	msgRepo := &capturingDetPrpMIOTYMessageRepo{}
-	storageImpl := &detPrpCapturingStorage{miotyMessages: msgRepo}
-
-	// Create capturing event store
-	eventStore := &detPrpCapturingEventStore{}
-
-	// Create server using test infrastructure
-	testLogger := logger.NewNop()
-	sessionSvc, downlinkSvc, statusSvc, connectionSvc, broadcaster, queueSerializer, auditLogger, tenantResolver, _ := bssci.CreateTestServices(testLogger, eventStore)
-
-	server := bssci.NewTestServer(testLogger, storageImpl, eventStore, testTenantID,
-		sessionSvc, downlinkSvc, statusSvc, connectionSvc, broadcaster, queueSerializer, auditLogger, tenantResolver)
-
-	// Create mock connection
-	mockConn := &detPrpTestConn{}
-	session := &bssci.Session{
-		ProtocolSessionState: bssci.ProtocolSessionState{
-			ID:                "test-detprp-no-pendingop",
-			BaseStationEUI:    testBsEui,
-			Encoding:          "msgpack",
-			HandshakeComplete: true,
-			ResolvedTenantID:  testTenantID,
+	server, session, eventStore, statusSvc, mockConn, _ := detPrpCompletionServer(t)
+	pendingOp := &bssci.PendingOperation{
+		OperationType: mioty.CmdDetachPropagate,
+		OperationID:   testOpId,
+		CreatedAt:     time.Now(),
+		Metadata: map[string]interface{}{
+			models.EventDetailKeyEpEui: mioty.FormatEUI64(0x70B3D56770111505),
+			"tenantId":                 float64(testTenantID),
 		},
-		Conn: mockConn,
 	}
-	server.RegisterSession(session)
+	require.NoError(t, statusSvc.RecordPendingOperation(testutil.TestContextWithTenant(testTenantID), session, testOpId, pendingOp, session.DbSessionID))
 
-	// NOTE: Do NOT register pendingOp - test the negative path
-
-	// Simulate detPrpRsp with result=0 (success)
-	data := map[string]interface{}{
-		"command": mioty.CmdDetachPropagateResponse,
-		"opId":    testOpId,
-		"result":  int64(0), // Success
-	}
-	msg := &bssci.Message{
-		Command: mioty.CmdDetachPropagateResponse,
-		OpId:    testOpId,
-		Data:    data,
+	for _, result := range []int64{0, 1} {
+		data := map[string]interface{}{"command": mioty.CmdAttachPropagateResponse, "opId": testOpId, "result": result}
+		msg := &bssci.Message{Command: mioty.CmdAttachPropagateResponse, OpId: testOpId, Data: data}
+		require.NoError(t, server.CallHandleAttachPropagateResponse(session, msg, data))
 	}
 
-	// Call the real handler - should NOT crash
-	err := server.CallHandleDetachPropagateResponse(session, msg, data)
-	require.NoError(t, err, "CallHandleDetachPropagateResponse should succeed even without pendingOp")
-
-	// Assert NO message persistence (no epEui available)
-	persistedMsgs := msgRepo.GetDetachMessages()
-	assert.Len(t, persistedMsgs, 0, "CreateDetachPropagateMessage should NOT be called without pendingOp")
+	assert.Empty(t, mockConn.Frames(), "neither answer is completed or refused")
+	assert.Empty(t, eventStore.CapturedEvents(), "neither answer raises an event")
+	kept, err := statusSvc.GetPendingOperation(session, testOpId)
+	require.NoError(t, err)
+	require.NotNil(t, kept, "the detPrp's recovery record is kept")
+	assert.Equal(t, mioty.CmdDetachPropagate, kept.OperationType)
 }
 
 // TestHandleDetachPropagateResponse_Rejected verifies that when detPrpRsp arrives
@@ -755,16 +617,9 @@ func TestHandleDetachPropagateResponse_Rejected(t *testing.T) {
 	assert.Equal(t, wireMsgDetachPropagateFailed, wireResp["message"],
 		"wire message must be the cataloged detach-propagate failure text")
 
-	// Pending-op metadata persistence.
-	updates := bssci.StatusMetadataUpdates(statusSvc)
-	require.Len(t, updates, 1, "exactly one metadata persistence call on the rejected path")
-	update := updates[0]
-	var metadata map[string]interface{}
-	require.NoError(t, json.Unmarshal(update.Metadata, &metadata))
-	assert.Equal(t, true, metadata["failed"], "metadata.failed must be true")
-	assert.Equal(t, int64(rejectCode), testInt64(t, metadata["failureCode"]), "metadata.failureCode must match the BS-reported code")
-	assert.Equal(t, fmt.Sprintf(bssci.PropagateFailureReasonFormat, rejectCode), metadata["failureReason"],
-		"metadata.failureReason must use the cataloged PropagateFailureReasonFormat")
+	// The rejection resolves the operation (BSSCI §3.17): its recovery record is removed, not kept as failed.
+	remaining, err := statusSvc.GetPendingOperation(session, testOpId)
+	assert.True(t, err != nil || remaining == nil, "a rejected propagate leaves no recovery record")
 
 	// Event creation: both endpoint- and BS-scoped events, cataloged event type + title.
 	captured := eventStore.CapturedEvents()

@@ -19,6 +19,7 @@ import (
 type attachmentStore interface {
 	EndpointAttachmentStore
 	StatusTransitioner
+	DecidedEndpointReader
 }
 
 // attachmentFixture is the attachment service over one endpoint table, with
@@ -37,7 +38,7 @@ func newAttachmentFixture(t *testing.T, endpoints attachmentStore, creator Attac
 	work := NewBackgroundWork()
 	decider, err := NewEndpointAttachmentDecider(endpoints, notices)
 	require.NoError(t, err)
-	propagation, err := NewAttachmentPropagation(stations, sessionKeys, events, work, clock.SystemClock{}, logger.NewNop())
+	propagation, err := NewAttachmentPropagation(stations, endpoints, sessionKeys, events, work, clock.SystemClock{}, logger.NewNop())
 	require.NoError(t, err)
 	svc, err := NewEndpointAttachmentService(endpoints, creator, decider, notices, propagation)
 	require.NoError(t, err)
@@ -92,10 +93,8 @@ func (discardedEvents) CreateEvent(context.Context, *models.SystemEvent) error {
 // idleStations connects no base station.
 type idleStations struct{}
 
-func (idleStations) SendAttachPropagateToAll(uint64, []byte, uint16, bool, uint32, bool, uint8, bool, bool) []error {
-	return nil
-}
+func (idleStations) SendAttachPropagateToAll(bssci.AttachPropagate) []error { return nil }
 
-func (idleStations) SendDetachPropagateToAll(uint64) []error { return nil }
+func (idleStations) SendDetachPropagateToAll(bssci.PropagatedEndpoint) []error { return nil }
 
-func (idleStations) GetConnectedSessionEUIs() []string { return nil }
+func (idleStations) PropagationTargetCount(int64) int { return 0 }

@@ -79,7 +79,7 @@ func (s *keyedCertStations) stored() bool {
 func keyDownloadService(t *testing.T, stations *keyedCertStations, recorder *audit.Recorder) *CoreService {
 	t.Helper()
 	cfg := &config.Config{Certificates: config.CertificateConfig{CertsDir: t.TempDir(), TempDir: filepath.Join(t.TempDir(), "bundles")}}
-	certSvc, err := certificates.New(testutil.TestContext(), cfg, logger.NewNop(), stations, plainKeyEncryptor{}, selfSignedCertGen, clock.SystemClock{}, recorder)
+	certSvc, err := certificates.New(testutil.TestContext(), cfg, logger.NewNop(), stations, plainKeyEncryptor{}, selfSignedCertGen, clock.SystemClock{}, recorder, noStationSessions{})
 	require.NoError(t, err)
 	return testCoreService(coreFields{certSvc: certSvc, audit: recorder, log: logger.NewNop()})
 }
@@ -155,7 +155,7 @@ func TestDownloadBaseStationPrivateKey_UnreadableKeyIsInternalAndKept(t *testing
 	recorder, capture := productionRecorder(t)
 	stations := newKeyedCertStations()
 	cfg := &config.Config{Certificates: config.CertificateConfig{CertsDir: t.TempDir(), TempDir: filepath.Join(t.TempDir(), "bundles")}}
-	certSvc, err := certificates.New(testutil.TestContext(), cfg, logger.NewNop(), stations, unreadableKeyEncryptor{}, selfSignedCertGen, clock.SystemClock{}, recorder)
+	certSvc, err := certificates.New(testutil.TestContext(), cfg, logger.NewNop(), stations, unreadableKeyEncryptor{}, selfSignedCertGen, clock.SystemClock{}, recorder, noStationSessions{})
 	require.NoError(t, err)
 	svc := testCoreService(coreFields{certSvc: certSvc, audit: recorder, log: logger.NewNop()})
 
@@ -178,7 +178,7 @@ func TestDownloadBundlePrivateKey_IsRefusedAndKeptWhenItCannotBeRecorded(t *test
 	bundles := filepath.Join(t.TempDir(), "bundles")
 	cfg := &config.Config{Certificates: config.CertificateConfig{CertsDir: certsDir, TempDir: bundles}}
 	certSvc, err := certificates.New(testutil.TestContext(), cfg, logger.NewNop(), stations, plainKeyEncryptor{}, selfSignedCertGen, clock.SystemClock{},
-		storeBackedRecorder(t, failingEventStore{}, logger.NewNop()))
+		storeBackedRecorder(t, failingEventStore{}, logger.NewNop()), noStationSessions{})
 	require.NoError(t, err)
 	svc := testCoreService(coreFields{certSvc: certSvc, log: logger.NewNop()})
 	id := issueBundle(t, svc)

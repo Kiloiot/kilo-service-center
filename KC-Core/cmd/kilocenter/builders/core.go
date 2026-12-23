@@ -131,7 +131,7 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 	// CertificateService: repository and encryptor are mandatory constructor
 	// inputs (ownership verification and persistence are part of issuance)
 	certificateSvc, certErr := certificatesservice.New(ctx, cfg, infra.LoggerIface, infra.Repos.BaseStations,
-		keymaterial.NewCipherKeyEncryptor(infra.Cipher), certificatesservice.ExecCertGen, infra.Clock, auditRecorder)
+		keymaterial.NewCipherKeyEncryptor(infra.Cipher), certificatesservice.ExecCertGen, infra.Clock, auditRecorder, protocol.BSSCIServer)
 	if certErr != nil {
 		log.Fatal(LogFailedCreateCoreService, logger.Err(certErr))
 	}
@@ -345,11 +345,7 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 			Queue:    grpcSvcBundle.DownlinkListings,
 			Results:  grpcSvcBundle.DownlinkListings,
 		},
-		ULTransmit: grpc.ULTransmitHandlerDeps{
-			Sessions:     protocol.BSSCIServer,
-			Transmitter:  protocol.BSSCIServer,
-			BaseStations: grpcSvcBundle.BaseStationSvc,
-		},
+		ULTransmit: grpc.ULTransmitHandlerDeps{Scheduler: protocol.BSSCIServer},
 		DLRX: grpc.DLRXHandlerDeps{
 			Queries:   infra.Repos.DLRXStatus,
 			Statuses:  infra.Repos.DLRXStatus,

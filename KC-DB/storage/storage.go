@@ -22,8 +22,8 @@ var (
 
 	ErrAlreadyExists = errors.New("already exists")
 	ErrInvalidInput  = errors.New("invalid input")
-	// ErrPacketCounterCollision reports a second uplink inside the duplicate
-	// window with the same packet counter but different content.
+	// ErrPacketCounterCollision reports another base station's uplink inside
+	// the duplicate window with the same packet counter but different content.
 	ErrPacketCounterCollision = errors.New("packet counter collision")
 	ErrDownlinkNotFound       = errors.New("downlink message not found")
 	ErrDownlinkNotPending     = errors.New("downlink is no longer pending")
@@ -44,6 +44,12 @@ var (
 	// before its downlink could be queued.
 	ErrDownlinkDeadlineElapsed = errors.New("downlink command deadline elapsed")
 	ErrInvalidTenantID         = errors.New("tenant_id must be positive")
+	// ErrUnknownUpdateColumn reports a field-map update naming a column its
+	// table does not let callers set.
+	ErrUnknownUpdateColumn = errors.New("unknown update column")
+	// ErrStationCertificateMissing reports a base station approved for the
+	// shared network before it holds a certificate the approval can be given to.
+	ErrStationCertificateMissing = errors.New("base station has no certificate")
 	// ErrInstallationOnboarded reports an onboarding of a CE installation
 	// that has already completed onboarding.
 	ErrInstallationOnboarded = errors.New("installation already onboarded")
@@ -53,6 +59,13 @@ var (
 	// ErrUserInactive reports a user who is missing or deactivated, so no
 	// session may be opened or renewed and no identity linked for them.
 	ErrUserInactive = errors.New("user inactive")
+	// ErrExternalLinkRefused reports an active user who may not be linked to
+	// the external identity: an administrator, one bound to another identity,
+	// or one whose email nobody confirmed while a password protects it.
+	ErrExternalLinkRefused = errors.New("external identity link refused")
+	// ErrUserChangedConcurrently reports a user changed since the caller read
+	// the version it tried to write.
+	ErrUserChangedConcurrently = errors.New("user changed concurrently")
 	// ErrUserCredentialsChanged reports a user whose password changed after
 	// the caller verified it.
 	ErrUserCredentialsChanged = errors.New("user credentials changed")
@@ -169,6 +182,13 @@ type PendingDownlink struct {
 	TenantID       int64
 	OrganizationID uuid.UUID
 	EpEUI          uint64
+}
+
+// HeldDownlink is a downlink queued at a base station: its service center
+// queue id and the station holding it.
+type HeldDownlink struct {
+	QueID uint64
+	BsEUI uint64
 }
 
 // DownlinkRevocation revokes the tenant's downlink named by its service center

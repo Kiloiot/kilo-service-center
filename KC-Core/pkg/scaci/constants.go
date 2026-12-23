@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/mioty"
+	dbconfig "github.com/Kiloiot/kilo-service-center/KC-DB/common/config"
 )
 
 // Session persistence timeouts per SCACI operational requirements
@@ -162,6 +163,15 @@ const (
 	specSectionEPStatus        = "§3.13.1"
 	specSectionEPStatusCmp     = "§3.13.3"
 	specSectionError           = "§3.14.1"
+)
+
+const (
+	// pingCadence is the longest wait for an SC ping: the idle check runs every PingInterval and pings past PingInterval of silence.
+	pingCadence = 2 * dbconfig.PingInterval
+	// missedPingsBeforeIdle is how many ping rounds an established session may leave unanswered.
+	missedPingsBeforeIdle = 3
+	// establishedIdleReadTimeout bounds the silence of an established session (§3.4: the AC answers every ping).
+	establishedIdleReadTimeout = missedPingsBeforeIdle * pingCadence
 )
 
 // certPollRetryInterval is how often the server re-checks for TLS certificates

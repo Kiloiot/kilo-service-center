@@ -15,11 +15,13 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/audit"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/crypto"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/common/validation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // issuanceTarget is the base station a client certificate is issued for.
@@ -52,11 +54,19 @@ func (s *Service) GenerateCertificate(ctx context.Context, req *grpcservices.Cer
 	}
 
 	// Persistence is part of issuance: a station never receives a
-	// certificate the service center did not record.
-	if err := s.persistCertsToBaseStation(ctx, certDir, target.id, req.TenantID, expiry); err != nil {
+	// certificate the service center did not record. Storing it withdraws the
+	// station's shared network approval, which was given to the old key.
+	wasApproved, err := s.persistCertsToBaseStation(ctx, certDir, target.id, req.TenantID, expiry)
+	if err != nil {
 		s.logger.ErrorContext(ctx, LogCertPersistenceSkipped, logger.FieldError, err)
 		s.discardBundle(ctx, certDir)
 		return nil, fmt.Errorf("%w: %w", ErrPersistenceFailed, err)
+	}
+	if s.sessions.CloseSessionByEUI(ctx, binary.BigEndian.Uint64(target.eui)) {
+		s.logger.InfoContext(ctx, LogCertReissueEndedSession, logger.FieldBsEuiSnake, target.dashed)
+	}
+	if wasApproved {
+		s.recordApprovalWithdrawn(ctx, req.TenantID, target)
 	}
 
 	expiresAt := s.clock.Now().Add(certDownloadWindow)
@@ -101,10 +111,43 @@ func (s *Service) authorizeIssuance(ctx context.Context, req *grpcservices.Certi
 	return issuanceTarget{id: station.ID, eui: euiBytes, dashed: mioty.FormatEUI64Dashed(euiValue)}, nil
 }
 
+// recordApprovalWithdrawn tells the station's tenant why it no longer
+// serves other organizations' endpoints; the withdrawal stands either way.
+func (s *Service) recordApprovalWithdrawn(ctx context.Context, tenantID int64, target issuanceTarget) {
+	s.logger.InfoContext(ctx, LogCertReissueWithdrewApproval, logger.FieldBsEuiSnake, target.dashed)
+	if err := s.disclosures.RecordRequired(ctx, approvalWithdrawnEvent(tenantID, target)); err != nil {
+		s.logger.ErrorContext(ctx, LogCertApprovalWithdrawalNotRecorded, logger.FieldBsEuiSnake, target.dashed, logger.FieldError, err)
+	}
+}
+
+func approvalWithdrawnEvent(tenantID int64, target issuanceTarget) audit.Event {
+	bsEui := mioty.FormatEUIBytes(target.eui)
+	stationID := target.id
+	return audit.Event{
+		TenantID:      tenantID,
+		Category:      models.EventCategoryBaseStation,
+		EventType:     models.EventTypeBSNetworkApprovalChanged,
+		Title:         models.EventTitleBSNetworkApprovalChanged,
+		Description:   fmt.Sprintf(models.EventDescriptionBSNetworkApprovalWithdrawn, bsEui),
+		SourceType:    models.SourceTypeBaseStation,
+		SourceName:    bsEui,
+		BaseStationID: &stationID,
+		Details: map[string]any{
+			models.EventDetailKeyBsEui:           bsEui,
+			models.EventDetailKeyNetworkApproved: false,
+		},
+	}
+}
+
 // issueBundle generates the client certificate of target into certDir, signed
-// by the service CA, and returns its expiry; the CA key never stays in the
-// bundle. The caller discards certDir on failure.
+// by the service CA, and returns its expiry. certgen reads the CA key where it
+// lies; only the CA certificate is copied into the bundle. The caller discards
+// certDir on failure.
 func (s *Service) issueBundle(ctx context.Context, certDir string, target issuanceTarget, validityDays int32) (time.Time, error) {
+	if err := s.requireCAKey(); err != nil {
+		s.logger.ErrorContext(ctx, LogCertCAKeyReadFailed, logger.FieldError, err)
+		return time.Time{}, err
+	}
 	s.logger.InfoContext(ctx, LogCertDirectoryInfo, logger.FieldPath, certDir)
 	if err := os.MkdirAll(certDir, certDirPerm); err != nil {
 		s.logger.ErrorContext(ctx, LogCertDirCreateFailed, logger.FieldError, err)
@@ -112,15 +155,11 @@ func (s *Service) issueBundle(ctx context.Context, certDir string, target issuan
 	}
 	s.logger.InfoContext(ctx, LogCertGeneratorPathInfo, logger.FieldPath, s.settings.certGenPath)
 
-	if err := s.stageSigningCA(ctx, certDir); err != nil {
+	if err := s.stageCACert(ctx, certDir); err != nil {
 		return time.Time{}, err
 	}
 	if err := s.runClientCertGen(ctx, certDir, target.dashed, validityDays); err != nil {
 		return time.Time{}, err
-	}
-	if err := os.Remove(filepath.Join(certDir, caKeyFileName)); err != nil {
-		s.logger.ErrorContext(ctx, LogCertCAKeyRemoveFailed, logger.FieldError, err)
-		return time.Time{}, fmt.Errorf("%w: %w", ErrGenerationFailed, err)
 	}
 
 	expiry := clientCertificateExpiry(certDir)
@@ -128,32 +167,20 @@ func (s *Service) issueBundle(ctx context.Context, certDir string, target issuan
 	return expiry, nil
 }
 
-// stageSigningCA copies the service CA certificate and key into certDir so
-// certgen can sign the client certificate with the existing CA.
-func (s *Service) stageSigningCA(ctx context.Context, certDir string) error {
-	if err := s.copyFromCertsDir(ctx, certDir, caCertFileName,
-		LogCertCACertReadFailed, ErrCACertRead, LogCertCACertCopyFailed, ErrCACertCopy); err != nil {
-		return err
-	}
-	s.logger.InfoContext(ctx, LogCertCACertCopied,
-		logger.FieldFrom, s.caCertPath(),
-		logger.FieldTo, filepath.Join(certDir, caCertFileName))
-	return s.copyFromCertsDir(ctx, certDir, caKeyFileName,
-		LogCertCAKeyReadFailed, ErrCAKeyRead, LogCertCAKeyCopyFailed, ErrCAKeyCopy)
-}
-
-// copyFromCertsDir copies one file of the service certificate directory into
-// certDir, reporting a read or write failure with its own message and sentinel.
-func (s *Service) copyFromCertsDir(ctx context.Context, certDir, name, readLog string, readErr error, copyLog string, copyErr error) error {
-	data, err := os.ReadFile(filepath.Clean(filepath.Join(s.settings.certsDir, name))) // #nosec G304 - path validated via filepath.Clean
+// stageCACert copies the service CA certificate into certDir, the bundle's
+// CA download and the station's stored trust anchor.
+func (s *Service) stageCACert(ctx context.Context, certDir string) error {
+	data, err := os.ReadFile(s.caCertPath()) // #nosec G304 - configured certificate directory and a fixed file name
 	if err != nil {
-		s.logger.ErrorContext(ctx, readLog, logger.FieldError, err)
-		return fmt.Errorf("%w: %w", readErr, err)
+		s.logger.ErrorContext(ctx, LogCertCACertReadFailed, logger.FieldError, err)
+		return fmt.Errorf("%w: %w", ErrCACertRead, err)
 	}
-	if err := os.WriteFile(filepath.Join(certDir, name), data, certFilePerm); err != nil { //nolint:gosec // G703: path built from configured cert dir and canonically validated EUI
-		s.logger.ErrorContext(ctx, copyLog, logger.FieldError, err)
-		return fmt.Errorf("%w: %w", copyErr, err)
+	target := filepath.Join(certDir, caCertFileName)
+	if err := os.WriteFile(target, data, certFilePerm); err != nil { //nolint:gosec // G703: path built from the UUID bundle directory and a fixed file name
+		s.logger.ErrorContext(ctx, LogCertCACertCopyFailed, logger.FieldError, err)
+		return fmt.Errorf("%w: %w", ErrCACertCopy, err)
 	}
+	s.logger.InfoContext(ctx, LogCertCACertCopied, logger.FieldFrom, s.caCertPath(), logger.FieldTo, target)
 	return nil
 }
 
@@ -164,6 +191,8 @@ func (s *Service) runClientCertGen(ctx context.Context, certDir, commonName stri
 		certGenFlagDays, fmt.Sprintf("%d", validityDays),
 		certGenFlagClient, commonName,
 		certGenFlagClientOnly,
+		certGenFlagCACert, s.caCertPath(),
+		certGenFlagCAKey, s.caKeyPath(),
 	}
 	s.logger.InfoContext(ctx, LogCertGenerationExecuting, logger.FieldCommand, s.settings.certGenPath, logger.FieldArgs, genArgs)
 
@@ -231,45 +260,45 @@ func (s *Service) discardBundle(ctx context.Context, certDir string) {
 
 // persistCertsToBaseStation stores the generated certificate material and the
 // encrypted private key in the TLS fields of the base station with stationID.
-func (s *Service) persistCertsToBaseStation(ctx context.Context, certDir string, stationID, tenantID int64, expiryTime time.Time) error {
+func (s *Service) persistCertsToBaseStation(ctx context.Context, certDir string, stationID, tenantID int64, expiryTime time.Time) (bool, error) {
 	caCertData, err := os.ReadFile(filepath.Join(certDir, caCertFileName)) // #nosec G304 - path from UUID-based certDir
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogCertFileReadFailed, logger.FieldFile, caCertFileName, logger.FieldError, err)
-		return ErrCACertRead
+		return false, ErrCACertRead
 	}
 	clientCertData, err := os.ReadFile(filepath.Join(certDir, clientCertFileName)) // #nosec G304 - path from UUID-based certDir
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogCertFileReadFailed, logger.FieldFile, clientCertFileName, logger.FieldError, err)
-		return ErrGenerationFailed
+		return false, ErrGenerationFailed
 	}
 	clientKeyData, err := os.ReadFile(filepath.Join(certDir, clientKeyFileName)) // #nosec G304 - path from UUID-based certDir
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogCertFileReadFailed, logger.FieldFile, clientKeyFileName, logger.FieldError, err)
-		return ErrGenerationFailed
+		return false, ErrGenerationFailed
 	}
 
 	block, _ := pem.Decode(clientCertData)
 	if block == nil {
 		s.logger.ErrorContext(ctx, LogCertPEMBlockParseFailed, logger.FieldFile, clientCertFileName)
-		return ErrGenerationFailed
+		return false, ErrGenerationFailed
 	}
 	cert, err := x509.ParseCertificate(block.Bytes)
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogCertParseFailed, logger.FieldFile, clientCertFileName, logger.FieldError, err)
-		return ErrGenerationFailed
+		return false, ErrGenerationFailed
 	}
 
 	encrypted, err := s.keyEncryptor.EncryptKey(clientKeyData)
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogCertGenerationFailed, logger.FieldOperation, operationEncryptKey, logger.FieldError, err)
-		return ErrGenerationFailed
+		return false, ErrGenerationFailed
 	}
 
-	return s.bsRepo.Update(ctx, tenantID, stationID, map[string]interface{}{
-		"tls_ca_certificate":   string(caCertData),
-		"tls_certificate":      string(clientCertData),
-		"tls_key":              encrypted,
-		"tls_cert_fingerprint": crypto.CertFingerprintSHA256(cert.Raw),
-		"tls_cert_expires_at":  expiryTime,
+	return s.bsRepo.StoreIssuedCertificate(ctx, tenantID, stationID, models.IssuedCertificate{
+		CACertificate: string(caCertData),
+		Certificate:   string(clientCertData),
+		SealedKey:     encrypted,
+		Fingerprint:   crypto.CertFingerprintSHA256(cert.Raw),
+		ExpiresAt:     expiryTime,
 	})
 }

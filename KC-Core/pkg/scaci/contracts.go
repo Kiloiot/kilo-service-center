@@ -501,6 +501,7 @@ type CertificateVerifier interface {
 	//   1. Certificate expiry: NotBefore <= now <= NotAfter
 	//   2. Key usage: ExtKeyUsageClientAuth present
 	//   3. Subject: Has valid subject (not empty)
+	//   4. Identity: CN is not a base station EUI
 	//
 	// Parameters:
 	//   - cert: Client certificate from TLS handshake (peer certificate)
@@ -717,9 +718,10 @@ type OrganizationDirectory interface {
 }
 
 // SessionSnapshotSource provides lightweight snapshots of the connected base
-// station sessions for propagation fan-out. Satisfied by the BSSCI server.
+// station sessions an endpoint the tenant owns is propagated to. Satisfied by
+// the BSSCI server.
 type SessionSnapshotSource interface {
-	ConnectedSessionsSnapshot() []propagation.BaseStationSession
+	ConnectedSessionsSnapshot(endpointTenantID int64) []propagation.BaseStationSession
 }
 
 // EndpointPropagator triggers attach propagation for an endpoint across the

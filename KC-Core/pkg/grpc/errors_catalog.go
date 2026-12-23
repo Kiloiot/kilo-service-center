@@ -36,6 +36,8 @@ const (
 	ErrTokenDeleteUserFailed        = "KC-GRPC-ERR-01A"
 	ErrTokenListUsersFailed         = "KC-GRPC-ERR-01B"
 	ErrTokenUpdatePasswordFailed    = "KC-GRPC-ERR-01C"
+	// ErrTokenPasswordChangedSessionsKept reports a stored password whose old sessions could not be ended.
+	ErrTokenPasswordChangedSessionsKept = "KC-GRPC-ERR-01D"
 
 	// Auth interceptor errors (KC-GRPC-ERR-151 to KC-GRPC-ERR-165)
 	// Auth interceptor tokens
@@ -135,7 +137,6 @@ const (
 	ErrTokenCACertCopyFailed           = "KC-GRPC-ERR-03C"
 	ErrTokenCertPersistenceFailed      = "KC-GRPC-ERR-0AA"
 	ErrTokenCAKeyReadFailed            = "KC-GRPC-ERR-03D"
-	ErrTokenCAKeyCopyFailed            = "KC-GRPC-ERR-03E"
 	ErrTokenInvalidValidityPeriod      = "KC-GRPC-ERR-03F"
 	ErrTokenNoCertsToRenew             = "KC-GRPC-ERR-040"
 
@@ -246,6 +247,9 @@ const (
 	ErrTokenAuthUserInfoFailed       = "KC-GRPC-ERR-188"
 	ErrTokenAuthStateInvalid         = "KC-GRPC-ERR-189"
 	ErrTokenAuthExternalOrgFailed    = "KC-GRPC-ERR-18A"
+	ErrTokenAuthAccountInactive      = "KC-GRPC-ERR-18B"
+	ErrTokenAuthIdentityConflict     = "KC-GRPC-ERR-18C"
+	ErrTokenAuthLinkRefused          = "KC-GRPC-ERR-18D"
 
 	// Self-service registration errors (KC-GRPC-ERR-190 to KC-GRPC-ERR-199)
 	ErrTokenRegistrationDisabled = "KC-GRPC-ERR-190"
@@ -435,6 +439,10 @@ const (
 	ErrTokenSnapshotOnlyReadFailed       = "KC-GRPC-ERR-0B2"
 	ErrTokenSnapshotOnlySetFailed        = "KC-GRPC-ERR-0B3"
 	ErrTokenPinBlueprintsFailed          = "KC-GRPC-ERR-0B4"
+
+	// Shared network approval of a base station
+	ErrTokenSetNetworkApprovalFailed  = "KC-GRPC-ERR-0B6"
+	ErrTokenStationCertificateMissing = "KC-GRPC-ERR-0B7"
 )
 
 // ErrorDefinition maps error tokens to messages and gRPC codes
@@ -539,6 +547,11 @@ var errorCatalog = map[string]ErrorDefinition{
 		Token:   ErrTokenListUsersFailed,
 		Message: "failed to list users",
 		Code:    codes.Internal,
+	},
+	ErrTokenPasswordChangedSessionsKept: {
+		Token:   ErrTokenPasswordChangedSessionsKept,
+		Message: "the password was changed, but devices still signed in with the old one could not be signed out; try again to sign them out",
+		Code:    codes.Unavailable,
 	},
 	ErrTokenUpdatePasswordFailed: {
 		Token:   ErrTokenUpdatePasswordFailed,
@@ -883,11 +896,6 @@ var errorCatalog = map[string]ErrorDefinition{
 	ErrTokenCAKeyReadFailed: {
 		Token:   ErrTokenCAKeyReadFailed,
 		Message: "failed to read CA private key",
-		Code:    codes.Internal,
-	},
-	ErrTokenCAKeyCopyFailed: {
-		Token:   ErrTokenCAKeyCopyFailed,
-		Message: "failed to copy CA private key",
 		Code:    codes.Internal,
 	},
 	ErrTokenInvalidValidityPeriod: {
@@ -1331,6 +1339,21 @@ var errorCatalog = map[string]ErrorDefinition{
 	ErrTokenAuthExternalOrgFailed: {
 		Token:   ErrTokenAuthExternalOrgFailed,
 		Message: "external org claim resolution failed",
+		Code:    codes.PermissionDenied,
+	},
+	ErrTokenAuthAccountInactive: {
+		Token:   ErrTokenAuthAccountInactive,
+		Message: "account is deactivated",
+		Code:    codes.PermissionDenied,
+	},
+	ErrTokenAuthIdentityConflict: {
+		Token:   ErrTokenAuthIdentityConflict,
+		Message: "account with this email is linked to a different identity",
+		Code:    codes.PermissionDenied,
+	},
+	ErrTokenAuthLinkRefused: {
+		Token:   ErrTokenAuthLinkRefused,
+		Message: "account with this email cannot be linked automatically",
 		Code:    codes.PermissionDenied,
 	},
 
@@ -2121,6 +2144,16 @@ var errorCatalog = map[string]ErrorDefinition{
 		Token:   ErrTokenPinBlueprintsFailed,
 		Message: "failed to pin current blueprints",
 		Code:    codes.Internal,
+	},
+	ErrTokenSetNetworkApprovalFailed: {
+		Token:   ErrTokenSetNetworkApprovalFailed,
+		Message: "failed to set the base station's shared network approval",
+		Code:    codes.Internal,
+	},
+	ErrTokenStationCertificateMissing: {
+		Token:   ErrTokenStationCertificateMissing,
+		Message: "the base station has no certificate yet: issue its certificate and let it connect once before approving it",
+		Code:    codes.FailedPrecondition,
 	},
 }
 

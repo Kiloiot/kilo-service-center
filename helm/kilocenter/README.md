@@ -130,6 +130,33 @@ helm install kilocenter ./helm/kilocenter -f my-values.yaml
 | `kcGateway.config.auth.accessTokenTTL` | Access token lifetime | `15m` |
 | `kcGateway.config.auth.refreshTokenTTL` | Refresh token lifetime | `24h` |
 | `kcGateway.config.corsOrigins` | CORS allowed origins | `[localhost, localhost:5173]` |
+| `kcGateway.config.rateLimit.trustedProxies` | CIDRs whose `X-Forwarded-For` names the browser; required while the ingress is enabled | `[]` |
+| `kcGateway.config.rateLimit.cloudflareProxies` | Cloudflare's published ranges, when Cloudflare is in front of the ingress; a request from one counts under its `CF-Connecting-IP` | `[]` |
+| `kcGateway.config.rateLimit.credential` | Per-browser budget of Login, ChangePassword and SSO exchanges | `20/min, burst 10` |
+| `kcGateway.config.rateLimit.refresh` | Per-browser budget of RefreshTokens | `300/min, burst 60` |
+| `kcGateway.config.rateLimit.registration` | Per-browser budget of RegisterAccount and CompleteCEOnboarding | `5/min, burst 3` |
+| `kcGateway.config.rateLimit.certificate` | Budget of GenerateCertificate (new base station certificates) per client address and organization | `5/min, burst 3` |
+
+#### Client addresses behind the ingress
+
+The gateway limits sign-in attempts per browser address, and KC-Identity locks an account per browser address. Behind
+an ingress every request reaches the gateway from a pod: from the ingress controller when the ingress routes
+`/kilocenter.api` to `kc-gateway`, and from kc-web when the ingress routes `/` to `kc-web`, whose nginx forwards
+`/kilocenter.api` to the gateway. The gateway must trust both hops' `X-Forwarded-For`, or every browser shares one
+address: one client then exhausts the sign-in budget for everyone and locks any account for its owner. The chart cannot
+know your cluster's pod network, so it refuses to render an enabled ingress until
+`kcGateway.config.rateLimit.trustedProxies` is set.
+
+Set it to the cluster pod CIDR (the `--cluster-cidr` of the cluster), for example `10.42.0.0/16` on k3s,
+`10.244.0.0/16` with flannel or `192.168.0.0/16` with Calico's default pool.
+`kubectl get nodes -o jsonpath='{.items[*].spec.podCIDR}'` lists the per-node ranges; trust their enclosing cluster
+CIDR, not a narrower range, or a new node's pods are not trusted. Trusting the pod CIDR lets every pod name a client
+in `X-Forwarded-For`; restrict which pods reach `kc-gateway` with a NetworkPolicy where that matters. If a load
+balancer in front of the ingress replaces the client address (source NAT), configure it to preserve it
+(`externalTrafficPolicy: Local` or the PROXY protocol); otherwise its address is the only one the gateway can see.
+Behind Cloudflare, put Cloudflare's published ranges in `kcGateway.config.rateLimit.cloudflareProxies`, not in
+`trustedProxies`: a request the ingress received from a Cloudflare address then counts under the address Cloudflare
+names in `CF-Connecting-IP`, which a client (a Cloudflare Worker included) cannot set.
 
 ### KC-Identity
 
@@ -249,6 +276,12 @@ ingress:
     - secretName: kilocenter-tls
       hosts:
         - kilocenter.example.com
+
+kcGateway:
+  config:
+    rateLimit:
+      trustedProxies:
+        - "10.42.0.0/16"   # pod CIDR of the ingress controller
 ```
 
 ## Architecture

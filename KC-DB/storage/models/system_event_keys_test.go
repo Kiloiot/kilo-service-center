@@ -10,7 +10,7 @@ import (
 func TestEventDetailKeysAreCamelCase(t *testing.T) {
 	camelCase := regexp.MustCompile(`^[a-z][a-zA-Z0-9]*$`)
 	for _, key := range []string{
-		EventDetailKeyOpID, EventDetailKeyQueID, EventDetailKeyEpEui, EventDetailKeyBsEui, EventDetailKeyBaseStationEui,
+		EventDetailKeyOpID, EventDetailKeyQueID, EventDetailKeyEpEui, EventDetailKeyBsEui,
 		EventDetailKeyBaseStationName, EventDetailKeyOperation, EventDetailKeyOperationID, EventDetailKeyOperationType,
 		EventDetailKeyEndpointID, EventDetailKeyRevealedKeys, EventDetailKeyRemovedKeys, EventDetailKeyServiceAccount,
 		EventDetailKeyBaseStationID, EventDetailKeyStatus, EventDetailKeyTimestamp, EventDetailKeyTime, EventDetailKeyRxTime,

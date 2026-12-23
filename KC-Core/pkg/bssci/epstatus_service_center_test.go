@@ -25,6 +25,11 @@ func newServiceCenterStatusFixture(t *testing.T, epStatus string) (*attachFixtur
 	return f, broadcaster, second
 }
 
+// attachment is the fixture endpoint's attachment as the service center holds it.
+func (f *attachFixture) attachment() AttachPropagate {
+	return AttachPropagateOf(f.endpoints.endpoints[TestEpEui01], testPresharedKey())
+}
+
 // completeOperation answers the last command the station received with its
 // response, as a base station accepting it would.
 func (f *attachFixture) completeOperation(t *testing.T, sessionID string, conn *bsscitest.TestConn, command, response string) {
@@ -47,9 +52,10 @@ func (f *attachFixture) completeOperation(t *testing.T, sessionID string, conn *
 // neither attaches it again nor announces it, whichever station confirms.
 func TestLateAttachPropagateDoesNotUndoADetachment(t *testing.T) {
 	f, broadcaster, second := newServiceCenterStatusFixture(t, endpoint.EndpointStatusDetached)
-	_, foreign := f.newStation("attach-foreign-station", TestBsEui03, attachRoamingOwnerTenant)
+	foreignSession, foreign := f.newStation("attach-foreign-station", TestBsEui03, attachRoamingOwnerTenant)
+	foreignSession.NetworkApproved = true
 
-	require.Empty(t, f.server.SendAttachPropagateToAll(TestEpEui01, testPresharedKey(), 0x1505, false, 0, false, 0, false, false))
+	require.Empty(t, f.server.SendAttachPropagateToAll(f.attachment()))
 	f.completeOperation(t, "attach-foreign-station", foreign, mioty.CmdAttachPropagate, mioty.CmdAttachPropagateResponse)
 	f.completeOperation(t, f.session.ID, f.conn, mioty.CmdAttachPropagate, mioty.CmdAttachPropagateResponse)
 	f.completeOperation(t, "attach-second-station", second, mioty.CmdAttachPropagate, mioty.CmdAttachPropagateResponse)
@@ -64,7 +70,7 @@ func TestLateAttachPropagateDoesNotUndoADetachment(t *testing.T) {
 func TestLateDetachPropagateDoesNotUndoAnAttachment(t *testing.T) {
 	f, broadcaster, second := newServiceCenterStatusFixture(t, EndpointStatusAttached)
 
-	require.Empty(t, f.server.SendDetachPropagateToAll(TestEpEui01))
+	require.Empty(t, f.server.SendDetachPropagateToAll(f.attachment().Endpoint))
 	f.completeOperation(t, f.session.ID, f.conn, mioty.CmdDetachPropagate, mioty.CmdDetachPropagateResponse)
 	f.completeOperation(t, "attach-second-station", second, mioty.CmdDetachPropagate, mioty.CmdDetachPropagateResponse)
 	f.server.wg.Wait()
@@ -99,7 +105,7 @@ func TestOverTheAirAttachIsNotReportedAgainByItsPropagation(t *testing.T) {
 	require.Equal(t, 1, broadcaster.CallCount())
 	require.NotNil(t, broadcaster.LastCall().Data.AttachCnt, "the over-the-air attach carries its fields")
 
-	require.NoError(t, f.server.SendAttachPropagate("attach-second-station", TestEpEui01, testPresharedKey(), 0x1505, false, 0, false, 0, false, false))
+	require.NoError(t, f.server.SendAttachPropagate("attach-second-station", f.attachment()))
 	f.completeOperation(t, "attach-second-station", second, mioty.CmdAttachPropagate, mioty.CmdAttachPropagateResponse)
 	f.server.wg.Wait()
 

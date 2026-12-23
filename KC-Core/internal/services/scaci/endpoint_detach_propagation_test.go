@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	bssciservices "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
@@ -36,18 +37,26 @@ func (r *tenantScopedEndpointRepo) GetByEUI(ctx context.Context, tenantID int64,
 
 // recordingDetachPropagator records the endpoints it sent detPrp for.
 type recordingDetachPropagator struct {
-	sent []uint64
+	sent []bssci.PropagatedEndpoint
 }
 
-func (p *recordingDetachPropagator) SendDetachPropagateToAll(epEUI uint64) []error {
-	p.sent = append(p.sent, epEUI)
+func (p *recordingDetachPropagator) SendDetachPropagateToAll(endpoint bssci.PropagatedEndpoint) []error {
+	p.sent = append(p.sent, endpoint)
 	return nil
 }
 
 func detachPropagationService(t *testing.T) (*recordingDetachPropagator, func(tenantID int64) []error) {
 	t.Helper()
+	return detachPropagationOf(t, "")
+}
+
+// detachPropagationOf serves the owner's endpoint in the attachment status
+// the endpoint table holds when the detach is propagated.
+func detachPropagationOf(t *testing.T, epStatus string) (*recordingDetachPropagator, func(tenantID int64) []error) {
+	t.Helper()
 	repo := &tenantScopedEndpointRepo{mockEndpointRepo: newMockEndpointRepo(), owner: detachOwnerTenant}
 	owned := &models.EndPoint{ID: 1, TenantID: detachOwnerTenant}
+	owned.EpStatus = epStatus
 	binary.BigEndian.PutUint64(owned.EUI[:], detachEndpointEUI)
 	repo.endpoints[detachEndpointEUI] = owned
 	decider, err := bssciservices.NewEndpointAttachmentDecider(repo, &announcedDecisions{})
@@ -77,5 +86,16 @@ func TestPropagateDetachToAllSendsTheOwnersEndpoint(t *testing.T) {
 	stations, propagate := detachPropagationService(t)
 
 	assert.Empty(t, propagate(detachOwnerTenant))
-	assert.Equal(t, []uint64{detachEndpointEUI}, stations.sent)
+	assert.Equal(t, []bssci.PropagatedEndpoint{{EUI: detachEndpointEUI, TenantID: detachOwnerTenant, ID: 1}}, stations.sent,
+		"the detPrp names the endpoint's owner")
+}
+
+// SCACI §3.7.3, BSSCI §3.9: an endpoint attached again after its
+// deregistration completed holds that attachment, so its deregistration's
+// detPrp is sent to no base station.
+func TestPropagateDetachToAllSkipsAnEndpointAttachedAgain(t *testing.T) {
+	stations, propagate := detachPropagationOf(t, bssci.EndpointStatusAttached)
+
+	assert.Empty(t, propagate(detachOwnerTenant))
+	assert.Empty(t, stations.sent, "no base station is sent detPrp for an endpoint attached again")
 }

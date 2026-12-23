@@ -306,6 +306,7 @@ func (s *sessionService) PersistSession(ctx context.Context, session *bssci.Sess
 			ConnectInfo:     connectInfoNullJSON, // BSSCI §5.3: persist connect metadata
 			OrganizationID:  orgIDPtr,
 			ScEui:           s.scEUI,
+			IsNetworkWide:   session.NetworkApproved,
 		}
 
 		// Persist via repository
@@ -545,7 +546,7 @@ func (s *sessionService) MarkDisconnected(ctx context.Context, session *bssci.Se
 	if session.DbSessionID == 0 {
 		return errSessionNotPersistedDisconnect
 	}
-	err := s.bsSessionRepo.MarkDisconnected(ctx, s.resolvedTenantID(session), session.DbSessionID, session.ID, time.Now())
+	err := s.bsSessionRepo.MarkDisconnected(ctx, s.resolvedTenantID(session), session.DbSessionID, session.ID)
 	if err != nil {
 		return fmt.Errorf("%w: %w", errMarkSessionDisconnected, err)
 	}

@@ -332,7 +332,7 @@ func newRetainedService(t *testing.T, f *retainedFakes) *CoreService {
 		Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
 		BaseStations: BaseStationHandlerDeps{BaseStations: &retainedBasestationSvc{f: f}, Stats: &retainedStatsStore{f: f}, StatusReq: retainedStatusReq{}, Ping: retainedPingCmd{f: f}, Sessions: &retainedSessionDir{f: f}},
 		Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: &fakeEndpointSvc{}, messages: &fakeMessageSvc{}}),
-		ULTransmit:   ULTransmitHandlerDeps{Sessions: &retainedSessionDir{f: f}, Transmitter: &fakeULTransmit{}, BaseStations: &retainedBasestationSvc{f: f}},
+		ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},
 		DLRX:         DLRXHandlerDeps{Queries: &stubDLRXStorage{}, Statuses: &fakeMessageSvc{}, Stations: &fakeMessageSvc{}, Commander: &fakeDownlinkCmd{}, Sessions: &retainedSessionDir{f: f}},
 		System:       SystemHandlerDeps{StartedAt: testServiceStart, SCEui: retainedBsEUI, SCVendor: "test", SCModel: "test", SCName: "test", SCSwVersion: "1.0.0"},
 	}))

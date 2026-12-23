@@ -11,8 +11,6 @@ import (
 // through UplinkStore).
 type MIOTYMessageWriter interface {
 	CreateDetachMessage(ctx context.Context, msg *mioty.DetachMessage, structuredMsg map[string]interface{}) error
-	CreateAttachPropagateMessage(ctx context.Context, msg *mioty.AttachPropagateMessage) error
-	CreateDetachPropagateMessage(ctx context.Context, msg *mioty.DetachPropagateMessage) error
 }
 
 // MIOTYMessageReader reads stored uplink messages and per-base-station message

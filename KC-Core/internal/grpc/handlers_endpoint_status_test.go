@@ -13,6 +13,7 @@ import (
 
 	pb "github.com/Kiloiot/kilo-service-center/KC-Core/api/gen/kilocenter/v1"
 	bssciservices "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	endpointpkg "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/endpoint"
 	grpcerrors "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/grpc"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -98,6 +99,17 @@ func (s statusAttachmentStore) GetByEUI(_ context.Context, tenantID int64, eui [
 	return s.table.lookup(tenantID, eui)
 }
 
+func (s statusAttachmentStore) GetByID(_ context.Context, id int64, tenantID int64) (*models.EndPoint, error) {
+	s.table.mu.Lock()
+	defer s.table.mu.Unlock()
+	ep, ok := s.table.endpoints[tenantID]
+	if !ok || ep.ID != id {
+		return nil, storage.ErrNotFound
+	}
+	clone := *ep
+	return &clone, nil
+}
+
 func (s statusAttachmentStore) EndpointDetachStateUpdate(context.Context, int64, int64, models.EndpointDetachStateParams) error {
 	return nil
 }
@@ -126,21 +138,21 @@ type statusStations struct {
 	announced []string
 }
 
-func (s *statusStations) SendAttachPropagateToAll(uint64, []byte, uint16, bool, uint32, bool, uint8, bool, bool) []error {
+func (s *statusStations) SendAttachPropagateToAll(bssci.AttachPropagate) []error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.attaches++
 	return nil
 }
 
-func (s *statusStations) SendDetachPropagateToAll(uint64) []error {
+func (s *statusStations) SendDetachPropagateToAll(bssci.PropagatedEndpoint) []error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.detaches++
 	return nil
 }
 
-func (s *statusStations) GetConnectedSessionEUIs() []string { return nil }
+func (s *statusStations) PropagationTargetCount(int64) int { return 0 }
 
 func (s *statusStations) NotifyEndpointStatus(_ context.Context, notice bssciservices.EndpointStatusNotice) {
 	s.mu.Lock()
@@ -182,7 +194,7 @@ func statusService(table *statusEndpoints, stations *statusStations) *CoreServic
 	if err != nil {
 		panic(err)
 	}
-	propagation, err := bssciservices.NewAttachmentPropagation(stations, statusSessionKeys{}, statusEvents{}, statusRunner{}, clock.SystemClock{}, logger.NewNop())
+	propagation, err := bssciservices.NewAttachmentPropagation(stations, statusAttachmentStore{table}, statusSessionKeys{}, statusEvents{}, statusRunner{}, clock.SystemClock{}, logger.NewNop())
 	if err != nil {
 		panic(err)
 	}

@@ -54,7 +54,7 @@ const (
 )
 
 var expectedCallers = map[string][]string{
-	whoPublic: {"GetReleaseInfo", "GetCEStatus", "CompleteCEOnboarding"},
+	whoPublic: {"GetReleaseInfo", "GetCEStatus"},
 	whoEndpoint: {
 		"CreateEndPoint", "GetEndPoint", "UpdateEndPoint", "DeleteEndPoint", "ListEndPoints",
 		"AttachEndPoint", "DetachEndPoint", "GetEndPointStats", "GetEndPointOperations",
@@ -84,9 +84,9 @@ var expectedCallers = map[string][]string{
 	whoAdmin: {
 		"GetDiagnosticsBundle", "ListAlerts", "GetAlertSummary",
 		"GenerateServerCertificates", "RenewServerCertificates", "ListAllBaseStationLocations",
-		"ListCEInstances", "RevokeCEInstance",
+		"ListCEInstances", "RevokeCEInstance", "CompleteCEOnboarding",
 		"CreateIntegration", "GetIntegration", "UpdateIntegration", "DeleteIntegration", "ListIntegrations",
-		"SetSnapshotOnlyDecoding",
+		"SetSnapshotOnlyDecoding", "SetBaseStationNetworkApproval",
 	},
 }
 
@@ -358,6 +358,7 @@ func TestServiceAccount_ActsOnlyInItsOwnOrganization(t *testing.T) {
 	for _, admin := range []string{
 		pb.CoreService_RenewServerCertificates_FullMethodName, pb.CoreService_ListIntegrations_FullMethodName,
 		pb.CoreService_ListAllBaseStationLocations_FullMethodName, pb.CoreService_GetDiagnosticsBundle_FullMethodName,
+		pb.CoreService_SetBaseStationNetworkApproval_FullMethodName,
 	} {
 		_, err := call(inOrg(ownOrg), admin, pass)
 		assert.Equal(t, codes.PermissionDenied, status.Code(err), "%s is an administrator operation", admin)

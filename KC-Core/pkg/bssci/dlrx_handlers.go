@@ -482,7 +482,6 @@ func (s *Server) recordDLRxStatus(ownerCtx context.Context, session *Session, te
 	}
 	station := IdentifyStation(ownerCtx, s.basestationRepo, tenantID, session.BaseStationEUI)
 	eventData := map[string]interface{}{
-		models.EventDetailKeyBsEui:     station.EUI,
 		models.EventDetailKeyEpEui:     mioty.FormatEUI64(status.EpEui),
 		models.EventDetailKeyRxTime:    status.RxTime,
 		models.EventDetailKeyPacketCnt: status.PacketCnt,
@@ -491,9 +490,7 @@ func (s *Server) recordDLRxStatus(ownerCtx context.Context, session *Session, te
 		models.EventDetailKeyOpID:      opID,
 		models.EventDetailKeyTimestamp: s.clock.Now().Format(time.RFC3339),
 	}
-	if station.Name != "" {
-		eventData[models.EventDetailKeyBaseStationName] = station.Name
-	}
+	station.AddDetails(eventData)
 	details, err := json.Marshal(eventData)
 	if err != nil {
 		s.logger.ErrorContext(ownerCtx, LogBSSCIFailedToRecordDLRxStatusEvent, logger.FieldError, err)

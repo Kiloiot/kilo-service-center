@@ -19,6 +19,7 @@ type ReservationReclaimer interface {
 	ReleaseStationReservations(ctx context.Context, bsEUI uint64, keepQueIDs []int64) ([]storage.PendingDownlink, error)
 	ReleaseStationQueue(ctx context.Context, bsEUI uint64) ([]storage.PendingDownlink, error)
 	ReleaseEndpointAtStation(ctx context.Context, tenantID int64, epEUI, bsEUI uint64, sentBy time.Time) ([]storage.PendingDownlink, error)
+	ReleaseRelocated(ctx context.Context, tenantID, queID int64, bsEUI uint64) ([]storage.PendingDownlink, error)
 }
 
 // DiscardedRevocations ends expired the downlinks a base station was asked
@@ -179,6 +180,19 @@ func (d *DownlinkReclaimer) ReclaimEndpointQueue(ctx context.Context, ownerTenan
 		return 0, fmt.Errorf("%w: %w", errReclaimEndpointQueue, err)
 	}
 	return d.requeued(ctx, bsEUI, released, bssci.LogDispatcherEndpointQueueReclaimed, logger.FieldEpEui, epEUI), nil
+}
+
+// ReclaimRelocated returns to pending the owner tenant's downlink queID that
+// its holding station gave up on a relocation dlDataRev (BSSCI §3.13), and
+// returns it for dispatch to the endpoint's serving station; nothing when the
+// row reached another outcome first.
+func (d *DownlinkReclaimer) ReclaimRelocated(ctx context.Context, ownerTenantID, queID int64, bsEUI uint64) ([]storage.PendingDownlink, error) {
+	released, err := d.store.ReleaseRelocated(ctx, ownerTenantID, queID, bsEUI)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errReclaimRelocated, err)
+	}
+	d.requeued(ctx, bsEUI, released, bssci.LogDispatcherRelocatedDownlinkReclaimed, logger.FieldQueID, queID)
+	return released, nil
 }
 
 // requeued logs a release under msg, records each released downlink's return

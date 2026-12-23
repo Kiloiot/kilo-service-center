@@ -20,10 +20,9 @@ type AttachCounterTx interface {
 	RestartPacketCounter(ctx context.Context, tenantID, endpointID int64) error
 }
 
-// AttachStateTx records the endpoint fields of an attach or attach propagate.
+// AttachStateTx records the endpoint fields of an over-the-air attach.
 type AttachStateTx interface {
 	EndpointAttachmentStateUpdate(ctx context.Context, tenantID, endpointID int64, p models.EndpointAttachmentStateParams) error
-	EndpointAttachSessionUpdate(ctx context.Context, tenantID, endpointID int64, p models.EndpointAttachSessionParams) error
 }
 
 // SessionRowTx reads and writes the endpoint's active session row.
@@ -39,8 +38,8 @@ type attachWriteTx interface {
 	AttachStateTx
 }
 
-// EndpointSessionTx is the transaction-scoped operation set of one attach or
-// attach propagate: the endpoint fields and the endpoint session move as a
+// EndpointSessionTx is the transaction-scoped operation set of one
+// over-the-air attach: the endpoint fields and the endpoint session move as a
 // unit or not at all.
 type EndpointSessionTx interface {
 	AttachCounterTx
@@ -69,9 +68,8 @@ type PrimaryStationLookup interface {
 	GetByEUI(ctx context.Context, tenantID int64, eui []byte) (*models.BaseStation, error)
 }
 
-// endpointAttachmentPersistence is the transactional owner of attach and
-// attach-propagate endpoint-session persistence (BSSCI rev1 §5.7-§5.8 /
-// classic §3.7-§3.8).
+// endpointAttachmentPersistence is the transactional owner of over-the-air
+// attach endpoint-session persistence (BSSCI rev1 §5.7 / classic §3.7).
 type endpointAttachmentPersistence struct {
 	tx       EndpointSessionTransactionRunner
 	stations PrimaryStationLookup
@@ -188,41 +186,4 @@ func (p *endpointAttachmentPersistence) attachEndpoint(ctx context.Context, tx a
 		return fmt.Errorf("%s: %w", bssci.LogBSSCIFailedToRestartPacketCounter, err)
 	}
 	return nil
-}
-
-// PersistAttachPropagateSession runs the attach-propagate transaction under
-// the endpoint owner tenant; error strings propagate to the caller unchanged.
-func (p *endpointAttachmentPersistence) PersistAttachPropagateSession(ctx context.Context, rec bssci.AttachPropagateSessionRecord) error {
-	err := p.tx.Run(ctx, func(tx EndpointSessionTx) error {
-		if err := tx.EndpointAttachSessionUpdate(ctx, rec.TenantID, rec.EndpointID, rec.EndpointUpdates); err != nil {
-			return fmt.Errorf("%w: %w", errUpdateEndpoint, err)
-		}
-
-		endpointIDStr := fmt.Sprintf("%d", rec.EndpointID)
-		activeSession, getErr := tx.GetActiveSession(ctx, endpointIDStr)
-		if getErr != nil && !errors.Is(getErr, storage.ErrNotFound) {
-			return fmt.Errorf("%w: %w", errLoadEndpointSession, getErr)
-		}
-
-		now := p.clock.Now().UTC()
-		primaryBsID := p.primaryStationID(ctx, rec.TenantID, rec.BaseStationEUI)
-
-		if activeSession != nil {
-			rec.ApplyToSession(activeSession, now, primaryBsID)
-			if err := tx.UpdateSession(ctx, activeSession); err != nil {
-				return fmt.Errorf("%w: %w", errUpdateEndpointSession, err)
-			}
-			return nil
-		}
-
-		if err := tx.CreateSession(ctx, rec.NewSession(now, primaryBsID)); err != nil {
-			return fmt.Errorf("%w: %w", errCreateEndpointSession, err)
-		}
-		return nil
-	})
-	// txLifecycleError wraps with %w or passes the callback's
-	// already-wrapped error through unchanged.
-	return txLifecycleError(err, // Preserves sentinel
-		bssci.LogBSSCIFailedToBeginAttachPropagateTransaction,
-		bssci.LogBSSCIFailedToCommitAttachPropagateTransaction)
 }

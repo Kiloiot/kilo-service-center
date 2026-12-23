@@ -28,6 +28,8 @@ const (
 	certGenFlagServer     = "-server"
 	certGenFlagServerOnly = "-server-only"
 	certGenFlagAltNames   = "-san"
+	certGenFlagCACert     = "-ca-cert"
+	certGenFlagCAKey      = "-ca-key"
 	// altNameSeparator joins the names of the -san flag.
 	altNameSeparator = ","
 
@@ -83,7 +85,7 @@ func ExecCertGen(ctx context.Context, certGenPath string, args ...string) (strin
 // storage.ErrNotFound.
 type BaseStationStore interface {
 	GetByEUI(ctx context.Context, tenantID int64, eui []byte) (*models.BaseStation, error)
-	Update(ctx context.Context, tenantID, id int64, updates map[string]interface{}) error
+	StoreIssuedCertificate(ctx context.Context, tenantID, id int64, cert models.IssuedCertificate) (wasApproved bool, err error)
 	TakeTLSKey(ctx context.Context, tenantID int64, eui []byte, open func(sealed string) error) error
 }
 
@@ -91,6 +93,12 @@ type BaseStationStore interface {
 // service center without, returning the write failure so the key is kept.
 type DisclosureRecorder interface {
 	RecordRequired(ctx context.Context, ev audit.Event) error
+}
+
+// StationSessions ends the live session of a base station, so a reissued
+// certificate takes effect at once rather than at the next connect.
+type StationSessions interface {
+	CloseSessionByEUI(ctx context.Context, eui uint64) bool
 }
 
 // settings are the validated certificate settings the service works with.
@@ -112,6 +120,7 @@ type Service struct {
 	keyEncryptor KeyEncryptor
 	certGen      CertGenRunner
 	disclosures  DisclosureRecorder
+	sessions     StationSessions
 }
 
 // New creates a certificate service over the validated certificate settings
@@ -119,8 +128,8 @@ type Service struct {
 // persistence and the record of every private key download are part of the
 // service, so an incompletely wired one must never mint or hand out a
 // certificate. ctx scopes the startup logging.
-func New(ctx context.Context, cfg *config.Config, log logger.Logger, bsRepo BaseStationStore, keyEncryptor KeyEncryptor, certGen CertGenRunner, clk clock.Clock, disclosures DisclosureRecorder) (*Service, error) {
-	if cfg == nil || log == nil || bsRepo == nil || keyEncryptor == nil || certGen == nil || clk == nil || disclosures == nil {
+func New(ctx context.Context, cfg *config.Config, log logger.Logger, bsRepo BaseStationStore, keyEncryptor KeyEncryptor, certGen CertGenRunner, clk clock.Clock, disclosures DisclosureRecorder, sessions StationSessions) (*Service, error) {
+	if cfg == nil || log == nil || bsRepo == nil || keyEncryptor == nil || certGen == nil || clk == nil || disclosures == nil || sessions == nil {
 		return nil, ErrServiceNotConfigured
 	}
 	s := &Service{
@@ -138,6 +147,7 @@ func New(ctx context.Context, cfg *config.Config, log logger.Logger, bsRepo Base
 		keyEncryptor: keyEncryptor,
 		certGen:      certGen,
 		disclosures:  disclosures,
+		sessions:     sessions,
 	}
 	s.reportStartupPaths(ctx)
 	return s, nil
@@ -171,6 +181,21 @@ func (s *Service) reportStartupPaths(ctx context.Context) {
 // certificates are issued with.
 func (s *Service) caCertPath() string {
 	return filepath.Join(s.settings.certsDir, caCertFileName)
+}
+
+// caKeyPath locates the service center CA private key; certgen reads it in
+// place and it is never copied.
+func (s *Service) caKeyPath() string {
+	return filepath.Join(s.settings.certsDir, caKeyFileName)
+}
+
+// requireCAKey reports ErrCAKeyRead when the CA private key certgen signs
+// with is absent.
+func (s *Service) requireCAKey() error {
+	if _, err := os.Stat(s.caKeyPath()); err != nil {
+		return fmt.Errorf("%w: %w", ErrCAKeyRead, err)
+	}
+	return nil
 }
 
 // Ensure Service implements grpcservices.CertificateService

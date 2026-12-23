@@ -20,10 +20,11 @@ import (
 //   - Used by SCACI handlers (KC-Core/pkg/scaci/handler_operations.go)
 //   - No circular dependencies between SCACI and BSSCI
 type ULTransmitScheduler interface {
-	// ScheduleULDataTransmit schedules an uplink transmission for an endpoint.
+	// ScheduleULDataTransmit schedules an uplink transmission for an endpoint
+	// the tenant owns, through one of the tenant's own base stations.
 	//
 	// Parameters:
-	//   - tenantID: Tenant context for session selection
+	//   - tenantID: the calling tenant, which must own the endpoint and the station
 	//   - req: UL data transmit request containing endpoint details and payload
 	//   - targetBsEui: Optional specific base station EUI (nil = SC chooses automatically)
 	//
@@ -35,8 +36,9 @@ type ULTransmitScheduler interface {
 	// Error Semantics:
 	//   - ErrSchedulerNoResources: No bidirectional BS available (retry later)
 	//   - ErrSchedulerResourceMissing: Requested BS not available (permanent for these params)
+	//   - the implementation's endpoint-not-owned and station-of-another-tenant errors
 	//   - Other errors: Infrastructure failures (database, network, etc.)
-	ScheduleULDataTransmit(tenantID int64, req *mioty.ULDataTransmit, targetBsEui *uint64) (opId int64, actualBsEui uint64, err error)
+	ScheduleULDataTransmit(ctx context.Context, tenantID int64, req *mioty.ULDataTransmit, targetBsEui *uint64) (opId int64, actualBsEui uint64, err error)
 }
 
 // DownlinkScheduler allows SCACI to queue downlink messages via BSSCI without import cycles.

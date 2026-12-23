@@ -31,6 +31,11 @@ service KiloCenterService {
   rpc ListBaseStations(ListBaseStationsRequest) returns (ListBaseStationsResponse);
   rpc GetBaseStationStats(GetBaseStationStatsRequest) returns (GetBaseStationStatsResponse);
   rpc UpdateBaseStationEui(UpdateBaseStationEuiRequest) returns (BaseStation);
+  // Approves a base station for the shared network, or withdraws the approval,
+  // whichever tenant owns it (system administrators only). An approved station
+  // is sent the attachments of every tenant, any other only its own tenant's;
+  // the change ends the station's session and it reconnects with a new one.
+  rpc SetBaseStationNetworkApproval(SetBaseStationNetworkApprovalRequest) returns (BaseStation);
   // Per-bucket availability (online fraction) time series for a base station.
   rpc GetBaseStationAvailability(GetBaseStationAvailabilityRequest) returns (GetBaseStationAvailabilityResponse);
   // Per-bucket received-message (RX uplink) counts time series for a base station.

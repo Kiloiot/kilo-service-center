@@ -17,17 +17,19 @@ import (
 
 // UserAdminService implements grpcservices.AdminUserService.
 type UserAdminService struct {
-	store    UserAdminStore
-	sessions SessionRevoker
-	logger   logger.Logger
+	store         UserAdminStore
+	sessions      SessionRevoker
+	loginFailures LoginFailureClearer
+	logger        logger.Logger
 }
 
 // NewUserAdminService creates a new user admin service.
-func NewUserAdminService(store UserAdminStore, sessions SessionRevoker, log logger.Logger) *UserAdminService {
+func NewUserAdminService(store UserAdminStore, sessions SessionRevoker, loginFailures LoginFailureClearer, log logger.Logger) *UserAdminService {
 	return &UserAdminService{
-		store:    store,
-		sessions: sessions,
-		logger:   log,
+		store:         store,
+		sessions:      sessions,
+		loginFailures: loginFailures,
+		logger:        log,
 	}
 }
 
@@ -115,23 +117,9 @@ func (s *UserAdminService) GetByID(ctx context.Context, id uuid.UUID) (*models.U
 // Update modifies an existing user. Deactivating a user ends every session
 // they hold.
 func (s *UserAdminService) Update(ctx context.Context, id uuid.UUID, req *grpcservices.UserUpdateRequest) (*models.User, error) {
-	user, err := s.store.GetByID(ctx, id)
+	user, err := s.writeUpdate(ctx, id, req)
 	if err != nil {
-		if errors.Is(err, storage.ErrRecordNotFound) {
-			return nil, ErrUserNotFound
-		}
-		s.logger.ErrorContext(ctx, LogUserGetForUpdateFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
-		return nil, fmt.Errorf("%s: %w", errOpGetUser, err)
-	}
-
-	if err := s.applyEmailChange(ctx, user, req); err != nil {
 		return nil, err
-	}
-	applyUserFields(user, req)
-
-	if err := s.store.Update(ctx, user); err != nil {
-		s.logger.ErrorContext(ctx, LogUserUpdateFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
-		return nil, fmt.Errorf("%s: %w", errOpUpdateUser, err)
 	}
 
 	// Revoked after the deactivation is stored, and on every deactivating request, so a retry repairs a failed revoke.
@@ -145,6 +133,45 @@ func (s *UserAdminService) Update(ctx context.Context, id uuid.UUID, req *grpcse
 	s.logger.InfoContext(ctx, LogUserUpdated, logger.FieldUserIDCamel, id)
 	return user, nil
 }
+
+// writeUpdate applies req to the current user and writes it; a change made
+// meanwhile is read again and req applied over it, so only the requested
+// fields change.
+func (s *UserAdminService) writeUpdate(ctx context.Context, id uuid.UUID, req *grpcservices.UserUpdateRequest) (*models.User, error) {
+	for attempt := firstUpdateAttempt; ; attempt++ {
+		user, err := s.store.GetByID(ctx, id)
+		if err != nil {
+			if errors.Is(err, storage.ErrRecordNotFound) {
+				return nil, ErrUserNotFound
+			}
+			s.logger.ErrorContext(ctx, LogUserGetForUpdateFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
+			return nil, fmt.Errorf("%s: %w", errOpGetUser, err)
+		}
+		if err := s.applyEmailChange(ctx, user, req); err != nil {
+			return nil, err
+		}
+		applyUserFields(user, req)
+
+		err = s.store.Update(ctx, user)
+		switch {
+		case err == nil:
+			return user, nil
+		case errors.Is(err, storage.ErrUserChangedConcurrently) && attempt < maxUpdateAttempts:
+			continue
+		case errors.Is(err, storage.ErrRecordNotFound):
+			return nil, ErrUserNotFound
+		default:
+			s.logger.ErrorContext(ctx, LogUserUpdateFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
+			return nil, fmt.Errorf("%s: %w", errOpUpdateUser, err)
+		}
+	}
+}
+
+// maxUpdateAttempts bounds the re-reads of a user that keeps changing under an edit.
+const (
+	firstUpdateAttempt = 1
+	maxUpdateAttempts  = 3
+)
 
 // deactivates reports whether req switches the user off.
 func deactivates(req *grpcservices.UserUpdateRequest) bool {
@@ -217,6 +244,9 @@ func (s *UserAdminService) Delete(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("%s: %w", errOpGetUser, err)
 	}
 
+	if err := s.revokeSessions(ctx, id); err != nil {
+		return fmt.Errorf("%w: %w", ErrUserDeleteFailed, err)
+	}
 	if err := s.store.Delete(ctx, id); err != nil {
 		s.logger.ErrorContext(ctx, LogUserDeleteFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
 		return ErrUserDeleteFailed
@@ -245,7 +275,7 @@ func (s *UserAdminService) List(ctx context.Context, limit, offset int) ([]*mode
 
 // UpdatePassword changes a user's password.
 func (s *UserAdminService) UpdatePassword(ctx context.Context, id uuid.UUID, newPassword string) error {
-	_, err := s.store.GetByID(ctx, id)
+	user, err := s.store.GetByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, storage.ErrRecordNotFound) {
 			return ErrUserNotFound
@@ -271,12 +301,25 @@ func (s *UserAdminService) UpdatePassword(ctx context.Context, id uuid.UUID, new
 	}
 
 	// Revoked after the new hash is stored, so no login with the old password can slip in between.
-	if err := s.sessions.RevokeByUserID(ctx, id); err != nil {
-		s.logger.ErrorContext(ctx, LogUserSessionsRevokeFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
-		return fmt.Errorf("%s: %w: %w", errOpRevokeSessions, auth.ErrPasswordChangedSessionsKept, err)
+	if err := s.revokeSessions(ctx, id); err != nil {
+		return fmt.Errorf("%w: %w", auth.ErrPasswordChangedSessionsKept, err)
+	}
+	// The password is already changed and the sessions revoked, so a failed
+	// reset is only logged: the lock it leaves ends with its window.
+	if err := s.loginFailures.ResetAccount(ctx, auth.NormalizeEmail(user.Email)); err != nil {
+		s.logger.ErrorContext(ctx, LogUserLoginFailuresResetFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
 	}
 
 	s.logger.InfoContext(ctx, LogUserPasswordChanged, logger.FieldUserIDCamel, id)
+	return nil
+}
+
+// revokeSessions ends every refresh-token session the user holds.
+func (s *UserAdminService) revokeSessions(ctx context.Context, id uuid.UUID) error {
+	if err := s.sessions.RevokeByUserID(ctx, id); err != nil {
+		s.logger.ErrorContext(ctx, LogUserSessionsRevokeFailed, logger.FieldUserIDCamel, id, logger.FieldError, err)
+		return fmt.Errorf("%s: %w", errOpRevokeSessions, err)
+	}
 	return nil
 }
 

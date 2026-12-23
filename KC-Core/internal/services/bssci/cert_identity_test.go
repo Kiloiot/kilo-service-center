@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 )
 
@@ -100,14 +101,16 @@ func TestCertIdentity_EUICN_ResolvesRegisteredStation(t *testing.T) {
 }
 
 // TestCertIdentity_EUICN_UnregisteredStationRejected: an EUI CN with no
-// registered station cannot resolve.
+// registered station cannot resolve, and the server can tell it from an
+// unresolvable organization certificate, so it closes the connection in
+// every edition.
 func TestCertIdentity_EUICN_UnregisteredStationRejected(t *testing.T) {
 	repo := &certIdentityBSRepo{getErr: errTestBSRepoNotFound}
 	resolver := NewCertificateIdentityResolver(repo, &certIdentityOrgResolver{}, &mockLoggerForDispatch{})
 
 	_, err := resolver.ResolveCertificateIdentity(testutil.TestContext(), makeTestCert(t, "CA-FE-CA-FE-CA-FE-CA-FE"))
 
-	require.Error(t, err, "an unregistered EUI CN must not resolve")
+	require.ErrorIs(t, err, bssci.ErrCertificateStationUnconfirmed, "an unregistered EUI CN must not resolve")
 }
 
 // TestCertIdentity_OrgCN_DelegatesToOrgResolver: a legacy org-<UUID> CN
@@ -136,4 +139,5 @@ func TestCertIdentity_OrgCN_DelegateFailurePropagates(t *testing.T) {
 	_, err := resolver.ResolveCertificateIdentity(testutil.TestContext(), makeTestCert(t, "org-unknown"))
 
 	require.Error(t, err)
+	assert.NotErrorIs(t, err, bssci.ErrCertificateStationUnconfirmed, "an organization certificate names no station")
 }

@@ -88,10 +88,6 @@ func (m *mockAdminUserSvcIsolation) GetByEmail(_ context.Context, _ string) (*mo
 	return nil, nil
 }
 
-func (m *mockAdminUserSvcIsolation) GetByExternalID(_ context.Context, _ string) (*models.User, error) {
-	return nil, nil
-}
-
 func (m *mockAdminUserSvcIsolation) Create(_ context.Context, _ *grpcservices.UserCreateRequest) (*models.User, error) {
 	return nil, nil
 }
@@ -120,10 +116,6 @@ func (m *mockAdminUserSvcNonAdmin) GetByID(_ context.Context, id uuid.UUID) (*mo
 }
 
 func (m *mockAdminUserSvcNonAdmin) GetByEmail(_ context.Context, _ string) (*models.User, error) {
-	return nil, nil
-}
-
-func (m *mockAdminUserSvcNonAdmin) GetByExternalID(_ context.Context, _ string) (*models.User, error) {
 	return nil, nil
 }
 

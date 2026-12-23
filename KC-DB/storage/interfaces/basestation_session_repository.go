@@ -2,7 +2,6 @@ package interfaces
 
 import (
 	"context"
-	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
@@ -41,14 +40,11 @@ type BaseStationSessionRepository interface {
 	// GetSessionStatistics retrieves session statistics
 	GetSessionStatistics(ctx context.Context, tenantID int64) (*models.SessionStatistics, error)
 
-	// CheckSessionResumable determines if a session can be resumed per MIOTY spec
-	CheckSessionResumable(ctx context.Context, tenantID int64, snBsUuid [16]byte, bsOpId int64) (*models.SessionResumptionInfo, error) //nolint:revive // snBsUuid, bsOpId match BSSCI spec naming
-
 	// MarkDisconnected marks a session disconnected and resumable, but only
 	// while it is still active and the stored connection ID matches - a newer
 	// connection that replaced this one, or a session already terminated, is
-	// left untouched (zero rows is not an error)
-	MarkDisconnected(ctx context.Context, tenantID, sessionID int64, connectionID string, endedAt time.Time) error
+	// left untouched (zero rows is not an error); the end time is the database clock
+	MarkDisconnected(ctx context.Context, tenantID, sessionID int64, connectionID string) error
 
 	// ActivateSessionIfResumable applies the resume activation while the row is
 	// still disconnected and resumable, reporting whether it was claimed: a
@@ -57,7 +53,8 @@ type BaseStationSessionRepository interface {
 
 	// FindResumableSession finds the resumable session for a base station:
 	// scoped by tenant, base station EUI, and snBsUuid, with
-	// status=disconnected and can_resume=true (BSSCI §5.3.1)
+	// status=disconnected, can_resume=true and a session begun under the
+	// station's current network approval (BSSCI §5.3.1)
 	FindResumableSession(ctx context.Context, tenantID int64, bsEUI []byte, snBsUUID [16]byte) (*models.BaseStationSession, error)
 
 	// TerminateResumableSessions retires a base station's leftover resumable sessions

@@ -1,6 +1,8 @@
 package resilience
 
 import (
+	"context"
+	"fmt"
 	"sync"
 	"time"
 
@@ -9,83 +11,114 @@ import (
 	"golang.org/x/time/rate"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/peer"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
-// registerAccountIdentityMethod is the rate-limited account registration RPC.
-const registerAccountIdentityMethod = "/kilocenter.api.v1.IdentityService/RegisterAccount"
+const secondsPerMinute = 60.0
 
-// RegistrationRateLimiter provides per-IP rate limiting for sensitive gRPC methods.
-type RegistrationRateLimiter struct {
-	limiters  sync.Map // map[string]*rate.Limiter
-	rate      rate.Limit
-	burst     int
-	methods   map[string]bool
+// limiterKeySeparator joins a client address and, for an organization-scoped
+// class, the organization into one budget key.
+const limiterKeySeparator = "|"
+
+// errFmtRateLimitClassNotConfigured reports a policy class with no budget in the configuration.
+const errFmtRateLimitClassNotConfigured = "gateway.rate_limit.classes.%s is not configured but %s uses it"
+
+// ClientAddressResolver names the client a request's budget is kept under.
+type ClientAddressResolver interface {
+	ClientAddress(ctx context.Context) string
+}
+
+// MethodRateLimiter limits each sensitive RPC per client, by the budget of the
+// RPC's limit class.
+type MethodRateLimiter struct {
+	buckets   map[string]*clientBuckets // per class, so a flood of one class cannot evict another's budgets
+	classOf   map[string]string
+	orgScoped map[string]bool // classes whose budget is also kept per organization
+	budgets   map[string]config.GatewayRateLimitClass
+	clients   ClientAddressResolver
 	stopCh    chan struct{}
 	closeOnce sync.Once
 }
 
-const secondsPerMinute = 60.0
-
-// unknownPeerIP labels rate-limit accounting when the peer address is absent.
-const unknownPeerIP = "unknown"
-
-// NewRegistrationRateLimiter creates a rate limiter from gateway config.
-// secondsPerMinute converts a per-minute request budget to a per-second rate.
-func NewRegistrationRateLimiter(cfg config.GatewayRateLimitConfig) *RegistrationRateLimiter {
-	rl := &RegistrationRateLimiter{
-		rate:  rate.Limit(float64(cfg.RequestsPerMin) / secondsPerMinute),
-		burst: cfg.Burst,
-		methods: map[string]bool{
-			registerAccountIdentityMethod:                          true,
-			"/kilocenter.api.v1.KiloCenterService/RegisterAccount": true,
-		},
-		stopCh: make(chan struct{}),
+// NewMethodRateLimiter limits every method of classOf (full method name to
+// limit class) by its class budget in cfg; a class without a budget is a
+// configuration error. A class in orgScoped keeps one budget per client and
+// requested organization, so callers that share one address, such as a
+// platform service in front of the gateway, do not share one budget.
+func NewMethodRateLimiter(cfg config.GatewayRateLimitConfig, classOf map[string]string, orgScoped map[string]bool, clients ClientAddressResolver) (*MethodRateLimiter, error) {
+	for method, class := range classOf {
+		if _, ok := cfg.Classes[class]; !ok {
+			return nil, fmt.Errorf(errFmtRateLimitClassNotConfigured, class, method)
+		}
 	}
-
-	// Background goroutine cleans up stale per-IP limiters
+	buckets := make(map[string]*clientBuckets, len(cfg.Classes))
+	for class := range cfg.Classes {
+		buckets[class] = newClientBuckets(cfg.MaxClients)
+	}
+	rl := &MethodRateLimiter{
+		buckets:   buckets,
+		classOf:   classOf,
+		orgScoped: orgScoped,
+		budgets:   cfg.Classes,
+		clients:   clients,
+		stopCh:    make(chan struct{}),
+	}
 	go rl.cleanup(cfg.CleanupInterval)
-
-	return rl
+	return rl, nil
 }
 
-// StreamInterceptor returns a gRPC stream interceptor that rate-limits configured methods.
-func (rl *RegistrationRateLimiter) StreamInterceptor() grpc.StreamServerInterceptor {
+// StreamInterceptor returns a gRPC stream interceptor that rate-limits the
+// methods of the policy.
+func (rl *MethodRateLimiter) StreamInterceptor() grpc.StreamServerInterceptor {
 	return func(srv interface{}, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
-		if !rl.methods[info.FullMethod] {
+		class, limited := rl.classOf[info.FullMethod]
+		if !limited {
 			return handler(srv, ss)
 		}
-
-		ip := extractIP(ss)
-		limiter := rl.getLimiter(ip)
-
-		if !limiter.Allow() {
+		if !rl.limiter(class, rl.budgetKey(ss.Context(), class)).Allow() {
 			return status.Error(codes.ResourceExhausted,
 				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenRateLimitExceeded))
 		}
-
 		return handler(srv, ss)
 	}
 }
 
 // Close stops the background cleanup goroutine. Safe to call multiple times.
-func (rl *RegistrationRateLimiter) Close() {
+func (rl *MethodRateLimiter) Close() {
 	rl.closeOnce.Do(func() {
 		close(rl.stopCh)
 	})
 }
 
-func (rl *RegistrationRateLimiter) getLimiter(ip string) *rate.Limiter {
-	if v, ok := rl.limiters.Load(ip); ok {
-		return v.(*rate.Limiter)
+// budgetKey names the budget a request of class is counted against. The
+// organization comes from the request before authorization; a caller naming
+// an organization it does not belong to is refused after the limiter, so a
+// made-up organization only spends a budget, it never mints a certificate.
+func (rl *MethodRateLimiter) budgetKey(ctx context.Context, class string) string {
+	key := rl.clients.ClientAddress(ctx)
+	if !rl.orgScoped[class] {
+		return key
 	}
-	limiter := rate.NewLimiter(rl.rate, rl.burst)
-	actual, _ := rl.limiters.LoadOrStore(ip, limiter)
-	return actual.(*rate.Limiter)
+	return key + limiterKeySeparator + requestedOrganization(ctx)
 }
 
-func (rl *RegistrationRateLimiter) cleanup(interval time.Duration) {
+func requestedOrganization(ctx context.Context) string {
+	md, _ := metadata.FromIncomingContext(ctx)
+	if values := md.Get(grpcerrors.MetadataKeyOrganizationID); len(values) > 0 {
+		return values[0]
+	}
+	return ""
+}
+
+func (rl *MethodRateLimiter) limiter(class, key string) *rate.Limiter {
+	budget := rl.budgets[class]
+	return rl.buckets[class].get(key, func() *rate.Limiter {
+		return rate.NewLimiter(rate.Limit(float64(budget.RequestsPerMin)/secondsPerMinute), budget.Burst)
+	})
+}
+
+func (rl *MethodRateLimiter) cleanup(interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
@@ -94,29 +127,9 @@ func (rl *RegistrationRateLimiter) cleanup(interval time.Duration) {
 		case <-rl.stopCh:
 			return
 		case <-ticker.C:
-			rl.limiters.Range(func(key, value interface{}) bool {
-				limiter := value.(*rate.Limiter)
-				// Remove limiters that have recovered to full tokens (idle clients)
-				if limiter.Tokens() >= float64(rl.burst) {
-					rl.limiters.Delete(key)
-				}
-				return true
-			})
+			for _, buckets := range rl.buckets {
+				buckets.dropIdle()
+			}
 		}
 	}
-}
-
-func extractIP(ss grpc.ServerStream) string {
-	p, ok := peer.FromContext(ss.Context())
-	if !ok || p.Addr == nil {
-		return unknownPeerIP
-	}
-	// peer.Addr.String() returns "ip:port"; extract just the ip
-	addr := p.Addr.String()
-	for i := len(addr) - 1; i >= 0; i-- {
-		if addr[i] == ':' {
-			return addr[:i]
-		}
-	}
-	return addr
 }

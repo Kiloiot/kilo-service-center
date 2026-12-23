@@ -27,7 +27,7 @@ type EndpointLocations struct {
 func (r *EndpointLocations) GetEndpointLocation(ctx context.Context, tenantID int64, epEUI uint64) (storage.EndpointLocation, error) {
 	var firstReceiver, receptionsJSON, attachedThrough []byte
 	err := r.db.QueryRowxContext(ctx, sqlEndpointLocation,
-		mioty.EUI64Bytes(epEUI), tenantID, models.SessionStatusActive, mioty.CmdULData).
+		mioty.EUI64Bytes(epEUI), tenantID, models.SessionStatusActive, mioty.CmdULData, models.EndpointStatusAttached).
 		Scan(&firstReceiver, &receptionsJSON, &attachedThrough)
 	if errors.Is(err, sql.ErrNoRows) {
 		return storage.EndpointLocation{}, storage.ErrNotFound
@@ -52,11 +52,13 @@ func (r *EndpointLocations) GetEndpointLocation(ctx context.Context, tenantID in
 
 // sqlEndpointLocation reads, for the endpoint under its owner tenant,
 // the receptions of its latest uplink and the station its active session was
-// last attached or propagated through. An uplink counts whether or not the
+// last attached through, else, while it is attached, the station recorded on
+// the endpoint by its attach or its first completed attach propagate. An uplink counts whether or not the
 // session exists yet: a pre-provisioned endpoint is heard before the
 // connect-time propagation reaches it.
 const sqlEndpointLocation = `
-	SELECT m.bs_eui, m.base_stations, b.bs_eui
+	SELECT m.bs_eui, m.base_stations,
+		COALESCE(b.bs_eui, CASE WHEN e.ep_status = $5 THEN e.last_attached_bs_eui END)
 	FROM endpoints e
 	LEFT JOIN LATERAL (
 		SELECT primary_basestation_id

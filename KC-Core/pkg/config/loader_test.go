@@ -3,15 +3,20 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Rate-limit fixture values for the loader validation tests.
 const (
-	invalidZeroLimit   = 0
-	testRequestsPerMin = 5
+	invalidZeroLimit    = 0
+	testRequestsPerMin  = 5
+	testBurst           = 3
+	testLockoutWindow   = 15 * time.Minute
+	testCleanupInterval = 10 * time.Minute
 )
 
 // testConfigWithoutGRPCWeb sets a gRPC port and nothing about gRPC-web.
@@ -352,6 +357,7 @@ func validBaseConfig() *Config {
 		General:      GeneralConfig{ServerName: "test", TenantID: DefaultGeneralTenantID},
 		Storage:      StorageConfig{Type: "postgres", Host: "localhost", Port: DefaultStoragePort},
 		Certificates: defaultCertificateConfig(),
+		Auth:         AuthConfig{LoginLockout: validLoginLockout()},
 	}
 }
 
@@ -408,40 +414,44 @@ func TestValidate_RegistrationWithLocalLoginPasses(t *testing.T) {
 	}
 }
 
+func rateLimitConfig(class GatewayRateLimitClass) GatewayRateLimitConfig {
+	return GatewayRateLimitConfig{
+		Enabled:         flagEnabled,
+		CleanupInterval: testCleanupInterval,
+		MaxClients:      DefaultGatewayRateLimitMaxClients,
+		Classes:         map[string]GatewayRateLimitClass{RateLimitClassCredential: class},
+	}
+}
+
 func TestValidate_RateLimitRequestsPerMinPositive(t *testing.T) {
 	cfg := validBaseConfig()
-	cfg.Gateway.RateLimit.Enabled = flagEnabled
-	cfg.Gateway.RateLimit.RequestsPerMin = invalidZeroLimit
+	cfg.Gateway.RateLimit = rateLimitConfig(GatewayRateLimitClass{RequestsPerMin: invalidZeroLimit, Burst: testBurst})
 
 	err := cfg.Validate()
 	if err == nil {
 		t.Fatal("expected validation error for requests_per_min=0")
 	}
-	if !strings.Contains(err.Error(), "requests_per_min must be positive") {
+	if !strings.Contains(err.Error(), "classes.credential.requests_per_min must be positive") {
 		t.Errorf("unexpected error message: %v", err)
 	}
 }
 
 func TestValidate_RateLimitBurstPositive(t *testing.T) {
 	cfg := validBaseConfig()
-	cfg.Gateway.RateLimit.Enabled = flagEnabled
-	cfg.Gateway.RateLimit.RequestsPerMin = testRequestsPerMin
-	cfg.Gateway.RateLimit.Burst = 0
+	cfg.Gateway.RateLimit = rateLimitConfig(GatewayRateLimitClass{RequestsPerMin: testRequestsPerMin, Burst: invalidZeroLimit})
 
 	err := cfg.Validate()
 	if err == nil {
 		t.Fatal("expected validation error for burst=0")
 	}
-	if !strings.Contains(err.Error(), "burst must be positive") {
+	if !strings.Contains(err.Error(), "classes.credential.burst must be positive") {
 		t.Errorf("unexpected error message: %v", err)
 	}
 }
 
 func TestValidate_RateLimitCleanupIntervalPositive(t *testing.T) {
 	cfg := validBaseConfig()
-	cfg.Gateway.RateLimit.Enabled = flagEnabled
-	cfg.Gateway.RateLimit.RequestsPerMin = testRequestsPerMin
-	cfg.Gateway.RateLimit.Burst = 3
+	cfg.Gateway.RateLimit = rateLimitConfig(GatewayRateLimitClass{RequestsPerMin: testRequestsPerMin, Burst: testBurst})
 	cfg.Gateway.RateLimit.CleanupInterval = invalidZeroLimit
 
 	err := cfg.Validate()
@@ -450,6 +460,132 @@ func TestValidate_RateLimitCleanupIntervalPositive(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "cleanup_interval must be positive") {
 		t.Errorf("unexpected error message: %v", err)
+	}
+}
+
+func TestLoadGateway_DefaultsBudgetEveryRateLimitClass(t *testing.T) {
+	cfg, err := LoadGateway("")
+	if err != nil {
+		t.Fatalf("load gateway defaults: %v", err)
+	}
+	want := map[string]GatewayRateLimitClass{
+		RateLimitClassRegistration: {RequestsPerMin: DefaultGatewayRateLimitRegistrationRequestsPerMin, Burst: DefaultGatewayRateLimitRegistrationBurst},
+		RateLimitClassCredential:   {RequestsPerMin: DefaultGatewayRateLimitCredentialRequestsPerMin, Burst: DefaultGatewayRateLimitCredentialBurst},
+		RateLimitClassRefresh:      {RequestsPerMin: DefaultGatewayRateLimitRefreshRequestsPerMin, Burst: DefaultGatewayRateLimitRefreshBurst},
+		RateLimitClassCertificate:  {RequestsPerMin: DefaultGatewayRateLimitCertificateRequestsPerMin, Burst: DefaultGatewayRateLimitCertificateBurst},
+	}
+	for class, budget := range want {
+		if got := cfg.Gateway.RateLimit.Classes[class]; got != budget {
+			t.Errorf("class %s: got %+v, want %+v", class, got, budget)
+		}
+	}
+	if cfg.Gateway.RateLimit.MaxClients != DefaultGatewayRateLimitMaxClients {
+		t.Errorf("max_clients: got %d, want %d", cfg.Gateway.RateLimit.MaxClients, DefaultGatewayRateLimitMaxClients)
+	}
+	if len(cfg.Gateway.RateLimit.TrustedProxies) != 0 {
+		t.Errorf("no proxy is trusted by default, got %v", cfg.Gateway.RateLimit.TrustedProxies)
+	}
+	if len(cfg.Gateway.RateLimit.CloudflareProxies) != 0 {
+		t.Errorf("no Cloudflare range by default, got %v", cfg.Gateway.RateLimit.CloudflareProxies)
+	}
+}
+
+func TestValidate_RateLimitMaxClientsPositive(t *testing.T) {
+	cfg := validBaseConfig()
+	cfg.Gateway.RateLimit = rateLimitConfig(GatewayRateLimitClass{RequestsPerMin: testRequestsPerMin, Burst: testBurst})
+	cfg.Gateway.RateLimit.MaxClients = invalidZeroLimit
+
+	err := cfg.Validate()
+	if err == nil || err.Error() != ErrRateLimitMaxClientsPositive {
+		t.Fatalf("expected %q, got %v", ErrRateLimitMaxClientsPositive, err)
+	}
+}
+
+// testConfigWithEarlierClasses budgets the classes a deployment configured
+// before the certificate class existed.
+const testConfigWithEarlierClasses = `
+gateway:
+  rate_limit:
+    classes:
+      registration: {requests_per_min: 5, burst: 3}
+      credential: {requests_per_min: 20, burst: 10}
+      refresh: {requests_per_min: 300, burst: 60}
+`
+
+// A deployment that lists its classes keeps the default budget of a class
+// it does not list, so the gateway still starts after a class is added.
+func TestLoadGateway_DefaultsAClassTheConfigDoesNotList(t *testing.T) {
+	cfg, err := LoadGateway(writeTestConfig(t, testConfigWithEarlierClasses))
+	if err != nil {
+		t.Fatalf("load gateway config: %v", err)
+	}
+	want := GatewayRateLimitClass{RequestsPerMin: DefaultGatewayRateLimitCertificateRequestsPerMin, Burst: DefaultGatewayRateLimitCertificateBurst}
+	if got := cfg.Gateway.RateLimit.Classes[RateLimitClassCertificate]; got != want {
+		t.Errorf("certificate class: got %+v, want %+v", got, want)
+	}
+}
+
+func TestLoadGateway_ReadsTrustedProxiesFromTheEnvironment(t *testing.T) {
+	t.Setenv("KILOCENTER_GATEWAY_RATE_LIMIT_TRUSTED_PROXIES", "172.29.240.10/32,10.0.0.0/8")
+
+	cfg, err := LoadGateway("")
+	if err != nil {
+		t.Fatalf("load gateway: %v", err)
+	}
+
+	want := []string{"172.29.240.10/32", "10.0.0.0/8"}
+	if got := cfg.Gateway.RateLimit.TrustedProxies; !reflect.DeepEqual(got, want) {
+		t.Errorf("trusted proxies: got %v, want %v", got, want)
+	}
+}
+
+func TestLoadGateway_ReadsCloudflareProxiesFromTheEnvironment(t *testing.T) {
+	t.Setenv("KILOCENTER_GATEWAY_RATE_LIMIT_CLOUDFLARE_PROXIES", "104.16.0.0/13,2a06:98c0::/29")
+
+	cfg, err := LoadGateway("")
+	if err != nil {
+		t.Fatalf("load gateway: %v", err)
+	}
+
+	want := []string{"104.16.0.0/13", "2a06:98c0::/29"}
+	if got := cfg.Gateway.RateLimit.CloudflareProxies; !reflect.DeepEqual(got, want) {
+		t.Errorf("Cloudflare proxies: got %v, want %v", got, want)
+	}
+}
+
+func validLoginLockout() LoginLockoutConfig {
+	return LoginLockoutConfig{
+		MaxFailures:        DefaultAuthLoginLockoutMaxFailures,
+		AccountMaxFailures: DefaultAuthLoginLockoutAccountMaxFailures,
+		Window:             testLockoutWindow,
+		KnownClientTTL:     testLockoutWindow,
+	}
+}
+
+func TestValidate_LocalLoginRequiresALoginLockout(t *testing.T) {
+	with := func(change func(*LoginLockoutConfig)) LoginLockoutConfig {
+		lockout := validLoginLockout()
+		change(&lockout)
+		return lockout
+	}
+	for name, lockout := range map[string]LoginLockoutConfig{
+		"max_failures":         with(func(l *LoginLockoutConfig) { l.MaxFailures = invalidZeroLimit }),
+		"account_max_failures": with(func(l *LoginLockoutConfig) { l.AccountMaxFailures = l.MaxFailures - 1 }),
+		"window":               with(func(l *LoginLockoutConfig) { l.Window = invalidZeroLimit }),
+		"known_client_ttl":     with(func(l *LoginLockoutConfig) { l.KnownClientTTL = invalidZeroLimit }),
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := validBaseConfig()
+			cfg.Auth.Enabled = flagEnabled
+			cfg.Auth.LocalLoginEnabled = flagEnabled
+			cfg.Auth.HMACSecret = "this-is-a-secret-that-is-at-least-32-bytes-long!"
+			cfg.Auth.LoginLockout = lockout
+
+			err := cfg.Validate()
+			if err == nil || !strings.Contains(err.Error(), "auth.login_lockout."+name) {
+				t.Fatalf("expected a login_lockout.%s error, got %v", name, err)
+			}
+		})
 	}
 }
 

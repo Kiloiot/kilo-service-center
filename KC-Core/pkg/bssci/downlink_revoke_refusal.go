@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
@@ -16,10 +17,12 @@ type revokeOperation struct {
 	endpointEUI uint64
 	queueID     int64
 	tenant      string
+	relocation  bool
 }
 
 // revokeOperationOf reads the downlink the dlDataRev opID names from its
-// recovery record; the queue id is zero when the record names none. The
+// recovery record; the queue id is zero when the record names none or is not
+// a dlDataRev's. The
 // tenant is the one recorded with the operation, else the station's, else
 // the server default.
 func (s *Server) revokeOperationOf(session *Session, opID int64) revokeOperation {
@@ -29,7 +32,7 @@ func (s *Server) revokeOperationOf(session *Session, opID int64) revokeOperation
 			logger.FieldOpID, opID, logger.FieldError, err)
 	}
 	var target revokeOperation
-	if pendingOp == nil {
+	if pendingOp == nil || pendingOp.OperationType != mioty.CmdDLDataRevoke {
 		return target
 	}
 	if len(pendingOp.Endpoint) == 8 {
@@ -39,6 +42,7 @@ func (s *Server) revokeOperationOf(session *Session, opID int64) revokeOperation
 		return target
 	}
 	target.queueID = s.recordedQueueID(session, opID, pendingOp.Metadata[models.EventDetailKeyQueID])
+	target.relocation, _ = pendingOp.Metadata[metadataKeyRelocation].(bool)
 	switch recorded, ok := pendingOp.Metadata[models.EventDetailKeyTenantID].(string); {
 	case ok:
 		target.tenant = recorded
@@ -92,6 +96,12 @@ func (s *Server) recordRevokeRefusal(ctx context.Context, session *Session, opID
 	target := s.revokeOperationOf(session, opID)
 	if target.queueID <= 0 {
 		return
+	}
+	if target.relocation {
+		if s.refuseRelocation(ctx, session, opID, target.queueID, code) {
+			return
+		}
+		target = s.revokeOperationOf(session, opID)
 	}
 	revoked, err := s.downlinkSvc.ProcessRevokeRefusal(ctx, session, RevokeRefusal{
 		QueueID: target.queueID, EndpointEUI: target.endpointEUI, Code: code,

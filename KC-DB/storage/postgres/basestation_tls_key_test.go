@@ -24,7 +24,6 @@ const (
 	takeKeyTestBsEUI   = uint64(0x70B3D59CD0000471)
 	takeKeyTestBsName  = "take-tls-key"
 	takeKeyTestSealed  = "sealed-private-key"
-	columnTLSKey       = "tls_key"
 
 	takeKeyTestConcurrency = 8
 	takeKeyTestLockWait    = 3 * time.Second
@@ -55,7 +54,8 @@ func seedStationKey(t *testing.T) (*BaseStationRepository, models.EUI) {
 	require.NoError(t, repo.Create(ctx, station))
 	stored, err := repo.GetByEUI(ctx, takeKeyTestOwner, eui[:])
 	require.NoError(t, err)
-	require.NoError(t, repo.Update(ctx, takeKeyTestOwner, stored.ID, map[string]interface{}{columnTLSKey: takeKeyTestSealed}))
+	_, err = repo.StoreIssuedCertificate(ctx, takeKeyTestOwner, stored.ID, models.IssuedCertificate{SealedKey: takeKeyTestSealed, ExpiresAt: time.Now().Add(time.Hour)})
+	require.NoError(t, err)
 	return repo, eui
 }
 

@@ -48,13 +48,14 @@ func TestHandleAttachComplete_AfterResumeForwardsNonceAndSign(t *testing.T) {
 		},
 	}
 	metadata := resumedMetadata(t, map[string]interface{}{
-		"epEui":               mioty.FormatEUI64(epEUI),
-		metadataKeyEndpointID: int64(51),
-		"attachCnt":           int64(0),
-		"snr":                 15.5,
-		"rssi":                -80.0,
-		"nonce":               []byte{0x01, 0x02, 0x03, 0x04},
-		"sign":                []byte{0xAA, 0xBB, 0xCC, 0xDD},
+		"epEui":                     mioty.FormatEUI64(epEUI),
+		metadataKeyEndpointID:       int64(51),
+		metadataKeyEndpointTenantID: tenantID,
+		"attachCnt":                 int64(0),
+		"snr":                       15.5,
+		"rssi":                      -80.0,
+		"nonce":                     []byte{0x01, 0x02, 0x03, 0x04},
+		"sign":                      []byte{0xAA, 0xBB, 0xCC, 0xDD},
 	})
 	pendingOp := &PendingOperation{OperationID: opID, OperationType: mioty.CmdAttach, Metadata: metadata}
 	require.NoError(t, statusSvc.RecordPendingOperation(testutil.TestContext(), session, opID, pendingOp, tenantID))

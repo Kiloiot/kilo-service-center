@@ -25,11 +25,15 @@ const (
 	testLoopbackAddr     = "127.0.0.1:0"
 	testListenerName     = "TEST"
 	testHandlerHelloByte = 0x42
+	testMaxPending       = 8
+	testHandshakeTimeout = 2 * time.Second
 )
+
+var testAdmission = AdmissionLimits{MaxPending: testMaxPending, HandshakeTimeout: testHandshakeTimeout, MaxPendingPerSource: testMaxPending}
 
 func newTestListener(pki *testPKI, minVersion string, poll time.Duration, onListening func(), handle ConnHandler) *Listener {
 	if handle == nil {
-		handle = handshakeAndClose
+		handle = closeConn
 	}
 	return NewListener(ListenerConfig{
 		Name:             testListenerName,
@@ -38,15 +42,12 @@ func newTestListener(pki *testPKI, minVersion string, poll time.Duration, onList
 		TLS:              TLSOptions{MinVersion: minVersion},
 		CertPollInterval: poll,
 		OnListening:      onListening,
+		Admission:        testAdmission,
 	}, logger.NewNop(), handle)
 }
 
-// handshakeAndClose completes the server side of the TLS handshake, which
-// tls.Listen defers to the first read, and then closes the connection.
-func handshakeAndClose(conn net.Conn) {
-	if tlsConn, ok := conn.(*tls.Conn); ok {
-		_ = tlsConn.Handshake()
-	}
+// closeConn ends a connection the listener handed over after its handshake.
+func closeConn(conn net.Conn, _ func()) {
 	_ = conn.Close()
 }
 
@@ -136,7 +137,7 @@ func TestListenerHandsConnectionsToTheHandler(t *testing.T) {
 	pki := newTestPKI(t)
 	var listening atomic.Int32
 	received := make(chan byte, 1)
-	handle := func(conn net.Conn) {
+	handle := func(conn net.Conn, _ func()) {
 		defer func() { _ = conn.Close() }()
 		buf := make([]byte, 1)
 		if _, err := conn.Read(buf); err == nil {
@@ -239,6 +240,16 @@ func TestListenerLifecycle(t *testing.T) {
 		l := newTestListener(pki, "1.2", 0, nil, nil)
 		require.ErrorIs(t, l.Start(testutil.TestContext()), ErrInvalidCertPollInterval)
 	})
+	t.Run("Start requires valid admission limits", func(t *testing.T) {
+		l := NewListener(ListenerConfig{
+			Name:             testListenerName,
+			Addr:             testLoopbackAddr,
+			Files:            pki.files,
+			CertPollInterval: testPollInterval,
+			Admission:        AdmissionLimits{MaxPending: 1},
+		}, logger.NewNop(), closeConn)
+		require.ErrorIs(t, l.Start(testutil.TestContext()), ErrInvalidAdmissionLimits)
+	})
 	t.Run("Stop is idempotent and safe before Start", func(t *testing.T) {
 		l := newTestListener(pki, "1.2", testPollInterval, nil, nil)
 		l.Stop()
@@ -254,10 +265,7 @@ func TestListenerLifecycle(t *testing.T) {
 	t.Run("Stop closes the socket and drains handlers", func(t *testing.T) {
 		release := make(chan struct{})
 		entered := make(chan struct{}, 1)
-		handle := func(conn net.Conn) {
-			if tlsConn, ok := conn.(*tls.Conn); ok {
-				_ = tlsConn.Handshake()
-			}
+		handle := func(conn net.Conn, _ func()) {
 			entered <- struct{}{}
 			<-release
 			_ = conn.Close()
@@ -306,7 +314,7 @@ func TestListenerLifecycle(t *testing.T) {
 
 func TestListenerSocketFile(t *testing.T) {
 	pki := newTestPKI(t)
-	// Binding a path that is not host:port fails in tls.Listen and must
+	// Binding a path that is not host:port fails in net.Listen and must
 	// surface from Start rather than from a background goroutine.
 	l := NewListener(ListenerConfig{
 		Name:             testListenerName,
@@ -314,7 +322,8 @@ func TestListenerSocketFile(t *testing.T) {
 		Files:            pki.files,
 		TLS:              TLSOptions{MinVersion: "1.2"},
 		CertPollInterval: testPollInterval,
-	}, logger.NewNop(), handshakeAndClose)
+		Admission:        testAdmission,
+	}, logger.NewNop(), closeConn)
 	err := l.Start(testutil.TestContext())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "failed to create TLS listener")

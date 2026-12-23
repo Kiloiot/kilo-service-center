@@ -2,7 +2,6 @@ package nettransport
 
 import (
 	"crypto/tls"
-	"net"
 	"strings"
 	"testing"
 
@@ -17,29 +16,13 @@ func deniedHandshake(t *testing.T, pki *testPKI, opts TLSOptions) error {
 	return deniedHandshakeAt(t, pki, opts, tls.VersionTLS12)
 }
 
+// deniedHandshakeAt runs the handshake over loopback TCP: on an unbuffered
+// pipe the server's refusal alert and the client's next flight block each other.
 func deniedHandshakeAt(t *testing.T, pki *testPKI, opts TLSOptions, version uint16) error {
 	t.Helper()
 	serverCfg, err := BuildServerTLSConfig(pki.files, opts)
 	require.NoError(t, err)
-	serverSide, clientSide := net.Pipe()
-	t.Cleanup(func() { _ = serverSide.Close(); _ = clientSide.Close() })
-
-	clientDone := make(chan struct{})
-	go func() {
-		defer close(clientDone)
-		client := tls.Client(clientSide, &tls.Config{
-			RootCAs:      pki.caPool,
-			Certificates: []tls.Certificate{pki.clientCert},
-			ServerName:   testServerName,
-			MinVersion:   version,
-			MaxVersion:   version,
-		})
-		_ = client.Handshake()
-		_ = client.Close()
-	}()
-	err = tls.Server(serverSide, serverCfg).Handshake()
-	_ = serverSide.Close()
-	<-clientDone
+	_, err = handshakeOverLoopback(t, serverCfg, pki, nil, version)
 	return err
 }
 

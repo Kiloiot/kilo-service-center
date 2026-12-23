@@ -62,12 +62,6 @@ func (o EndpointSessionOps) EndpointAttachmentStateUpdate(ctx context.Context, t
 	return o.h.EndPoints().EndpointAttachmentStateUpdate(ctx, tenantID, endpointID, p)
 }
 
-// EndpointAttachSessionUpdate records the endpoint fields of an attach propagate.
-func (o EndpointSessionOps) EndpointAttachSessionUpdate(ctx context.Context, tenantID, endpointID int64,
-	p models.EndpointAttachSessionParams) error {
-	return o.h.EndPoints().EndpointAttachSessionUpdate(ctx, tenantID, endpointID, p)
-}
-
 // RestartPacketCounter zeroes the endpoint's counters and forgets its uplink
 // classifier rows in the same transaction (radio protocol §3.6.5.3).
 func (o EndpointSessionOps) RestartPacketCounter(ctx context.Context, tenantID, endpointID int64) error {

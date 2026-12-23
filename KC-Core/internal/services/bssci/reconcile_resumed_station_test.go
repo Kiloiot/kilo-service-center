@@ -51,9 +51,9 @@ func TestReconcileSendsAResumedStationOnlyTheDetachmentsItMissed(t *testing.T) {
 	env.repo.attachmentChanged(1, detachedMeanwhile)
 	env.repo.attachmentChanged(2, detachedBeforehand)
 	stations := []propagation.BaseStationSession{
-		{ID: "station-b-away", TenantID: reconcileTenant, Resumed: true, DisconnectedAt: &stationBLeft},
-		{ID: "station-a-stayed", TenantID: reconcileTenant, Resumed: true, DisconnectedAt: &stationALeft},
-		{ID: "station-c-new", TenantID: reconcileTenant},
+		{ID: "station-b-away", TenantID: reconcileTenant, Reach: propagation.NewReach(false, reconcileTenant), Resumed: true, DisconnectedAt: &stationBLeft},
+		{ID: "station-a-stayed", TenantID: reconcileTenant, Reach: propagation.NewReach(false, reconcileTenant), Resumed: true, DisconnectedAt: &stationALeft},
+		{ID: "station-c-new", TenantID: reconcileTenant, Reach: propagation.NewReach(false, reconcileTenant)},
 	}
 
 	for _, station := range stations {
@@ -85,9 +85,9 @@ func TestReconcileSendsAResumedStationOnlyTheAttachmentsItMissed(t *testing.T) {
 	env.repo.attachmentChanged(4, stationLeft.Add(-time.Minute))
 	env.repo.attachmentChanged(5, stationLeft.Add(time.Minute))
 	stations := []propagation.BaseStationSession{
-		{ID: "station-resumed", TenantID: reconcileTenant, Resumed: true, DisconnectedAt: &stationLeft},
-		{ID: "station-resumed-disconnect-unknown", TenantID: reconcileTenant, Resumed: true},
-		{ID: "station-new", TenantID: reconcileTenant},
+		{ID: "station-resumed", TenantID: reconcileTenant, Reach: propagation.NewReach(false, reconcileTenant), Resumed: true, DisconnectedAt: &stationLeft},
+		{ID: "station-resumed-disconnect-unknown", TenantID: reconcileTenant, Reach: propagation.NewReach(false, reconcileTenant), Resumed: true},
+		{ID: "station-new", TenantID: reconcileTenant, Reach: propagation.NewReach(false, reconcileTenant)},
 	}
 
 	for _, station := range stations {
@@ -121,7 +121,7 @@ func TestReconcileSendsAResumedStationOfUnknownDisconnectEveryDetachment(t *test
 	env.repo.attachmentChanged(1, detachedAt)
 
 	require.NoError(t, env.service.ReconcileBaseStation(testutil.TestContext(),
-		propagation.BaseStationSession{ID: "station-legacy", TenantID: reconcileTenant, Resumed: true}, nil))
+		propagation.BaseStationSession{ID: "station-legacy", TenantID: reconcileTenant, Reach: propagation.NewReach(false, reconcileTenant), Resumed: true}, nil))
 
 	require.Len(t, env.sender.detaches, 1)
 	assert.Equal(t, reconcileDetachedWhileAway, env.sender.detaches[0].endpointEUI)

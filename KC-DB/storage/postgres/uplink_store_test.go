@@ -38,6 +38,9 @@ const (
 	uplinkStoreRadioSkew = 3 * time.Millisecond
 	// uplinkStoreFrameOpID is the opId a base station gave its ulData frame.
 	uplinkStoreFrameOpID = int64(4711)
+	// uplinkStoreCounterRestartGap is inside the window: an endpoint that
+	// restarted its counter sends the same counter again this soon.
+	uplinkStoreCounterRestartGap = 30 * time.Second
 )
 
 type uplinkStoreFixture struct {
@@ -129,6 +132,7 @@ func TestUplinkStore_DuplicateReceptionsMergeIdempotently(t *testing.T) {
 	require.NoError(t, err)
 
 	sameStation := uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiOne, 7, []byte{0x07}, models.DeliveryChannelSCACI)
+	withReceptionTime(sameStation, first.Message.RxTime)
 	outcome, err := f.store.Persist(testutil.TestContext(), sameStation)
 	require.NoError(t, err)
 	assert.Equal(t, models.UplinkDuplicate, outcome.Classification)
@@ -236,6 +240,78 @@ func TestUplinkStore_CounterReusedOutsideTheWindowIsFlagged(t *testing.T) {
 			assert.True(t, stored.PacketCntReused, "the telegram reuses a counter sent outside the window")
 		})
 	}
+}
+
+// TestUplinkStore_SameStationRepeatInsideTheWindow pins how a second reception
+// of one counter from the same base station inside the window is classified:
+// a different reception time is a second transmission, the same reception time
+// is a retried ulData of the first.
+func TestUplinkStore_SameStationRepeatInsideTheWindow(t *testing.T) {
+	cases := []struct {
+		name         string
+		payload      []byte
+		rxTimeOffset time.Duration
+		wantNew      bool
+	}{
+		{"counter restarted with the same payload", []byte{0x31}, uplinkStoreCounterRestartGap, true},
+		{"counter restarted with a different payload", []byte{0xCE}, uplinkStoreCounterRestartGap, true},
+		{"ulData retried by the station", []byte{0x31}, 0, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newUplinkStoreFixture(t)
+			ctx := testutil.TestContext()
+			first := uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiOne, 31, []byte{0x31}, models.DeliveryChannelSCACI)
+			_, err := f.store.Persist(ctx, first)
+			require.NoError(t, err)
+
+			repeat := uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiOne, 31, tc.payload, models.DeliveryChannelSCACI)
+			withReceptionTime(repeat, first.Message.RxTime+tc.rxTimeOffset.Nanoseconds())
+			outcome, err := f.store.Persist(ctx, repeat)
+			require.NoError(t, err)
+
+			messages := f.count(t, `SELECT count(*) FROM messages WHERE ep_eui = $1 AND packet_cnt = 31`, mioty.EUI64Bytes(uplinkStoreEpEui))
+			if !tc.wantNew {
+				assert.Equal(t, models.UplinkDuplicate, outcome.Classification)
+				assert.Equal(t, first.Message.ID, outcome.MessageID)
+				assert.Len(t, outcome.BaseStations, 1, "the retry replaces the station's own entry")
+				assert.Equal(t, int64(1), messages)
+				return
+			}
+			assert.Equal(t, models.UplinkNew, outcome.Classification, "one station cannot hear one transmission at two times")
+			assert.Equal(t, repeat.Message.ID, outcome.MessageID)
+			assert.Equal(t, int64(2), messages)
+			stored, err := NewMessageRepository(f.db, clock.SystemClock{}, logger.Get()).GetULDataMessage(ctx, repeat.Message.ID, uplinkStoreTenantA)
+			require.NoError(t, err)
+			assert.True(t, stored.PacketCntReused, "the second transmission reuses the counter")
+			assert.Equal(t, int64(1), f.count(t, `SELECT count(*) FROM message_delivery_outbox WHERE message_id = $1`, repeat.Message.ID))
+			assert.Equal(t, int64(1), f.count(t, `SELECT count(*) FROM mioty_message_deduplication WHERE first_message_id = $1 AND first_rx_time = $2`,
+				repeat.Message.ID, repeat.Message.RxTime), "later copies of the second transmission merge into it")
+		})
+	}
+}
+
+// TestUplinkStore_OtherStationsCopyOfARestartedCounterMerges proves the copy
+// another base station hears of the second transmission joins it.
+func TestUplinkStore_OtherStationsCopyOfARestartedCounterMerges(t *testing.T) {
+	f := newUplinkStoreFixture(t)
+	ctx := testutil.TestContext()
+	first := uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiOne, 32, []byte{0x32}, models.DeliveryChannelSCACI)
+	_, err := f.store.Persist(ctx, first)
+	require.NoError(t, err)
+	restarted := uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiOne, 32, []byte{0x32}, models.DeliveryChannelSCACI)
+	withReceptionTime(restarted, first.Message.RxTime+uplinkStoreCounterRestartGap.Nanoseconds())
+	_, err = f.store.Persist(ctx, restarted)
+	require.NoError(t, err)
+
+	otherStation := uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiTwo, 32, []byte{0x32}, models.DeliveryChannelSCACI)
+	withReceptionTime(otherStation, restarted.Message.RxTime+uplinkStoreRadioSkew.Nanoseconds())
+	outcome, err := f.store.Persist(ctx, otherStation)
+	require.NoError(t, err)
+	assert.Equal(t, models.UplinkDuplicate, outcome.Classification)
+	assert.Equal(t, restarted.Message.ID, outcome.MessageID)
+	assert.Len(t, outcome.BaseStations, 2)
+	assert.Equal(t, int64(2), f.count(t, `SELECT count(*) FROM messages WHERE ep_eui = $1 AND packet_cnt = 32`, mioty.EUI64Bytes(uplinkStoreEpEui)))
 }
 
 func TestUplinkStore_ReceptionTimeDecidesTheWindowNotArrival(t *testing.T) {
@@ -589,4 +665,35 @@ func TestMessageDeliveryOutbox_ReadsTheInjectedClock(t *testing.T) {
 	require.NoError(t, outbox.MarkDelivered(testutil.TestContext(), messageID, models.DeliveryChannelSCACI))
 	assert.Equal(t, int64(1), f.count(t, `SELECT count(*) FROM message_delivery_outbox WHERE message_id = $1 AND delivered_at = $2`, messageID, now),
 		"delivered at the clock")
+}
+
+// The endpoint names the station that delivered its latest stored uplink; a
+// duplicate copy from another station or an uplink naming no station keeps it.
+func TestUplinkStore_EndpointNamesTheStationThatDeliveredTheStoredUplink(t *testing.T) {
+	f := newUplinkStoreFixture(t)
+	ctx := testutil.TestContext()
+	lastHeardBy := func() []byte {
+		t.Helper()
+		var bsEUI []byte
+		require.NoError(t, f.db.QueryRow(`SELECT last_attached_bs_eui FROM endpoints WHERE ep_eui = $1`, mioty.EUI64Bytes(uplinkStoreEpEui)).Scan(&bsEUI))
+		return bsEUI
+	}
+
+	_, err := f.store.Persist(ctx, uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiOne, 1, []byte{0x01}))
+	require.NoError(t, err)
+	assert.Equal(t, mioty.EUI64Bytes(uplinkStoreBsEuiOne), lastHeardBy())
+
+	_, err = f.store.Persist(ctx, uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiTwo, 1, []byte{0x01}))
+	require.NoError(t, err)
+	assert.Equal(t, mioty.EUI64Bytes(uplinkStoreBsEuiOne), lastHeardBy(), "a duplicate copy does not replace the station of the stored uplink")
+
+	_, err = f.store.Persist(ctx, uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiTwo, 2, []byte{0x02}))
+	require.NoError(t, err)
+	assert.Equal(t, mioty.EUI64Bytes(uplinkStoreBsEuiTwo), lastHeardBy())
+
+	unnamed := uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiTwo, 3, []byte{0x03})
+	unnamed.Message.BsEui = 0
+	_, err = f.store.Persist(ctx, unnamed)
+	require.NoError(t, err)
+	assert.Equal(t, mioty.EUI64Bytes(uplinkStoreBsEuiTwo), lastHeardBy(), "an uplink naming no station keeps the last one")
 }

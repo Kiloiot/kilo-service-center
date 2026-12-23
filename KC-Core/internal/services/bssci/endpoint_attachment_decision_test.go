@@ -37,6 +37,10 @@ func (d *decisionEndpoints) GetByEUI(_ context.Context, tenantID int64, _ []byte
 	return &clone, nil
 }
 
+func (d *decisionEndpoints) GetByID(ctx context.Context, _ int64, tenantID int64) (*models.EndPoint, error) {
+	return d.GetByEUI(ctx, tenantID, nil)
+}
+
 func (d *decisionEndpoints) EndpointDetachStateUpdate(context.Context, int64, int64, models.EndpointDetachStateParams) error {
 	return nil
 }

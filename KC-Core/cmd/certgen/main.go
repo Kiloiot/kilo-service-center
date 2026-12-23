@@ -9,7 +9,6 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"math/big"
 	"net"
 	"os"
 	"path/filepath"
@@ -31,6 +30,7 @@ const (
 	errMsgFailedToCreateServerCertificate  = "failed to create server certificate"
 	errMsgFailedToGenerateCAPrivateKey     = "failed to generate CA private key"
 	errMsgFailedToGenerateClientPrivateKey = "failed to generate client private key"
+	errMsgFailedToGenerateSerialNumber     = "failed to generate certificate serial number"
 	errMsgFailedToGenerateServerPrivateKey = "failed to generate server private key"
 	errMsgFailedToParseCACertificate       = "failed to parse CA certificate"
 	errMsgFailedToParseCACertificatePEM    = "failed to parse CA certificate PEM"
@@ -80,12 +80,6 @@ const (
 // rsaKeyBits sizes every generated RSA key.
 const rsaKeyBits = 4096
 
-// Serial numbers for the self-signed CA and the leaf certificates it issues.
-const (
-	serialCA   = 1
-	serialLeaf = 2
-)
-
 // Output directory and private-key file permissions.
 const (
 	certDirPerm        = 0o750
@@ -110,6 +104,8 @@ func main() {
 		clientName   = flag.String("client", "", "Client name for certificate (e.g., base station EUI)")
 		validDays    = flag.Int("days", 365, "Certificate validity in days (for server/client certs)")
 		caValidYears = flag.Int("ca-years", 20, "CA certificate validity in years")
+		caCertFile   = flag.String("ca-cert", "", "CA certificate file (default <dir>/ca.crt)")
+		caKeyFile    = flag.String("ca-key", "", "CA private key file (default <dir>/ca.key)")
 	)
 	flag.Parse()
 
@@ -118,8 +114,8 @@ func main() {
 		log.Fatalf("Failed to create certificate directory: %v", err)
 	}
 
-	caPath := filepath.Join(*certDir, fileCACert)
-	caKeyPath := filepath.Join(*certDir, fileCAKey)
+	caPath := pathOrDefault(*caCertFile, filepath.Join(*certDir, fileCACert))
+	caKeyPath := pathOrDefault(*caKeyFile, filepath.Join(*certDir, fileCAKey))
 
 	var caCert *x509.Certificate
 	var caKey *rsa.PrivateKey
@@ -222,6 +218,14 @@ func main() {
 	fmt.Println("      as long as they are signed by the same CA.")
 }
 
+// pathOrDefault returns the path a flag named, or fallback when it named none.
+func pathOrDefault(path, fallback string) string {
+	if path == "" {
+		return fallback
+	}
+	return path
+}
+
 func generateCA(validYears int) (*x509.Certificate, *rsa.PrivateKey, error) {
 	// Generate RSA private key
 	caKey, err := rsa.GenerateKey(rand.Reader, rsaKeyBits)
@@ -229,9 +233,14 @@ func generateCA(validYears int) (*x509.Certificate, *rsa.PrivateKey, error) {
 		return nil, nil, fmt.Errorf("%s: %w", errMsgFailedToGenerateCAPrivateKey, err)
 	}
 
+	serial, err := newSerial()
+	if err != nil {
+		return nil, nil, err
+	}
+
 	// Create CA certificate template with long validity
 	template := x509.Certificate{
-		SerialNumber: big.NewInt(serialCA),
+		SerialNumber: serial,
 		Subject: pkix.Name{
 			Organization:       []string{certSubjectOrganization},
 			OrganizationalUnit: []string{certSubjectOUCA},

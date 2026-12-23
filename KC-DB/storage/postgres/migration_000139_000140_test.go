@@ -106,11 +106,6 @@ func TestMigration000139LegacyPreservation(t *testing.T) {
 	assert.Equal(t, int64(2), stats.ArchiveTableCount, "combined count covers both tables")
 	assert.NotEmpty(t, stats.LegacyArchiveSize)
 	assert.NotNil(t, stats.OldestArchiveMessage, "oldest spans both tables")
-	for _, p := range stats.Partitions {
-		assert.NotEqual(t, "messages_archive", p.Name)
-		assert.NotEqual(t, "messages_archive_pre000139", p.Name,
-			"archive tables are not message partitions")
-	}
 
 	// Down (canonical archive empty): the preserved table is restored
 	require.NoError(t, m.Migrate(138), "migrate down to 000138")

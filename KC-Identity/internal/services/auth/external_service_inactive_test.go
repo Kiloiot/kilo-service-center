@@ -31,7 +31,8 @@ const (
 // externalUsers is an external user store whose lookups miss with a wrapped
 // storage.ErrRecordNotFound and whose link refuses an inactive account, like
 // the real one; it counts every write. deactivatedAtLink makes the account
-// inactive after it was read, linkErr fails the link.
+// inactive after it was read, linkErr fails the link, which refuses the
+// sign-in.
 type externalUsers struct {
 	user              *models.User
 	deactivatedAtLink bool
@@ -55,8 +56,15 @@ func (e *externalUsers) GetByEmail(_ context.Context, email string) (*models.Use
 	return e.lookup(email == e.user.Email, email)
 }
 
-func (e *externalUsers) GetByExternalID(_ context.Context, externalID string) (*models.User, error) {
-	return e.lookup(e.user.ExternalID != nil && *e.user.ExternalID == externalID, externalID)
+func (e *externalUsers) GetByExternalIdentity(_ context.Context, provider, subject string) (*models.User, error) {
+	linked := e.user.ExternalID != nil && *e.user.ExternalID == subject &&
+		e.user.ExternalProviderType != nil && *e.user.ExternalProviderType == provider
+	return e.lookup(linked, subject)
+}
+
+func (e *externalUsers) GetByUnrecordedExternalLink(_ context.Context, subject string) (*models.User, error) {
+	linked := e.user.ExternalID != nil && *e.user.ExternalID == subject && e.user.ExternalProviderType == nil
+	return e.lookup(linked, subject)
 }
 
 func (e *externalUsers) SetPasswordHash(context.Context, uuid.UUID, string) error {
@@ -69,7 +77,7 @@ func (e *externalUsers) Create(context.Context, *models.User) error {
 	return nil
 }
 
-func (e *externalUsers) LinkExternalID(_ context.Context, userID uuid.UUID, _ string) error {
+func (e *externalUsers) LinkExternalIdentity(_ context.Context, userID uuid.UUID, _, _ string) error {
 	if userID != e.user.ID || !e.user.IsActive || e.deactivatedAtLink {
 		return storage.ErrUserInactive
 	}
@@ -148,8 +156,8 @@ func TestExternalLogin_GatesExistingAccountsOnActivity(t *testing.T) {
 		name  string
 		login externalLogin
 	}{
-		{name: "oidc", login: completeOIDC},
-		{name: "oauth2", login: completeOAuth2},
+		{name: ProviderOIDC, login: completeOIDC},
+		{name: ProviderOAuth2, login: completeOAuth2},
 	}
 	accounts := []struct {
 		name              string
@@ -166,13 +174,18 @@ func TestExternalLogin_GatesExistingAccountsOnActivity(t *testing.T) {
 		{name: "deactivated between lookup and link", active: true, deactivatedAtLink: true, wantErr: ErrUserNotActive},
 		{name: "active, found by external id", externalID: &subject, active: true, wantIssued: 1},
 		{name: "active, found by email is linked", active: true, wantWrites: 1, wantIssued: 1},
-		{name: "active, link store failure does not block sign-in", active: true, linkErr: errExtTestLinkDown, wantIssued: 1},
+		{name: "active, link store failure refuses sign-in", active: true, linkErr: errExtTestLinkDown, wantErr: errExtTestLinkDown},
 	}
 	for _, provider := range providers {
 		for _, account := range accounts {
 			t.Run(provider.name+"/"+account.name, func(t *testing.T) {
+				var providerType *string
+				if account.externalID != nil {
+					providerType = &provider.name
+				}
 				users := &externalUsers{
-					user:              &models.User{ID: uuid.New(), Email: extTestEmail, ExternalID: account.externalID, IsActive: account.active},
+					user: &models.User{ID: uuid.New(), Email: extTestEmail, ExternalID: account.externalID,
+						ExternalProviderType: providerType, IsActive: account.active},
 					deactivatedAtLink: account.deactivatedAtLink,
 					linkErr:           account.linkErr,
 				}

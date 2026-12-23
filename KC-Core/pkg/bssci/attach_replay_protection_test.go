@@ -42,10 +42,6 @@ func (r *recordingAttachPersistence) PersistAttachSession(_ context.Context, rec
 	return nil
 }
 
-func (r *recordingAttachPersistence) PersistAttachPropagateSession(context.Context, AttachPropagateSessionRecord) error {
-	return nil
-}
-
 func (r *recordingAttachPersistence) persisted() []AttachSessionRecord {
 	r.mu.Lock()
 	defer r.mu.Unlock()

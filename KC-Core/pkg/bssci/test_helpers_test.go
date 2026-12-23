@@ -201,12 +201,14 @@ func (unregisteredStations) Update(context.Context, int64, int64, map[string]int
 // requires; tests override them through the setters.
 func wireRequiredTestCollaborators(s *Server) {
 	s.endpointOwners = repositoryEndpointOwners{server: s}
+	s.propagatedAttachments = standingAttachments{}
 	s.orgResolver = unresolvedOrganizations{}
 	s.attachmentDecider = &repositoryDecider{server: s, epStat: discardingEPStatusBroadcaster{}}
 	s.protocolMessages = discardingProtocolMessages{}
 	s.propagationSvc = noopPropagationService{}
 	s.pendingDownlinks = noPendingDownlinks{}
 	s.downlinkQueueStore = noDownlinkRows{}
+	s.servingStations = unknownServingStations{}
 	s.stationCertificates = anyStationCertificate{}
 	s.basestationRepo = unregisteredStations{}
 	s.stationEvents = discardingStationEvents{}
@@ -223,10 +225,25 @@ func (anyStationCertificate) BindStationCertificate(context.Context, StationCert
 	return nil
 }
 
+func (anyStationCertificate) CheckStationCertificate(context.Context, uint64, *x509.Certificate) error {
+	return nil
+}
+
+// unknownServingStations knows no serving station for any endpoint.
+type unknownServingStations struct{}
+
+func (unknownServingStations) ServingStation(context.Context, int64, uint64) (uint64, bool, error) {
+	return 0, false, nil
+}
+
 // noPendingDownlinks has no downlink waiting for a base station.
 type noPendingDownlinks struct{}
 
 func (noPendingDownlinks) ListPendingDownlinks(context.Context) ([]storage.PendingDownlink, error) {
+	return nil, nil
+}
+
+func (noPendingDownlinks) ListHeldElsewhere(context.Context, int64, uint64, uint64) ([]storage.HeldDownlink, error) {
 	return nil, nil
 }
 
@@ -262,11 +279,19 @@ func (discardingProtocolMessages) CreateDetachMessage(context.Context, *mioty.De
 	return nil
 }
 
-func (discardingProtocolMessages) CreateAttachPropagateMessage(context.Context, *mioty.AttachPropagateMessage) error {
-	return nil
+// standingAttachments holds every attachment as standing, for test servers
+// without an endpoint store.
+type standingAttachments struct{}
+
+func (standingAttachments) AttachmentStands(context.Context, int64, int64, *time.Time) (bool, error) {
+	return true, nil
 }
 
-func (discardingProtocolMessages) CreateDetachPropagateMessage(context.Context, *mioty.DetachPropagateMessage) error {
+func (standingAttachments) DetachmentStands(context.Context, uint64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (standingAttachments) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }
 
@@ -529,6 +554,29 @@ func (s *Server) SetPendingDownlinks(l PendingDownlinkLister) { s.pendingDownlin
 
 func (s *Server) SetDownlinkQueueStore(q DownlinkQueueStore) { s.downlinkQueueStore = q }
 
+func (s *Server) SetDownlinkRevocationStore(r DownlinkRevocationStore) { s.downlinkRevoke = r }
+
+func (s *Server) SetDownlinkService(d DownlinkService) { s.downlinkSvc = d }
+
+// SetRevokeNotHeldCodes sets the dlDataRev refusal codes that say the station
+// does not hold the downlink.
+func (s *Server) SetRevokeNotHeldCodes(codes []int) {
+	if s.config == nil {
+		s.config = &Config{}
+	}
+	s.config.RevokeNotHeldCodes = codes
+}
+
+// PendingOperationMetadata returns the recovery record metadata of the
+// session's operation, nil when it has none.
+func (s *Server) PendingOperationMetadata(session *Session, opID int64) map[string]interface{} {
+	op, err := s.statusSvc.GetPendingOperation(session, opID)
+	if err != nil || op == nil {
+		return nil
+	}
+	return op.Metadata
+}
+
 func (s *Server) SetServingStations(l ServingStationLocator) { s.servingStations = l }
 
 func (s *Server) SetPropagationService(svc propagation.Service) { s.propagationSvc = svc }
@@ -601,6 +649,9 @@ func (s *Server) CallHandleDLDataResultResponse(session *Session, msg *Message, 
 func (s *Server) CallHandleDLRXStatusResponse(session *Session, msg *Message, data map[string]interface{}) error {
 	return s.handleDLRXStatusResponse(session, msg, data)
 }
+
+// WaitBackground returns once the work the server started in the background has ended.
+func (s *Server) WaitBackground() { s.wg.Wait() }
 
 // CallHandleMessage exposes the unexported handleMessage method for testing.
 // Used to test sublayer error handling per BSSCI §4-01.
@@ -937,9 +988,6 @@ type memoryStatusService struct {
 	// recordErr, when set, is returned by Record* calls to exercise the
 	// persist-failure abort path (no wire frame, counter gap only).
 	recordErr error
-	// metadataUpdates records UpdatePendingOperationMetadata calls so tests
-	// can assert the persistence path now owned by the StatusService.
-	metadataUpdates []StatusMetadataUpdate
 	// removedOps records RemovePendingOperation calls (durable deletes) so
 	// tests can assert irrecoverable rows are removed during resume.
 	removedOps []int64
@@ -951,24 +999,6 @@ type memoryStatusService struct {
 	persistedRows map[int64][]PersistedOperation
 	// loadErr, when set, is returned by PersistedOperations.
 	loadErr error
-}
-
-// StatusMetadataUpdate captures one UpdatePendingOperationMetadata call.
-type StatusMetadataUpdate struct {
-	SessionID int64
-	OpId      int64
-	Metadata  json.RawMessage
-}
-
-// StatusMetadataUpdates returns the recorded metadata persistence calls of the
-// in-memory status service (nil when svc is a different implementation).
-func StatusMetadataUpdates(svc StatusService) []StatusMetadataUpdate {
-	if ms, ok := svc.(*memoryStatusService); ok {
-		ms.mu.RLock()
-		defer ms.mu.RUnlock()
-		return append([]StatusMetadataUpdate(nil), ms.metadataUpdates...)
-	}
-	return nil
 }
 
 func (m *memoryStatusService) RecordPendingOperation(_ context.Context, session *Session, opId int64, op *PendingOperation, _ int64) error {
@@ -1034,21 +1064,6 @@ func (m *memoryStatusService) ExtractQueueMetadata(session *Session, opId int64)
 		tenantID = tid
 	}
 	return
-}
-
-func (m *memoryStatusService) UpdatePendingOperationMetadata(_ context.Context, session *Session, opId int64, metadata map[string]interface{}, metadataJSON json.RawMessage) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.metadataUpdates = append(m.metadataUpdates, StatusMetadataUpdate{
-		SessionID: session.DbSessionID,
-		OpId:      opId,
-		Metadata:  append(json.RawMessage(nil), metadataJSON...),
-	})
-	key := makeSessionOpKey(session, opId)
-	if op, ok := (*m.pendingOps)[key]; ok {
-		op.Metadata = metadata
-	}
-	return nil
 }
 
 func (m *memoryStatusService) PersistedOperations(_ context.Context, dbSessionID int64) ([]PersistedOperation, error) {
@@ -1185,6 +1200,7 @@ func (s *Server) SetStorageForTest(storage testStore) {
 	// matches the old direct-assignment semantics of server.storage.
 	if repo := storage.EndPoints(); repo != nil {
 		s.endpointRepo = repo
+		s.propagatedAttachments = repo
 	}
 	if repo := storage.MIOTYMessages(); repo != nil {
 		s.protocolMessages = repo
@@ -1290,55 +1306,6 @@ func (p *storageTxPersister) PersistAttachSession(ctx context.Context, rec Attac
 	return nil
 }
 
-func (p *storageTxPersister) PersistAttachPropagateSession(ctx context.Context, rec AttachPropagateSessionRecord) error {
-	st := p.storage
-	if st == nil {
-		return fmt.Errorf(errFmtBeginAttachPropagateTransaction, errAttachPersistenceUnavailable)
-	}
-	tx, txErr := st.BeginTx(ctx)
-	if txErr != nil {
-		return fmt.Errorf(errFmtBeginAttachPropagateTransaction, txErr)
-	}
-	var commitErr error
-	defer func() {
-		if commitErr != nil {
-			_ = tx.Rollback()
-		}
-	}()
-	if err := tx.EndPoints().EndpointAttachSessionUpdate(ctx, rec.TenantID, rec.EndpointID, rec.EndpointUpdates); err != nil {
-		commitErr = err
-		return fmt.Errorf(errFmtUpdateEndpoint, err)
-	}
-	activeSession, getErr := tx.EndPointSessions().GetActive(ctx, fmt.Sprintf("%d", rec.EndpointID))
-	if getErr != nil {
-		commitErr = getErr
-		return fmt.Errorf(errFmtLoadEndpointSession, getErr)
-	}
-	now := time.Now().UTC()
-	var primaryBsID *int64
-	if p.server.basestationRepo != nil {
-		if bs, bsErr := p.server.basestationRepo.GetByEUI(ctx, rec.TenantID, rec.BaseStationEUI); bsErr == nil && bs != nil {
-			primaryBsID = &bs.ID
-		}
-	}
-	if activeSession != nil {
-		rec.ApplyToSession(activeSession, now, primaryBsID)
-		if err := tx.EndPointSessions().Update(ctx, activeSession); err != nil {
-			commitErr = err
-			return fmt.Errorf(errFmtUpdateEndpointSession, err)
-		}
-	} else if err := tx.EndPointSessions().Create(ctx, rec.NewSession(now, primaryBsID)); err != nil {
-		commitErr = err
-		return fmt.Errorf(errFmtCreateEndpointSession, err)
-	}
-	if err := tx.Commit(); err != nil {
-		commitErr = err
-		return fmt.Errorf(errFmtCommitAttachPropagateTransaction, err)
-	}
-	commitErr = nil
-	return nil
-}
-
 // makeSessionOpKey creates a composite key for pending operations map access.
 // Use this helper instead of raw opID to prevent cross-session collisions (Issue #3).
 func makeSessionOpKey(session *Session, opID int64) SessionOpKey {
@@ -1406,4 +1373,16 @@ func (noopAuditLogger) RecordDLRevokeResponse(context.Context, string, *Session,
 
 func (noopAuditLogger) RecordQueueRevoked(context.Context, *storage.DownlinkMessage) error {
 	return nil
+}
+
+// ignoreEstablished stands in for the listener's admission release where a test drives handleConnection directly.
+func ignoreEstablished() {}
+
+// valueOf is the value p points to, or the zero value for nil.
+func valueOf[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // Fixture identities for the serving base station tests: the owner tenant,
@@ -168,6 +169,30 @@ func TestGetEndpointLocation_KnownEndpointWithoutALocation(t *testing.T) {
 	location, err = f.location(servingOwnerTenant, unheardEUI)
 	require.NoError(t, err, "an attached endpoint neither heard nor introduced")
 	assert.Equal(t, storage.EndpointLocation{}, location)
+}
+
+// TestGetEndpointLocation_StationRecordedOnTheAttachedEndpoint: before any
+// station hears it and without a session naming a station, an attached
+// endpoint is served by the station recorded on it; a detached one by none.
+func TestGetEndpointLocation_StationRecordedOnTheAttachedEndpoint(t *testing.T) {
+	f := newServingFixture(t)
+	f.endpoint(servingOwnerTenant, servingEndpointEUI, true)
+	record := func(status string) {
+		t.Helper()
+		_, err := f.db.Exec(`UPDATE endpoints SET ep_status = $1, last_attached_bs_eui = $2 WHERE tenant_id = $3 AND ep_eui = $4`,
+			status, mioty.EUI64Bytes(servingStationRoam), servingOwnerTenant, mioty.EUI64Bytes(servingEndpointEUI))
+		require.NoError(t, err)
+	}
+
+	record(models.EndpointStatusAttached)
+	location, err := f.location(servingOwnerTenant, servingEndpointEUI)
+	require.NoError(t, err)
+	assert.Equal(t, servingStationRoam, location.AttachedThrough)
+
+	record(updateStatusTestDetached)
+	location, err = f.location(servingOwnerTenant, servingEndpointEUI)
+	require.NoError(t, err)
+	assert.Zero(t, location.AttachedThrough, "a detached endpoint is served by no station")
 }
 
 // TestGetEndpointLocation_ForeignTenantSeesNothing: another tenant asking for

@@ -247,10 +247,6 @@ type fakeSessionDirectory struct{}
 
 func (f *fakeSessionDirectory) GetConnectedSessions() []map[string]interface{} { return nil }
 func (f *fakeSessionDirectory) GetSessionByEUI(_ uint64) interface{}           { return nil }
-func (f *fakeSessionDirectory) SelectBidirectionalSession(_ int64, _ *uint64) (string, uint64, error) {
-	return "", 0, nil
-}
-
 func (f *fakeSessionDirectory) FindSessionForEndpointAttachment(_ uint64) (string, error) {
 	return "", nil
 }
@@ -282,6 +278,10 @@ func (f *fakeBasestationSvc) UpdateEUI(_ context.Context, _ int64, _, _ []byte) 
 
 func (f *fakeBasestationSvc) ListAllLocations(_ context.Context) ([]*models.BaseStation, error) {
 	return nil, nil
+}
+
+func (f *fakeBasestationSvc) SetNetworkApproval(_ context.Context, _ []byte, _ bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
 }
 
 // fakeMessageSvc is the downlink listing, edit and DL RX status fake that answers nothing.
@@ -330,13 +330,6 @@ func (f *fakeDownlinkRevoker) RevokeDownlink(_ context.Context, ref scheduler.Do
 	return f.bsEui, f.err
 }
 
-// fakeULTransmit implements bssci.ULTransmitter (minimal for SendDownlink tests)
-type fakeULTransmit struct{}
-
-func (f *fakeULTransmit) SendULDataTransmit(_ string, _ uint64, _ []byte, _ uint16, _ uint32, _ []byte, _ string, _ uint8) (int64, error) {
-	return 0, nil
-}
-
 // fakeStatusReq implements bssci.StatusRequester (minimal for SendDownlink tests)
 type fakeStatusReq struct{}
 
@@ -355,7 +348,6 @@ var (
 	_ grpcservices.BaseStationService = (*fakeBasestationSvc)(nil)
 	_ messageSvcFake                  = (*fakeMessageSvc)(nil)
 	_ bssci.DownlinkCommander         = (*fakeDownlinkCmd)(nil)
-	_ bssci.ULTransmitter             = (*fakeULTransmit)(nil)
 	_ bssci.StatusRequester           = (*fakeStatusReq)(nil)
 	_ bssci.PingCommander             = (*fakePingCmd)(nil)
 )
@@ -395,7 +387,7 @@ func TestSendDownlink_ValidPacketCounters(t *testing.T) {
 				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
 				BaseStations: BaseStationHandlerDeps{BaseStations: &fakeBasestationSvc{}, Stats: storage, StatusReq: &fakeStatusReq{}, Ping: &fakePingCmd{}, Sessions: &fakeSessionDirectory{}},
 				Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: &fakeEndpointSvc{}, messages: &fakeMessageSvc{}}),
-				ULTransmit:   ULTransmitHandlerDeps{Sessions: &fakeSessionDirectory{}, Transmitter: &fakeULTransmit{}, BaseStations: &fakeBasestationSvc{}},
+				ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},
 				DLRX:         DLRXHandlerDeps{Queries: storage, Statuses: &fakeMessageSvc{}, Stations: &fakeMessageSvc{}, Commander: &fakeDownlinkCmd{}, Sessions: &fakeSessionDirectory{}},
 				System:       SystemHandlerDeps{StartedAt: testServiceStart, SCEui: 0x0000000000000001, SCVendor: "Test", SCModel: "TestCenter", SCName: "test-instance", SCSwVersion: "test-1.0"},
 			}))
@@ -488,7 +480,7 @@ func TestSendDownlink_NegativePacketCounter(t *testing.T) {
 				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
 				BaseStations: BaseStationHandlerDeps{BaseStations: &fakeBasestationSvc{}, Stats: storage, StatusReq: &fakeStatusReq{}, Ping: &fakePingCmd{}, Sessions: &fakeSessionDirectory{}},
 				Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: &fakeEndpointSvc{}, messages: &fakeMessageSvc{}}),
-				ULTransmit:   ULTransmitHandlerDeps{Sessions: &fakeSessionDirectory{}, Transmitter: &fakeULTransmit{}, BaseStations: &fakeBasestationSvc{}},
+				ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},
 				DLRX:         DLRXHandlerDeps{Queries: storage, Statuses: &fakeMessageSvc{}, Stations: &fakeMessageSvc{}, Commander: &fakeDownlinkCmd{}, Sessions: &fakeSessionDirectory{}},
 				System:       SystemHandlerDeps{StartedAt: testServiceStart, SCEui: 0x0000000000000001, SCVendor: "Test", SCModel: "TestCenter", SCName: "test-instance", SCSwVersion: "test-1.0"},
 			}))
@@ -570,7 +562,7 @@ func TestSendDownlink_OverflowPacketCounter(t *testing.T) {
 				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
 				BaseStations: BaseStationHandlerDeps{BaseStations: &fakeBasestationSvc{}, Stats: storage, StatusReq: &fakeStatusReq{}, Ping: &fakePingCmd{}, Sessions: &fakeSessionDirectory{}},
 				Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: &fakeEndpointSvc{}, messages: &fakeMessageSvc{}}),
-				ULTransmit:   ULTransmitHandlerDeps{Sessions: &fakeSessionDirectory{}, Transmitter: &fakeULTransmit{}, BaseStations: &fakeBasestationSvc{}},
+				ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},
 				DLRX:         DLRXHandlerDeps{Queries: storage, Statuses: &fakeMessageSvc{}, Stations: &fakeMessageSvc{}, Commander: &fakeDownlinkCmd{}, Sessions: &fakeSessionDirectory{}},
 				System:       SystemHandlerDeps{StartedAt: testServiceStart, SCEui: 0x0000000000000001, SCVendor: "Test", SCModel: "TestCenter", SCName: "test-instance", SCSwVersion: "test-1.0"},
 			}))
@@ -657,7 +649,7 @@ func TestSendDownlink_MixedValidInvalid(t *testing.T) {
 				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
 				BaseStations: BaseStationHandlerDeps{BaseStations: &fakeBasestationSvc{}, Stats: storage, StatusReq: &fakeStatusReq{}, Ping: &fakePingCmd{}, Sessions: &fakeSessionDirectory{}},
 				Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: &fakeEndpointSvc{}, messages: &fakeMessageSvc{}}),
-				ULTransmit:   ULTransmitHandlerDeps{Sessions: &fakeSessionDirectory{}, Transmitter: &fakeULTransmit{}, BaseStations: &fakeBasestationSvc{}},
+				ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},
 				DLRX:         DLRXHandlerDeps{Queries: storage, Statuses: &fakeMessageSvc{}, Stations: &fakeMessageSvc{}, Commander: &fakeDownlinkCmd{}, Sessions: &fakeSessionDirectory{}},
 				System:       SystemHandlerDeps{StartedAt: testServiceStart, SCEui: 0x0000000000000001, SCVendor: "Test", SCModel: "TestCenter", SCName: "test-instance", SCSwVersion: "test-1.0"},
 			}))

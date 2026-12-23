@@ -107,7 +107,7 @@ func buildUnaryChain(auth, org grpc.UnaryServerInterceptor) []grpc.UnaryServerIn
 
 // buildStreamChain orders the stream interceptors: optional rate limiter,
 // auth, optional org resolver, then the circuit breaker.
-func buildStreamChain(rateLimiter *resilience.RegistrationRateLimiter, auth, org, breaker grpc.StreamServerInterceptor) []grpc.StreamServerInterceptor {
+func buildStreamChain(rateLimiter *resilience.MethodRateLimiter, auth, org, breaker grpc.StreamServerInterceptor) []grpc.StreamServerInterceptor {
 	chain := []grpc.StreamServerInterceptor{}
 	if rateLimiter != nil {
 		chain = append(chain, rateLimiter.StreamInterceptor())
@@ -169,13 +169,37 @@ func newOrgInterceptors(cfg *config.Config, l logger.Logger, orgAdapter *adapter
 	return orgInterceptor.UnaryInterceptor(), orgInterceptor.StreamInterceptor(), nil
 }
 
-// newRateLimiter returns the per-IP registration limiter, or nil when disabled.
-func newRateLimiter(cfg *config.Config, l logger.Logger) *resilience.RegistrationRateLimiter {
-	if !cfg.Gateway.RateLimit.Enabled {
-		return nil
+// newClientResolver names the client of each call through the configured
+// trusted proxies and Cloudflare ranges; KC-Identity keeps its sign-in lockout under the same name.
+func newClientResolver(cfg *config.Config, l logger.Logger) (*resilience.ForwardedClientResolver, error) {
+	clients, err := resilience.NewForwardedClientResolver(resilience.ProxyNetworks{
+		Trusted:    cfg.Gateway.RateLimit.TrustedProxies,
+		Cloudflare: cfg.Gateway.RateLimit.CloudflareProxies,
+	})
+	if err != nil {
+		l.Error(LogGatewayClientResolverCreateFailed, logger.FieldError, err)
+		return nil, err
 	}
-	l.Info(LogGatewayRateLimiterEnabled,
-		logger.FieldRequestsPerMin, cfg.Gateway.RateLimit.RequestsPerMin,
-		logger.FieldBurst, cfg.Gateway.RateLimit.Burst)
-	return resilience.NewRegistrationRateLimiter(cfg.Gateway.RateLimit)
+	return clients, nil
+}
+
+// newRateLimiter returns the per-client limiter of credential and registration
+// RPCs, or nil when disabled.
+func newRateLimiter(cfg *config.Config, l logger.Logger, clients resilience.ClientAddressResolver) (*resilience.MethodRateLimiter, error) {
+	limits := cfg.Gateway.RateLimit
+	if !limits.Enabled {
+		return nil, nil
+	}
+	rateLimiter, err := resilience.NewMethodRateLimiter(limits, rpccatalog.RateLimitClasses(), rpccatalog.OrganizationScopedRateLimitClasses(), clients)
+	if err != nil {
+		l.Error(LogGatewayRateLimiterCreateFailed, logger.FieldError, err)
+		return nil, err
+	}
+	for class, budget := range limits.Classes {
+		l.Info(LogGatewayRateLimiterEnabled,
+			logger.FieldName, class,
+			logger.FieldRequestsPerMin, budget.RequestsPerMin,
+			logger.FieldBurst, budget.Burst)
+	}
+	return rateLimiter, nil
 }

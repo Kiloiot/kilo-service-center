@@ -152,6 +152,8 @@ type HTTPServerConfig struct {
 
 // RedisConfig contains Redis settings
 type RedisConfig struct {
+	// Enabled connects Redis without OIDC or OAuth2, so sign-in lockouts are shared and cannot be evicted.
+	Enabled  bool   `mapstructure:"enabled"`
 	Host     string `mapstructure:"host"`
 	Port     int    `mapstructure:"port"`
 	Password string `mapstructure:"password"`
@@ -180,9 +182,20 @@ type AuthConfig struct {
 	LoginRedirect       bool          `mapstructure:"login_redirect"`        // Redirect unauthenticated requests to LoginURL
 	LogoutURL           string        `mapstructure:"logout_url"`            // Post-logout redirect URL
 
+	// LoginLockout refuses local sign-in to an account after repeated wrong passwords
+	LoginLockout LoginLockoutConfig `mapstructure:"login_lockout"`
+
 	// External authentication provider settings
 	OIDC   OIDCProviderConfig   `mapstructure:"oidc"`   // OIDC provider configuration
 	OAuth2 OAuth2ProviderConfig `mapstructure:"oauth2"` // OAuth2 PKCE provider configuration
+}
+
+// LoginLockoutConfig bounds wrong-password attempts per account.
+type LoginLockoutConfig struct {
+	MaxFailures        int           `mapstructure:"max_failures"`         // Wrong passwords one client may try on an account within Window
+	AccountMaxFailures int           `mapstructure:"account_max_failures"` // Wrong passwords all clients together may try before only known clients may sign in
+	Window             time.Duration `mapstructure:"window"`               // How long failures are counted, starting at the first one
+	KnownClientTTL     time.Duration `mapstructure:"known_client_ttl"`     // How long a client that signed in stays known to the account
 }
 
 // OIDCProviderConfig contains OIDC (OpenID Connect) provider settings.
@@ -287,15 +300,23 @@ type GatewayConfig struct {
 	IdentityAddress string                  `mapstructure:"identity_address"` // KC-Identity gRPC address
 	HealthPort      int                     `mapstructure:"health_port"`      // Gateway health endpoint port
 	Resilience      GatewayResilienceConfig `mapstructure:"resilience"`       // Upstream resilience settings
-	RateLimit       GatewayRateLimitConfig  `mapstructure:"rate_limit"`       // Registration rate limiting
+	RateLimit       GatewayRateLimitConfig  `mapstructure:"rate_limit"`       // Per-client limits on credential and registration RPCs
 }
 
-// GatewayRateLimitConfig holds per-IP rate limiting for sensitive endpoints.
+// GatewayRateLimitConfig holds per-client rate limiting for sensitive endpoints.
 type GatewayRateLimitConfig struct {
-	Enabled         bool          `mapstructure:"enabled"`
-	RequestsPerMin  int           `mapstructure:"requests_per_min"`
-	Burst           int           `mapstructure:"burst"`
-	CleanupInterval time.Duration `mapstructure:"cleanup_interval"`
+	Enabled           bool                             `mapstructure:"enabled"`
+	CleanupInterval   time.Duration                    `mapstructure:"cleanup_interval"`
+	MaxClients        int                              `mapstructure:"max_clients"`        // Budgets kept at once across classes; the least recently used is dropped first
+	TrustedProxies    []string                         `mapstructure:"trusted_proxies"`    // CIDRs of reverse proxies whose X-Forwarded-For names the client
+	CloudflareProxies []string                         `mapstructure:"cloudflare_proxies"` // Cloudflare's published CIDRs; a request our proxy received from one is counted under its CF-Connecting-IP
+	Classes           map[string]GatewayRateLimitClass `mapstructure:"classes"`            // Budget per limit class, keyed by RateLimitClass* names
+}
+
+// GatewayRateLimitClass is the per-client budget shared by every RPC of one limit class.
+type GatewayRateLimitClass struct {
+	RequestsPerMin int `mapstructure:"requests_per_min"`
+	Burst          int `mapstructure:"burst"`
 }
 
 // GatewayResilienceConfig holds upstream resilience settings for the gateway.

@@ -19,7 +19,7 @@ const (
 
 	// LogBSSCINewConnection indicates a new BSSCI client connection
 	LogBSSCINewConnection = "new connection"
-	// LogBSSCIReceivedMessageDebug logs raw BSSCI message content for debugging
+	// LogBSSCIReceivedMessageDebug logs the command and size of a received frame
 	LogBSSCIReceivedMessageDebug = "received message debug"
 	// LogBSSCIRejectingCommandBeforeHandshake logs when a command is rejected due to incomplete handshake
 	LogBSSCIRejectingCommandBeforeHandshake = "Rejecting command before handshake complete"
@@ -81,6 +81,10 @@ const (
 	LogBSSCIOperationIDBackwards = "Operation ID backwards"
 	// LogBSSCIOperationNotOpen is logged when a completion names no open base station operation
 	LogBSSCIOperationNotOpen = "Completion does not name an open base station operation"
+	// LogBSSCITooManyOpenOperations is logged when a connection exceeds its open-operation bound and is closed
+	LogBSSCITooManyOpenOperations = "Base station exceeded its open operations, closing connection"
+	// LogBSSCIConnectionPanicked is logged when a connection handler panics; only that connection ends
+	LogBSSCIConnectionPanicked = "BSSCI connection handler panicked, closing connection"
 	// LogBSSCIOperationIDNotPositive is a log message constant
 	LogBSSCIOperationIDNotPositive = "Operation ID not positive for BS-initiated operation"
 	// LogBSSCIOperationIDValidationFailed is a log message constant
@@ -101,6 +105,8 @@ const (
 	LogBSSCICertIdentityDefaultOrgLookupFailed = "Failed to resolve default organization for certificate identity"
 	// LogBSSCICertIdentityRejectedStrictMode is a log message constant
 	LogBSSCICertIdentityRejectedStrictMode = "Certificate identity resolution failed; closing connection (org enforcement enabled)"
+	// LogBSSCIStationCertificateRefusedAtAccept is logged when a client certificate names a base station it no longer belongs to
+	LogBSSCIStationCertificateRefusedAtAccept = "Client certificate is not the current certificate of a registered base station; closing connection"
 	// LogBSSCICertFingerprintMismatch is a log message constant
 	LogBSSCICertFingerprintMismatch = "Presented certificate does not match the registered fingerprint"
 	// LogBSSCICertFingerprintPinned is logged when a registered station's blank fingerprint is pinned to its certificate
@@ -121,8 +127,6 @@ const (
 	LogBSSCISendingBSSCIError = "Sending BSSCI error"
 	// LogBSSCIPersistedPendingOperation is a log message constant
 	LogBSSCIPersistedPendingOperation = "Persisted pending operation"
-	// LogBSSCIUpdatedPendingOperationMetadata is a log message constant
-	LogBSSCIUpdatedPendingOperationMetadata = "Updated pending operation metadata"
 
 	// ========================================================================
 	// Attach Operations
@@ -134,24 +138,16 @@ const (
 	LogBSSCIReceivedAttCmpWithoutPendingAttach = "Received attCmp without pending attach operation" //nolint:gosec // G101: false positive - attCmp is BSSCI protocol command
 	// LogBSSCISendingAttachPropagate is a log message constant
 	LogBSSCISendingAttachPropagate = "Sending attach propagate"
-	// LogBSSCISendingAttachPropagateComplete is a log message constant
-	LogBSSCISendingAttachPropagateComplete = "Sending attach propagate complete"
 	// LogBSSCINoConnectedBaseStationsForAttachPropagate is a log message constant
 	LogBSSCINoConnectedBaseStationsForAttachPropagate = "No connected base stations available for attach propagate"
 	// LogBSSCIAttachCounterReplay is a log message constant for replay attack detection
 	LogBSSCIAttachCounterReplay = "Attach counter replay detected - incoming value not monotonic"
-	// LogBSSCIUpdatedEndpointWithAttachPropagateInfo is a log message constant
-	LogBSSCIUpdatedEndpointWithAttachPropagateInfo = "Updated endpoint with attach propagate info"
 	// LogBSSCIFailedToSendAttachPropagateComplete is a log message constant
 	LogBSSCIFailedToSendAttachPropagateComplete = "Failed to send attach propagate complete"
 	// LogBSSCIFailedToSendDetachPropagateComplete is the symmetric token used
 	// when the Service Center cannot deliver the detach-propagate completion
 	// message to the base station.
 	LogBSSCIFailedToSendDetachPropagateComplete = "Failed to send detach propagate complete"
-	// LogBSSCIFailedToCreateCompletionEvent is a log message constant
-	LogBSSCIFailedToCreateCompletionEvent = "Failed to create attach propagate completion event"
-	// LogBSSCIFailedToPersistAttachPropagateComplete is a log message constant
-	LogBSSCIFailedToPersistAttachPropagateComplete = "Failed to persist attach propagate complete"
 
 	// ========================================================================
 	// Detach Operations
@@ -161,12 +157,8 @@ const (
 	LogBSSCIReceivedDetCmpWithoutPendingDetach = "Received detCmp without pending detach operation" //nolint:gosec // G101: false positive - detCmp is BSSCI protocol command
 	// LogBSSCISendingDetachPropagate is a log message constant
 	LogBSSCISendingDetachPropagate = "Sending detach propagate"
-	// LogBSSCISendingDetachPropagateComplete is a log message constant
-	LogBSSCISendingDetachPropagateComplete = "Sending detach propagate complete"
 	// LogBSSCINoConnectedBaseStationsForDetachPropagate is a log message constant
 	LogBSSCINoConnectedBaseStationsForDetachPropagate = "No connected base stations available for detach propagate"
-	// LogBSSCIUpdatedEndpointWithDetachInfo is a log message constant
-	LogBSSCIUpdatedEndpointWithDetachInfo = "Updated endpoint with detach info"
 	// LogBSSCIFailedToPersistDetachMessage is a log message constant
 	LogBSSCIFailedToPersistDetachMessage = "Failed to persist detach message to mioty_messages table"
 
@@ -191,8 +183,6 @@ const (
 
 	// LogBSSCIBaseStationDoesNotSupportBidi is a log message constant
 	LogBSSCIBaseStationDoesNotSupportBidi = "Base station does not support bidirectional communication"
-	// LogBSSCIBaseStationTenantMismatch is a log message constant
-	LogBSSCIBaseStationTenantMismatch = "base station tenant mismatch - cannot schedule UL transmit"
 	// LogBSSCISendingULDataTransmit is a log message constant
 	LogBSSCISendingULDataTransmit = "Sending UL data transmit"
 	// LogBSSCISendingULDataTransmitComplete is a log message constant
@@ -402,40 +392,18 @@ const (
 	LogBSSCIEndPointAttachRequestWithFullTelemetry = "End Point attach request with full telemetry"
 	// LogBSSCIEndPointDetachRequestWithTelemetry is a log message constant
 	LogBSSCIEndPointDetachRequestWithTelemetry = "End Point detach request with telemetry"
-	// LogBSSCIEndpointAttachedToBaseStation is a log message constant
-	LogBSSCIEndpointAttachedToBaseStation = "Endpoint attached to base station"
-	// LogBSSCIEndpointDetachedFromBaseStation is a log message constant
-	LogBSSCIEndpointDetachedFromBaseStation = "Endpoint detached from base station"
 	// LogBSSCIEndpointNotProvisionedForAttach is a log message constant
 	LogBSSCIEndpointNotProvisionedForAttach = "Endpoint not provisioned for attach"
-	// LogBSSCIEndpointNotFoundForDetachCompletion is a log message constant
-	LogBSSCIEndpointNotFoundForDetachCompletion = "Endpoint not found for detach completion"
-	// LogBSSCIEndpointNotFoundInDatabaseForAttachPropagate is a log message constant
-	LogBSSCIEndpointNotFoundInDatabaseForAttachPropagate = "Endpoint not found in database for attach propagate"
-	// LogBSSCIEndpointNotFoundInDatabaseForDetachPropagate is a log message constant
-	LogBSSCIEndpointNotFoundInDatabaseForDetachPropagate = "Endpoint not found in database for detach propagate"
 	// LogBSSCIInvalidNetworkKeyLengthForAttach is a log message constant
 	LogBSSCIInvalidNetworkKeyLengthForAttach = "Invalid network key length for attach"
-	// LogBSSCIAttachPropagateResponseReceived is a log message constant
-	LogBSSCIAttachPropagateResponseReceived = "Attach propagate response received"
 	// LogBSSCIAttachPropagateAcceptedByBaseStation is a log message constant
 	LogBSSCIAttachPropagateAcceptedByBaseStation = "Attach propagate accepted by base station"
 	// LogBSSCIAttachPropagateRejectedByBaseStation is a log message constant
 	LogBSSCIAttachPropagateRejectedByBaseStation = "Attach propagate rejected by base station"
-	// LogBSSCIAttachPropagateCompleted is a log message constant
-	LogBSSCIAttachPropagateCompleted = "Attach propagate completed"
-	// LogBSSCICannotAttachPropagateToNonBidiBaseStation is a log message constant
-	LogBSSCICannotAttachPropagateToNonBidiBaseStation = "Cannot attach propagate to non-bidirectional base station for bidirectional endpoint"
-	// LogBSSCIDetachPropagateResponseReceived is a log message constant
-	LogBSSCIDetachPropagateResponseReceived = "Detach propagate response received"
 	// LogBSSCIDetachPropagateAcceptedByBaseStation is a log message constant
 	LogBSSCIDetachPropagateAcceptedByBaseStation = "Detach propagate accepted by base station"
 	// LogBSSCIDetachPropagateRejectedByBaseStation is a log message constant
 	LogBSSCIDetachPropagateRejectedByBaseStation = "Detach propagate rejected by base station"
-	// LogBSSCIDetachPropagateCompleted is a log message constant
-	LogBSSCIDetachPropagateCompleted = "Detach propagate completed"
-	// LogBSSCIFailedToPersistDetachPropagateComplete is logged when detPrpCmp persistence fails
-	LogBSSCIFailedToPersistDetachPropagateComplete = "Failed to persist detach propagate complete message"
 	// LogBSSCIDownlinkWindowOpen is a log message constant
 	LogBSSCIDownlinkWindowOpen = "Downlink window open"
 	// LogBSSCIDownlinkDispatched is logged when auto-dispatch successfully sends a downlink
@@ -452,6 +420,8 @@ const (
 	LogDispatcherDiscardedRevocationsExpired = "Overdue downlinks a base station was asked to drop expired: its new session discarded them"
 	// LogDispatcherEndpointQueueReclaimed is logged when an attach propagate returns the endpoint's downlinks a station held to pending
 	LogDispatcherEndpointQueueReclaimed = "Endpoint downlinks queued at a base station returned to pending: its attach propagate discarded them"
+	// LogDispatcherRelocatedDownlinkReclaimed is logged when a downlink its holding station revoked for relocation returns to pending
+	LogDispatcherRelocatedDownlinkReclaimed = "Downlink returned to pending: its holding station revoked it for the endpoint's serving station"
 	// LogDispatcherWindowAlreadyClaimed is logged when another reception already holds the telegram's downlink window
 	LogDispatcherWindowAlreadyClaimed = "Downlink dispatcher skipping: another reception holds the telegram's downlink window"
 	// LogDispatcherWindowClaimFailed is logged when the telegram's downlink window could not be claimed
@@ -542,8 +512,6 @@ const (
 	LogBSSCIDatabaseNotAvailableForPendingOpPersistence = "Database not available or no session ID for pending operation persistence"
 	// LogBSSCIDatabaseNotAvailableForPendingOpsLoad is a log message constant
 	LogBSSCIDatabaseNotAvailableForPendingOpsLoad = "Database not available or no session ID for pending operations load"
-	// LogBSSCIDatabaseNotAvailableForPendingOpUpdate is a log message constant
-	LogBSSCIDatabaseNotAvailableForPendingOpUpdate = "Database not available or no session ID for pending operation update"
 	// LogBSSCILoadedPendingOperationsFromDatabase is a log message constant
 	LogBSSCILoadedPendingOperationsFromDatabase = "Loaded pending operations from database"
 	// LogBSSCILoadedUserDataFromMetadataForULDataTx is a log message constant
@@ -577,12 +545,6 @@ const (
 	LogBSSCIFailedToRemovePendingOperation = "Failed to remove pending operation"
 	// LogBSSCIFailedToRemovePendingOperationAfterErrorAck is a log message constant
 	LogBSSCIFailedToRemovePendingOperationAfterErrorAck = "Failed to remove pending operation after errorAck"
-	// LogBSSCIFailedToPersistFailureMetadata is a log message constant
-	LogBSSCIFailedToPersistFailureMetadata = "Failed to persist failure metadata"
-	// LogBSSCIFailedToUpdateEndpointWithDetachInfo is a log message constant
-	LogBSSCIFailedToUpdateEndpointWithDetachInfo = "Failed to update endpoint with detach info"
-	// LogBSSCIFailedToUpdateEndpointAttachmentState is a log message constant
-	LogBSSCIFailedToUpdateEndpointAttachmentState = "Failed to update endpoint attachment state"
 	// LogBSSCIFailedToUpdateEndpointAttachMetadata is a log message constant
 	LogBSSCIFailedToUpdateEndpointAttachMetadata = "Failed to update endpoint attach metadata"
 	// LogBSSCIFailedToRestartPacketCounter is logged when an over-the-air attach cannot restart the endpoint packet counter.
@@ -601,20 +563,14 @@ const (
 	LogBSSCIFailedToCreateFailureEvent = "Failed to create failure event"
 	// LogBSSCIFailedToCreateBaseStationFailureEvent is a log message constant
 	LogBSSCIFailedToCreateBaseStationFailureEvent = "Failed to create base station failure event"
-	// LogBSSCIFailedToCreateNonBidiAttachFailureEvent is a log message constant
-	LogBSSCIFailedToCreateNonBidiAttachFailureEvent = "Failed to create non-bidirectional attach failure event"
 	// LogBSSCIFailedToCreateAttachEvent is a log message constant
 	LogBSSCIFailedToCreateAttachEvent = "Failed to create attach event"
 	// LogBSSCIFailedToCreateAttachFailedEvent is a log message constant
 	LogBSSCIFailedToCreateAttachFailedEvent = "Failed to create attach failed event"
-	// LogBSSCIFailedToCreateAttachmentEvent is a log message constant
-	LogBSSCIFailedToCreateAttachmentEvent = "Failed to create attachment event"
 	// LogBSSCIFailedToCreateDetachEvent is a log message constant
 	LogBSSCIFailedToCreateDetachEvent = "Failed to create detach event"
 	// LogBSSCIFailedToCreateDetachFailedEvent is a log message constant
 	LogBSSCIFailedToCreateDetachFailedEvent = "Failed to create detach failed event"
-	// LogBSSCIFailedToCreateDetachmentEvent is a log message constant
-	LogBSSCIFailedToCreateDetachmentEvent = "Failed to create detachment event"
 	// LogBSSCIFailedToClearPersistedPendingOperation is a log message constant
 	LogBSSCIFailedToClearPersistedPendingOperation = "Failed to clear persisted pending operation"
 	// LogBSSCIFailedToRecordDroppedPendingOperation is a log message constant
@@ -644,8 +600,6 @@ const (
 	LogBSSCIFailedToRecordVMDeactivateSuccessEvent = "Failed to record VM deactivate success event"
 	// LogBSSCIFailedToRemovePendingVMOpAfterSendFailure is a log message constant
 	LogBSSCIFailedToRemovePendingVMOpAfterSendFailure = "Failed to remove pending operation from database after send failure"
-	// LogBSSCIFailedToUpdatePendingOperationMetadata is a log message constant
-	LogBSSCIFailedToUpdatePendingOperationMetadata = "Failed to update pending operation metadata"
 	// LogBSSCIFailedToRecordVMStatusEvent is a log message constant
 	LogBSSCIFailedToRecordVMStatusEvent = "Failed to record VM status event"
 	// LogBSSCIFailedToPersistVMActivateOperation is a log message constant
@@ -678,14 +632,14 @@ const (
 
 	// LogBSSCIMissingTenantInMetadata is logged when tenant ID is missing from pending operation metadata
 	LogBSSCIMissingTenantInMetadata = "Missing tenantId in pending operation metadata, falling back to session tenant"
-	// LogBSSCIInvalidAttachPropagateRecordField is logged when an attach propagate recovery record field is missing or out of range
-	LogBSSCIInvalidAttachPropagateRecordField = "Attach propagate recovery record field is missing or out of range"
-	// LogBSSCIEndpointNotFoundForPropagate is logged when endpoint cannot be found for attach propagate completion
-	LogBSSCIEndpointNotFoundForPropagate = "Endpoint not found for attach propagate completion - skipping DB updates"
 	// LogBSSCIOrgLookupFailed is logged when default organization lookup fails for a tenant during attach propagate
 	LogBSSCIOrgLookupFailed = "Failed to lookup default organization for tenant during attach propagate"
-	// LogBSSCIEndpointNotFound is logged when endpoint lookup fails during tenant resolution
-	LogBSSCIEndpointNotFound = "Endpoint not found during tenant resolution - falling back to session tenant"
+	// LogBSSCIEndpointNotFound is logged when no organization registered the endpoint a frame names
+	LogBSSCIEndpointNotFound = "Endpoint is not registered"
+	// LogBSSCIUnregisteredUplinkDropped is logged when an uplink from an unregistered endpoint is answered and dropped
+	LogBSSCIUnregisteredUplinkDropped = "Uplink from an unregistered endpoint dropped"
+	// LogBSSCIDroppedUplinkTallyDiscarded is logged at most once per station and report window with the endpoints evicted, and their dropped uplinks, that the station's spent event budget could not report
+	LogBSSCIDroppedUplinkTallyDiscarded = "Dropped uplinks of evicted endpoints not reported: station event budget spent"
 	// LogBSSCIResolvedRoamingEndpointTenant is logged when endpoint tenant is resolved via roaming lookup during downlink operations
 	LogBSSCIResolvedRoamingEndpointTenant = "Resolved roaming endpoint tenant via database lookup"
 	// LogBSSCIEUIPrecisionLoss is logged when EUI value exceeds float64 safe integer range (>2^53) during type conversion
@@ -697,8 +651,6 @@ const (
 	// Propagation Reconciliation
 	// ========================================================================
 
-	// LogBSSCIFailedToPersistAttachPropagateMessage is logged when attach propagate message persistence fails
-	LogBSSCIFailedToPersistAttachPropagateMessage = "Failed to persist attach propagate message"
 	// LogBSSCIFailedToDecideOverTheAirAttach is logged when a completed over-the-air attach could not be recorded
 	LogBSSCIFailedToDecideOverTheAirAttach = "Failed to record the over-the-air attach of an endpoint"
 	// LogBSSCIAutomaticPropagationFailedAfterOTAAttach is logged when automatic propagation fails after OTA attach completion
@@ -744,9 +696,6 @@ const (
 
 	// Service-layer Propagation Operations live in internal/services/bssci/propagation_service.go.
 
-	// LogBSSCISkippingPropagationDueToTenantMismatch is logged when ATT-03 filters out a session
-	// that belongs to a different tenant than the endpoint owner.
-	LogBSSCISkippingPropagationDueToTenantMismatch = "Skipping propagation due to tenant mismatch"
 	// LogBSSCIFailedToPropagateToSession is logged when a per-session propagate send fails.
 	LogBSSCIFailedToPropagateToSession = "Failed to propagate to session"
 	// LogBSSCIEndpointPropagationCompleted summarizes a TriggerEndpointPropagate fan-out.
@@ -775,12 +724,6 @@ const (
 	// LogBSSCIRoamingNotAllowed is logged when a detected roam is rejected because
 	// the owning and serving tenants have no roaming agreement.
 	LogBSSCIRoamingNotAllowed = "Roaming not allowed"
-	// LogBSSCIFailedToBeginAttachPropagateTransaction prefixes attach-propagate
-	// persistence failures that occur before any work is done.
-	LogBSSCIFailedToBeginAttachPropagateTransaction = "failed to begin attach propagate transaction"
-	// LogBSSCIFailedToCommitAttachPropagateTransaction prefixes attach-propagate
-	// persistence failures where the work succeeded but the commit did not.
-	LogBSSCIFailedToCommitAttachPropagateTransaction = "failed to commit attach propagate transaction"
 	// LogBSSCIFailedToResolveOrganizationForUplink is logged when org lookup fails for an uplink.
 	LogBSSCIFailedToResolveOrganizationForUplink = "Failed to resolve organization for uplink"
 	// LogBSSCIBlueprintResolutionFailed is logged when blueprint resolution fails during ingest.
@@ -810,20 +753,48 @@ const (
 	LogBSSCISessionNoPeerCertUsingDefaults = "BSSCI session no peer cert, using defaults"
 	// LogBSSCISessionOrgTenantResolved is logged when BSSCI session org/tenant resolved.
 	LogBSSCISessionOrgTenantResolved = "BSSCI session org/tenant resolved"
-	// LogBSSCIClosingRetiredStationSession is logged when the session of a base station whose EUI changed or that was deleted is closed.
-	LogBSSCIClosingRetiredStationSession = "Closing the BSSCI session of a base station whose EUI changed or that was deleted"
+	// LogBSSCIClosingRetiredStationSession is logged when the session of a base station whose EUI or network approval changed, or that was deleted, is closed.
+	LogBSSCIClosingRetiredStationSession = "Closing the BSSCI session of a base station whose EUI or network approval changed, or that was deleted"
+	// LogBSSCIConnectRefusedApprovalChanged is logged when a connect is refused because its station's network approval changed while it ran.
+	LogBSSCIConnectRefusedApprovalChanged = "Connect refused: the base station's network approval changed while it connected"
+	// LogBSSCIAttachOutsideStationReach is logged when a station not approved for the shared network hears another tenant's endpoint attach.
+	LogBSSCIAttachOutsideStationReach = "Attach refused: the base station is not approved for the shared network and the endpoint belongs to another tenant"
+	// LogBSSCIEndpointOutsideStationReach is logged when a station not approved for the shared network reports on another tenant's endpoint.
+	LogBSSCIEndpointOutsideStationReach = "Endpoint report ignored: the base station is not approved for the shared network and the endpoint belongs to another tenant"
+	// LogBSSCIDetachOutsideStationReach is logged when a station not approved for the shared network reports another tenant's endpoint detaching.
+	LogBSSCIDetachOutsideStationReach = "Detach handled as unknown: the base station is not approved for the shared network and the endpoint belongs to another tenant"
 	// LogBSSCIDetachFromUnknownEndpoint is logged when detach from unknown endpoint.
 	LogBSSCIDetachFromUnknownEndpoint = "Detach from unknown endpoint"
 	// LogBSSCIDetachOwnerLookupFailed is logged when the endpoint owner lookup fails on a detach.
 	LogBSSCIDetachOwnerLookupFailed = "Detach owner lookup failed"
 	// LogBSSCIAttachOwnerLookupFailed is logged when the endpoint owner lookup fails on an attach.
 	LogBSSCIAttachOwnerLookupFailed = "Attach owner lookup failed"
-	// LogBSSCIPropagateOwnerLookupFailed is logged when the endpoint owner lookup fails before an attach or detach propagate.
-	LogBSSCIPropagateOwnerLookupFailed = "Propagate owner lookup failed"
+	// LogBSSCIAttachPropagateSuperseded is logged when an attach propagate is skipped because its attachment no longer stands.
+	LogBSSCIAttachPropagateSuperseded = "Attach propagate skipped: the attachment it carries no longer stands"
+	// LogBSSCIRelocationListFailed is logged when the downlinks held away from an endpoint's serving station cannot be listed.
+	LogBSSCIRelocationListFailed = "Downlink relocation skipped: the downlinks held at other stations could not be listed"
+	// LogBSSCIRelocationRevokeFailed is logged when a relocation dlDataRev cannot be sent to the holding station.
+	LogBSSCIRelocationRevokeFailed = "Downlink relocation not started: the revoke could not be sent to the holding station"
+	// LogBSSCIRelocationOwnerUnparsable is logged when a relocation revoke record names no owner tenant.
+	LogBSSCIRelocationOwnerUnparsable = "Downlink relocation refused: its record names no owner tenant"
+	// LogBSSCIRelocationReleaseFailed is logged when a downlink its holder gave up cannot be returned to pending.
+	LogBSSCIRelocationReleaseFailed = "Downlink relocation could not return the downlink to pending: the holder is asked again at the next relocation"
+	// LogBSSCIRelocationRefused is logged when the holding station answers a relocation revoke with error.
+	LogBSSCIRelocationRefused = "Downlink relocation refused by its holding station: the downlink stays where it is"
+	// LogBSSCIRelocationTurnedIntoRevocation is logged when a revoke finds a relocation of the downlink in flight and takes it over.
+	LogBSSCIRelocationTurnedIntoRevocation = "Downlink relocation in flight turned into a revocation"
+	// LogBSSCIBaseStationTenantMismatch is logged when a ulDataTx names a base station of another tenant.
+	LogBSSCIBaseStationTenantMismatch = "UL data transmit refused: the requested base station belongs to another tenant"
+	// LogBSSCIDetachPropagateSuperseded is logged when a detach propagate is skipped because the EUI was attached by a later decision.
+	LogBSSCIDetachPropagateSuperseded = "Detach propagate skipped: the endpoint was attached by a later decision"
+	// LogBSSCIPropagateResponseUnmatched is logged when a propagate response answers no propagate in flight on its session.
+	LogBSSCIPropagateResponseUnmatched = "Propagate response ignored: no matching propagate in flight"
+	// LogBSSCIFailedToMarkAttachmentPropagated is logged when a completed attach propagate cannot move the endpoint's propagated time.
+	LogBSSCIFailedToMarkAttachmentPropagated = "Failed to record the completed attach propagate"
 	// LogBSSCIDetachSignatureValidationFailed is logged when detach signature validation failed.
 	LogBSSCIDetachSignatureValidationFailed = "Detach signature validation failed"
-	// LogBSSCIDetachValidatorNotConfiguredUsingSessionTenantForUnknownEndpoint is logged when detach validator not configured - using session tenant for unknown endpoint.
-	LogBSSCIDetachValidatorNotConfiguredUsingSessionTenantForUnknownEndpoint = "Detach validator not configured - using session tenant for unknown endpoint"
+	// LogBSSCIUnknownEndpointDetachRecordedForNoTenant is logged when a detach of an endpoint no tenant owns is answered but recorded for no tenant.
+	LogBSSCIUnknownEndpointDetachRecordedForNoTenant = "Detach of an endpoint no tenant owns answered and recorded for no tenant"
 	// LogBSSCIDetectedMessageEncoding is logged when detected message encoding.
 	LogBSSCIDetectedMessageEncoding = "Detected message encoding"
 	// LogBSSCIDispositionResolutionFailedRejectingUplink is logged when disposition resolution failed; rejecting uplink.
@@ -850,8 +821,6 @@ const (
 	LogBSSCIFailedToMarshalConnectInfo = "Failed to marshal connect info"
 	// LogBSSCIFailedToNormalizeDetachMetadataOnResumeUsingRawData is logged when failed to normalize detach metadata on resume, using raw data.
 	LogBSSCIFailedToNormalizeDetachMetadataOnResumeUsingRawData = "Failed to normalize detach metadata on resume, using raw data"
-	// LogBSSCIFailedToPersistDetachPropagateMessage is logged when failed to persist detach propagate message.
-	LogBSSCIFailedToPersistDetachPropagateMessage = "Failed to persist detach propagate message"
 	// LogBSSCIFailedToPersistEncoding is logged when failed to persist encoding.
 	LogBSSCIFailedToPersistEncoding = "Failed to persist encoding"
 	// LogBSSCIFailedToPersistSession is logged when failed to persist session.
@@ -912,8 +881,6 @@ const (
 	LogBSSCIRoamingValidationFailedDuringDetach = "Roaming validation failed during detach"
 	// LogBSSCISoftwareVersionNotConfiguredConnectResponseWillOmitSwVersionField is logged when software version not configured - ConnectResponse will omit swVersion field.
 	LogBSSCISoftwareVersionNotConfiguredConnectResponseWillOmitSwVersionField = "Software version not configured - ConnectResponse will omit swVersion field"
-	// LogBSSCITLSHandshakeFailed is logged when TLS handshake failed.
-	LogBSSCITLSHandshakeFailed = "TLS handshake failed"
 	// LogBSSCIUnknownEndpointDetachSignatureInvalid is logged when unknown endpoint detach signature invalid.
 	LogBSSCIUnknownEndpointDetachSignatureInvalid = "Unknown endpoint detach signature invalid"
 	// LogBSSCIUnknownEndpointDetachSignatureValidatedSuccessfully is logged when unknown endpoint detach signature validated successfully.

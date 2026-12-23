@@ -238,9 +238,10 @@ func newDetachTestEnv(t *testing.T, cfg *Config, endpoint *models.EndPoint) *det
 			BaseStationEUI:   0xABCDEF1234567890,
 			ResolvedTenantID: sessionTenant,
 			// Non-zero to enable database persistence for crash recovery tests
-			DbSessionID: 1,
-			SessionUUID: uuidBytes(),
-			Encoding:    EncodingJSON,
+			DbSessionID:     1,
+			SessionUUID:     uuidBytes(),
+			Encoding:        EncodingJSON,
+			NetworkApproved: true,
 		},
 		Conn: conn,
 	}
@@ -348,7 +349,15 @@ type fakeEndpointRepo struct {
 	// repository failure that must fail the detach closed.
 	lookupErr error
 	// detachStateErr, when set, is returned by EndpointDetachStateUpdate.
-	detachStateErr error
+	detachStateErr  error
+	propagatedMarks []propagatedMark
+}
+
+// propagatedMark is one attPrpCmp the service center recorded.
+type propagatedMark struct {
+	tenantID, endpointID int64
+	asOf                 time.Time
+	station              uint64
 }
 
 func newFakeEndpointRepo(endpoints ...*models.EndPoint) *fakeEndpointRepo {
@@ -413,7 +422,25 @@ func (f *fakeEndpointRepo) EndpointAttachmentStateUpdate(_ context.Context, _ in
 	return nil
 }
 
-func (f *fakeEndpointRepo) EndpointAttachSessionUpdate(_ context.Context, _ int64, _ int64, _ models.EndpointAttachSessionParams) error {
+func (f *fakeEndpointRepo) AttachmentStands(_ context.Context, tenantID, endpointID int64, _ *time.Time) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, ep := range f.endpoints {
+		if ep.ID == endpointID && ep.TenantID == tenantID {
+			return ep.EpStatus == EndpointStatusAttached, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *fakeEndpointRepo) DetachmentStands(context.Context, uint64, *time.Time) (bool, error) {
+	return true, nil
+}
+
+func (f *fakeEndpointRepo) MarkAttachmentPropagated(_ context.Context, tenantID, endpointID int64, asOf *time.Time, station *uint64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.propagatedMarks = append(f.propagatedMarks, propagatedMark{tenantID: tenantID, endpointID: endpointID, asOf: valueOf(asOf), station: valueOf(station)})
 	return nil
 }
 
@@ -441,9 +468,6 @@ func (f *fakeEndpointRepo) TransitionEndpointStatus(_ context.Context, tenantID,
 // Remaining methods satisfy the interface but are not used in these tests.
 func (f *fakeEndpointRepo) Create(context.Context, *models.EndPoint) error { return nil }
 
-func (f *fakeEndpointRepo) GetByTenant(context.Context, int64) ([]*models.EndPoint, error) {
-	return nil, nil
-}
 func (f *fakeEndpointRepo) CountByTenant(context.Context, int64) (int64, error) { return 0, nil }
 func (f *fakeEndpointRepo) ListByTenantPaginated(context.Context, int64, int, int) ([]*models.EndPoint, error) {
 	return nil, nil
@@ -485,8 +509,7 @@ type stubStorage struct {
 func newStubStorage() *stubStorage {
 	return &stubStorage{
 		msgRepo: &stubMIOTYMessageRepo{
-			detachs:          make([]*mioty.DetachMessage, 0),
-			detachPropagates: make([]*mioty.DetachPropagateMessage, 0),
+			detachs: make([]*mioty.DetachMessage, 0),
 		},
 	}
 }
@@ -518,9 +541,8 @@ func (s *stubStorage) SCACIOperations() interfaces.SCACIOperationRepository { re
 
 // stubMIOTYMessageRepo captures detach messages for assertions if needed.
 type stubMIOTYMessageRepo struct {
-	mu               sync.Mutex
-	detachs          []*mioty.DetachMessage
-	detachPropagates []*mioty.DetachPropagateMessage
+	mu      sync.Mutex
+	detachs []*mioty.DetachMessage
 }
 
 func (r *stubMIOTYMessageRepo) CreateDetachMessage(_ context.Context, msg *mioty.DetachMessage, _ map[string]interface{}) error {
@@ -532,17 +554,6 @@ func (r *stubMIOTYMessageRepo) CreateDetachMessage(_ context.Context, msg *mioty
 
 // Remaining methods satisfy the interface but are no-ops for these tests.
 func (r *stubMIOTYMessageRepo) CreateULDataMessage(context.Context, *mioty.ULDataMessage) error {
-	return nil
-}
-
-func (r *stubMIOTYMessageRepo) CreateAttachPropagateMessage(context.Context, *mioty.AttachPropagateMessage) error {
-	return nil
-}
-
-func (r *stubMIOTYMessageRepo) CreateDetachPropagateMessage(_ context.Context, msg *mioty.DetachPropagateMessage) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.detachPropagates = append(r.detachPropagates, msg)
 	return nil
 }
 
@@ -890,6 +901,45 @@ func TestDetachCrossTenantLookup(t *testing.T) {
 		"pending op must reference correct endpoint")
 }
 
+// A station not approved for the shared network never received another
+// tenant's endpoint, so its detach of one is handled as an unknown endpoint's:
+// answered without detaching the endpoint or recording anything for its
+// owner, and, with signature validation on, refused as not found.
+func TestDetachOfForeignEndpointAtAnUnapprovedStationIsHandledAsUnknown(t *testing.T) {
+	t.Parallel()
+
+	const (
+		opID           = int64(506)
+		epEui          = uint64(0x001234567890ABD)
+		endpointTenant = int64(200)
+		sessionTenant  = int64(300)
+	)
+	for _, validation := range []bool{detachSigValidationOff, detachSigValidationOn} {
+		env := newDetachTestEnv(t, &Config{DetachSignatureValidationEnabled: validation, MessageEncoding: EncodingJSON},
+			buildTestEndpoint(epEui, endpointTenant))
+		env.session.ResolvedTenantID = sessionTenant
+		env.session.NetworkApproved = false
+
+		payload := buildDetachPayload(epEui)
+		require.NoError(t, env.server.handleDetach(env.session, &Message{Command: mioty.CmdDetach, OpId: opID, Data: payload}, payload))
+
+		if validation {
+			code, message := env.conn.LastError()
+			assert.Equal(t, POSIX_ENOENT, code)
+			assert.Equal(t, ResolveErrorMessage(errEndpointNotFound), message)
+		} else {
+			require.True(t, env.conn.SeenCommand(mioty.CmdDetachResponse), "answered as an unknown endpoint's detach")
+			pending, err := env.server.statusSvc.GetPendingOperation(env.session, opID)
+			require.NoError(t, err)
+			require.NotNil(t, pending)
+			assert.EqualValues(t, 0, pending.Metadata["endpointID"], "the owner's endpoint is not the detach's subject")
+			assert.EqualValues(t, 0, pending.Metadata["tenantId"], "nor is its owner")
+		}
+		assert.Empty(t, env.repo.detachStateCalls, "validation %v: the endpoint stays attached", validation)
+		assert.Empty(t, env.events.created, "validation %v: nothing is recorded for the owner", validation)
+	}
+}
+
 // TestDetachCompleteUsesOwnerTenant verifies the detCmp leg targets the
 // endpoint owner recorded in the pending-operation metadata: under roaming the
 // serving session belongs to a different tenant, and the owner's endpoint
@@ -1043,30 +1093,25 @@ func TestDetachCrossTenantContextIsolation(t *testing.T) {
 		"message must use endpoint owner tenant (FIX-1: Background context prevents pollution)")
 }
 
-// TestDetachUnknownEndpointMetadataPersistence verifies FIX-3: detach message
-// from unknown endpoint persists with session tenant for crash recovery.
+// TestDetachUnknownEndpointMetadataPersistence verifies that a det of an
+// endpoint no tenant owns is answered (BSSCI §3.7) but stored for no tenant:
+// the tenant of the station that heard it never receives it.
 func TestDetachUnknownEndpointMetadataPersistence(t *testing.T) {
 	t.Parallel()
 
 	const (
 		opID         = int64(602)
-		unknownEpEui = TestEpEuiUnknown // Unknown endpoint (within 48-bit EUI range)
+		unknownEpEui = TestEpEuiUnknown
 	)
 
-	// Setup: NO endpoint registered (nil endpoint = unknown device scenario)
 	env := newDetachTestEnv(t, &Config{
 		DetachSignatureValidationEnabled: detachSigValidationOff,
 		MessageEncoding:                  EncodingJSON,
-	}, nil) // nil = unknown endpoint
+	}, nil)
 
-	// newDetachTestEnv sets session tenant to 1 when endpoint is nil (line 178)
-	expectedTenant := int64(1)
-
-	// Detach from unknown EUI
 	payload := buildDetachPayload(unknownEpEui)
 	msg := &Message{Command: mioty.CmdDetach, OpId: opID, Data: payload}
 
-	// Execute detach for unknown endpoint
 	require.NoError(t, env.server.handleDetach(env.session, msg, payload))
 	env.conn.Mu.Lock()
 	commandsSnapshot := append([]map[string]interface{}(nil), env.conn.SentMessages...)
@@ -1074,18 +1119,12 @@ func TestDetachUnknownEndpointMetadataPersistence(t *testing.T) {
 	require.Truef(t, env.conn.SeenCommand(mioty.CmdDetachResponse),
 		"unknown endpoint detach must return detRsp, commands seen: %#v", commandsSnapshot)
 
-	// FIX-3: Verify message persisted with session tenant
 	msgRepo := env.server.protocolMessages.(*stubMIOTYMessageRepo)
 	msgRepo.mu.Lock()
-	require.Len(t, msgRepo.detachs, 1, "detach message must be persisted for unknown endpoint")
-	storedMsg := msgRepo.detachs[0]
+	stored := len(msgRepo.detachs)
 	msgRepo.mu.Unlock()
-
-	// Validate crash-recovery metadata uses session tenant
-	assert.Equal(t, expectedTenant, storedMsg.TenantID,
-		"unknown endpoint must use session tenant for crash recovery (FIX-3)")
-	assert.Nil(t, storedMsg.OrgUUID,
-		"unknown endpoint should have nil org UUID")
+	assert.Zero(t, stored, "a detach no tenant owns is not stored under the station's tenant")
+	assert.Empty(t, env.events.created, "a detach no tenant owns raises no event")
 }
 
 // TestFakeEndpointRepoBasics validates the fake repository behavior for testing.
@@ -1201,157 +1240,41 @@ func (f *fakeOrgResolver) ResolveCert(_ context.Context, _ *x509.Certificate) (u
 	return uuid.Nil, 0, nil
 }
 
-// TestSendDetachPropagatePersistence verifies SendDetachPropagate persists
-// detach propagate message to mioty_messages audit trail with correct tenant/org resolution.
-// Validates BSSCI §5.9 for detach propagate audit trail.
-func TestSendDetachPropagatePersistence(t *testing.T) {
+// A roaming endpoint's detPrp at a station of another tenant names the
+// endpoint's owner in its recovery record, never the station's tenant.
+func TestSendDetachPropagateRecordsTheEndpointOwner(t *testing.T) {
 	t.Parallel()
 
 	const (
-		epEui             = TestEpEuiTenant01 // 48-bit compliant EUI
-		endpointTenant    = int64(100)        // Endpoint owner tenant
-		basestationTenant = int64(200)        // Session/base station tenant
+		endpointTenant    = int64(100)
+		basestationTenant = int64(200)
+		endpointID        = int64(31)
 	)
-
-	// Setup endpoint owned by tenant 100
-	endpoint := buildTestEndpoint(epEui, endpointTenant)
 	env := newDetachTestEnv(t, &Config{
 		DetachSignatureValidationEnabled: detachSigValidationOff,
 		MessageEncoding:                  EncodingJSON,
-	}, endpoint)
-
-	// Configure org resolver to map tenant 100 to org UUID
-	testOrgUUID := uuid.MustParse("12345678-1234-5678-1234-567812345678")
-	env.server.orgResolver = &fakeOrgResolver{
-		tenantToOrg: map[int64]uuid.UUID{
-			endpointTenant: testOrgUUID,
-		},
-		orgToTenant: map[uuid.UUID]int64{
-			testOrgUUID: endpointTenant,
-		},
-	}
-
-	// Force session/base station tenant to differ from endpoint owner to simulate roaming
+	}, buildTestEndpoint(TestEpEuiTenant01, endpointTenant))
 	env.server.tenantID = basestationTenant
 	env.session.ResolvedTenantID = basestationTenant
-	env.session.HandshakeComplete = true // Required for SendDetachPropagate
-	env.session.LastScOpId = -1          // Initialize SC operation ID counter
-	env.session.Bidirectional = true     // Enable bidirectional communication
-
-	// Register session with server so SendDetachPropagate can find it
-	env.server.RegisterSession(env.session)
-
-	// Call SendDetachPropagate (the method that should persist detach propagate message)
-	err := env.server.SendDetachPropagate(env.session.ID, epEui)
-	require.NoError(t, err, "SendDetachPropagate should succeed")
-
-	// Verify detach propagate message was persisted
-	msgRepo := env.server.protocolMessages.(*stubMIOTYMessageRepo)
-	msgRepo.mu.Lock()
-	require.Len(t, msgRepo.detachPropagates, 1, "detach propagate message must be persisted")
-	storedMsg := msgRepo.detachPropagates[0]
-	msgRepo.mu.Unlock()
-
-	// Verify persisted message has correct fields
-	assert.Equal(t, mioty.CmdDetachPropagate, storedMsg.CommandType,
-		"command_type must be detPropagate")
-	assert.Equal(t, epEui, storedMsg.EpEui,
-		"ep_eui must match endpoint EUI")
-	assert.Equal(t, endpointTenant, storedMsg.TenantID,
-		"tenant_id must use endpoint owner tenant (roaming scenario)")
-	assert.NotNil(t, storedMsg.OrgUUID, "org_uuid must be set")
-	if storedMsg.OrgUUID != nil {
-		assert.Equal(t, testOrgUUID.String(), *storedMsg.OrgUUID,
-			"org_uuid must match endpoint owner's organization")
-	}
-	assert.NotNil(t, storedMsg.BasestationEui, "basestation_eui must be set")
-	assert.Len(t, storedMsg.BasestationEui, 8, "basestation_eui must be 8 bytes")
-	assert.Equal(t, mioty.MessageTypeDetachPropagate, storedMsg.MessageType,
-		"message_type must be detach_propagate")
-	assert.Equal(t, mioty.DirectionDownlink, storedMsg.Direction,
-		"direction must be downlink")
-	assert.Equal(t, mioty.InterfaceBSSCI, storedMsg.InterfaceType,
-		"interface must be BSSCI")
-	assert.False(t, storedMsg.ReceivedAt.IsZero(), "received_at must be set")
-	assert.False(t, storedMsg.CreatedAt.IsZero(), "created_at must be set")
-	assert.False(t, storedMsg.UpdatedAt.IsZero(), "updated_at must be set")
-}
-
-// TestSendDetachPropagateUnknownEndpoint verifies detach propagate persistence
-// for unknown endpoints uses session tenant as fallback.
-// An endpoint deleted while its detach propagate is being sent leaves no row
-// to record the propagate on; that is the expected end of a delete, not a
-// failure, and the propagate still goes out.
-func TestSendDetachPropagate_EndpointDeletedMeanwhile_IsNotAnError(t *testing.T) {
-	t.Parallel()
-
-	endpoint := buildTestEndpoint(TestEpEuiTenant01, 100)
-	env := newDetachTestEnv(t, &Config{
-		DetachSignatureValidationEnabled: detachSigValidationOff,
-		MessageEncoding:                  EncodingJSON,
-	}, endpoint)
-	env.server.endpointRepo.(*fakeEndpointRepo).detachStateErr = storage.ErrNotFound
-	log := newRecordingLogger()
-	env.server.logger = log
 	env.session.HandshakeComplete = true
 	env.session.LastScOpId = -1
 	env.session.Bidirectional = true
 	env.server.RegisterSession(env.session)
 
-	require.NoError(t, env.server.SendDetachPropagate(env.session.ID, TestEpEuiTenant01))
+	require.NoError(t, env.server.SendDetachPropagate(env.session.ID,
+		PropagatedEndpoint{EUI: TestEpEuiTenant01, TenantID: endpointTenant, ID: endpointID}))
 
-	assert.Empty(t, entriesWithMessage(log, LogBSSCIFailedToUpdateEndpointWithDetachInfo))
-	gone := entriesWithMessage(log, LogBSSCIEndpointNotFoundInDatabaseForDetachPropagate)
-	require.Len(t, gone, 1)
-	assert.Equal(t, "DEBUG", gone[0].level)
-	msgRepo := env.server.protocolMessages.(*stubMIOTYMessageRepo)
-	msgRepo.mu.Lock()
-	defer msgRepo.mu.Unlock()
-	assert.Len(t, msgRepo.detachPropagates, 1)
-}
-
-func TestSendDetachPropagateUnknownEndpoint(t *testing.T) {
-	t.Parallel()
-
-	const (
-		unknownEpEui      = TestEpEuiUnknown // Unknown endpoint EUI
-		basestationTenant = int64(200)       // Session/base station tenant
-	)
-
-	// Setup: NO endpoint registered (nil endpoint = unknown device scenario)
-	env := newDetachTestEnv(t, &Config{
-		DetachSignatureValidationEnabled: detachSigValidationOff,
-		MessageEncoding:                  EncodingJSON,
-	}, nil) // nil = unknown endpoint
-
-	// Force session tenant
-	env.server.tenantID = basestationTenant
-	env.session.ResolvedTenantID = basestationTenant
-	env.session.HandshakeComplete = true // Required for SendDetachPropagate
-	env.session.LastScOpId = -1          // Initialize SC operation ID counter
-	env.session.Bidirectional = true     // Enable bidirectional communication
-
-	// Register session with server so SendDetachPropagate can find it
-	env.server.RegisterSession(env.session)
-
-	// Call SendDetachPropagate for unknown endpoint
-	err := env.server.SendDetachPropagate(env.session.ID, unknownEpEui)
-	require.NoError(t, err, "SendDetachPropagate should succeed for unknown endpoint")
-
-	// Verify detach propagate message was persisted
-	msgRepo := env.server.protocolMessages.(*stubMIOTYMessageRepo)
-	msgRepo.mu.Lock()
-	require.Len(t, msgRepo.detachPropagates, 1, "detach propagate message must be persisted for unknown endpoint")
-	storedMsg := msgRepo.detachPropagates[0]
-	msgRepo.mu.Unlock()
-
-	// Verify persisted message uses session tenant as fallback
-	assert.Equal(t, unknownEpEui, storedMsg.EpEui,
-		"ep_eui must match unknown endpoint EUI")
-	assert.Equal(t, basestationTenant, storedMsg.TenantID,
-		"tenant_id must use session tenant for unknown endpoint")
-	assert.Nil(t, storedMsg.OrgUUID,
-		"org_uuid must be nil for unknown endpoint")
+	sent := env.conn.LastMessage(mioty.CmdDetachPropagate)
+	require.NotNil(t, sent)
+	assert.Equal(t, float64(TestEpEuiTenant01), sent["epEui"])
+	opID := int64(sent["opId"].(float64))
+	assert.Negative(t, opID, "the service center's operation IDs are negative")
+	pending := env.server.pendingOperationOrWarn(env.session, opID)
+	require.NotNil(t, pending)
+	owner, _ := getNumericField(pending.Metadata, metadataKeyTenantID)
+	assert.Equal(t, endpointTenant, owner)
+	id, _ := getNumericField(pending.Metadata, metadataKeyEndpointID)
+	assert.Equal(t, endpointID, id)
 }
 
 // --- Integration Tests: Detach Signature Validator Flow ---------------------

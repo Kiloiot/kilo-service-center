@@ -10,6 +10,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger" // Shared MIOTY helpers (FormatEUI64, EPStatus)
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
 )
 
 // sessionRegistry is the live-session map keyed by session ID with its own
@@ -17,10 +18,37 @@ import (
 type sessionRegistry struct {
 	mu   sync.RWMutex
 	byID map[string]*Session
+	// admissions counts the changes to what admitted each station (approval,
+	// certificate, identity), so a connect admitted before one never goes live.
+	admissions map[uint64]uint64
 }
 
 func newSessionRegistry() *sessionRegistry {
-	return &sessionRegistry{byID: make(map[string]*Session)}
+	return &sessionRegistry{byID: make(map[string]*Session), admissions: make(map[uint64]uint64)}
+}
+
+// admissionEpoch returns the station's current admission epoch.
+func (r *sessionRegistry) admissionEpoch(bsEui uint64) uint64 {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.admissions[bsEui]
+}
+
+// retireStation starts a new admission epoch for the station and unpublishes
+// its sessions, returning them, in one critical section: no session admitted
+// before stays or goes live afterwards.
+func (r *sessionRegistry) retireStation(bsEui uint64) []*Session {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.admissions[bsEui]++
+	var retired []*Session
+	for id, live := range r.byID {
+		if live.BaseStationEUI == bsEui {
+			retired = append(retired, live)
+			delete(r.byID, id)
+		}
+	}
+	return retired
 }
 
 func (r *sessionRegistry) get(id string) (*Session, bool) {
@@ -67,10 +95,14 @@ func (r *sessionRegistry) snapshot() []*Session {
 // displace publishes session as the only live session for its base station
 // and returns the sessions it evicted. Eviction and publication share one
 // critical section so a by-EUI lookup never resolves to the connection being
-// replaced.
-func (r *sessionRegistry) displace(session *Session) []*Session {
+// replaced. A session whose station changed since its connect admitted it is
+// refused and nothing changes.
+func (r *sessionRegistry) displace(session *Session) ([]*Session, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.admissions[session.BaseStationEUI] != session.admissionEpoch {
+		return nil, false
+	}
 	var displaced []*Session
 	for id, live := range r.byID {
 		if id != session.ID && live.BaseStationEUI == session.BaseStationEUI {
@@ -79,21 +111,13 @@ func (r *sessionRegistry) displace(session *Session) []*Session {
 		}
 	}
 	r.byID[session.ID] = session
-	return displaced
+	return displaced, true
 }
 
-// GetConnectedSessionEUIs returns the EUIs of all connected sessions as hex strings.
-// Used by EndpointAttachmentService for event logging.
-func (s *Server) GetConnectedSessionEUIs() []string {
-	live := s.sessions.snapshot()
-	euis := make([]string, 0, len(live))
-	for _, session := range live {
-		// Connected is a time.Time - check if not zero (session is active)
-		if !session.Connected.IsZero() && session.HandshakeComplete {
-			euis = append(euis, mioty.FormatEUI64(session.BaseStationEUI))
-		}
-	}
-	return euis
+// PropagationTargetCount counts the stations an endpoint the tenant owns is
+// propagated to, which the attachment operation events report.
+func (s *Server) PropagationTargetCount(endpointTenantID int64) int {
+	return len(s.propagationTargets(noExcludedSession, attachmentAudience(endpointTenantID)))
 }
 
 // Keys of the session snapshot GetConnectedSessions emits.
@@ -150,9 +174,14 @@ func (s *Server) GetSessionByEUI(bsEui uint64) interface{} {
 }
 
 // publishLiveSession makes session the only live session for its base station
-// and tears down the connections it displaced.
-func (s *Server) publishLiveSession(ctx context.Context, session *Session) {
-	for _, stale := range s.sessions.displace(session) {
+// and tears down the connections it displaced. It refuses a session whose
+// station changed since its connect admitted it.
+func (s *Server) publishLiveSession(ctx context.Context, session *Session) error {
+	displaced, published := s.sessions.displace(session)
+	if !published {
+		return ErrStationAdmissionChanged
+	}
+	for _, stale := range displaced {
 		s.logger.WarnContext(ctx, LogBSSCIDisplacedLiveSessionForBaseStation,
 			logger.FieldEui, session.BaseStationEUI,
 			logger.FieldDisplacedSessionID, stale.ID,
@@ -166,49 +195,69 @@ func (s *Server) publishLiveSession(ctx context.Context, session *Session) {
 			}
 		}
 	}
+	return nil
 }
 
-// CloseSessionByEUI closes the live session of the base station with the
-// given EUI and reports whether it held one. It terminates the DB session,
-// removes the session from the live maps and closes the connection, so a
-// station whose EUI changed keeps no session under its old identity and a
-// deleted station keeps none at all.
+// CloseSessionByEUI ends every session of the base station with the given
+// EUI after what admitted it changed (its approval, certificate or EUI, or
+// its deletion) and reports whether it held one. Each session is terminated,
+// closed and its station taken offline, so the next connect starts a new
+// session under the station as it is now, and a connect still in progress is
+// refused before it goes live.
 func (s *Server) CloseSessionByEUI(ctx context.Context, eui uint64) bool {
-	targetSession := s.sessions.byEUI(eui, nil)
-	if targetSession == nil {
-		return false
+	retired := s.sessions.retireStation(eui)
+	for _, session := range retired {
+		s.closeRetiredSession(ctx, session)
 	}
+	return len(retired) > 0
+}
 
+// closeRetiredSession terminates an unpublished session's DB record, drops it
+// from the resume index, closes its connection and takes the station offline,
+// which the connection's own teardown skips for an unpublished session; it
+// runs in the station's own tenant, on behalf of whoever closes the session.
+func (s *Server) closeRetiredSession(ctx context.Context, session *Session) {
 	s.logger.InfoContext(ctx, LogBSSCIClosingRetiredStationSession,
-		logger.FieldEui, eui,
-		logger.FieldSessionID, targetSession.ID)
+		logger.FieldEui, session.BaseStationEUI,
+		logger.FieldSessionID, session.ID)
 
-	// Terminate DB session record
-	if targetSession.DbSessionID != 0 && s.sessionSvc != nil {
-		if err := s.sessionSvc.TerminateSession(ctx, targetSession); err != nil {
-			s.logger.WarnContext(ctx, LogBSSCIFailedToTerminateRetiredStationSession,
+	stationCtx, cancel := s.teardownContext(session)
+	defer cancel()
+	if userID, err := pkgcontext.GetUserID(ctx); err == nil {
+		stationCtx = pkgcontext.WithUserID(stationCtx, userID)
+	}
+	if session.DbSessionID != 0 && s.sessionSvc != nil {
+		if err := s.sessionSvc.TerminateSession(stationCtx, session); err != nil {
+			s.logger.WarnContext(stationCtx, LogBSSCIFailedToTerminateRetiredStationSession,
 				logger.FieldError, err,
-				logger.FieldSessionID, targetSession.DbSessionID)
+				logger.FieldSessionID, session.DbSessionID)
 		}
 	}
-
-	// Remove from SessionService's sessionsByUUID map to prevent stale resume
 	if s.sessionSvc != nil {
-		s.sessionSvc.RemoveSession(targetSession)
+		s.sessionSvc.RemoveSession(session)
 	}
-
-	s.sessions.remove(targetSession.ID)
-
-	// Close connection to trigger cleanup
-	if targetSession.Conn != nil {
-		if err := targetSession.Conn.Close(); err != nil {
-			s.logger.WarnContext(ctx, LogBSSCIFailedToCloseRetiredStationConnection,
+	if session.Conn != nil {
+		if err := session.Conn.Close(); err != nil {
+			s.logger.WarnContext(stationCtx, LogBSSCIFailedToCloseRetiredStationConnection,
 				logger.FieldError, err,
-				logger.FieldSessionID, targetSession.ID)
+				logger.FieldSessionID, session.ID)
 		}
 	}
+	s.takeStationOffline(stationCtx, session)
+}
 
-	return true
+// takeStationOffline retires the online status a connection took, which its
+// own teardown no longer does once the session is unpublished.
+func (s *Server) takeStationOffline(ctx context.Context, session *Session) {
+	if s.connectionRegistry == nil {
+		return
+	}
+	euiBytes := mioty.EUI64(session.BaseStationEUI).ToBytes()
+	if err := s.connectionRegistry.DisconnectBaseStationIfCurrent(ctx, euiBytes, session.ID); err != nil {
+		s.logger.ErrorContext(ctx, LogBSSCIFailedToUpdateOfflineStatus,
+			logger.FieldEui, session.BaseStationEUI,
+			logger.FieldError, err)
+	}
 }
 
 // ConnectedStations lists the EUIs of the base stations with a completed
@@ -224,19 +273,19 @@ func (s *Server) ConnectedStations() []uint64 {
 	return stations
 }
 
-// ConnectedSessionsSnapshot returns lightweight snapshots of all connected base station sessions
-// Used by propagation service to broadcast attach propagate messages to multiple base stations
-// Implements SessionSnapshotProvider interface for SCACI integration
-//
-// BSSCI §5.8-5.8.3: Automatic endpoint propagation across multi-BS networks
-func (s *Server) ConnectedSessionsSnapshot() []propagation.BaseStationSession {
-	live := s.sessions.snapshot()
-	snapshots := make([]propagation.BaseStationSession, 0, len(live))
-	for _, session := range live {
-		if !session.HandshakeComplete {
-			continue
-		}
+// ConnectedSessionsSnapshot returns snapshots of the propagation targets of
+// an endpoint the tenant owns, which the SCACI pre-attachment sends its attPrp
+// to (BSSCI §5.8-5.8.3). Implements SessionSnapshotProvider.
+func (s *Server) ConnectedSessionsSnapshot(endpointTenantID int64) []propagation.BaseStationSession {
+	return s.propagationSnapshot(noExcludedSession, endpointTenantID)
+}
 
+// propagationSnapshot returns snapshots of the propagation targets of an
+// endpoint the tenant owns, leaving out the excluded session.
+func (s *Server) propagationSnapshot(excluded string, endpointTenantID int64) []propagation.BaseStationSession {
+	targets := s.propagationTargets(excluded, attachmentAudience(endpointTenantID))
+	snapshots := make([]propagation.BaseStationSession, 0, len(targets))
+	for _, session := range targets {
 		var orgIDStr *string
 		if session.OrganizationID != uuid.Nil {
 			orgStr := session.OrganizationID.String()
@@ -249,82 +298,53 @@ func (s *Server) ConnectedSessionsSnapshot() []propagation.BaseStationSession {
 			TenantID:          session.ResolvedTenantID,
 			OrganizationID:    orgIDStr,
 			HandshakeComplete: session.HandshakeComplete,
+			Reach:             s.reachOf(session),
 		})
 	}
-
 	return snapshots
 }
 
-// SelectBidirectionalSession finds a suitable bidirectional base station session for UL transmit
-//
-// This helper is used by both SCACI (via ScheduleULDataTransmit interface) and gRPC
-// to select an appropriate base station for uplink transmission.
-//
-// Tenant isolation: Only selects base stations that belong to the requesting tenant,
-// preventing cross-tenant UL transmit operations (BSSCI §5.11 multi-tenant isolation).
-//
-// Parameters:
-//   - tenantID: Tenant context for session selection (enforced via ResolvedTenantID comparison)
-//   - targetBsEui: Optional specific base station EUI (nil = SC chooses automatically)
-//
-// Returns:
-//   - sessionID: Internal session identifier
-//   - actualBsEui: EUI of selected base station
-//   - error: ErrBaseStationTenantMismatch if requested BS belongs to different tenant
-func (s *Server) SelectBidirectionalSession(tenantID int64, targetBsEui *uint64) (sessionID string, actualBsEui uint64, err error) {
+// selectBidirectionalSession picks the bidirectional session of the tenant's
+// own base station a UL data transmission goes through (BSSCI §3.11, SCACI
+// §3.9.1): the requested station's, or the tenant's lowest-EUI one when none
+// is requested. A requested station of another tenant is refused with
+// ErrBaseStationTenantMismatch.
+func (s *Server) selectBidirectionalSession(tenantID int64, targetBsEui *uint64) (sessionID string, actualBsEui uint64, err error) {
 	live := s.sessions.snapshot()
 
-	// If specific BS requested, find it and validate tenant ownership
 	if targetBsEui != nil {
 		for _, session := range live {
-			sid := session.ID
-			if session.BaseStationEUI == *targetBsEui &&
-				session.HandshakeComplete &&
-				session.Bidirectional {
-				// Enforce tenant isolation: check resolved tenant (supports roaming/resumed sessions)
-				if session.ResolvedTenantID != tenantID {
-					// Log tenant mismatch attempt for security auditing
-					ctx := s.sessionContext(session)
-					s.logger.WarnContext(
-						ctx, LogBSSCIBaseStationTenantMismatch,
-						logger.FieldSessionID, sid,
-						logger.FieldTenantID, tenantID,
-						logger.FieldResolvedTenantID, session.ResolvedTenantID,
-						logger.FieldRequestedBsEui, mioty.FormatEUI64(*targetBsEui),
-					)
-					return "", 0, ErrBaseStationTenantMismatch
-				}
-				return sid, session.BaseStationEUI, nil
+			if session.BaseStationEUI != *targetBsEui || !session.HandshakeComplete || !session.Bidirectional {
+				continue
 			}
+			if !session.ownedBy(tenantID) {
+				s.logger.WarnContext(s.sessionContext(session), LogBSSCIBaseStationTenantMismatch,
+					logger.FieldSessionID, session.ID,
+					logger.FieldTenantID, tenantID,
+					logger.FieldRequestedBsEui, mioty.FormatEUI64(*targetBsEui))
+				return "", 0, ErrBaseStationTenantMismatch
+			}
+			return session.ID, session.BaseStationEUI, nil
 		}
-		// Specific BS not found or not suitable - wrap sentinel for errors.Is() detection
 		return "", 0, fmt.Errorf("%s %s: %w", ResolveErrorMessage(errBaseStationNotRegistered), mioty.FormatEUI64(*targetBsEui), ErrBaseStationUnavailable)
 	}
 
-	// Otherwise, find all suitable sessions within the requesting tenant and select deterministically
-	// SCACI §3.9.1 Production Readiness: Go map iteration is non-deterministic.
-	// Collect candidates and select by lowest EUI for reproducible behavior.
+	// Lowest EUI wins so the choice does not depend on map iteration order.
 	var candidateSid string
 	var candidateBsEui uint64
 	for _, session := range live {
-		sid := session.ID
-		if session.HandshakeComplete &&
-			session.Bidirectional &&
-			session.ResolvedTenantID == tenantID {
-			// First candidate or lower EUI wins (deterministic fallback selection)
-			if candidateSid == "" || session.BaseStationEUI < candidateBsEui {
-				candidateSid = sid
-				candidateBsEui = session.BaseStationEUI
-			}
+		if !session.HandshakeComplete || !session.Bidirectional || !session.ownedBy(tenantID) {
+			continue
+		}
+		if candidateSid == "" || session.BaseStationEUI < candidateBsEui {
+			candidateSid = session.ID
+			candidateBsEui = session.BaseStationEUI
 		}
 	}
-
-	if candidateSid != "" {
-		return candidateSid, candidateBsEui, nil
+	if candidateSid == "" {
+		return "", 0, ErrNoBidirectionalBaseStations
 	}
-
-	// No suitable sessions found for this tenant - return sentinel directly for errors.Is() detection
-	return "", 0, ErrNoBidirectionalBaseStations
+	return candidateSid, candidateBsEui, nil
 }
 
 // FindSessionForEndpointAttachment implements SessionDirectory.FindSessionForEndpointAttachment

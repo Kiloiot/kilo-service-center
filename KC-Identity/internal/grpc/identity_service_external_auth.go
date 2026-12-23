@@ -122,8 +122,14 @@ func mapExternalAuthError(err error) error {
 		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenAuthExternalOrgFailed),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenAuthExternalOrgFailed))
 	case errors.Is(err, auth.ErrUserNotActive):
-		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidCredentials),
-			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidCredentials))
+		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenAuthAccountInactive),
+			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenAuthAccountInactive))
+	case errors.Is(err, auth.ErrExternalIdentityConflict):
+		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenAuthIdentityConflict),
+			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenAuthIdentityConflict))
+	case errors.Is(err, auth.ErrExternalIdentityLinkRefused):
+		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenAuthLinkRefused),
+			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenAuthLinkRefused))
 	case errors.Is(err, auth.ErrMembershipRequired):
 		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenMembershipRequired),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenMembershipRequired))

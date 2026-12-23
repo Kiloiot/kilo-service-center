@@ -12,12 +12,6 @@ import (
 	"github.com/lestrrat-go/jwx/v3/jwt"
 )
 
-// Token type claim values
-const (
-	tokenTypeAccess  = "access"
-	tokenTypeRefresh = "refresh"
-)
-
 // Standard JWT claims
 const (
 	claimSubject    = "sub"
@@ -25,7 +19,6 @@ const (
 	claimAudience   = "aud"
 	claimIssuedAt   = "iat"
 	claimExpiration = "exp"
-	claimTokenType  = "typ"
 	claimJWTID      = "jti"
 )
 
@@ -77,12 +70,12 @@ func (ti *JWTTokenIssuer) IssueAccessToken(userID uuid.UUID, orgID *uuid.UUID) (
 	exp := now.Add(ti.accessTTL)
 
 	claims := map[string]interface{}{
-		claimSubject:    userID.String(),
-		claimIssuer:     ti.issuer,
-		claimAudience:   ti.audience,
-		claimIssuedAt:   now.Unix(),
-		claimExpiration: exp.Unix(),
-		claimTokenType:  tokenTypeAccess,
+		claimSubject:              userID.String(),
+		claimIssuer:               ti.issuer,
+		claimAudience:             ti.audience,
+		claimIssuedAt:             now.Unix(),
+		claimExpiration:           exp.Unix(),
+		config.AuthClaimTokenType: config.AuthTokenTypeAccess,
 	}
 
 	// Add org claim if present
@@ -108,13 +101,13 @@ func (ti *JWTTokenIssuer) IssueRefreshToken(userID uuid.UUID) (string, error) {
 	tokenID := uuid.New()
 
 	claims := map[string]interface{}{
-		claimSubject:    userID.String(),
-		claimIssuer:     ti.issuer,
-		claimAudience:   ti.audience,
-		claimIssuedAt:   now.Unix(),
-		claimExpiration: exp.Unix(),
-		claimTokenType:  tokenTypeRefresh,
-		claimJWTID:      tokenID.String(), // JWT ID for uniqueness
+		claimSubject:              userID.String(),
+		claimIssuer:               ti.issuer,
+		claimAudience:             ti.audience,
+		claimIssuedAt:             now.Unix(),
+		claimExpiration:           exp.Unix(),
+		config.AuthClaimTokenType: config.AuthTokenTypeRefresh,
+		claimJWTID:                tokenID.String(), // JWT ID for uniqueness
 	}
 
 	_, tokenString, err := ti.jwtAuth.Encode(claims)
@@ -135,10 +128,10 @@ func (ti *JWTTokenIssuer) ParseRefreshToken(tokenString string) (uuid.UUID, jwt.
 
 	// Validate typ claim
 	var typClaim interface{}
-	if err := token.Get(claimTokenType, &typClaim); err != nil {
+	if err := token.Get(config.AuthClaimTokenType, &typClaim); err != nil {
 		return uuid.Nil, nil, ErrInvalidRefreshToken
 	}
-	if typStr, ok := typClaim.(string); !ok || typStr != tokenTypeRefresh {
+	if typStr, ok := typClaim.(string); !ok || typStr != config.AuthTokenTypeRefresh {
 		return uuid.Nil, nil, ErrInvalidRefreshToken
 	}
 

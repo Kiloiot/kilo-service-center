@@ -186,43 +186,6 @@ func (s *statusService) RemovePendingOperation(ctx context.Context, session *bss
 	return nil
 }
 
-// ExtractQueueMetadata extracts endpoint EUI, queue ID, and tenant ID from pending operation metadata.
-// Returns tenantID for proper roaming tenant isolation (BSSCI §5.12).
-// Uses SessionOpKey composite key for multi-session support (BSSCI §5.11-5.12.3).
-//
-// This helper centralizes the logic for retrieving downlink queue metadata from the
-// pendingOps map. Used by downlink handlers to correlate responses with original requests.
-//
-// Parameters:
-//   - session: Session containing SessionID for composite key construction
-//   - opId: Operation ID to look up in pendingOps map
-//
-// Returns:
-//   - endpointEUI: Endpoint EUI extracted from pending operation (0 if not found)
-//   - queueID: Queue ID extracted from metadata (0 if not found)
-//   - tenantID: Tenant ID string extracted from metadata (empty string if not found)
-//
-// Thread Safety: Method handles mutex locking internally
-// UpdatePendingOperationMetadata persists new metadata for an existing pending
-// row and mirrors it into the cache only after the DB write succeeds.
-func (s *statusService) UpdatePendingOperationMetadata(ctx context.Context, session *bssci.Session, opId int64, metadata map[string]interface{}, metadataJSON json.RawMessage) error {
-	if err := s.repo.UpdateMetadata(ctx, session.DbSessionID, opId, metadataJSON); err != nil {
-		s.logger.WarnContext(ctx, bssci.LogBSSCIFailedToUpdatePendingOperationMetadata,
-			logger.FieldError, err,
-			logger.FieldSessionID, session.DbSessionID,
-			logger.FieldOpID, opId)
-		return err
-	}
-
-	key := bssci.SessionOpKey{SessionID: session.ID, OperationID: opId}
-	s.mu.Lock()
-	if pendingOp, ok := (*s.pendingOps)[key]; ok {
-		pendingOp.Metadata = metadata
-	}
-	s.mu.Unlock()
-	return nil
-}
-
 // PersistedOperations returns the raw persisted rows for resume hydration.
 func (s *statusService) PersistedOperations(ctx context.Context, sessionID int64) ([]bssci.PersistedOperation, error) {
 	rows, err := s.repo.GetBySession(ctx, sessionID)
@@ -280,6 +243,23 @@ func (s *statusService) SessionOperations(_ context.Context, session *bssci.Sess
 	return ops
 }
 
+// ExtractQueueMetadata extracts endpoint EUI, queue ID, and tenant ID from pending operation metadata.
+// Returns tenantID for proper roaming tenant isolation (BSSCI §5.12).
+// Uses SessionOpKey composite key for multi-session support (BSSCI §5.11-5.12.3).
+//
+// This helper centralizes the logic for retrieving downlink queue metadata from the
+// pendingOps map. Used by downlink handlers to correlate responses with original requests.
+//
+// Parameters:
+//   - session: Session containing SessionID for composite key construction
+//   - opId: Operation ID to look up in pendingOps map
+//
+// Returns:
+//   - endpointEUI: Endpoint EUI extracted from pending operation (0 if not found)
+//   - queueID: Queue ID extracted from metadata (0 if not found)
+//   - tenantID: Tenant ID string extracted from metadata (empty string if not found)
+//
+// Thread Safety: Method handles mutex locking internally
 func (s *statusService) ExtractQueueMetadata(session *bssci.Session, opId int64) (endpointEUI uint64, queueID int64, tenantID string, organizationID *uuid.UUID) {
 	key := bssci.SessionOpKey{
 		SessionID:   session.ID,

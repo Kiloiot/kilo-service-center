@@ -79,12 +79,11 @@ export const ROUTES = {
   ORGANIZATION_USERS: "/organizations/:id/users",
 } as const;
 
-/** Query and fragment parameters the identity provider returns to the auth callback (RFC 6749). */
+/** Query parameters the identity provider returns to the auth callback (RFC 6749 authorization code flow). */
 export const OAUTH_CALLBACK_PARAMS = {
   CODE: "code",
   STATE: "state",
   ERROR: "error",
-  ACCESS_TOKEN: "access_token",
 } as const;
 
 /** Path pattern that matches every route no other route claims. */
@@ -693,6 +692,8 @@ export const BACKEND_EVENT_TO_REALTIME: Record<
   "basestation.registered": REALTIME_EVENT_TYPE.BASESTATION_CHANGED,
   "basestation.updated": REALTIME_EVENT_TYPE.BASESTATION_CHANGED,
   "basestation.deregistered": REALTIME_EVENT_TYPE.BASESTATION_CHANGED,
+  "basestation.network_approval_changed":
+    REALTIME_EVENT_TYPE.BASESTATION_CHANGED,
   "certificate.generated": REALTIME_EVENT_TYPE.BASESTATION_CHANGED,
   "endpoint.created": REALTIME_EVENT_TYPE.ENDPOINT_CHANGED,
   "endpoint.updated": REALTIME_EVENT_TYPE.ENDPOINT_CHANGED,

@@ -136,6 +136,11 @@ var migrationValidators = map[int]func(*testing.T, *sql.DB){
 	190: validateDownlinkRevoking,
 	191: validateDownlinkSentAfterExpiry,
 	192: validateTenantSnapshotOnlyDecoding,
+	193: validateAPIKeysFollowOwnerDeletion,
+	194: validateUsersExternalProvider,
+	195: validateEndpointAttachmentPaging,
+	196: validateBaseStationSessionNetworkWide,
+	199: validateBaseStationNetworkApproval,
 	// Additional validators can be added here as they are implemented
 	// 28: validateMiotyPersistentCompliance,
 	// 31: validateFoo,

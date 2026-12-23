@@ -24,6 +24,7 @@ import (
 	endpointpkg "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/endpoint"
 	grpcerrors "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/grpc"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/scheduler"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	kcerrors "github.com/Kiloiot/kilo-service-center/KC-DB/common/errors"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
@@ -118,9 +119,12 @@ func (m *mockBasestationSvc) ListAllLocations(_ context.Context) ([]*models.Base
 	return nil, nil
 }
 
+func (*mockBasestationSvc) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
+}
+
 // mockSessionDir implements bssci.SessionDirectory for testing
 type mockSessionDir struct {
-	selectBidiFunc  func(tenantID int64, targetBsEui *uint64) (sessionID string, actualBsEui uint64, err error)
 	testSessions    map[string]*bssci.Session
 	findSessionHook func() // Hook for observing FindSessionForEndpointAttachment calls
 }
@@ -161,13 +165,6 @@ func (m *mockSessionDir) GetSessionByEUI(_ uint64) interface{} {
 	return nil
 }
 
-func (m *mockSessionDir) SelectBidirectionalSession(tenantID int64, targetBsEui *uint64) (sessionID string, actualBsEui uint64, err error) {
-	if m.selectBidiFunc != nil {
-		return m.selectBidiFunc(tenantID, targetBsEui)
-	}
-	return "", 0, nil
-}
-
 // FindSessionForEndpointAttachment implements SessionDirectory interface for testing
 // Invokes findSessionHook if set to allow tests to observe calls
 func (m *mockSessionDir) FindSessionForEndpointAttachment(bsEui uint64) (string, error) {
@@ -195,19 +192,23 @@ func (m *mockSessionDir) FindSessionForEndpointAttachment(bsEui uint64) (string,
 	return "", bssci.ErrSessionNotFound
 }
 
-// mockULTransmit implements bssci.ULTransmitter for testing
-type mockULTransmit struct {
-	sendFunc func(sessionID string, epEui uint64, nwkSnKey []byte, shAddr uint16,
-		packetCnt uint32, userData []byte, profile string, format uint8) (int64, error)
+// fakeULScheduler records the ulDataTx it is asked for and answers with err,
+// or with opID and bsEUI.
+type fakeULScheduler struct {
+	err      error
+	opID     int64
+	bsEUI    uint64
+	tenantID int64
+	req      *mioty.ULDataTransmit
+	target   *uint64
 }
 
-func (m *mockULTransmit) SendULDataTransmit(sessionID string, epEui uint64, nwkSnKey []byte,
-	shAddr uint16, packetCnt uint32, userData []byte, profile string, format uint8,
-) (int64, error) {
-	if m.sendFunc != nil {
-		return m.sendFunc(sessionID, epEui, nwkSnKey, shAddr, packetCnt, userData, profile, format)
+func (f *fakeULScheduler) ScheduleULDataTransmit(_ context.Context, tenantID int64, req *mioty.ULDataTransmit, target *uint64) (int64, uint64, error) {
+	f.tenantID, f.req, f.target = tenantID, req, target
+	if f.err != nil {
+		return 0, 0, f.err
 	}
-	return -1, nil
+	return f.opID, f.bsEUI, nil
 }
 
 // mockLogger implements logger.Logger for testing
@@ -287,279 +288,77 @@ func (m *mockDownlinkCmd) SendDLRXStatusQuery(sessionID string, epEui uint64) er
 }
 
 // ============================================================================
-// Test cases for SendULTransmit bsEui ownership guard.
+// Test cases for SendULTransmit: the caller's tenant goes to the one check
+// SCACI ulDataTx also uses, and its refusals read as unknown resources.
 // ============================================================================
 
-// TestSendULTransmit_CrossTenantBaseStation verifies that requesting a base station
-// owned by a different tenant returns codes.NotFound without leaking information
-// about the base station's existence or offline status.
-//
-// Security requirement: tenant isolation prevents cross-tenant information disclosure.
-func TestSendULTransmit_CrossTenantBaseStation(t *testing.T) {
-	// Setup: Create service with mock that returns ErrNotFound for cross-tenant BS
-	mockBsSvc := &mockBasestationSvc{
-		getByEUIFunc: func(_ context.Context, _ []byte, _ int64) (*models.BaseStation, error) {
-			// Simulate base station not found (cross-tenant access attempt)
-			return nil, storage.ErrNotFound
-		},
+// ulTransmitRequest names the endpoint, and the base station when bsEUI is set.
+func ulTransmitRequest(bsEUI string) *pb.SendULTransmitRequest {
+	return &pb.SendULTransmitRequest{
+		EpEui: "0000000000000001", BsEui: bsEUI, NwkSnKey: testNetworkKey(),
+		ShAddr: 1, PacketCnt: 1, UserData: []byte("test"), Profile: "default",
 	}
-
-	svc := testCoreService(coreFields{
-		basestationSvc: mockBsSvc,
-		log:            &mockLogger{},
-	})
-
-	// Execute: Request UL transmit with cross-tenant base station
-	ctx := testutil.TestContextWithTenant(100) // Tenant 100
-	req := &pb.SendULTransmitRequest{
-		EpEui:     "0000000000000001",
-		BsEui:     "AAAAAAAAAAAAAAAA", // Base station owned by different tenant
-		NwkSnKey:  testNetworkKey(),
-		ShAddr:    1,
-		PacketCnt: 1,
-		UserData:  []byte("test"),
-		Profile:   "default",
-		Format:    0,
-	}
-
-	resp, err := svc.SendULTransmit(ctx, req)
-
-	// Verify: Returns NotFound without leaking information
-	require.Error(t, err)
-	assert.Nil(t, resp)
-
-	st, ok := status.FromError(err)
-	require.True(t, ok, "Error should be a gRPC status error")
-	assert.Equal(t, codes.NotFound, st.Code(), "Should return NotFound for cross-tenant BS")
-	assert.Equal(t, grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBaseStationNotFound), st.Message())
 }
 
-// TestSendULTransmit_ValidTenantOfflineBaseStation verifies that when a valid tenant
-// requests a base station they own, but the base station is offline, the ownership
-// check passes and the error comes from session selection (not ownership validation).
-//
-// Security requirement: ownership check must happen before session selection.
-func TestSendULTransmit_ValidTenantOfflineBaseStation(t *testing.T) {
-	// Setup: Create service with mock that passes ownership check but fails session selection
-	mockBsSvc := &mockBasestationSvc{
-		getByEUIFunc: func(_ context.Context, _ []byte, _ int64) (*models.BaseStation, error) {
-			// Ownership check passes - return valid base station
-			return &models.BaseStation{
-				EUI:      models.EUIFromString("AAAAAAAAAAAAAAAA"),
-				Name:     "Test BS",
-				TenantID: 100,
-			}, nil
-		},
+// A refusal of the shared check reaches the client as an unknown resource, so
+// another tenant's station or endpoint is not told apart from a missing one.
+func TestSendULTransmit_RefusalsReadAsUnknownResources(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err   error
+		token string
+	}{
+		"station of another tenant": {bssci.ErrBaseStationTenantMismatch, grpcerrors.ErrTokenBaseStationNotFound},
+		"station not connected":     {scheduler.ErrSchedulerResourceMissing, grpcerrors.ErrTokenBaseStationNotFound},
+		"endpoint not owned":        {bssci.ErrEndpointNotOwned, grpcerrors.ErrTokenEndpointNotFound},
+		"no station of the tenant":  {scheduler.ErrSchedulerNoResources, grpcerrors.ErrTokenNoBaseStationsConnected},
+		"send failure":              {errors.New(testMsgDatabaseConnectionFailed), grpcerrors.ErrTokenULTransmitFailed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := testCoreService(coreFields{
+				ulScheduler: &fakeULScheduler{err: tc.err},
+				log:         &mockLogger{},
+			})
+
+			resp, err := svc.SendULTransmit(testutil.TestContextWithTenant(100), ulTransmitRequest("AAAAAAAAAAAAAAAA"))
+
+			require.Error(t, err)
+			assert.Nil(t, resp)
+			st, ok := status.FromError(err)
+			require.True(t, ok)
+			assert.Equal(t, grpcerrors.GetGRPCCode(tc.token), st.Code())
+			assert.Equal(t, grpcerrors.ResolveErrorMessage(tc.token), st.Message())
+			assert.NotContains(t, st.Message(), testMsgDatabaseConnectionFailed)
+		})
 	}
-
-	mockSessionDir := &mockSessionDir{
-		selectBidiFunc: func(_ int64, _ *uint64) (string, uint64, error) {
-			// Base station is offline - session selection fails
-			return "", 0, bssci.ErrBaseStationUnavailable
-		},
-	}
-
-	svc := testCoreService(coreFields{
-		basestationSvc: mockBsSvc,
-		sessionDir:     mockSessionDir,
-		log:            &mockLogger{},
-	})
-
-	// Execute: Request UL transmit with owned but offline base station
-	ctx := testutil.TestContextWithTenant(100)
-	req := &pb.SendULTransmitRequest{
-		EpEui:     "0000000000000001",
-		BsEui:     "AAAAAAAAAAAAAAAA", // Valid base station owned by tenant 100
-		NwkSnKey:  testNetworkKey(),
-		ShAddr:    1,
-		PacketCnt: 1,
-		UserData:  []byte("test"),
-		Profile:   "default",
-		Format:    0,
-	}
-
-	resp, err := svc.SendULTransmit(ctx, req)
-
-	// Verify: Returns NotFound due to offline base station (not ownership issue)
-	require.Error(t, err)
-	assert.Nil(t, resp)
-
-	st, ok := status.FromError(err)
-	require.True(t, ok, "Error should be a gRPC status error")
-	assert.Equal(t, codes.NotFound, st.Code(), "Should return NotFound for offline BS")
-	assert.Equal(t, grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBaseStationNotFound), st.Message())
 }
 
-// TestSendULTransmit_DatabaseErrorDuringOwnershipCheck verifies that database errors
-// during the ownership check are properly handled and return codes.Internal.
-//
-// Requirement: graceful error handling for infrastructure failures.
-func TestSendULTransmit_DatabaseErrorDuringOwnershipCheck(t *testing.T) {
-	// Setup: Create service with mock that returns database error
-	mockBsSvc := &mockBasestationSvc{
-		getByEUIFunc: func(_ context.Context, _ []byte, _ int64) (*models.BaseStation, error) {
-			// Simulate database connection failure
-			return nil, errors.New(testMsgDatabaseConnectionFailed)
-		},
+// The request reaches the shared check under the caller's tenant, with the
+// station it names or none.
+func TestSendULTransmit_SchedulesUnderTheCallersTenant(t *testing.T) {
+	for name, tc := range map[string]struct {
+		bsEUI  string
+		target *uint64
+	}{
+		"named station": {"AAAAAAAAAAAAAAAA", func() *uint64 { v := uint64(0xAAAAAAAAAAAAAAAA); return &v }()},
+		"no station":    {"", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ulScheduler := &fakeULScheduler{opID: -12345, bsEUI: 0xAAAAAAAAAAAAAAAA}
+			svc := testCoreService(coreFields{ulScheduler: ulScheduler, log: &mockLogger{}})
+
+			resp, err := svc.SendULTransmit(testutil.TestContextWithTenant(100), ulTransmitRequest(tc.bsEUI))
+
+			require.NoError(t, err)
+			assert.Equal(t, "-12345", resp.Id)
+			assert.Equal(t, grpcerrors.StatusQueued, resp.Status)
+			assert.Equal(t, grpcerrors.MsgULTransmitQueued, resp.Message)
+			assert.Equal(t, int64(100), ulScheduler.tenantID)
+			assert.Equal(t, tc.target, ulScheduler.target)
+			require.NotNil(t, ulScheduler.req)
+			assert.Equal(t, uint64(1), ulScheduler.req.EpEui)
+			assert.Equal(t, uint16(1), ulScheduler.req.ShAddr)
+		})
 	}
-
-	svc := testCoreService(coreFields{
-		basestationSvc: mockBsSvc,
-		log:            &mockLogger{},
-	})
-
-	// Execute: Request UL transmit when database is unavailable
-	ctx := testutil.TestContextWithTenant(100)
-	req := &pb.SendULTransmitRequest{
-		EpEui:     "0000000000000001",
-		BsEui:     "AAAAAAAAAAAAAAAA",
-		NwkSnKey:  testNetworkKey(),
-		ShAddr:    1,
-		PacketCnt: 1,
-		UserData:  []byte("test"),
-		Profile:   "default",
-		Format:    0,
-	}
-
-	resp, err := svc.SendULTransmit(ctx, req)
-
-	// Verify: Returns Internal error for database failures
-	require.Error(t, err)
-	assert.Nil(t, resp)
-
-	st, ok := status.FromError(err)
-	require.True(t, ok, "Error should be a gRPC status error")
-	assert.Equal(t, codes.Internal, st.Code(), "Should return Internal for database errors")
-	assert.Contains(t, st.Message(), "failed to verify base station ownership",
-		"Error message should indicate ownership verification failure")
-}
-
-// TestSendULTransmit_NoBsEuiSpecified verifies that when no base station EUI is
-// specified in the request, the ownership check is skipped and the system proceeds
-// directly to session selection (which will select any available bidirectional BS).
-//
-// Requirement: ownership guard only applies when bsEui is explicitly specified.
-func TestSendULTransmit_NoBsEuiSpecified(t *testing.T) {
-	// Setup: Create service where ownership check should be bypassed
-	mockBsSvc := &mockBasestationSvc{
-		getByEUIFunc: func(_ context.Context, _ []byte, _ int64) (*models.BaseStation, error) {
-			// This should NOT be called when bsEui is empty
-			t.Fatal("GetByEUI should not be called when bsEui is not specified")
-			return nil, nil
-		},
-	}
-
-	mockSessionDir := &mockSessionDir{
-		selectBidiFunc: func(_ int64, targetBsEui *uint64) (string, uint64, error) {
-			// Verify targetBsEui is nil when not specified
-			assert.Nil(t, targetBsEui, "targetBsEui should be nil when not specified in request")
-			return "test-session", 0xBBBBBBBBBBBBBBBB, nil
-		},
-	}
-
-	mockULTransmit := &mockULTransmit{
-		sendFunc: func(_ string, _ uint64, _ []byte, _ uint16,
-			_ uint32, _ []byte, _ string, _ uint8,
-		) (int64, error) {
-			return -12345, nil // SC-initiated operation ID (negative)
-		},
-	}
-
-	svc := testCoreService(coreFields{
-		basestationSvc: mockBsSvc,
-		sessionDir:     mockSessionDir,
-		ulTransmit:     mockULTransmit,
-		log:            &mockLogger{},
-	})
-
-	// Execute: Request UL transmit WITHOUT specifying bsEui
-	ctx := testutil.TestContextWithTenant(100)
-	req := &pb.SendULTransmitRequest{
-		EpEui:     "0000000000000001",
-		BsEui:     "", // No base station specified - should skip ownership check
-		NwkSnKey:  testNetworkKey(),
-		ShAddr:    1,
-		PacketCnt: 1,
-		UserData:  []byte("test"),
-		Profile:   "default",
-		Format:    0,
-	}
-
-	resp, err := svc.SendULTransmit(ctx, req)
-
-	// Verify: Success - ownership check was skipped, operation completed
-	require.NoError(t, err)
-	require.NotNil(t, resp)
-	assert.Equal(t, "-12345", resp.Id, "Should return operation ID from BSSCI layer")
-	assert.Equal(t, grpcerrors.StatusQueued, resp.Status, "Should indicate operation is queued")
-}
-
-// TestSendULTransmit_SuccessfulRequest verifies the happy path where ownership
-// check passes, session selection succeeds, and UL transmit is queued.
-//
-// Requirement: verify complete flow with valid ownership.
-func TestSendULTransmit_SuccessfulRequest(t *testing.T) {
-	// Setup: Create service with all mocks returning success
-	mockBsSvc := &mockBasestationSvc{
-		getByEUIFunc: func(_ context.Context, _ []byte, _ int64) (*models.BaseStation, error) {
-			// Ownership check passes
-			return &models.BaseStation{
-				EUI:      models.EUIFromString("AAAAAAAAAAAAAAAA"),
-				Name:     "Test BS",
-				TenantID: 100,
-			}, nil
-		},
-	}
-
-	mockSessionDir := &mockSessionDir{
-		selectBidiFunc: func(_ int64, targetBsEui *uint64) (string, uint64, error) {
-			// Session selection succeeds
-			require.NotNil(t, targetBsEui, "targetBsEui should be set when bsEui is specified")
-			assert.Equal(t, uint64(0xAAAAAAAAAAAAAAAA), *targetBsEui)
-			return "test-session", 0xAAAAAAAAAAAAAAAA, nil
-		},
-	}
-
-	mockULTransmit := &mockULTransmit{
-		sendFunc: func(sessionID string, epEui uint64, _ []byte, shAddr uint16,
-			_ uint32, _ []byte, _ string, _ uint8,
-		) (int64, error) {
-			// UL transmit succeeds
-			assert.Equal(t, "test-session", sessionID)
-			assert.Equal(t, uint64(0x0000000000000001), epEui)
-			assert.Equal(t, uint16(1), shAddr)
-			return -12345, nil // SC-initiated operation ID
-		},
-	}
-
-	svc := testCoreService(coreFields{
-		basestationSvc: mockBsSvc,
-		sessionDir:     mockSessionDir,
-		ulTransmit:     mockULTransmit,
-		log:            &mockLogger{},
-	})
-
-	// Execute: Request UL transmit with valid parameters
-	ctx := testutil.TestContextWithTenant(100)
-	req := &pb.SendULTransmitRequest{
-		EpEui:     "0000000000000001",
-		BsEui:     "AAAAAAAAAAAAAAAA",
-		NwkSnKey:  testNetworkKey(),
-		ShAddr:    1,
-		PacketCnt: 1,
-		UserData:  []byte("test"),
-		Profile:   "default",
-		Format:    0,
-	}
-
-	resp, err := svc.SendULTransmit(ctx, req)
-
-	// Verify: Success with proper operation ID
-	require.NoError(t, err)
-	require.NotNil(t, resp)
-	assert.Equal(t, "-12345", resp.Id, "Should return operation ID from BSSCI layer")
-	assert.Equal(t, grpcerrors.StatusQueued, resp.Status, "Should indicate operation is queued")
-	assert.Equal(t, grpcerrors.MsgULTransmitQueued, resp.Message)
 }
 
 // ============================================================================
@@ -2531,7 +2330,7 @@ func TestNewCoreService_DefaultEndpointActivityWindow(t *testing.T) {
 		Endpoints:    EndpointHandlerDeps{Endpoints: epSvc, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
 		BaseStations: BaseStationHandlerDeps{BaseStations: &mockBasestationSvc{}, Stats: &stubMessageStore{}, StatusReq: &stubStatusReq{}, Ping: &stubPingCmd{}, Sessions: &mockSessionDir{}},
 		Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: epSvc, messages: &mockMessageSvc{}}),
-		ULTransmit:   ULTransmitHandlerDeps{Sessions: &mockSessionDir{}, Transmitter: &mockULTransmit{}, BaseStations: &mockBasestationSvc{}},
+		ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},
 		DLRX:         DLRXHandlerDeps{Queries: &stubDLRXStorage{}, Statuses: &mockMessageSvc{}, Stations: &mockMessageSvc{}, Commander: &mockDownlinkCmd{}, Sessions: &mockSessionDir{}},
 		System:       SystemHandlerDeps{StartedAt: testServiceStart, SCEui: 0x0011223344556677, SCVendor: "test", SCModel: "test", SCName: "test", SCSwVersion: "1.0.0"},
 	}))
@@ -4142,6 +3941,10 @@ func (m *locationMockBsSvc) ListAllLocations(ctx context.Context) ([]*models.Bas
 		return m.listAllLocationsFunc(ctx)
 	}
 	return nil, nil
+}
+
+func (*locationMockBsSvc) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
 }
 
 // testNetworkKey is a valid network session key: 16 bytes, not all zeros.

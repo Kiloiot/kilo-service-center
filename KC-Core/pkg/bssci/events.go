@@ -28,14 +28,22 @@ type propagateFailure struct {
 	epEUI, bsEUI uint64
 	opID         int64
 	result       int
+	// foreignStation is a station of another tenant than the endpoint's owner.
+	foreignStation bool
 }
 
-// recordPropagateFailure emits the endpoint and base-station failure events
-// of a rejected propagate, both carrying the same details.
-func (r *protocolEventRecorder) recordPropagateFailure(ownerCtx context.Context, ownerTenantID int64, cfg propagateResponseConfig, f propagateFailure) {
+// recordPropagateFailure emits, for the endpoint owner, the endpoint and
+// base-station failure events of a rejected propagate, both carrying the same
+// details. A station of another tenant is a record of that tenant, so the
+// owner is shown only the endpoint-side event, which does not name it.
+func (r *protocolEventRecorder) recordPropagateFailure(ownerCtx context.Context, ownerTenantID int64, cfg propagateRejection, f propagateFailure) {
+	station := mioty.FormatEUI64(f.bsEUI)
+	if f.foreignStation {
+		station = BaseStationNone
+	}
 	details, err := json.Marshal(map[string]interface{}{
 		models.EventDetailKeyEpEui:       mioty.FormatEUI64(f.epEUI),
-		models.EventDetailKeyBsEui:       mioty.FormatEUI64(f.bsEUI),
+		models.EventDetailKeyBsEui:       station,
 		models.EventDetailKeyOperation:   cfg.operationType,
 		models.EventDetailKeyOperationID: fmt.Sprintf("%d", f.opID),
 		models.EventDetailKeyFailureCode: f.result,
@@ -45,7 +53,11 @@ func (r *protocolEventRecorder) recordPropagateFailure(ownerCtx context.Context,
 		r.log.WarnContext(ownerCtx, LogBSSCIFailedToCreateFailureEvent, logger.FieldError, err)
 		return
 	}
-	r.recordEndpointFailure(ownerCtx, ownerTenantID, cfg, f.epEUI, f.bsEUI, f.result, details)
+	if f.foreignStation {
+		r.recordEndpointFailure(ownerCtx, ownerTenantID, cfg.eventType, fmt.Sprintf(cfg.foreignTitleFormat, mioty.FormatEUI64(f.epEUI)), f.epEUI, f.result, details)
+		return
+	}
+	r.recordEndpointFailure(ownerCtx, ownerTenantID, cfg.eventType, fmt.Sprintf(cfg.titleFormat, mioty.FormatEUI64(f.epEUI), station), f.epEUI, f.result, details)
 	r.recordBaseStationFailure(ownerCtx, ownerTenantID, cfg, f.epEUI, f.bsEUI, f.result, details)
 }
 
@@ -54,19 +66,18 @@ func (r *protocolEventRecorder) recordPropagateFailure(ownerCtx context.Context,
 func (r *protocolEventRecorder) recordEndpointFailure(
 	ownerCtx context.Context,
 	ownerTenantID int64,
-	cfg propagateResponseConfig,
-	epEUI, bsEUI uint64,
+	eventType, title string,
+	epEUI uint64,
 	result int,
 	details json.RawMessage,
 ) {
 	epEUIStr := mioty.FormatEUI64(epEUI)
-	bsEUIStr := mioty.FormatEUI64(bsEUI)
 	if err := r.store.CreateEvent(ownerCtx, &models.SystemEvent{
 		TenantID:    fmt.Sprintf("%d", ownerTenantID),
-		EventType:   cfg.eventType,
+		EventType:   eventType,
 		Category:    mioty.CategoryEndpoint,
 		Severity:    SeverityError,
-		Title:       fmt.Sprintf(cfg.titleFormat, epEUIStr, bsEUIStr),
+		Title:       title,
 		Description: fmt.Sprintf(PropagateFailureDescriptionFormat, result),
 		Details:     details,
 		Status:      EventStatusNew,
@@ -83,7 +94,7 @@ func (r *protocolEventRecorder) recordEndpointFailure(
 func (r *protocolEventRecorder) recordBaseStationFailure(
 	ownerCtx context.Context,
 	ownerTenantID int64,
-	cfg propagateResponseConfig,
+	cfg propagateRejection,
 	epEUI, bsEUI uint64,
 	result int,
 	details json.RawMessage,

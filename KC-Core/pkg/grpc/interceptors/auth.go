@@ -40,6 +40,7 @@ type AuthInterceptor struct {
 	audience         string
 	tenantClaim      string
 	userClaim        string
+	requiredType     string
 	orgResolver      OrganizationResolver
 	tenantResolver   TenantResolver
 	apiKeyAuth       APIKeyAuthenticator
@@ -76,6 +77,8 @@ func NewAuthInterceptor(cfg AuthConfig) (*AuthInterceptor, error) {
 		ai.keySet = keySet
 	} else if cfg.HMACSecret != "" {
 		ai.hmacKey = []byte(cfg.HMACSecret)
+		// Only locally issued tokens name their type; external IdPs each use their own vocabulary.
+		ai.requiredType = config.AuthTokenTypeAccess
 	}
 
 	if ai.tenantClaim == "" {
@@ -246,6 +249,14 @@ func (ai *AuthInterceptor) authenticateJWT(ctx context.Context, tokenString stri
 			grpcconst.ResolveErrorMessage(grpcconst.ErrTokenInvalidToken))
 	}
 
+	if ai.requiredType != "" {
+		if typ, ok := token.Get(config.AuthClaimTokenType); !ok || typ != ai.requiredType {
+			ai.emitSecurityEvent(ctx, method, models.EventTypeAuthInvalidToken, models.EventTitleAuthInvalidToken, detailNotAnAccessToken)
+			return nil, status.Error(grpcconst.GetGRPCCode(grpcconst.ErrTokenInvalidToken),
+				grpcconst.ResolveErrorMessage(grpcconst.ErrTokenInvalidToken))
+		}
+	}
+
 	// Validate issuer
 	if ai.issuer != "" {
 		if iss, ok := token.Get(jwt.IssuerKey); !ok || iss != ai.issuer {
@@ -318,10 +329,10 @@ func (ai *AuthInterceptor) authenticateJWT(ctx context.Context, tokenString stri
 			}
 			tenantID = resolvedTenant
 		} else {
-			tenantID = extractTenantFromClaims(token, ai.tenantClaim)
+			tenantID = tenantFromClaim(claimValue)
 		}
 	} else {
-		tenantID = extractTenantFromClaims(token, ai.tenantClaim)
+		tenantID = tenantFromClaim(claimValue)
 	}
 
 	if tenantID == 0 {
@@ -356,45 +367,17 @@ func (ai *AuthInterceptor) authenticateJWT(ctx context.Context, tokenString stri
 	return ctx, nil
 }
 
-// extractTenantFromClaims extracts tenant ID from JWT claims.
-func extractTenantFromClaims(token jwt.Token, claimPath string) int64 {
-	if tenantVal, ok := token.Get(claimPath); ok {
-		switch v := tenantVal.(type) {
-		case float64:
-			return int64(v)
-		case int64:
-			return v
-		case string:
-			return parseTenantClaim(v)
-		}
+// tenantFromClaim reads a numeric tenant id from the configured tenant claim;
+// any other value yields zero, which authentication refuses.
+func tenantFromClaim(value interface{}) int64 {
+	switch v := value.(type) {
+	case float64:
+		return int64(v)
+	case int64:
+		return v
+	case string:
+		return parseTenantClaim(v)
 	}
-
-	parts := strings.Split(claimPath, ":")
-	if len(parts) > 1 {
-		if val, ok := token.Get(claimPath); ok {
-			switch v := val.(type) {
-			case string:
-				return parseTenantClaim(v)
-			case float64:
-				return int64(v)
-			}
-		}
-	}
-
-	alternatives := []string{"tenant_id", "org_id", "organization_id", "project_id"}
-	for _, alt := range alternatives {
-		if val, ok := token.Get(alt); ok {
-			switch v := val.(type) {
-			case float64:
-				return int64(v)
-			case int64:
-				return v
-			case string:
-				return parseTenantClaim(v)
-			}
-		}
-	}
-
 	return 0
 }
 

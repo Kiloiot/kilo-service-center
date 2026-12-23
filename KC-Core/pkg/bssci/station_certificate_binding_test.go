@@ -88,7 +88,7 @@ func TestConnectCommunity_CertificateOfAnotherStationRefused(t *testing.T) {
 func TestConnectCommunity_CertificateNotTheRegisteredOneRefused(t *testing.T) {
 	cert, _ := makeEnforcementCert(t, bindingCertCN)
 	pinned, _ := makeEnforcementCert(t, bindingCertCN)
-	c := newCommunityConnect(t, &fakeBSDirectory{station: RegisteredBaseStation{ID: 7, TenantID: 1,
+	c := newCommunityConnect(t, &fakeBSDirectory{station: RegisteredBaseStation{ID: 1, TenantID: 1,
 		TLSCertFingerprint: crypto.CertFingerprintSHA256(pinned.Raw)}}, cert, uint64(TestBsEui01))
 
 	c.claim(t)
@@ -99,7 +99,7 @@ func TestConnectCommunity_CertificateNotTheRegisteredOneRefused(t *testing.T) {
 // The registered station presenting its pinned certificate is admitted.
 func TestConnectCommunity_RegisteredCertificateAdmitted(t *testing.T) {
 	cert, _ := makeEnforcementCert(t, bindingCertCN)
-	c := newCommunityConnect(t, &fakeBSDirectory{station: RegisteredBaseStation{ID: 7, TenantID: 1,
+	c := newCommunityConnect(t, &fakeBSDirectory{station: RegisteredBaseStation{ID: 1, TenantID: 1,
 		TLSCertFingerprint: crypto.CertFingerprintSHA256(cert.Raw)}}, cert, uint64(TestBsEui01))
 
 	c.claim(t)
@@ -112,7 +112,7 @@ func TestConnectCommunity_RegisteredCertificateAdmitted(t *testing.T) {
 // is refused.
 func TestConnectCommunity_FirstCertificateIsPinned(t *testing.T) {
 	cert, _ := makeEnforcementCert(t, bindingCertCN)
-	directory := &fakeBSDirectory{station: RegisteredBaseStation{ID: 7, TenantID: 1}, backfillResult: true}
+	directory := &fakeBSDirectory{station: RegisteredBaseStation{ID: 1, TenantID: 1}, backfillResult: true}
 	c := newCommunityConnect(t, directory, cert, uint64(TestBsEui01))
 
 	c.claim(t)

@@ -58,17 +58,15 @@ type EndpointAttachmentStateParams struct {
 	PropagatedAt         OptionalNullTime
 }
 
-// EndpointAttachSessionParams carries the attach-propagate radio parameters
-// (BSSCI §5.8.1). Every column is written on each call.
-type EndpointAttachSessionParams struct {
-	PropagatedAt  time.Time
-	ShAddr        uint16
-	Bidi          bool
-	LastPacketCnt uint32
-	DualChan      bool
-	Repetition    bool
-	WideCarrOff   bool
-	LongBlkDist   bool
+// EndpointStatusAttached is the ep_status of an endpoint the service center
+// holds attached (CHECK constraint, migration 003).
+const EndpointStatusAttached = "attached"
+
+// EndpointPage is one page of an endpoint listing in ascending id.
+type EndpointPage struct {
+	Endpoints []*EndPoint
+	// NextAfterID is the id the next page starts after; zero when this page is the last.
+	NextAfterID int64
 }
 
 // EndpointDetachStateParams carries the detach field set for the detach,

@@ -9,7 +9,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/peer"
 
 	pb "github.com/Kiloiot/kilo-service-center/KC-Core/api/gen/kilocenter/v1"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
@@ -22,6 +24,9 @@ import (
 
 const (
 	testUpstreamListen = "127.0.0.1:0"
+	testTrustedNginx   = "172.29.240.10"
+	testBrowser        = "198.51.100.23"
+	testSpoofedClient  = "203.0.113.1"
 	testDialTimeout    = time.Second
 	testMaxRetries     = 2
 	testRetryBackoff   = 10 * time.Millisecond
@@ -55,13 +60,40 @@ func TestDirector_PresentsThePeerSecretUpstream(t *testing.T) {
 
 	cfg := &config.Config{}
 	cfg.InternalAuth.PeerSecret = testGatewayPeerSecret
-	director := newDirector(cfg, logger.NewNop(), &upstreams{core: conn, identity: conn})
+	director := newDirector(cfg, logger.NewNop(), &upstreams{core: conn, identity: conn}, untrustingResolver(t))
 
 	outCtx, _, err := director(testutil.TestContext(), testProxiedMethod)
 	require.NoError(t, err)
 	md, _ := metadata.FromOutgoingContext(outCtx)
 	assert.Equal(t, []string{testGatewayPeerSecret}, md.Get(grpcconst.MetadataKeyInternalPeerSecret),
 		"every proxied call carries the gateway's peer secret")
+}
+
+func untrustingResolver(t *testing.T) *resilience.ForwardedClientResolver {
+	t.Helper()
+	resolver, err := resilience.NewForwardedClientResolver(resilience.ProxyNetworks{})
+	require.NoError(t, err)
+	return resolver
+}
+
+func TestDirector_NamesTheForwardedClientUpstream(t *testing.T) {
+	conn, err := grpc.NewClient(testUpstreamListen, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+	resolver, err := resilience.NewForwardedClientResolver(resilience.ProxyNetworks{Trusted: []string{testTrustedNginx + "/32"}})
+	require.NoError(t, err)
+	director := newDirector(&config.Config{}, logger.NewNop(), &upstreams{core: conn, identity: conn}, resolver)
+
+	behindNginx := peer.NewContext(testutil.TestContext(), &peer.Peer{Addr: &net.TCPAddr{IP: net.ParseIP(testTrustedNginx), Port: 40000}})
+	behindNginx = metadata.NewIncomingContext(behindNginx, metadata.Pairs(
+		grpcconst.MetadataKeyForwardedFor, testBrowser,
+		grpcconst.MetadataKeyInternalClientAddress, testSpoofedClient))
+
+	outCtx, _, err := director(behindNginx, pb.IdentityService_Login_FullMethodName)
+	require.NoError(t, err)
+	md, _ := metadata.FromOutgoingContext(outCtx)
+	assert.Equal(t, []string{testBrowser}, md.Get(grpcconst.MetadataKeyInternalClientAddress),
+		"KC-Identity keeps sign-in limits for the browser behind nginx, never for a name the browser chose")
 }
 
 func TestDialProxied_CarriesTheLargestDiagnosticsBundle(t *testing.T) {

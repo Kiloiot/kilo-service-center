@@ -69,6 +69,9 @@ type Config struct {
 
 const dsnFormat = "host=%s port=%d user=%s password=%s dbname=%s sslmode=%s"
 
+// dsnQuote delimits a quoted connection string value.
+const dsnQuote = "'"
+
 // connectRetryBackoffFactor grows the connect retry delay up to its cap.
 const connectRetryBackoffFactor = 1.5
 
@@ -83,18 +86,30 @@ var retryablePatterns = []string{
 	"too many connections",
 }
 
-// GetDSN returns the PostgreSQL connection string
-// dsnFormat renders the PostgreSQL connection string.
+// GetDSN returns the PostgreSQL keyword/value connection string; every
+// string value is quoted, so a space, quote or backslash in it cannot end the
+// value or add a keyword.
 func (c *Config) GetDSN() string {
 	return fmt.Sprintf(
 		dsnFormat,
-		c.Host,
+		dsnValue(c.Host),
 		c.Port,
-		c.Username,
-		c.Password,
-		c.Database,
-		c.SSLMode,
+		dsnValue(c.Username),
+		dsnValue(c.Password),
+		dsnValue(c.Database),
+		dsnValue(c.SSLMode),
 	)
+}
+
+// dsnEscaper backslash-escapes the two characters libpq treats specially
+// inside a quoted connection string value.
+var dsnEscaper = strings.NewReplacer(`\`, `\\`, `'`, `\'`)
+
+// dsnValue quotes one keyword/value connection string value per libpq rules.
+// Surrounding whitespace is dropped, as libpq drops it from unquoted values,
+// so a setting stored with a stray tab or newline names the same user.
+func dsnValue(value string) string {
+	return dsnQuote + dsnEscaper.Replace(strings.TrimSpace(value)) + dsnQuote
 }
 
 // ConnectionManager manages database connections with retry logic

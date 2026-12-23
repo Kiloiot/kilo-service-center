@@ -142,14 +142,16 @@ type recordingPropagateSender struct {
 	keys chan []byte
 }
 
-func (r *recordingPropagateSender) SendAttachPropagateToAll(_ uint64, nwkSnKey []byte, _ uint16, _ bool, _ uint32, _ bool, _ uint8, _ bool, _ bool) []error {
-	r.keys <- nwkSnKey
+func (r *recordingPropagateSender) SendAttachPropagateToAll(p bssci.AttachPropagate) []error {
+	r.keys <- p.NwkSnKey
 	return nil
 }
 
-func (r *recordingPropagateSender) SendDetachPropagateToAll(uint64) []error { return nil }
+func (r *recordingPropagateSender) SendDetachPropagateToAll(bssci.PropagatedEndpoint) []error {
+	return nil
+}
 
-func (r *recordingPropagateSender) GetConnectedSessionEUIs() []string { return nil }
+func (r *recordingPropagateSender) PropagationTargetCount(int64) int { return 0 }
 
 type sessionKeyEndpointLookup struct {
 	endpoint *models.EndPoint
@@ -158,6 +160,10 @@ type sessionKeyEndpointLookup struct {
 func (l sessionKeyEndpointLookup) GetByEUI(context.Context, int64, []byte) (*models.EndPoint, error) {
 	clone := *l.endpoint
 	return &clone, nil
+}
+
+func (l sessionKeyEndpointLookup) GetByID(ctx context.Context, _ int64, tenantID int64) (*models.EndPoint, error) {
+	return l.GetByEUI(ctx, tenantID, nil)
 }
 
 func (l sessionKeyEndpointLookup) EndpointDetachStateUpdate(context.Context, int64, int64, models.EndpointDetachStateParams) error {

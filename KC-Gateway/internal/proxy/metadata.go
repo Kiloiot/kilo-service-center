@@ -19,6 +19,7 @@ var spoofableHeaders = []string{
 	grpcconst.MetadataKeyInternalUserID,
 	grpcconst.MetadataKeyInternalServiceAccountID,
 	grpcconst.MetadataKeyInternalPeerSecret,
+	grpcconst.MetadataKeyInternalClientAddress,
 	grpcconst.MetadataKeyAuthorization,
 	grpcconst.MetadataKeyOrganizationID,
 	grpcconst.MetadataKeyUserID,
@@ -53,6 +54,10 @@ func SanitizeAndInject(ctx context.Context, peerSecret string) metadata.MD {
 
 	if keyID, err := pkgcontext.GetServiceAccountID(ctx); err == nil {
 		outMD.Set(grpcconst.MetadataKeyInternalServiceAccountID, keyID.String())
+	}
+
+	if address, err := pkgcontext.GetClientAddress(ctx); err == nil {
+		outMD.Set(grpcconst.MetadataKeyInternalClientAddress, address)
 	}
 
 	if peerSecret != "" {

@@ -40,6 +40,9 @@ var (
 	// ErrUserNotFound indicates the requested user does not exist
 	ErrUserNotFound = errors.New("user not found")
 
+	// ErrTooManyLoginAttempts indicates the account is locked after repeated wrong passwords.
+	ErrTooManyLoginAttempts = errors.New("too many failed login attempts")
+
 	// ErrTokenGenerationDisabled indicates token issuer is not configured.
 	ErrTokenGenerationDisabled = errors.New("token generation disabled")
 
@@ -74,6 +77,12 @@ var (
 	// ErrEmailNotVerified indicates user email is not verified (and assume_email_verified=false)
 	ErrEmailNotVerified = errors.New("email not verified")
 
+	// ErrExternalIdentityConflict indicates the account with this email is linked to another external identity.
+	ErrExternalIdentityConflict = errors.New("account is linked to a different external identity")
+
+	// ErrExternalIdentityLinkRefused indicates the account with this email is never linked automatically.
+	ErrExternalIdentityLinkRefused = errors.New("account cannot be linked to an external identity automatically")
+
 	// ErrRegistrationDisabled indicates new user registration via external auth is disabled
 	ErrRegistrationDisabled = errors.New("registration disabled")
 
@@ -94,12 +103,15 @@ var ErrEntropyUnavailable = errors.New("secure randomness unavailable")
 // Error-wrapping prefixes naming the operation that failed. Callers see the
 // prefix ahead of the wrapped cause in the error chain.
 const (
-	errPrefixCEDefaultOrgLookup = "CE default org lookup failed for tenant"
-	errPrefixVerifyPassword     = "verify password"
-	errPrefixIssueAccessToken   = "issue access token"
-	errPrefixIssueRefreshToken  = "issue refresh token"
-	errPrefixRotateRefreshToken = "rotate refresh token"
-	errPrefixOpenRefreshSession = "open refresh session"
-	errPrefixRevokeSessions     = "revoke sessions"
-	errPrefixGenerateSalt       = "generate salt"
+	errPrefixCEDefaultOrgLookup   = "CE default org lookup failed for tenant"
+	errPrefixVerifyPassword       = "verify password"
+	errPrefixIssueAccessToken     = "issue access token"
+	errPrefixIssueRefreshToken    = "issue refresh token"
+	errPrefixRotateRefreshToken   = "rotate refresh token"
+	errPrefixOpenRefreshSession   = "open refresh session"
+	errPrefixRevokeSessions       = "revoke sessions"
+	errPrefixGenerateSalt         = "generate salt"
+	errPrefixLoginFailureLookup   = "reserve login attempt"
+	errPrefixLinkExternalIdentity = "link external identity"
+	errPrefixFindExternalAccount  = "find account of external identity"
 )

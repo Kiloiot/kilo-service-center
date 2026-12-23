@@ -87,7 +87,7 @@ func closeUpstreams(l logger.Logger, u *upstreams) {
 // newDirector routes each proxied call to its upstream with sanitized
 // metadata. Community-mode fallback: inject the default tenant only when auth
 // did not establish tenant context; never overwrite an authenticated tenant.
-func newDirector(cfg *config.Config, l logger.Logger, ups *upstreams) gatewayproxy.StreamDirector {
+func newDirector(cfg *config.Config, l logger.Logger, ups *upstreams, clients resilience.ClientAddressResolver) gatewayproxy.StreamDirector {
 	return func(ctx context.Context, fullMethodName string) (context.Context, grpc.ClientConnInterface, error) {
 		if !cfg.General.OrgEnforcementEnabled && cfg.General.TenantID > 0 {
 			if _, err := pkgcontext.GetTenantID(ctx); err != nil {
@@ -100,6 +100,7 @@ func newDirector(cfg *config.Config, l logger.Logger, ups *upstreams) gatewaypro
 		if err != nil {
 			return ctx, nil, err
 		}
+		ctx = pkgcontext.WithClientAddress(ctx, clients.ClientAddress(ctx))
 		outMD := gatewayproxy.SanitizeAndInject(ctx, cfg.InternalAuth.PeerSecret)
 		outCtx := metadata.NewOutgoingContext(ctx, outMD)
 		return outCtx, conn, nil
@@ -108,11 +109,11 @@ func newDirector(cfg *config.Config, l logger.Logger, ups *upstreams) gatewaypro
 
 // newProxyServer builds the server that runs every call through the
 // interceptor chains and proxies it to the upstream its method routes to.
-func newProxyServer(cfg *config.Config, l logger.Logger, ups *upstreams, unary []grpc.UnaryServerInterceptor, stream []grpc.StreamServerInterceptor) *grpc.Server {
+func newProxyServer(cfg *config.Config, l logger.Logger, ups *upstreams, clients resilience.ClientAddressResolver, unary []grpc.UnaryServerInterceptor, stream []grpc.StreamServerInterceptor) *grpc.Server {
 	return grpc.NewServer(
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 		grpc.ChainUnaryInterceptor(unary...),
 		grpc.ChainStreamInterceptor(stream...),
-		grpc.UnknownServiceHandler(gatewayproxy.TransparentHandler(newDirector(cfg, l, ups))),
+		grpc.UnknownServiceHandler(gatewayproxy.TransparentHandler(newDirector(cfg, l, ups, clients))),
 	)
 }

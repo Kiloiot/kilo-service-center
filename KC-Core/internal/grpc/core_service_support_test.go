@@ -12,6 +12,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/basestation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/scheduler"
 )
 
 // coreFields is the flat collaborator set tests wire; testCoreService fans it
@@ -23,7 +24,7 @@ type coreFields struct {
 	downlinkCmd            bssci.DownlinkCommander
 	revoker                downlinks.Revoker
 	sessionDir             bssci.SessionDirectory
-	ulTransmit             bssci.ULTransmitter
+	ulScheduler            scheduler.ULTransmitScheduler
 	statusReq              bssci.StatusRequester
 	pingCmd                bssci.PingCommander
 	log                    logger.Logger
@@ -111,7 +112,7 @@ func testCoreService(f coreFields) *CoreService {
 		EndpointHandlers:     &EndpointHandlers{endpointSvc: f.endpointSvc, blueprintSvc: f.blueprintSvc, endpointAttachmentSvc: f.endpointAttachmentSvc, endpointStatsStore: f.endpointStatsStore, registrationWindow: f.registrationWindow, opStatusAdapter: f.opStatusAdapter, audit: recorder, keyReveals: keyReveals, endpointActivityWindow: f.endpointActivityWindow, clock: clock.SystemClock{}, modes: f.snapshotModes, log: f.log},
 		BaseStationHandlers:  &BaseStationHandlers{basestationSvc: f.basestationSvc, statsStore: f.statsStore, statusReq: f.statusReq, pingCmd: f.pingCmd, sessionDir: f.sessionDir, bssciSessionCloser: f.bssciSessionCloser, bsEventRecorder: f.bsEventRecorder, audit: recorder, availabilityReader: f.availabilityReader, messageBucketReader: f.messageBucketReader, orgMapper: f.orgMapper, log: f.log},
 		DownlinkHandlers:     testDownlinkHandlers(downlinkFakes{messages: f.messageSvc, queuer: f.scaciQueuer, revoker: f.revoker, endpoints: f.endpointSvc, audit: recorder}),
-		ULTransmitHandlers:   &ULTransmitHandlers{sessions: f.sessionDir, transmitter: f.ulTransmit, baseStations: f.basestationSvc, log: f.log},
+		ULTransmitHandlers:   &ULTransmitHandlers{scheduler: f.ulScheduler, log: f.log},
 		DLRXHandlers:         &DLRXHandlers{queries: f.dlrxStorage, statuses: f.messageSvc, stations: f.messageSvc, command: f.downlinkCmd, sessions: f.sessionDir, log: f.log},
 		MessageHandlers:      &MessageHandlers{msgListingSvc: f.msgListingSvc, activitySvc: f.activitySvc, log: f.log},
 		AnalyticsHandlers:    &AnalyticsHandlers{analyticsSvc: f.analyticsSvc, eventSvc: f.eventSvc, alertSvc: f.alertSvc, log: f.log},

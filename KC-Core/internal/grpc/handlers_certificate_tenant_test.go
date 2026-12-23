@@ -58,8 +58,8 @@ func (ownedCertStations) GetByEUI(_ context.Context, tenantID int64, eui []byte)
 	return bs, nil
 }
 
-func (ownedCertStations) Update(context.Context, int64, int64, map[string]interface{}) error {
-	return nil
+func (ownedCertStations) StoreIssuedCertificate(context.Context, int64, int64, models.IssuedCertificate) (bool, error) {
+	return false, nil
 }
 
 func (ownedCertStations) TakeTLSKey(context.Context, int64, []byte, func(string) error) error {
@@ -114,7 +114,7 @@ func newCertificateHandlersOverRealService(t *testing.T) *CoreService {
 		require.NoError(t, os.WriteFile(filepath.Join(certsDir, name), []byte(certTestStagedCA), certTestFilePerm))
 	}
 	cfg := &config.Config{Certificates: config.CertificateConfig{CertsDir: certsDir, TempDir: filepath.Join(t.TempDir(), "bundles")}}
-	certSvc, err := certificates.New(testutil.TestContext(), cfg, logger.NewNop(), ownedCertStations{}, plainKeyEncryptor{}, selfSignedCertGen, clock.SystemClock{}, &captureAuditRecorder{})
+	certSvc, err := certificates.New(testutil.TestContext(), cfg, logger.NewNop(), ownedCertStations{}, plainKeyEncryptor{}, selfSignedCertGen, clock.SystemClock{}, &captureAuditRecorder{}, noStationSessions{})
 	require.NoError(t, err)
 	return testCoreService(coreFields{certSvc: certSvc, log: logger.NewNop()})
 }
@@ -170,7 +170,7 @@ func TestGenerateCertificate_BundleKeepsNoCAKey(t *testing.T) {
 	}
 	bundles := filepath.Join(t.TempDir(), "bundles")
 	cfg := &config.Config{Certificates: config.CertificateConfig{CertsDir: certsDir, TempDir: bundles}}
-	certSvc, err := certificates.New(testutil.TestContext(), cfg, logger.NewNop(), ownedCertStations{}, plainKeyEncryptor{}, selfSignedCertGen, clock.SystemClock{}, &captureAuditRecorder{})
+	certSvc, err := certificates.New(testutil.TestContext(), cfg, logger.NewNop(), ownedCertStations{}, plainKeyEncryptor{}, selfSignedCertGen, clock.SystemClock{}, &captureAuditRecorder{}, noStationSessions{})
 	require.NoError(t, err)
 	svc := testCoreService(coreFields{certSvc: certSvc, log: logger.NewNop()})
 

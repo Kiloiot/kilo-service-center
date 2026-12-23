@@ -121,7 +121,7 @@ func gatewayFor(t *testing.T, identityAddr, coreAddr string) pb.CoreServiceClien
 		adapter.NewIdentityRPCEventAdapter(internal, "", testKeyTenantID, l))
 	require.NoError(t, err)
 	core, identity := resilience.NewUpstreamBreaker(upstreamCore, resCfg), resilience.NewUpstreamBreaker(upstreamIdentity, resCfg)
-	proxy := newProxyServer(cfg, l, ups,
+	proxy := newProxyServer(cfg, l, ups, untrustingResolver(t),
 		buildUnaryChain(auth.UnaryInterceptor(), nil),
 		buildStreamChain(nil, auth.StreamInterceptor(), nil, breakerStreamInterceptor(core, identity, 0)))
 

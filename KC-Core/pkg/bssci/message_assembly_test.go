@@ -191,6 +191,8 @@ func TestBSOriginatedResponseHandlers(t *testing.T) {
 		setupData   func() map[string]interface{}
 		callHandler func(*bssci.Server, *bssci.Session, *bssci.Message, map[string]interface{}) error
 		expectedCmd string
+		// inFlight names the service-center operation a response answers, recorded on the session first.
+		inFlight string
 	}{
 		{
 			name: "HandleStatusResponse",
@@ -234,6 +236,7 @@ func TestBSOriginatedResponseHandlers(t *testing.T) {
 				return s.CallHandleAttachPropagateResponse(sess, msg, data)
 			},
 			expectedCmd: mioty.CmdAttachPropagateComplete,
+			inFlight:    mioty.CmdAttachPropagate,
 		},
 		{
 			name: "HandleDetachPropagateResponse",
@@ -247,6 +250,7 @@ func TestBSOriginatedResponseHandlers(t *testing.T) {
 				return s.CallHandleDetachPropagateResponse(sess, msg, data)
 			},
 			expectedCmd: mioty.CmdDetachPropagateComplete,
+			inFlight:    mioty.CmdDetachPropagate,
 		},
 		{
 			name: "HandleDLDataResultResponse",
@@ -286,6 +290,11 @@ func TestBSOriginatedResponseHandlers(t *testing.T) {
 						DbSessionID:       1,
 					},
 					Conn: mockConn,
+				}
+
+				if handler.inFlight != "" {
+					require.NoError(t, statusSvc.RecordPendingOperation(testutil.TestContext(), session, -1,
+						&bssci.PendingOperation{OperationID: -1, OperationType: handler.inFlight}, 1))
 				}
 
 				// Setup message data
@@ -374,6 +383,7 @@ func newAssemblySession(t *testing.T, encoding, sessionID string) (*bssci.Server
 			LastScOpId:        -1,
 			HandshakeComplete: true,
 			DbSessionID:       1,
+			ResolvedTenantID:  assemblyTestTenant,
 		},
 		Conn:          mockConn,
 		Bidirectional: true,
@@ -441,8 +451,13 @@ func testSendAttachPropagate(t *testing.T, encoding string) {
 		0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF}
 	shAddr := uint16(0x1234)
 
-	err := server.SendAttachPropagate(session.ID, epEui, nwkSnKey, shAddr,
-		true, 100, false, 0, false, false)
+	err := server.SendAttachPropagate(session.ID, bssci.AttachPropagate{
+		Endpoint:      bssci.PropagatedEndpoint{EUI: epEui, TenantID: 1, ID: 1},
+		NwkSnKey:      nwkSnKey,
+		ShAddr:        shAddr,
+		Bidi:          true,
+		LastPacketCnt: 100,
+	})
 	require.NoError(t, err, "SendAttachPropagate should succeed")
 
 	require.Len(t, mockConn.sentMessages, 1, "Should send exactly one message")
@@ -473,7 +488,7 @@ func testSendDetachPropagate(t *testing.T, encoding string) {
 
 	epEui := bssci.TestEpEui01
 
-	err := server.SendDetachPropagate(session.ID, epEui)
+	err := server.SendDetachPropagate(session.ID, bssci.PropagatedEndpoint{EUI: epEui})
 	require.NoError(t, err, "SendDetachPropagate should succeed")
 
 	require.Len(t, mockConn.sentMessages, 1, "Should send exactly one message")

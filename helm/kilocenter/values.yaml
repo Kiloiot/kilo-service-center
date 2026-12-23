@@ -101,6 +101,13 @@ kcCore:
         revokeNotHeldCodes: [2]
       connectionEstablishmentTimeout: 30000
       socketWriteTimeout: 10000
+      # Per listener: connections not yet past their connect; when full, the one accepted longest ago gives way.
+      maxPendingConnections: 512
+      # Per client address (IPv6: per /64): its newest connection pushes out its own oldest.
+      maxPendingPerSource: 16
+      # CIDRs of a load balancer that opens each connection with a PROXY protocol header naming the client.
+      proxyTrustedProxies: []
+      tlsHandshakeTimeout: 10000
       statusRequestInterval: 30
       statusRequestInitialDelay: 5
       dlrxQueryTimeout: 300
@@ -138,9 +145,32 @@ kcGateway:
       audience: "kilocenter-api"
     rateLimit:
       enabled: true
-      requestsPerMin: 5
-      burst: 3
       cleanupInterval: "10m"
+      # Budgets kept at once; the least recently used client is dropped first.
+      maxClients: 100000
+      # CIDRs of the proxies in front of the gateway, whose X-Forwarded-For
+      # names the browser: the cluster pod CIDR, which holds both the ingress
+      # controller and kc-web (kc-web forwards /kilocenter.api to the
+      # gateway). The chart cannot know the pod CIDR, so rendering fails while
+      # the ingress is enabled and this list is empty.
+      # See README "Client addresses behind the ingress".
+      trustedProxies: []
+      # Cloudflare's published ranges, when Cloudflare is in front of the
+      # ingress: a request the ingress received from one is counted under the
+      # address Cloudflare names in CF-Connecting-IP, which a client cannot set.
+      cloudflareProxies: []
+      registration:
+        requestsPerMin: 5
+        burst: 3
+      credential:
+        requestsPerMin: 20
+        burst: 10
+      refresh:
+        requestsPerMin: 300
+        burst: 60
+      certificate:
+        requestsPerMin: 5
+        burst: 3
     corsOrigins:
       - "http://localhost"
       - "http://localhost:5173"

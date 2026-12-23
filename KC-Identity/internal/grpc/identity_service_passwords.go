@@ -19,8 +19,11 @@ import (
 // passwordRefusalTokens pairs each reason a password is refused with the
 // catalog token that tells the user why.
 var passwordRefusalTokens = map[error]string{
-	auth.ErrUserPasswordWeak:   grpcerrors.ErrTokenWeakPassword,
-	auth.ErrInvalidCredentials: grpcerrors.ErrTokenCurrentPasswordIncorrect,
+	auth.ErrUserPasswordWeak:     grpcerrors.ErrTokenWeakPassword,
+	auth.ErrInvalidCredentials:   grpcerrors.ErrTokenCurrentPasswordIncorrect,
+	auth.ErrTooManyLoginAttempts: grpcerrors.ErrTokenRateLimitExceeded,
+	// Never a plain failure: the user would keep believing the old password still works.
+	auth.ErrPasswordChangedSessionsKept: grpcerrors.ErrTokenPasswordChangedSessionsKept,
 }
 
 // passwordRefusal answers a refused password with its reason, or with the

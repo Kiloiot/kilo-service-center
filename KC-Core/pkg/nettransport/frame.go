@@ -66,12 +66,42 @@ func (c FrameCodec) Read(r io.Reader) (*mioty.Frame, error) {
 	}
 	frame := &mioty.Frame{Identifier: c.identifier, PayloadSize: size}
 	if size > 0 {
-		frame.Payload = make([]byte, size)
-		if _, err := io.ReadFull(r, frame.Payload); err != nil {
+		payload, err := readPayload(r, size)
+		if err != nil {
 			return nil, fmt.Errorf(errFmtReadPayload, err)
 		}
+		frame.Payload = payload
 	}
 	return frame, nil
+}
+
+// payloadReadChunk is the memory a frame holds before its bytes arrive.
+const payloadReadChunk = 64 << 10
+
+const payloadGrowthFactor = 2
+
+// readPayload grows the payload as its bytes arrive, never past size, so a
+// peer that declares a large frame and sends nothing holds no more than one
+// chunk, and a full frame holds exactly its size.
+func readPayload(r io.Reader, size uint32) ([]byte, error) {
+	total := int(size)
+	payload := make([]byte, 0, min(total, payloadReadChunk))
+	for len(payload) < total {
+		if len(payload) == cap(payload) {
+			grown := make([]byte, len(payload), min(total, payloadGrowthFactor*cap(payload)))
+			copy(grown, payload)
+			payload = grown
+		}
+		n, err := io.ReadFull(r, payload[len(payload):min(cap(payload), len(payload)+payloadReadChunk)])
+		payload = payload[:len(payload)+n]
+		if err == io.EOF {
+			err = io.ErrUnexpectedEOF
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	return payload, nil
 }
 
 // Encode renders payload as one wire frame.

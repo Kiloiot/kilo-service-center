@@ -130,7 +130,7 @@ func newBundleService(t *testing.T, clk clock.Clock) (*Service, string) {
 	t.Helper()
 	tempDir := t.TempDir()
 	cfg := &config.Config{Certificates: config.CertificateConfig{TempDir: tempDir}}
-	svc, err := New(testutil.TestContext(), cfg, &mockLogger{}, tenantScopedRepo(), &mockKeyEncryptor{}, ExecCertGen, clk, &captureDisclosures{})
+	svc, err := New(testutil.TestContext(), cfg, &mockLogger{}, tenantScopedRepo(), &mockKeyEncryptor{}, ExecCertGen, clk, &captureDisclosures{}, &recordingSessions{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -197,25 +197,28 @@ func TestNew_RefusesMissingCollaborators(t *testing.T) {
 	ctx := testutil.TestContext()
 	for name, build := range map[string]func() (*Service, error){
 		"config": func() (*Service, error) {
-			return New(ctx, nil, &mockLogger{}, tenantScopedRepo(), &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{})
+			return New(ctx, nil, &mockLogger{}, tenantScopedRepo(), &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 		},
 		"logger": func() (*Service, error) {
-			return New(ctx, cfg, nil, tenantScopedRepo(), &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{})
+			return New(ctx, cfg, nil, tenantScopedRepo(), &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 		},
 		"station store": func() (*Service, error) {
-			return New(ctx, cfg, &mockLogger{}, nil, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{})
+			return New(ctx, cfg, &mockLogger{}, nil, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 		},
 		"key encryptor": func() (*Service, error) {
-			return New(ctx, cfg, &mockLogger{}, tenantScopedRepo(), nil, ExecCertGen, clock.SystemClock{}, &captureDisclosures{})
+			return New(ctx, cfg, &mockLogger{}, tenantScopedRepo(), nil, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 		},
 		"generator": func() (*Service, error) {
-			return New(ctx, cfg, &mockLogger{}, tenantScopedRepo(), &mockKeyEncryptor{}, nil, clock.SystemClock{}, &captureDisclosures{})
+			return New(ctx, cfg, &mockLogger{}, tenantScopedRepo(), &mockKeyEncryptor{}, nil, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 		},
 		"clock": func() (*Service, error) {
-			return New(ctx, cfg, &mockLogger{}, tenantScopedRepo(), &mockKeyEncryptor{}, ExecCertGen, nil, &captureDisclosures{})
+			return New(ctx, cfg, &mockLogger{}, tenantScopedRepo(), &mockKeyEncryptor{}, ExecCertGen, nil, &captureDisclosures{}, &recordingSessions{})
+		},
+		"station sessions": func() (*Service, error) {
+			return New(ctx, cfg, &mockLogger{}, tenantScopedRepo(), &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, nil)
 		},
 		"disclosure recorder": func() (*Service, error) {
-			return New(ctx, cfg, &mockLogger{}, tenantScopedRepo(), &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, nil)
+			return New(ctx, cfg, &mockLogger{}, tenantScopedRepo(), &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, nil, &recordingSessions{})
 		},
 	} {
 		if _, err := build(); !errors.Is(err, ErrServiceNotConfigured) {
@@ -235,6 +238,7 @@ func newGenerateTestService(t *testing.T) *Service {
 		}
 	}
 	return &Service{
+		sessions:     &recordingSessions{},
 		clock:        clock.SystemClock{},
 		logger:       &mockLogger{},
 		bsRepo:       &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42}},
@@ -306,8 +310,9 @@ func TestGenerateCertificate_AcceptsPlainHexEUI(t *testing.T) {
 
 func TestGetStoredCertificate_InvalidCertType(t *testing.T) {
 	svc := &Service{
-		clock:  clock.SystemClock{},
-		logger: &mockLogger{},
+		sessions: &recordingSessions{},
+		clock:    clock.SystemClock{},
+		logger:   &mockLogger{},
 		bsRepo: &mockBaseStationRepo{
 			bs: &models.BaseStation{
 				ID: 1,
@@ -328,8 +333,9 @@ func TestGetStoredCertificate_InvalidCertType(t *testing.T) {
 func TestPersistCertsToBaseStation_MissingCACert(t *testing.T) {
 	tempDir := t.TempDir()
 	svc := &Service{
-		clock:  clock.SystemClock{},
-		logger: &mockLogger{},
+		sessions: &recordingSessions{},
+		clock:    clock.SystemClock{},
+		logger:   &mockLogger{},
 		bsRepo: &mockBaseStationRepo{
 			bs: &models.BaseStation{
 				ID: 1,
@@ -338,7 +344,7 @@ func TestPersistCertsToBaseStation_MissingCACert(t *testing.T) {
 	}
 
 	ctx := testutil.TestContext()
-	err := svc.persistCertsToBaseStation(ctx, tempDir, 1, 1, time.Now())
+	_, err := svc.persistCertsToBaseStation(ctx, tempDir, 1, 1, time.Now())
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -352,7 +358,7 @@ type mockBaseStationRepo struct {
 	getErr      error
 	updateErr   error
 	updateID    int64
-	updateArgs  map[string]interface{}
+	issued      *models.IssuedCertificate
 	ownerTenant int64
 	keyMu       sync.Mutex
 }
@@ -375,10 +381,23 @@ func (m *mockBaseStationRepo) GetByEUI(_ context.Context, tenantID int64, _ []by
 	return m.bs, nil
 }
 
-func (m *mockBaseStationRepo) Update(_ context.Context, _ int64, id int64, updates map[string]interface{}) error {
+func (m *mockBaseStationRepo) Update(context.Context, int64, int64, map[string]interface{}) error {
+	return errNotImplemented
+}
+
+// StoreIssuedCertificate stores the certificate and withdraws the approval in
+// one step, as the repository's single write does.
+func (m *mockBaseStationRepo) StoreIssuedCertificate(_ context.Context, _, id int64, cert models.IssuedCertificate) (bool, error) {
+	if m.updateErr != nil {
+		return false, m.updateErr
+	}
 	m.updateID = id
-	m.updateArgs = updates
-	return m.updateErr
+	m.issued = &cert
+	wasApproved := m.bs != nil && m.bs.IsNetworkApproved
+	if m.bs != nil {
+		m.bs.IsNetworkApproved = false
+	}
+	return wasApproved, nil
 }
 
 // TakeTLSKey hands the stored key to its owner once and keeps it when open
@@ -427,6 +446,10 @@ func (m *mockBaseStationRepo) ListAllLocations(_ context.Context) ([]*models.Bas
 	return nil, nil
 }
 
+func (*mockBaseStationRepo) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
+	return nil, false, nil
+}
+
 func TestRenewServerCertificates_FailsWhenCAFilesMissing(t *testing.T) {
 	tmpDir := t.TempDir()
 
@@ -436,8 +459,9 @@ func TestRenewServerCertificates_FailsWhenCAFilesMissing(t *testing.T) {
 	}
 
 	svc := &Service{
-		clock:  clock.SystemClock{},
-		logger: &mockLogger{},
+		sessions: &recordingSessions{},
+		clock:    clock.SystemClock{},
+		logger:   &mockLogger{},
 		settings: settings{
 			certsDir:           tmpDir,
 			certGenPath:        testMissingCertGenPath,
@@ -461,8 +485,9 @@ func TestRenewServerCertificates_FailsWhenNoServerCert(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	svc := &Service{
-		clock:  clock.SystemClock{},
-		logger: &mockLogger{},
+		sessions: &recordingSessions{},
+		clock:    clock.SystemClock{},
+		logger:   &mockLogger{},
 		settings: settings{
 			certsDir:           tmpDir,
 			certGenPath:        testMissingCertGenPath,
@@ -494,7 +519,7 @@ func TestNew_ServerValidityDaysFromConfig(t *testing.T) {
 		},
 	}
 
-	svc, err := New(testutil.TestContext(), cfg, &mockLogger{}, &mockBaseStationRepo{}, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{})
+	svc, err := New(testutil.TestContext(), cfg, &mockLogger{}, &mockBaseStationRepo{}, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -506,7 +531,8 @@ func TestNew_ServerValidityDaysFromConfig(t *testing.T) {
 
 func TestPlannedServerNames_WildcardExternalURL(t *testing.T) {
 	svc := &Service{
-		clock: clock.SystemClock{},
+		sessions: &recordingSessions{},
+		clock:    clock.SystemClock{},
 		settings: settings{
 			certsDir: t.TempDir(),
 			protocol: &config.ProtocolConfig{
@@ -527,7 +553,8 @@ func TestPlannedServerNames_WildcardExternalURL(t *testing.T) {
 
 func TestPlannedServerNames_ValidExternalURL(t *testing.T) {
 	svc := &Service{
-		clock: clock.SystemClock{},
+		sessions: &recordingSessions{},
+		clock:    clock.SystemClock{},
 		settings: settings{
 			certsDir: t.TempDir(),
 			protocol: &config.ProtocolConfig{
@@ -544,7 +571,8 @@ func TestPlannedServerNames_ValidExternalURL(t *testing.T) {
 
 func TestPlannedServerNames_FallbackToBSCIHost(t *testing.T) {
 	svc := &Service{
-		clock: clock.SystemClock{},
+		sessions: &recordingSessions{},
+		clock:    clock.SystemClock{},
 		settings: settings{
 			certsDir: t.TempDir(),
 			protocol: &config.ProtocolConfig{
@@ -561,7 +589,8 @@ func TestPlannedServerNames_FallbackToBSCIHost(t *testing.T) {
 
 func TestPlannedServerNames_WildcardBSCIHost(t *testing.T) {
 	svc := &Service{
-		clock: clock.SystemClock{},
+		sessions: &recordingSessions{},
+		clock:    clock.SystemClock{},
 		settings: settings{
 			certsDir: t.TempDir(),
 			protocol: &config.ProtocolConfig{
@@ -587,6 +616,7 @@ func newGenerateTestServiceWithRepo(t *testing.T, repo *mockBaseStationRepo) *Se
 		}
 	}
 	return &Service{
+		sessions:     &recordingSessions{},
 		clock:        clock.SystemClock{},
 		logger:       &mockLogger{},
 		bsRepo:       repo,
@@ -693,7 +723,6 @@ func fakeCertGen(t *testing.T) CertGenRunner {
 		keyPEM := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
 
 		for name, data := range map[string][]byte{
-			"ca.crt":     certPEM,
 			"client.crt": certPEM,
 			"client.key": keyPEM,
 		} {
@@ -706,17 +735,17 @@ func fakeCertGen(t *testing.T) CertGenRunner {
 }
 
 // newIssuanceTestService builds a fully wired service whose generator emits
-// real PEM, with CA material staged in certsDir for the copy step.
+// real PEM, with CA material staged in certsDir.
 func newIssuanceTestService(t *testing.T, repo *mockBaseStationRepo) *Service {
 	t.Helper()
 	tmpDir := t.TempDir()
-	// Stage CA files the issuance path copies into the working dir
 	for _, name := range []string{"ca.crt", "ca.key"} {
 		if err := os.WriteFile(filepath.Join(tmpDir, name), []byte("staged"), 0o600); err != nil {
 			t.Fatalf("stage %s: %v", name, err)
 		}
 	}
 	return &Service{
+		sessions:     &recordingSessions{},
 		clock:        clock.SystemClock{},
 		logger:       &mockLogger{},
 		bsRepo:       repo,
@@ -755,12 +784,15 @@ func TestGenerateCertificate_PersistsMatchingFingerprint(t *testing.T) {
 		t.Fatalf("issued for station %d, stored on %d, want %d", resp.BaseStationID, repo.updateID, repo.bs.ID)
 	}
 
-	stored, ok := repo.updateArgs["tls_cert_fingerprint"].(string)
-	if !ok || stored == "" {
-		t.Fatalf("fingerprint not persisted: %v", repo.updateArgs)
+	if repo.issued == nil {
+		t.Fatal("certificate not persisted")
 	}
-	certPEM, ok := repo.updateArgs["tls_certificate"].(string)
-	if !ok {
+	stored := repo.issued.Fingerprint
+	if stored == "" {
+		t.Fatal("fingerprint not persisted")
+	}
+	certPEM := repo.issued.Certificate
+	if certPEM == "" {
 		t.Fatal("certificate not persisted")
 	}
 	derived, err := crypto.CertFingerprintFromPEM([]byte(certPEM))
@@ -772,6 +804,111 @@ func TestGenerateCertificate_PersistsMatchingFingerprint(t *testing.T) {
 	}
 	if stored != strings.ToLower(stored) {
 		t.Fatalf("fingerprint must be lowercase hex, got %q", stored)
+	}
+}
+
+// recordingSessions records the stations whose live session was ended.
+type recordingSessions struct{ closed []uint64 }
+
+func (r *recordingSessions) CloseSessionByEUI(_ context.Context, eui uint64) bool {
+	r.closed = append(r.closed, eui)
+	return true
+}
+
+// A station that already holds a session keeps it on the old certificate
+// until the session ends; issuance ends it at once.
+func TestGenerateCertificate_EndsTheStationsLiveSession(t *testing.T) {
+	repo := &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42}}
+	svc := newIssuanceTestService(t, repo)
+	sessions := &recordingSessions{}
+	svc.sessions = sessions
+
+	_, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
+		BsEUI:        "cafecafecafecafe",
+		ValidityDays: 365,
+		TenantID:     42,
+	})
+	if err != nil {
+		t.Fatalf("issuance failed: %v", err)
+	}
+	if len(sessions.closed) != 1 || sessions.closed[0] != 0xcafecafecafecafe {
+		t.Fatalf("closed sessions = %x, want the issued station's", sessions.closed)
+	}
+}
+
+// The approval was given to the station's old key; its tenant holds the new
+// one, so the new key reaches no other tenant's endpoints until an
+// administrator approves the station again, and the station's tenant sees why.
+func TestGenerateCertificate_WithdrawsTheApprovalOfAnApprovedStation(t *testing.T) {
+	repo := &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42, EUI: models.EUIFromString("cafecafecafecafe"), IsNetworkApproved: true}}
+	svc := newIssuanceTestService(t, repo)
+	disclosures := &captureDisclosures{}
+	svc.disclosures = disclosures
+
+	if _, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
+		BsEUI: "cafecafecafecafe", ValidityDays: 365, TenantID: 42,
+	}); err != nil {
+		t.Fatalf("issuance failed: %v", err)
+	}
+	if repo.bs.IsNetworkApproved {
+		t.Fatal("the reissued station is still approved for the shared network")
+	}
+	if len(disclosures.events) != 1 || disclosures.events[0].EventType != models.EventTypeBSNetworkApprovalChanged ||
+		disclosures.events[0].TenantID != 42 || disclosures.events[0].Details[models.EventDetailKeyNetworkApproved] != false {
+		t.Fatalf("recorded events = %+v, want the withdrawal under the station's tenant", disclosures.events)
+	}
+}
+
+func TestGenerateCertificate_LeavesAStationThatIsNotApprovedAlone(t *testing.T) {
+	repo := &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42}}
+	svc := newIssuanceTestService(t, repo)
+	disclosures := &captureDisclosures{}
+	svc.disclosures = disclosures
+
+	if _, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
+		BsEUI: "cafecafecafecafe", ValidityDays: 365, TenantID: 42,
+	}); err != nil {
+		t.Fatalf("issuance failed: %v", err)
+	}
+	if len(disclosures.events) != 0 {
+		t.Fatalf("events %+v for a station that was not approved", disclosures.events)
+	}
+}
+
+// The withdrawal is part of storing the certificate; failing to record it in
+// the station's activity does not give the approval back.
+func TestGenerateCertificate_WithdrawalStandsWhenItsRecordFails(t *testing.T) {
+	repo := &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42, EUI: models.EUIFromString("cafecafecafecafe"), IsNetworkApproved: true}}
+	svc := newIssuanceTestService(t, repo)
+	svc.disclosures = &captureDisclosures{err: errRepoUnavailable}
+	sessions := &recordingSessions{}
+	svc.sessions = sessions
+
+	if _, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
+		BsEUI: "cafecafecafecafe", ValidityDays: 365, TenantID: 42,
+	}); err != nil {
+		t.Fatalf("issuance failed: %v", err)
+	}
+	if repo.bs.IsNetworkApproved || len(sessions.closed) != 1 {
+		t.Fatalf("approved %v, sessions closed %x: want withdrawn and the session ended", repo.bs.IsNetworkApproved, sessions.closed)
+	}
+}
+
+func TestGenerateCertificate_KeepsTheSessionWhenNothingWasStored(t *testing.T) {
+	repo := &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42}, updateErr: errRepoUnavailable}
+	svc := newIssuanceTestService(t, repo)
+	sessions := &recordingSessions{}
+	svc.sessions = sessions
+
+	if _, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
+		BsEUI:        "cafecafecafecafe",
+		ValidityDays: 365,
+		TenantID:     42,
+	}); err == nil {
+		t.Fatal("expected persistence failure")
+	}
+	if len(sessions.closed) != 0 {
+		t.Fatalf("a failed issuance ended sessions %x", sessions.closed)
 	}
 }
 
@@ -831,7 +968,7 @@ func TestStoredPrivateKey_LeavesTheServiceCenterOnce(t *testing.T) {
 	t.Run("stored download", func(t *testing.T) {
 		repo := tenantScopedRepo()
 		repo.bs.TLSKey = &sealed
-		svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: t.TempDir()}}, &mockLogger{}, repo, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{})
+		svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: t.TempDir()}}, &mockLogger{}, repo, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}
@@ -853,7 +990,7 @@ func TestStoredPrivateKey_LeavesTheServiceCenterOnce(t *testing.T) {
 		bundleSealed := base64.StdEncoding.EncodeToString([]byte(testBundleKey))
 		repo.bs.TLSKey = &bundleSealed
 		tempDir := t.TempDir()
-		svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: tempDir}}, &mockLogger{}, repo, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{})
+		svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: tempDir}}, &mockLogger{}, repo, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}
@@ -874,7 +1011,7 @@ func TestStoredPrivateKey_LeavesTheServiceCenterOnce(t *testing.T) {
 		repo := tenantScopedRepo()
 		repo.bs.TLSKey = &sealed
 		tempDir := t.TempDir()
-		svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: tempDir}}, &mockLogger{}, repo, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{})
+		svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: tempDir}}, &mockLogger{}, repo, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}
@@ -915,7 +1052,7 @@ func TestBundleKeyRefusal_RemovesTheBundlesKeyFile(t *testing.T) {
 			stored := *tc.stored
 			repo.bs.TLSKey = &stored
 			tempDir := t.TempDir()
-			svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: tempDir}}, &mockLogger{}, repo, tc.encryptor, ExecCertGen, clock.SystemClock{}, &captureDisclosures{})
+			svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: tempDir}}, &mockLogger{}, repo, tc.encryptor, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 			if err != nil {
 				t.Fatalf("New: %v", err)
 			}
@@ -952,7 +1089,7 @@ func TestPrivateKey_ConcurrentDownloadsHandItOutOnce(t *testing.T) {
 	repo := tenantScopedRepo()
 	repo.bs.TLSKey = &sealed
 	tempDir := t.TempDir()
-	svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: tempDir}}, &mockLogger{}, repo, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{})
+	svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: tempDir}}, &mockLogger{}, repo, &mockKeyEncryptor{}, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -992,7 +1129,7 @@ func TestStoredPrivateKey_SurvivesADecryptFailure(t *testing.T) {
 	repo := tenantScopedRepo()
 	repo.bs.TLSKey = &sealed
 	encryptor := &mockKeyEncryptor{decryptErr: errTestDecrypt}
-	svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: t.TempDir()}}, &mockLogger{}, repo, encryptor, ExecCertGen, clock.SystemClock{}, &captureDisclosures{})
+	svc, err := New(testutil.TestContext(), &config.Config{Certificates: config.CertificateConfig{TempDir: t.TempDir()}}, &mockLogger{}, repo, encryptor, ExecCertGen, clock.SystemClock{}, &captureDisclosures{}, &recordingSessions{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

@@ -14,6 +14,7 @@ func (c *Config) Validate() error {
 		c.validateInternalTrust,
 		c.validateLocalAuth,
 		c.validateExternalAuth,
+		c.validateRedis,
 		c.validateCommunityEdition,
 		c.validateGatewayRateLimit,
 		c.validateCertificates,
@@ -70,6 +71,28 @@ func (c *Config) validateLocalAuth() error {
 		return errors.New(ErrRefreshTokenRequiresLocalLogin)
 	case c.Auth.RefreshTokenEnabled && c.Auth.RefreshTokenTTL <= c.Auth.AccessTokenTTL:
 		return errors.New(ErrRefreshTokenTTLInvalid)
+	case localLogin && c.Auth.LoginLockout.MaxFailures <= 0:
+		return errors.New(ErrLoginLockoutMaxFailuresPositive)
+	case localLogin && c.Auth.LoginLockout.AccountMaxFailures < c.Auth.LoginLockout.MaxFailures:
+		return errors.New(ErrLoginLockoutAccountMaxFailuresTooLow)
+	case localLogin && c.Auth.LoginLockout.Window <= 0:
+		return errors.New(ErrLoginLockoutWindowPositive)
+	case localLogin && c.Auth.LoginLockout.KnownClientTTL <= 0:
+		return errors.New(ErrLoginLockoutKnownClientTTLPositive)
+	}
+	return nil
+}
+
+// validateRedis checks the Redis an installation turned on for itself.
+func (c *Config) validateRedis() error {
+	if !c.Redis.Enabled {
+		return nil
+	}
+	switch {
+	case c.Redis.Host == "":
+		return errors.New(MsgRedisHostRequired)
+	case c.Redis.Port <= 0 || c.Redis.Port > MaxPortNumber:
+		return errors.New(MsgRedisPortInvalid)
 	}
 	return nil
 }
@@ -161,13 +184,19 @@ func (c *Config) validateGatewayRateLimit() error {
 	if !limit.Enabled {
 		return nil
 	}
-	switch {
-	case limit.RequestsPerMin <= 0:
-		return errors.New(ErrRateLimitRequestsPerMinPositive)
-	case limit.Burst <= 0:
-		return errors.New(ErrRateLimitBurstPositive)
-	case limit.CleanupInterval <= 0:
+	if limit.CleanupInterval <= 0 {
 		return errors.New(ErrRateLimitCleanupIntervalPositive)
+	}
+	if limit.MaxClients <= 0 {
+		return errors.New(ErrRateLimitMaxClientsPositive)
+	}
+	for name, class := range limit.Classes {
+		switch {
+		case class.RequestsPerMin <= 0:
+			return fmt.Errorf(ErrFmtRateLimitRequestsPerMinPositive, name)
+		case class.Burst <= 0:
+			return fmt.Errorf(ErrFmtRateLimitBurstPositive, name)
+		}
 	}
 	return nil
 }

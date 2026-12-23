@@ -30,13 +30,6 @@ func (foreignEndpointSvc) GetByEUI(context.Context, []byte, int64) (*models.EndP
 	return nil, errWrappedNotFound
 }
 
-// foreignBasestationSvc owns no base station of the caller's tenant.
-type foreignBasestationSvc struct{ *fakeBasestationSvc }
-
-func (foreignBasestationSvc) GetByEUI(context.Context, []byte, int64) (*models.BaseStation, error) {
-	return nil, errWrappedNotFound
-}
-
 // foreignEndpointMessages serves no DL RX data or serving base station for
 // an endpoint the caller's tenant does not own.
 type foreignEndpointMessages struct{ *fakeMessageSvc }
@@ -62,23 +55,6 @@ func TestRevokeDownlink_EndpointOfAnotherTenantIsNotFound(t *testing.T) {
 	_, err := h.RevokeDownlink(testutil.TestContextWithTenantAndOrg(1, downlinkTestOrg), revokeRequest())
 
 	requireRevokeCode(t, err, codes.NotFound)
-}
-
-// TestSendULTransmit_BaseStationOfAnotherTenantIsNotFound: a base station of
-// tenant B named by tenant A reads as not found, not as a lookup failure.
-func TestSendULTransmit_BaseStationOfAnotherTenantIsNotFound(t *testing.T) {
-	h := testCoreService(coreFields{
-		endpointSvc:    &fakeEndpointSvc{},
-		basestationSvc: foreignBasestationSvc{&fakeBasestationSvc{}},
-		log:            logger.NewNop(),
-	}).ULTransmitHandlers
-
-	_, err := h.SendULTransmit(testutil.TestContextWithTenantAndOrg(1, downlinkTestOrg), &pb.SendULTransmitRequest{
-		EpEui: revokeRequestEUI,
-		BsEui: mioty.FormatEUI64(revokeHolderEUI),
-	})
-
-	requireRevokeCode(t, err, grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBaseStationNotFound))
 }
 
 // TestQueryDLRXStatus_EndpointOfAnotherTenantIsNotAttached: the tenant-scoped

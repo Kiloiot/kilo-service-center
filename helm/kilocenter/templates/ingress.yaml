@@ -1,4 +1,7 @@
 {{- if .Values.ingress.enabled }}
+{{- if empty .Values.kcGateway.config.rateLimit.trustedProxies }}
+{{- fail "kcGateway.config.rateLimit.trustedProxies is required with an ingress: set it to the cluster pod CIDR, which holds the ingress controller and kc-web (see the chart README, \"Client addresses behind the ingress\"), or every browser shares one sign-in limit" }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

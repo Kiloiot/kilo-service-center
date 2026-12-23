@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport"
 )
 
 // Config holds SCACI server configuration per MIOTY SCACI v1.0.0
@@ -23,6 +24,8 @@ type Config struct {
 	ConnectionEstablishmentTimeout time.Duration
 	// SocketWriteTimeout bounds every frame write (protocol.socket_write_timeout).
 	SocketWriteTimeout time.Duration
+	// Admission bounds the connections that have not completed their connect (§3.3).
+	Admission nettransport.AdmissionLimits
 	// PlatformTenantID owns server-level events (general.tenant_id): a
 	// connect refused from a certificate that resolves to no tenant.
 	PlatformTenantID int64

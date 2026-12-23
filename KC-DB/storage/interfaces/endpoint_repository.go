@@ -7,17 +7,24 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
-// EndpointReader reads endpoint records by identity and by tenant.
+// EndpointReader reads endpoint records by identity and by tenant, and lists
+// the attachments a base station is sent: every tenant's, or one tenant's.
 type EndpointReader interface {
 	Get(ctx context.Context, eui models.EUI) (*models.EndPoint, error)
 	GetByEUI(ctx context.Context, tenantID int64, eui []byte) (*models.EndPoint, error)
-	GetByTenant(ctx context.Context, tenantID int64) ([]*models.EndPoint, error)
 	CountByTenant(ctx context.Context, tenantID int64) (int64, error)
 	ListByTenantPaginated(ctx context.Context, tenantID int64, limit, offset int) ([]*models.EndPoint, error)
 	GetByID(ctx context.Context, id int64, tenantID int64) (*models.EndPoint, error)
-	// GetByAttachmentChangedSince returns the tenant's endpoints whose status was changed to,
-	// or restated as, status after since, or every recorded one when since is nil.
-	GetByAttachmentChangedSince(ctx context.Context, tenantID int64, status string, since *time.Time) ([]*models.EndPoint, error)
+	// ListByStatus returns a page of the endpoints of every tenant whose status is status,
+	// in ascending id after afterID, carrying the fields a propagate sends.
+	ListByStatus(ctx context.Context, status string, afterID int64, limit int) (models.EndpointPage, error)
+	// ListAttachmentChangedSince returns a page of the endpoints of every tenant whose status was
+	// changed to, or restated as, status after since, or every recorded one when since is nil.
+	ListAttachmentChangedSince(ctx context.Context, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error)
+	// ListTenantByStatus is ListByStatus over one tenant's endpoints.
+	ListTenantByStatus(ctx context.Context, tenantID int64, status string, afterID int64, limit int) (models.EndpointPage, error)
+	// ListTenantAttachmentChangedSince is ListAttachmentChangedSince over one tenant's endpoints.
+	ListTenantAttachmentChangedSince(ctx context.Context, tenantID int64, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error)
 }
 
 // EndpointWriter creates, updates and deletes endpoint records.
@@ -38,7 +45,14 @@ type EndpointLifecycleRepository interface {
 	UpdateRadioMetricsSelective(ctx context.Context, tenantID int64, eui models.EUI, update models.RadioMetricsUpdate) error
 	EndpointRegistrationUpdate(ctx context.Context, tenantID int64, endpointID int64, p models.EndpointRegistrationParams) error
 	EndpointAttachmentStateUpdate(ctx context.Context, tenantID int64, endpointID int64, p models.EndpointAttachmentStateParams) error
-	EndpointAttachSessionUpdate(ctx context.Context, tenantID int64, endpointID int64, p models.EndpointAttachSessionParams) error
+	// AttachmentStands reports whether the endpoint is attached by exactly the decision made at decidedAt.
+	AttachmentStands(ctx context.Context, tenantID, endpointID int64, decidedAt *time.Time) (bool, error)
+	// DetachmentStands reports whether no endpoint with the EUI is attached by a decision made after
+	// decidedAt, or by any decision when decidedAt is nil.
+	DetachmentStands(ctx context.Context, epEUI uint64, decidedAt *time.Time) (bool, error)
+	// MarkAttachmentPropagated records a completed attach propagate of the attachment decided at decidedAt
+	// while it stands; a non-nil servingEUI names the endpoint's station until one hears it.
+	MarkAttachmentPropagated(ctx context.Context, tenantID, endpointID int64, decidedAt *time.Time, servingEUI *uint64) error
 	EndpointDetachStateUpdate(ctx context.Context, tenantID int64, endpointID int64, p models.EndpointDetachStateParams) error
 	TransitionEndpointStatus(ctx context.Context, tenantID int64, endpointID int64, status string) (bool, error)
 	// RestateEndpointStatus sets ep_status and records the time even when the status stays.

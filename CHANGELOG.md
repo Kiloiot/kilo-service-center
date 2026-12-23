@@ -7,14 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+> **Upgrade note:** migration 000199 adds the base station setting `is_network_approved`, off for
+> every base station, existing ones included. After the upgrade a base station receives and
+> serves only the endpoints of its own tenant; endpoints that roam to a base station of another
+> tenant are served there again once an administrator approves that station for the shared
+> network. Approve the stations you operate before or right after the upgrade.
+
 ### Security
+
+- **A base station receives another organization's endpoint keys only when an administrator
+  approved it.** Any organization could register a base station, download its certificate and
+  receive the network session keys of every tenant's endpoints. Base stations now start not
+  approved for the shared network and receive and serve only their own tenant's endpoints;
+  attaches and uplinks of another tenant's endpoints are answered as for an unknown endpoint, and
+  such a station never carries their downlinks. An administrator approves a station, or withdraws the approval, on the
+  base station page (**Shared network** card) or with the new Admin-only API call
+  `SetBaseStationNetworkApproval`; `BaseStation.is_network_approved` reports it. A change
+  disconnects the station, and it reconnects with a new session instead of resuming the old one.
+  Issuing an approved station a new certificate withdraws its approval in the same step and
+  records that in the station's Activity table, since its organization holds the new key; approve
+  it again once you trust whoever holds that key. A station without a certificate cannot be
+  approved (`KC-GRPC-ERR-0B7`, `FAILED_PRECONDITION`). Any change to a station (approval,
+  certificate, EUI, deletion) also refuses a connect that was admitted before it.
+
+- **Signing in with a provider to an account linked before the provider was recorded passes the
+  same checks as a new link.** Such an account is refused while it has a password and an email
+  nobody confirmed, until an administrator marks the email verified on the user.
 
 - **A deactivated user can no longer renew a session or sign in with a provider.** Refreshing
   tokens for a user whose **Is active** is off is refused and ends every session the user still
   holds. Signing in with OIDC or OAuth2 to an existing deactivated account is refused before the
-  account is linked to the provider or receives a token; the refusal answers like invalid
-  credentials (`UNAUTHENTICATED`, the same code as a wrong password) instead of an internal
-  error.
+  account is linked to the provider or receives a token; the refusal answers `KC-GRPC-ERR-18B`
+  (account is deactivated, `PERMISSION_DENIED`) instead of an internal error.
 - **Deactivating a user ends their sessions.** Every admin API request that switches **Is active**
   off revokes the user's refresh tokens, as a password reset already does, so retrying a
   deactivation whose revocation failed revokes them too.
@@ -30,8 +54,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   token of the same user that is not yet replaced, revoked or expired, so two simultaneous
   refreshes with the same token yield one new session, and a revocation also covers a token
   minted by a refresh that was still running.
-- **Linking an external identity no longer rewrites the account.** It updates only the identity
-  and only while the account is active, so it cannot undo a deactivation made at the same time.
+- **Linking an external identity no longer rewrites the account, and never takes one over.** It
+  updates only the provider and the subject, and the conditions are checked on the row it writes:
+  the account must be active, not an administrator and not bound to another identity. A local
+  account that has a password links by email only once its email is confirmed (**Email verified**
+  on); otherwise whoever registered it could be someone else and would keep signing in with that
+  password. The refusal answers `account cannot be linked to an external identity automatically`.
+  The link ends every session the account held before it.
+- **An administrator's edit of a user changes only what it asks to change.** It is written over the
+  version it read and read again when the user changed meanwhile, so it cannot undo a
+  deactivation, a password change or a provider link made at the same time.
+- **Signing in to an unknown or deactivated account takes as long as a wrong password, and counts
+  toward the lockout the same way**, so neither the response time nor the lockout tells which
+  accounts exist.
+- **Sign-in lockout counters live in Redis whenever Redis is turned on.** The new setting
+  `redis.enabled` (`KILOCENTER_REDIS_ENABLED`) connects KC-Identity to Redis without OIDC or OAuth2;
+  the Docker Compose installation turns it on. Without Redis the counters stay in memory, where
+  more than 10,000 accounts tried at once push out the oldest counters.
+- **A failure to end old sessions is reported for what it is.** A password change that stored the
+  new password but could not sign out the old sessions answers `KC-GRPC-ERR-01D`
+  (`UNAVAILABLE`): the password did change. Deleting a user whose sessions could not be ended
+  answers that the delete failed, no longer that a password changed.
+- **The gateway keeps rate-limit budgets per limit class.** A flood of certificate requests with
+  made-up organizations can no longer push out the sign-in budgets of other clients.
+- **A client behind Cloudflare cannot choose the address its limits count.** The new setting
+  `gateway.rate_limit.cloudflare_proxies` (`KILOCENTER_GATEWAY_RATE_LIMIT_CLOUDFLARE_PROXIES`) takes
+  Cloudflare's published ranges, in place of listing them in `trusted_proxies`: a request the
+  trusted proxies received from a Cloudflare address counts under the address Cloudflare names in
+  `CF-Connecting-IP`, which a client cannot set. Nothing Cloudflare forwards from
+  `X-Forwarded-For` is read, so neither a Cloudflare Worker nor another site's Cloudflare
+  configuration can name a client of its own.
+- **Reissuing a base station's certificate ends its live session.** The station reconnects at once
+  and has to present the new certificate, instead of keeping the old one until it next connects.
+- **A certificate of another organization never binds itself to a base station.** With
+  organization enforcement on, a connect whose certificate belongs to another organization, such
+  as one issued to a previous owner of the EUI, is refused before the station records it, so it
+  cannot take the place of the station's own certificate.
+- **One host can no longer keep base stations from connecting.** Connections that have not yet
+  completed their connect are counted per client address (an IPv6 client per /64): the new setting
+  `protocol.max_pending_per_source` (default 16, at most `protocol.max_pending_connections`)
+  bounds one address, its newest connection pushes out its own oldest, and a full table closes the
+  oldest connection of the address holding the most. Behind a load balancer, set
+  `protocol.proxy_trusted_proxies` to the CIDRs it connects from: a connection from them may open
+  with a PROXY protocol (v1 or v2) header naming the client, and must: a connection from them
+  without one is closed, so nobody on the balancer's network can name a client of their own. Turn it
+  on together with the balancer's PROXY setting, and off together with it. Empty by default, so no
+  header is read.
+- **A station frame holds memory only for the bytes that arrived.** A frame that declares a large
+  payload and sends nothing holds at most 64 KiB, no longer the declared size.
 
 ## [2.1.0] - 2026-10-23
 

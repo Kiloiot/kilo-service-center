@@ -191,8 +191,8 @@ func revokesSentFor(server *Server, session *Session, queID int64) int {
 
 // TestRevokeHeldDownlink_ConcurrentAsksSendOneRevoke pins BSSCI §3.13 under
 // a race: the expiry sweep and a reconnect asking the station again for the
-// same downlink at once send one dlDataRev; the second sender does not wait
-// for the first, and finds the downlink in flight.
+// same downlink at once send one dlDataRev; the second sender waits until the
+// first has sent it, and finds the downlink in flight.
 func TestRevokeHeldDownlink_ConcurrentAsksSendOneRevoke(t *testing.T) {
 	server, _ := newRevokeServer(t, queueRowStore{err: storage.ErrNotFound}, &pendingRevocations{})
 	session, _ := registerRoamingStation(server)
@@ -206,18 +206,18 @@ func TestRevokeHeldDownlink_ConcurrentAsksSendOneRevoke(t *testing.T) {
 	go func() { second <- server.RevokeHeldDownlink(testutil.TestContext(), expiredHeldDownlink()) }()
 	select {
 	case err := <-second:
-		require.NoError(t, err, "the second sender finds the revoke in flight")
+		t.Fatalf("the second sender decided while the first was sending: %v", err)
 	case <-paused.arrived:
 		t.Error("the second sender reached the in-flight check while the first was sending")
 	case <-time.After(revokeRaceWait):
-		t.Fatal("the second sender neither returned nor reached the in-flight check")
 	}
 	close(paused.resume)
 	require.NoError(t, <-first)
+	require.NoError(t, <-second, "the second sender finds the revoke in flight")
 
 	server.statusSvc = paused.StatusService
 	assert.Equal(t, 1, revokesSentFor(server, session, int64(revokeQueueID)), "one dlDataRev is sent")
 }
 
-// revokeRaceWait bounds how long the race test waits for the second sender.
-const revokeRaceWait = 2 * time.Second
+// revokeRaceWait is how long the race test watches the second sender wait.
+const revokeRaceWait = 200 * time.Millisecond

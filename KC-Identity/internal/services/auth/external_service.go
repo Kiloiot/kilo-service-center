@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/Kiloiot/kilo-service-center/KC-Identity/internal/services/grpcservices"
 	"github.com/google/uuid"
@@ -23,11 +25,11 @@ import (
 // ============================================================================
 
 const (
-	// ProviderOIDC identifies OIDC provider in state storage.
-	ProviderOIDC = "oidc"
+	// ProviderOIDC identifies the OIDC provider in state storage and on linked accounts.
+	ProviderOIDC = models.ExternalProviderOIDC
 
-	// ProviderOAuth2 identifies OAuth2 provider in state storage.
-	ProviderOAuth2 = "oauth2"
+	// ProviderOAuth2 identifies the OAuth2 provider in state storage and on linked accounts.
+	ProviderOAuth2 = models.ExternalProviderOAuth2
 
 	// StateTokenLength is the length of generated state tokens (32 bytes).
 	StateTokenLength = 32
@@ -58,6 +60,7 @@ const (
 	logExternalAuthUserCreateFailed = "external.auth.user.create.failed"
 	logExternalAuthUserCreated      = "external.auth.user.created"
 	logExternalAuthLinkFailed       = "external.auth.link.failed"
+	logExternalAuthLinkRefused      = "external.auth.link.refused"
 	logExternalAuthUserInactive     = "external.auth.user.inactive"
 	logExternalAuthNoMemberships    = "external.auth.no_memberships"
 	logExternalAuthSuccess          = "external.auth.success"
@@ -71,6 +74,15 @@ const (
 	logExternalAuthOrgResolutionFailed = "external.auth.org.resolution.failed"
 	logExternalAuthOrgResolved         = "external.auth.org.resolved"
 	logExternalAuthOrgNotInMemberships = "external.auth.org.not_in_memberships"
+
+	// Reasons an account is not linked to the provider identity.
+	reasonIdentityConflict = "identity_conflict"
+	reasonNoSubject        = "no_subject"
+	reasonAdminAccount     = "admin_account"
+	reasonEmailNotVerified = "email_not_verified"
+	reasonLocalUnconfirmed = "local_password_on_unconfirmed_email"
+	reasonChangedSinceRead = "account_changed_since_read"
+	reasonEmailMismatch    = "email_mismatch"
 )
 
 // RegistrationCallbackClient delivers a registration notification to the
@@ -322,7 +334,9 @@ func (s *ExternalAuthService) CompleteOIDCLogin(ctx context.Context, code, state
 		return nil, ErrEmailNotVerified
 	}
 
-	user, err := s.findOrCreateUserFromOIDC(ctx, claims)
+	user, err := s.findOrCreateExternalUser(ctx,
+		externalIdentity{provider: ProviderOIDC, subject: claims.Sub, email: claims.Email, emailVerified: claims.EmailVerified},
+		externalRegistration{enabled: s.oidcRegEnabled, callbackURL: s.oidcRegCallbackURL})
 	if err != nil {
 		return nil, err
 	}
@@ -403,7 +417,13 @@ func (s *ExternalAuthService) CompleteOAuth2Login(ctx context.Context, code, sta
 		return nil, ErrEmailNotVerified
 	}
 
-	user, err := s.findOrCreateUserFromOAuth2(ctx, userInfo)
+	subject := userInfo.Sub
+	if subject == "" {
+		subject = userInfo.ID
+	}
+	user, err := s.findOrCreateExternalUser(ctx,
+		externalIdentity{provider: ProviderOAuth2, subject: subject, email: userInfo.Email, emailVerified: userInfo.EmailVerified},
+		externalRegistration{enabled: s.oauth2RegEnabled, callbackURL: s.oauth2RegCallbackURL})
 	if err != nil {
 		return nil, err
 	}
@@ -411,102 +431,64 @@ func (s *ExternalAuthService) CompleteOAuth2Login(ctx context.Context, code, sta
 	return s.issueLocalTokensWithOrg(ctx, user, uuid.Nil)
 }
 
-// findOrCreateUserFromOIDC finds existing user by external ID or email, or creates new user.
-func (s *ExternalAuthService) findOrCreateUserFromOIDC(ctx context.Context, claims *OIDCClaims) (*models.User, error) {
-	claims.Email = NormalizeEmail(claims.Email)
-
-	user, err := s.userStore.GetByExternalID(ctx, claims.Sub)
-	if err == nil && user != nil {
-		if err := s.refuseInactive(ctx, user); err != nil {
-			return nil, err
-		}
-		return user, nil
-	}
-
-	user, err = s.userStore.GetByEmail(ctx, claims.Email)
-	if err == nil && user != nil {
-		if err := s.refuseInactive(ctx, user); err != nil {
-			return nil, err
-		}
-		if err := s.linkExternalID(ctx, user, claims.Sub); err != nil {
-			return nil, err
-		}
-		return user, nil
-	}
-
-	if !s.oidcRegEnabled {
-		s.logger.WarnContext(ctx, logExternalAuthRegDisabled, logger.FieldEmail, claims.Email)
-		return nil, ErrRegistrationDisabled
-	}
-
-	newUser := &models.User{
-		ID:         uuid.New(),
-		Email:      claims.Email,
-		ExternalID: &claims.Sub,
-		IsActive:   true,
-		IsAdmin:    false,
-		CreatedAt:  time.Now().UTC(),
-		UpdatedAt:  time.Now().UTC(),
-	}
-
-	if err := s.userStore.Create(ctx, newUser); err != nil {
-		s.logger.ErrorContext(ctx, logExternalAuthUserCreateFailed, logger.FieldError, err)
-		return nil, err
-	}
-
-	s.logger.InfoContext(ctx, logExternalAuthUserCreated, logger.FieldEmail, claims.Email, logger.FieldProvider, ProviderOIDC)
-	s.sendRegistrationCallback(ctx, s.oidcRegCallbackURL, newUser, ProviderOIDC)
-
-	return newUser, nil
+// externalIdentity is what a provider asserts about the person signing in.
+type externalIdentity struct {
+	provider      string
+	subject       string
+	email         string
+	emailVerified bool
 }
 
-// findOrCreateUserFromOAuth2 finds existing user by email or creates new user.
-func (s *ExternalAuthService) findOrCreateUserFromOAuth2(ctx context.Context, userInfo *OAuth2UserInfo) (*models.User, error) {
-	userInfo.Email = NormalizeEmail(userInfo.Email)
+// externalRegistration says whether a provider may create accounts, and whom to tell.
+type externalRegistration struct {
+	enabled     bool
+	callbackURL string
+}
 
-	externalID := userInfo.Sub
-	if externalID == "" {
-		externalID = userInfo.ID
-	}
+// findOrCreateExternalUser returns the account linked to the identity,
+// completes a link stored without its provider, links the account with its
+// email, or creates one when registration allows it.
+func (s *ExternalAuthService) findOrCreateExternalUser(ctx context.Context, identity externalIdentity, registration externalRegistration) (*models.User, error) {
+	identity.email = NormalizeEmail(identity.email)
 
-	if externalID != "" {
-		user, err := s.userStore.GetByExternalID(ctx, externalID)
-		if err == nil && user != nil {
-			if err := s.refuseInactive(ctx, user); err != nil {
-				return nil, err
-			}
-			return user, nil
+	if identity.subject != "" {
+		linked, found, err := s.accountLinkedTo(ctx, identity)
+		if err != nil || found {
+			return linked, err
 		}
 	}
 
-	user, err := s.userStore.GetByEmail(ctx, userInfo.Email)
-	if err == nil && user != nil {
+	user, err := s.userStore.GetByEmail(ctx, identity.email)
+	found, err := s.foundAccount(ctx, user, err)
+	if err != nil {
+		return nil, err
+	}
+	if found {
 		if err := s.refuseInactive(ctx, user); err != nil {
 			return nil, err
 		}
-		if externalID != "" && (user.ExternalID == nil || *user.ExternalID == "") {
-			if err := s.linkExternalID(ctx, user, externalID); err != nil {
-				return nil, err
-			}
+		if err := s.linkExternalIdentity(ctx, user, identity); err != nil {
+			return nil, err
 		}
 		return user, nil
 	}
 
-	if !s.oauth2RegEnabled {
-		s.logger.WarnContext(ctx, logExternalAuthRegDisabled, logger.FieldEmail, userInfo.Email)
+	if !registration.enabled {
+		s.logger.WarnContext(ctx, logExternalAuthRegDisabled, logger.FieldEmail, identity.email)
 		return nil, ErrRegistrationDisabled
 	}
 
 	newUser := &models.User{
 		ID:        uuid.New(),
-		Email:     userInfo.Email,
+		Email:     identity.email,
 		IsActive:  true,
 		IsAdmin:   false,
 		CreatedAt: time.Now().UTC(),
 		UpdatedAt: time.Now().UTC(),
 	}
-	if externalID != "" {
-		newUser.ExternalID = &externalID
+	if identity.subject != "" {
+		newUser.ExternalID = &identity.subject
+		newUser.ExternalProviderType = &identity.provider
 	}
 
 	if err := s.userStore.Create(ctx, newUser); err != nil {
@@ -514,14 +496,133 @@ func (s *ExternalAuthService) findOrCreateUserFromOAuth2(ctx context.Context, us
 		return nil, err
 	}
 
-	s.logger.InfoContext(ctx, logExternalAuthUserCreated, logger.FieldEmail, userInfo.Email, logger.FieldProvider, ProviderOAuth2)
-	s.sendRegistrationCallback(ctx, s.oauth2RegCallbackURL, newUser, ProviderOAuth2)
+	s.logger.InfoContext(ctx, logExternalAuthUserCreated, logger.FieldEmail, identity.email, logger.FieldProvider, identity.provider)
+	s.sendRegistrationCallback(ctx, registration.callbackURL, newUser, identity.provider)
 
 	return newUser, nil
 }
 
+// accountLinkedTo returns the account linked to the identity's provider and
+// subject, or the one linked to the subject before providers were recorded,
+// whose link it completes.
+func (s *ExternalAuthService) accountLinkedTo(ctx context.Context, identity externalIdentity) (*models.User, bool, error) {
+	user, err := s.userStore.GetByExternalIdentity(ctx, identity.provider, identity.subject)
+	if found, err := s.foundAccount(ctx, user, err); err != nil {
+		return nil, false, err
+	} else if found {
+		return user, true, nil
+	}
+	legacy, err := s.userStore.GetByUnrecordedExternalLink(ctx, identity.subject)
+	found, err := s.foundAccount(ctx, legacy, err)
+	if err != nil || !found {
+		return nil, false, err
+	}
+	if err := s.refuseInactive(ctx, legacy); err != nil {
+		return nil, true, err
+	}
+	if err := s.completeUnrecordedLink(ctx, legacy, identity); err != nil {
+		return nil, true, err
+	}
+	return legacy, true, nil
+}
+
+// foundAccount reports whether a lookup found an account; a failed lookup is
+// returned rather than read as absent, so it never leads to a new account.
+func (s *ExternalAuthService) foundAccount(ctx context.Context, user *models.User, err error) (bool, error) {
+	if err == nil && user != nil {
+		return true, nil
+	}
+	if err == nil || errors.Is(err, storage.ErrRecordNotFound) {
+		return false, nil
+	}
+	s.logger.ErrorContext(ctx, logExternalAuthLinkFailed, logger.FieldError, err)
+	return false, fmt.Errorf("%s: %w", errPrefixFindExternalAccount, err)
+}
+
+// completeUnrecordedLink records the provider of a link stored before it was
+// recorded. The provider cannot be derived from the stored link, and the same
+// subject from another provider is another person, so the provider must also
+// assert the account's own email. Such a link may predate the takeover
+// guards, so it passes them too. A refusal does not fall back to the email
+// lookup, which would create a second account for the same person.
+func (s *ExternalAuthService) completeUnrecordedLink(ctx context.Context, user *models.User, identity externalIdentity) error {
+	if err := s.refuseTakeover(ctx, user, identity); err != nil {
+		return err
+	}
+	if NormalizeEmail(user.Email) != identity.email {
+		return s.refuseLink(ctx, identity, reasonEmailMismatch, ErrExternalIdentityLinkRefused)
+	}
+	return s.recordLink(ctx, user, identity)
+}
+
+// linkExternalIdentity binds an account found by email, unless it is bound to
+// another identity or the link would be a takeover.
+func (s *ExternalAuthService) linkExternalIdentity(ctx context.Context, user *models.User, identity externalIdentity) error {
+	switch {
+	case isLinkedTo(user, identity):
+		return nil
+	case user.ExternalID != nil && *user.ExternalID != "":
+		return s.refuseLink(ctx, identity, reasonIdentityConflict, ErrExternalIdentityConflict)
+	case identity.subject == "":
+		return s.refuseLink(ctx, identity, reasonNoSubject, ErrExternalIdentityLinkRefused)
+	}
+	if err := s.refuseTakeover(ctx, user, identity); err != nil {
+		return err
+	}
+	return s.recordLink(ctx, user, identity)
+}
+
+// refuseTakeover refuses a link a matching email alone would grant: to an
+// administrator, from an address the provider did not verify, or to a
+// password account whose email nobody confirmed, whose registrant could be
+// someone else and would keep signing in with that password.
+func (s *ExternalAuthService) refuseTakeover(ctx context.Context, user *models.User, identity externalIdentity) error {
+	switch {
+	case user.IsAdmin:
+		return s.refuseLink(ctx, identity, reasonAdminAccount, ErrExternalIdentityLinkRefused)
+	case !identity.emailVerified:
+		return s.refuseLink(ctx, identity, reasonEmailNotVerified, ErrEmailNotVerified)
+	case !user.EmailVerified && user.PasswordHash != nil:
+		return s.refuseLink(ctx, identity, reasonLocalUnconfirmed, ErrExternalIdentityLinkRefused)
+	}
+	return nil
+}
+
+// recordLink writes only the identity columns of an active account, so an
+// account deactivated since it was read is refused instead of reactivated.
+func (s *ExternalAuthService) recordLink(ctx context.Context, user *models.User, identity externalIdentity) error {
+	err := s.userStore.LinkExternalIdentity(ctx, user.ID, identity.provider, identity.subject)
+	if errors.Is(err, storage.ErrUserInactive) {
+		s.logger.WarnContext(ctx, logExternalAuthUserInactive, logger.FieldUserIDSnake, user.ID)
+		return ErrUserNotActive
+	}
+	if errors.Is(err, storage.ErrExternalLinkRefused) {
+		return s.refuseLink(ctx, identity, reasonChangedSinceRead, ErrExternalIdentityLinkRefused)
+	}
+	if err != nil {
+		s.logger.ErrorContext(ctx, logExternalAuthLinkFailed, logger.FieldError, err)
+		return fmt.Errorf("%s: %w", errPrefixLinkExternalIdentity, err)
+	}
+	user.ExternalID = &identity.subject
+	user.ExternalProviderType = &identity.provider
+	return nil
+}
+
+func isLinkedTo(user *models.User, identity externalIdentity) bool {
+	return identity.subject != "" && user.ExternalID != nil && *user.ExternalID == identity.subject &&
+		user.ExternalProviderType != nil && *user.ExternalProviderType == identity.provider
+}
+
+func (s *ExternalAuthService) refuseLink(ctx context.Context, identity externalIdentity, reason string, refusal error) error {
+	s.logger.WarnContext(ctx, logExternalAuthLinkRefused, logger.FieldEmail, identity.email, logger.FieldProvider, identity.provider, logger.FieldReason, reason)
+	return refusal
+}
+
 // issueLocalTokensWithOrg issues local tokens for the user with optional resolved org.
 func (s *ExternalAuthService) issueLocalTokensWithOrg(ctx context.Context, user *models.User, resolvedOrgID uuid.UUID) (*grpcservices.AuthLoginResult, error) {
+	if err := s.refuseInactive(ctx, user); err != nil {
+		return nil, err
+	}
 	memberships, err := s.membershipStore.ListUserMemberships(ctx, user.ID)
 	if err != nil {
 		return nil, err

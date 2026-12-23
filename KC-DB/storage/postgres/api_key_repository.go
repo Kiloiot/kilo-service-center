@@ -66,19 +66,17 @@ func (r *APIKeyRepository) GetByID(ctx context.Context, id uuid.UUID) (*models.A
 	return &key, nil
 }
 
-// GetByHash retrieves an API key by its SHA-256 hash.
-// The returned IsActive is false when the key is revoked or its owning user is deactivated;
-// service account keys (user_id NULL) depend on the key flag alone.
+// GetByHash retrieves the API key a bearer presents by its SHA-256 hash; a
+// personal key whose owner is deactivated is not found, so it authenticates
+// again once the owner is reactivated.
 func (r *APIKeyRepository) GetByHash(ctx context.Context, hash string) (*models.APIKey, error) {
 	var key models.APIKey
 	query := `
 		SELECT k.id, k.tenant_id, k.org_id, k.user_id, k.name, k.key_hash, k.key_prefix,
-			   k.key_type, k.expires_at, k.last_used_at,
-			   (k.is_active AND (k.user_id IS NULL OR u.is_active)) AS is_active,
-			   k.created_at
+			   k.key_type, k.expires_at, k.last_used_at, k.is_active, k.created_at
 		FROM api_keys k
 		LEFT JOIN users u ON u.id = k.user_id
-		WHERE k.key_hash = $1`
+		WHERE k.key_hash = $1 AND (k.user_id IS NULL OR u.is_active)`
 
 	err := r.db.GetContext(ctx, &key, query, hash)
 	if err != nil {
@@ -89,27 +87,6 @@ func (r *APIKeyRepository) GetByHash(ctx context.Context, hash string) (*models.
 	}
 
 	return &key, nil
-}
-
-// Delete removes an API key by ID
-func (r *APIKeyRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	query := `DELETE FROM api_keys WHERE id = $1`
-
-	result, err := r.db.ExecContext(ctx, query, id)
-	if err != nil {
-		return fmt.Errorf("%s: %w", errWrapDeleteAPIKey, err)
-	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("%s: %w", errWrapGetRowsAffected, err)
-	}
-
-	if rowsAffected == 0 {
-		return fmt.Errorf(errFmtAPIKey, id, storage.ErrRecordNotFound)
-	}
-
-	return nil
 }
 
 // List returns API keys for a tenant and organization with optional user filter

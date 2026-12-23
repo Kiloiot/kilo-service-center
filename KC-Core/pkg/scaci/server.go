@@ -225,9 +225,9 @@ func withSessionValues(parent context.Context, session *Session) context.Context
 	return ctx
 }
 
-// runTracked runs background work a connection handler starts on the server
-// wait group, so Stop waits for it. Only a running handler may call it: its
-// own count keeps the wait group open.
+// runTracked runs background work a connection handler or the idle monitor
+// starts on the server wait group, so Stop waits for it. Only work that holds
+// its own count may call it, which keeps the wait group open.
 func (s *Server) runTracked(task func()) {
 	s.wg.Add(1)
 	go func() {

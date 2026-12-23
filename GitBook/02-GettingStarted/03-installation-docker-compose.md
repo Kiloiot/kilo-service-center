@@ -30,6 +30,12 @@ The `docker compose up` command starts four application services and three infra
 
 Internal gRPC ports (50051, 50052) stay on the Docker network and are not published to the host by default.
 
+The browser reaches the gateway through nginx in `kc-web`, which records the browser's address in `X-Forwarded-For`.
+The gateway trusts that header only from `kc-web`'s fixed address, so sign-in limits apply per browser. The Docker
+network is pinned to `172.29.240.0/24` with `kc-web` at `172.29.240.10`; if that range is taken on your host, set
+`KILOCENTER_NETWORK_SUBNET`, `KILOCENTER_NETWORK_DYNAMIC_RANGE` (inside the subnet) and `KILOCENTER_WEB_ADDRESS`
+(inside the subnet, outside the dynamic range) in `.env`.
+
 ## Step 1: Configure Environment
 
 From the repository root:

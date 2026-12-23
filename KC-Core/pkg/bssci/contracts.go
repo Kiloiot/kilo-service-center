@@ -9,6 +9,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/basestation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/endpoint"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -192,12 +193,6 @@ type StatusService interface {
 	// Session parameter required for SessionOpKey composite key lookup.
 	ExtractQueueMetadata(session *Session, opId int64) (endpointEUI uint64, queueID int64, tenantID string, organizationID *uuid.UUID)
 
-	// UpdatePendingOperationMetadata persists new metadata for an existing
-	// pending row (metadataJSON is the pre-marshaled form of metadata) and,
-	// on success, mirrors it into the cached operation. The DB write comes
-	// first so the cache never runs ahead of the durable state.
-	UpdatePendingOperationMetadata(ctx context.Context, session *Session, opId int64, metadata map[string]interface{}, metadataJSON json.RawMessage) error
-
 	// PersistedOperations returns the raw persisted rows for session resume
 	// hydration; strict decoding stays with the caller.
 	PersistedOperations(ctx context.Context, sessionID int64) ([]PersistedOperation, error)
@@ -324,14 +319,19 @@ type StationEventRecorder interface {
 // an organization certificate).
 type StationCertificateClaim struct {
 	BaseStationEUI uint64
-	Certificate    *x509.Certificate
-	SubjectEUI     *uint64
+	// StationID is the registered station the connect was settled against.
+	StationID   int64
+	Certificate *x509.Certificate
+	SubjectEUI  *uint64
 }
 
 // StationCertificateBinder refuses a connecting base station whose client
 // certificate does not belong to the registered station it claims to be.
 type StationCertificateBinder interface {
 	BindStationCertificate(ctx context.Context, claim StationCertificateClaim) error
+	// CheckStationCertificate refuses, before any connect is read, a
+	// certificate naming station eui that is not the station's current one.
+	CheckStationCertificate(ctx context.Context, eui uint64, cert *x509.Certificate) error
 }
 
 // SCACIBroadcaster forwards via real scaciBroadcaster interface
@@ -405,14 +405,7 @@ type DownlinkCommander interface {
 type SessionDirectory interface {
 	GetConnectedSessions() []map[string]interface{}
 	GetSessionByEUI(bsEui uint64) interface{}
-	SelectBidirectionalSession(tenantID int64, targetBsEui *uint64) (sessionID string, actualBsEui uint64, err error)
 	FindSessionForEndpointAttachment(bsEui uint64) (sessionID string, err error)
-}
-
-// ULTransmitter sends uplink transmit requests
-type ULTransmitter interface {
-	SendULDataTransmit(sessionID string, epEui uint64, nwkSnKey []byte,
-		shAddr uint16, packetCnt uint32, userData []byte, profile string, format uint8) (int64, error)
 }
 
 // StatusRequester sends status requests to base stations
@@ -637,6 +630,9 @@ type UplinkIngestOptions struct {
 	// ServingTenantID is the tenant resolved for the serving connection (BSSCI session or federation source).
 	// Zero falls back to the ingest service's instance tenant (single-tenant CE default).
 	ServingTenantID int64
+	// Reach is the set of endpoints the serving station may report. A BSSCI
+	// uplink of an endpoint outside it is refused; the zero value admits none.
+	Reach propagation.Reach
 }
 
 // UplinkPayload is the canonical input to UplinkIngestService.
@@ -697,19 +693,6 @@ type RelayOutboxWriter interface {
 	// On error, the handler must send a BSSCI error response instead.
 	Enqueue(ctx context.Context, epEUI, bsEUI uint64, rawFrame []byte, receivedAtNs int64) (uuid.UUID, error)
 }
-
-// PropagationReconciler manages automatic endpoint propagation on base station connect.
-//
-// The reconciler is invoked asynchronously when a base station completes handshake
-// (handleConnectComplete), eliminating the need for manual API-triggered propagation.
-//
-// Behavior:
-//   - Streams endpoints across all tenants (cross-tenant roaming support)
-//   - Resolves owner tenant per endpoint
-//   - Processes in configurable batches with rate limiting
-//   - Implements exponential backoff for retry on failures
-//   - Persists progress to survive server restarts
-//
 
 // DetachSignatureValidator validates detach signatures for known and unknown
 // endpoints when detach signature validation is enabled.
@@ -833,6 +816,10 @@ type DownlinkReclaimer interface {
 	// attach propagate for the endpoint was issued: the station discards them
 	// when it takes the attachment (BSSCI §3.8).
 	ReclaimEndpointQueue(ctx context.Context, ownerTenantID int64, epEUI, bsEUI uint64, propagatedAt time.Time) (released int64, err error)
+
+	// ReclaimRelocated returns to pending the owner tenant's downlink queID
+	// its holding station gave up on a relocation dlDataRev, and returns it.
+	ReclaimRelocated(ctx context.Context, ownerTenantID, queID int64, bsEUI uint64) ([]storage.PendingDownlink, error)
 }
 
 // BlueprintDecoder decodes MIOTY payloads using blueprint definitions (MIOTY App Layer Spec)
@@ -926,8 +913,6 @@ type BlueprintResolver interface {
 // propagate messages). Satisfied structurally by the MIOTY message repository.
 type ProtocolMessageStore interface {
 	CreateDetachMessage(ctx context.Context, msg *mioty.DetachMessage, structuredMsg map[string]interface{}) error
-	CreateAttachPropagateMessage(ctx context.Context, msg *mioty.AttachPropagateMessage) error
-	CreateDetachPropagateMessage(ctx context.Context, msg *mioty.DetachPropagateMessage) error
 }
 
 // DLRXStatusStore owns dlRxStatQry correlation rows and dlRxStat reports
@@ -968,6 +953,9 @@ type DownlinkRevocationStore interface {
 // tenant, grouped by endpoint in the order a downlink window takes them.
 type PendingDownlinkLister interface {
 	ListPendingDownlinks(ctx context.Context) ([]storage.PendingDownlink, error)
+	// ListHeldElsewhere lists the tenant's downlinks for the endpoint queued
+	// at a base station other than servingBsEUI.
+	ListHeldElsewhere(ctx context.Context, tenantID int64, epEUI, servingBsEUI uint64) ([]storage.HeldDownlink, error)
 }
 
 // ServingStationLocator decides the base station serving a tenant's
@@ -1042,24 +1030,23 @@ type AttachSessionRecord struct {
 	BaseStationEUI []byte
 }
 
-// AttachPropagateSessionRecord carries the attach-propagate transaction inputs
-// (BSSCI rev1 §5.8 / classic §3.8); the owner tenant scopes every operation.
-type AttachPropagateSessionRecord struct {
-	TenantID        int64
-	EndpointID      int64
-	EndpointUpdates models.EndpointAttachSessionParams
-	EncryptedKey    []byte
-	ShAddr          uint16
-	BaseStationEUI  []byte
-}
-
-// EndpointAttachmentPersistence owns the transactional attach and
-// attach-propagate endpoint-session persistence: one transaction covering the
-// endpoint field update and the endpoint-session upsert, with the primary
-// base station looked up outside the transaction.
+// EndpointAttachmentPersistence owns the transactional over-the-air attach
+// persistence: one transaction covering the endpoint field update and the
+// endpoint-session upsert, with the primary base station looked up outside
+// the transaction.
 type EndpointAttachmentPersistence interface {
 	PersistAttachSession(ctx context.Context, rec AttachSessionRecord) error
-	PersistAttachPropagateSession(ctx context.Context, rec AttachPropagateSessionRecord) error
+}
+
+// PropagatedAttachmentStore keeps a propagate from outliving the attachment
+// decision it carries: an attPrp stands while exactly its decision stands, a
+// detPrp while no endpoint with the EUI is attached by a later decision.
+type PropagatedAttachmentStore interface {
+	AttachmentStands(ctx context.Context, tenantID, endpointID int64, decidedAt *time.Time) (bool, error)
+	DetachmentStands(ctx context.Context, epEUI uint64, decidedAt *time.Time) (bool, error)
+	// MarkAttachmentPropagated records a completed attPrp of the decision made at decidedAt while it
+	// stands; a non-nil servingEUI names the station the endpoint's downlinks go to until one hears it.
+	MarkAttachmentPropagated(ctx context.Context, tenantID, endpointID int64, decidedAt *time.Time, servingEUI *uint64) error
 }
 
 // NetworkSessionKeySource yields the network session key an endpoint currently

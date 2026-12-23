@@ -361,6 +361,9 @@ func TestValidateServiceCenterConfig_Valid(t *testing.T) {
 		AckTimeout:                     DefaultProtocolAckTimeout,
 		ConnectionEstablishmentTimeout: DefaultProtocolConnectionEstablishmentTimeout,
 		SocketWriteTimeout:             DefaultProtocolSocketWriteTimeout,
+		MaxPendingConnections:          DefaultProtocolMaxPendingConnections,
+		MaxPendingPerSource:            DefaultProtocolMaxPendingPerSource,
+		TLSHandshakeTimeout:            DefaultProtocolTLSHandshakeTimeout,
 		StatusRequestInterval:          DefaultProtocolStatusRequestInterval,
 		StatusRequestInitialDelay:      DefaultProtocolStatusRequestInitialDelay,
 		DLRXQueryTimeout:               DefaultProtocolDLRXQueryTimeout,
@@ -393,6 +396,9 @@ func TestValidateServiceCenterConfig_TimingBounds(t *testing.T) {
 			AckTimeout:                     DefaultProtocolAckTimeout,
 			ConnectionEstablishmentTimeout: DefaultProtocolConnectionEstablishmentTimeout,
 			SocketWriteTimeout:             DefaultProtocolSocketWriteTimeout,
+			MaxPendingConnections:          DefaultProtocolMaxPendingConnections,
+			MaxPendingPerSource:            DefaultProtocolMaxPendingPerSource,
+			TLSHandshakeTimeout:            DefaultProtocolTLSHandshakeTimeout,
 			StatusRequestInterval:          DefaultProtocolStatusRequestInterval,
 			StatusRequestInitialDelay:      DefaultProtocolStatusRequestInitialDelay,
 			DLRXQueryTimeout:               DefaultProtocolDLRXQueryTimeout,
@@ -414,6 +420,26 @@ func TestValidateServiceCenterConfig_TimingBounds(t *testing.T) {
 		t.Fatalf("the unmodified base config must validate, got: %v", err)
 	}
 
+	for _, perSource := range []int{0, DefaultProtocolMaxPendingConnections + 1} {
+		cfg := base()
+		cfg.MaxPendingPerSource = perSource
+		if err := ValidateServiceCenterConfig(cfg); err == nil {
+			t.Errorf("max_pending_per_source %d must fail validation", perSource)
+		}
+	}
+
+	badProxy := base()
+	badProxy.ProxyTrustedProxies = []string{"10.128.160.0"}
+	if err := ValidateServiceCenterConfig(badProxy); err == nil {
+		t.Error("a trusted proxy that is not a CIDR must fail validation")
+	}
+
+	goodProxy := base()
+	goodProxy.ProxyTrustedProxies = []string{"10.128.160.0/19", "fd00::/8"}
+	if err := ValidateServiceCenterConfig(goodProxy); err != nil {
+		t.Errorf("trusted proxy CIDRs must validate, got: %v", err)
+	}
+
 	zeroAck := base()
 	zeroAck.AckTimeout = invalidTimingValue
 	if err := ValidateServiceCenterConfig(zeroAck); err == nil {
@@ -430,6 +456,18 @@ func TestValidateServiceCenterConfig_TimingBounds(t *testing.T) {
 	zeroWrite.SocketWriteTimeout = invalidTimingValue
 	if err := ValidateServiceCenterConfig(zeroWrite); err == nil {
 		t.Error("zero socket_write_timeout must fail validation")
+	}
+
+	zeroPending := base()
+	zeroPending.MaxPendingConnections = invalidTimingValue
+	if err := ValidateServiceCenterConfig(zeroPending); err == nil {
+		t.Error("zero max_pending_connections must fail validation")
+	}
+
+	zeroHandshake := base()
+	zeroHandshake.TLSHandshakeTimeout = invalidTimingValue
+	if err := ValidateServiceCenterConfig(zeroHandshake); err == nil {
+		t.Error("zero tls_handshake_timeout must fail validation")
 	}
 
 	zeroStatusInterval := base()

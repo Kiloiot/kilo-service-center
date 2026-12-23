@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/nettransport"
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 )
 
@@ -41,6 +42,7 @@ func newFullyWiredServer(t *testing.T, reconciler AbandonedSessionReconciler) *S
 		TLSCACert:               filepath.Join(certDir, "ca.crt"),
 		CertificatePollInterval: time.Hour,
 		SocketWriteTimeout:      TestFrameWriteTimeout,
+		Admission:               nettransport.AdmissionLimits{MaxPending: 1, HandshakeTimeout: time.Second, MaxPendingPerSource: 1},
 	}
 	server, err := NewServer(cfg, logger.NewNop(), Dependencies{
 		Clock: clock.SystemClock{},
@@ -65,6 +67,7 @@ func newFullyWiredServer(t *testing.T, reconciler AbandonedSessionReconciler) *S
 			EndpointOwners:    struct{ EndpointOwnerResolver }{},
 			AttachPersistence: struct{ EndpointAttachmentPersistence }{},
 			SessionKeys:       struct{ NetworkSessionKeySource }{},
+			Attachments:       struct{ PropagatedAttachmentStore }{},
 			ProtocolMessages:  struct{ ProtocolMessageStore }{},
 			DLRXStatus:        struct{ DLRXStatusStore }{},
 			BaseStationStatus: struct{ BaseStationStatusStore }{},
