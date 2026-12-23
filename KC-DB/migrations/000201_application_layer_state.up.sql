@@ -67,11 +67,11 @@ CREATE TABLE IF NOT EXISTS application_packet_counters (
 CREATE INDEX IF NOT EXISTS idx_application_packet_counters_tenant ON application_packet_counters (tenant_id);
 
 COMMENT ON TABLE application_packet_counters IS
-    'Last packet counter of each kind accepted from an endpoint under its application key (AL 1.1.0 §3.3, §3.5)';
+    'Last packet counter of each kind accepted from an endpoint under the key it counts for (AL 1.1.0 §3.3, §3.5)';
 COMMENT ON COLUMN application_packet_counters.counter_kind IS
     'network: the network packet counter of the other protected modes; application: the application packet counter of the agnosticity modes';
 COMMENT ON COLUMN application_packet_counters.key_check IS
-    'HMAC-SHA256 check value of the application key the counter was accepted under';
+    'HMAC-SHA256 check value of the key the count belongs to: the application key for the application counter, the application session key for the network counter';
 COMMENT ON COLUMN application_packet_counters.counter IS
     'Full 32-bit counter of the last accepted telegram';
 COMMENT ON COLUMN application_packet_counters.packet_cnt IS

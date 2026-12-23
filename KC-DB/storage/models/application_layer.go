@@ -21,7 +21,7 @@ const (
 )
 
 // ApplicationPacketCounter is the last packet counter of one kind accepted
-// from an endpoint under its application key (AL 1.1.0 §3.3, §3.5).
+// from an endpoint under the key it counts for (AL 1.1.0 §3.3, §3.5).
 type ApplicationPacketCounter struct {
 	EndpointID int64
 	TenantID   int64
