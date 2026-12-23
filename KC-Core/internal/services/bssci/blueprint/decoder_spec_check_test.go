@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	pkgblueprint "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
-	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
@@ -59,11 +58,11 @@ func TestDecode_SpecCheckFailuresKeepTheirTokens(t *testing.T) {
 			wantDetail: "format 1: 69615 characters, at most 65536",
 		},
 	}
-	svc := NewDecoderService(logger.NewNop())
+	svc := newTestDecoder(t, &recordedKeys{}, &memoryCounters{})
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			res, err := svc.Decode(testutil.TestContext(),
-				&models.Blueprint{SpecJSON: json.RawMessage(tt.spec)}, []byte{0x01}, 1, nil)
+				&models.Blueprint{SpecJSON: json.RawMessage(tt.spec)}, []byte{0x01}, 1, nil, nil)
 			if err != nil {
 				t.Fatalf("Decode: %v", err)
 			}

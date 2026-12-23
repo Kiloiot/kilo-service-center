@@ -498,12 +498,24 @@ export const BASE_STATION_DETAIL_VIEW_LABELS: Record<
 
 /** Why a payload was not decoded, keyed by DECODE_ERROR_CODE. */
 export const DECODE_FAILURE: Record<string, string> = {
-  [DECODE_ERROR_CODE.PROTECTED_PAYLOAD]:
-    "Protected payload. Decode in your Application Center.",
   [DECODE_ERROR_CODE.PAYLOAD_SIZE_MISMATCH]:
     "The payload size does not match the blueprint.",
   [DECODE_ERROR_CODE.PAYLOAD_TOO_SHORT]:
     "The payload is shorter than the blueprint describes.",
+  [DECODE_ERROR_CODE.APPLICATION_KEY_MISSING]:
+    "Protected payload. The device has no application key.",
+  [DECODE_ERROR_CODE.ATTACHMENT_NONCE_MISMATCH]:
+    "Protected payload. The attachment does not match the device's application key.",
+  [DECODE_ERROR_CODE.FORWARD_SECRECY_REQUIRES_ATTACH]:
+    "Protected payload. Forward secrecy needs an over-the-air attachment.",
+  [DECODE_ERROR_CODE.SESSION_KEY_UNREACHABLE]:
+    "Protected payload. The session key cannot be derived for this attachment.",
+  [DECODE_ERROR_CODE.APPLICATION_SIGNATURE_MISMATCH]:
+    "Protected payload. The application signature does not match.",
+  [DECODE_ERROR_CODE.APPLICATION_COUNTER_NOT_ADVANCED]:
+    "Protected payload. Its counter was already used, so it is refused as a replay.",
+  [DECODE_ERROR_CODE.NETWORK_COUNTER_REUSED]:
+    "Protected payload. Its network packet counter was already used, so it is refused as a replay.",
 };
 
 /** A device's Activity table: its events and uplinks in the Events Log columns. */

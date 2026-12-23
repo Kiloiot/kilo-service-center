@@ -134,9 +134,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `migrate -command decode-history -tenant <id>` before and after the upgrade to compare the
   decoding outcomes of one owner's uplinks. `"crypto": null` and `"crypto": ""` read as
   no protection, as before.
-- **Protected payloads are no longer shown as decoded values.** A payload whose blueprint declares
-  application layer cryptography is reported with `blueprint.error.protected_payload_requires_ac`
-  and delivered unchanged to the application center.
+- **Protected payloads are decoded with the endpoint's application key.** A payload whose blueprint
+  declares application layer cryptography is opened in its mode as section 3 of the specification
+  defines, then decoded, and is still delivered unchanged to the application center. One whose
+  application signature does not verify, whose application packet counter was already used, or
+  whose endpoint has no application key is reported as not decoded with its own code, for example
+  `blueprint.error.application_signature_mismatch`; a decode preview has no endpoint and reports
+  `blueprint.error.application_key_missing`. Because another organization's base station can
+  replay a captured telegram, the modes that count with the network packet counter refuse one that
+  is not ahead of the last accepted in the endpoint's current session (a new over-the-air attach restarts the count), with
+  `blueprint.error.network_counter_reused`; the receptions of one telegram by several stations
+  still decode. Use the authenticity or agnosticity modes on a shared network: the
+  confidentiality-only modes have no signature and cannot detect a wrong key.
 - **An uplink can carry up to 245 bytes of payload** instead of 200. A longer one is refused whichever
   service center the endpoint belongs to.
 - **`blueprint_input` refuses a specification the decoder could not use**: an unknown component type

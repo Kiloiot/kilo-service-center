@@ -262,7 +262,11 @@ func (svc *UplinkIngestServiceImpl) Ingest(
 						formatID = *ulDataMsg.Format
 					}
 
-					decodeResult, decodeErr := svc.blueprintDecoder.Decode(ownerCtx, bp, ulDataMsg.UserData, formatID, calibration)
+					uplink := &pkgblueprint.Uplink{
+						TenantID: ownerTenantID, EndpointID: epModel.ID,
+						EpEUI: payload.EpEUI, PacketCnt: payload.PacketCnt, RxTime: payload.RxTime,
+					}
+					decodeResult, decodeErr := svc.blueprintDecoder.Decode(ownerCtx, bp, ulDataMsg.UserData, formatID, calibration, uplink)
 					if decodeErr != nil {
 						svc.logger.WarnContext(ownerCtx, bssci.LogBSSCIBlueprintDecodeError,
 							logger.FieldEpEuiSnake, payload.EpEUI, logger.FieldBlueprintID, bp.ID, logger.FieldError, decodeErr)

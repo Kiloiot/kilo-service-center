@@ -152,7 +152,7 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 		&cfg.RegistryProvider,
 		infra.LoggerIface,
 		blueprintTxBridge{run: adapters.NewBlueprintTransactionAdapter(infra.Storage).Run},
-		blueprintresolver.NewDecoderService(infra.LoggerIface),
+		protocol.BlueprintDecoder,
 	)
 	log.Info(LogBlueprintServiceWired)
 

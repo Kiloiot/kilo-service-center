@@ -64,6 +64,7 @@ type ProtocolServers struct {
 	EndpointOwners      bssci.EndpointOwnerResolver
 	DownlinkReclaimer   *bssciservices.DownlinkReclaimer
 	BlueprintResolver   *blueprintresolver.ResolverService // decodes uplinks; also finds what pinning pins
+	BlueprintDecoder    *blueprintresolver.DecoderService  // the one payload decoder; the decode preview uses it too
 }
 
 // BuildProtocolServers constructs and starts BSSCI and (optionally) SCACI servers.
@@ -215,7 +216,10 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 	if err != nil {
 		return nil, err
 	}
-	decoderSvc := blueprintresolver.NewDecoderService(infra.LoggerIface)
+	decoderSvc, err := newBlueprintDecoder(infra)
+	if err != nil {
+		return nil, err
+	}
 
 	attachments, err := buildAttachmentDecisions(infra, bssciInfra, bssciSvcBundle.EPStatusBroadcaster, mqttAttachmentEvents, backgroundWork)
 	if err != nil {
@@ -544,6 +548,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		EndpointOwners:      endpointOwners,
 		DownlinkReclaimer:   downlinkReclaimer,
 		BlueprintResolver:   resolverSvc,
+		BlueprintDecoder:    decoderSvc,
 	}, nil
 }
 
@@ -801,7 +806,10 @@ func BuildFederationIngestDeps(_ context.Context, infra *Infrastructure) (*bssci
 	if err != nil {
 		return nil, err
 	}
-	decoderSvc := blueprintresolver.NewDecoderService(infra.LoggerIface)
+	decoderSvc, err := newBlueprintDecoder(infra)
+	if err != nil {
+		return nil, err
+	}
 
 	cfg := infra.Config
 	syntheticEUI := syntheticBsEUI(cfg.Protocol.Federation.SyntheticBsEUI, infra.Log)
@@ -840,6 +848,21 @@ func BuildFederationIngestDeps(_ context.Context, infra *Infrastructure) (*bssci
 		infra.TenantID,
 		syntheticEUI,
 	)
+}
+
+// newBlueprintDecoder builds the payload decoder every caller shares: uplink
+// ingest, federation ingest and the decode preview.
+func newBlueprintDecoder(infra *Infrastructure) (*blueprintresolver.DecoderService, error) {
+	keys, err := bssciservices.NewApplicationSessionKeySource(infra.Repos.Endpoints, infra.Repos.EndpointSessions,
+		infra.Repos.ApplicationKeys)
+	if err != nil {
+		return nil, err
+	}
+	return blueprintresolver.NewDecoderService(infra.LoggerIface, blueprintresolver.ApplicationLayer{
+		Keys:            keys,
+		Counters:        infra.Repos.ApplicationCounters,
+		DuplicateWindow: uplinkWindows(infra.Config).Duplicate,
+	})
 }
 
 // uplinkWindows converts the validated protocol settings into the windows the

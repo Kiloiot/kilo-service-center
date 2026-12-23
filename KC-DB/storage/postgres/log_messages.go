@@ -260,6 +260,12 @@ const (
 	errWrapUpdateRoamingEventsEpEui                = "update roaming_events.ep_eui"
 	errWrapVerifyEndpointOwnership                 = "verify endpoint ownership"
 
+	// application_session_key_repository.go, application_packet_counter_repository.go
+	errWrapGetApplicationSessionKey        = "get application session key"
+	errWrapSaveApplicationSessionKey       = "save application session key"
+	errWrapGetApplicationPacketCounter     = "get application packet counter"
+	errWrapAdvanceApplicationPacketCounter = "advance application packet counter"
+
 	// endpoint_session_repository.go
 	errWrapCreateDeviceSession          = "failed to create device session"
 	errWrapErrorIteratingDeviceSessions = "error iterating device sessions"

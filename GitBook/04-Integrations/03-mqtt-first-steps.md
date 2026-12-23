@@ -169,7 +169,7 @@ mosquitto_sub -h localhost -p 1883 \
 - `responseExp` is `true` when the endpoint expects a response in that window.
 - `dlAck` is `true` when the endpoint acknowledges the downlink it received in its previous window.
 - `duplicate` is `true` when the endpoint reused a packet counter, with `packetCntReused` when that happened outside the duplicate window.
-- `decodeStatus` is `success`, `failed`, `skipped` (no blueprint) or `pending`. On success `decodedPayload` holds the decoded values and `blueprintTypeEui` names the blueprint's device type; on failure `decodeErrorCode` names the reason, for example `blueprint.error.protected_payload_requires_ac` for a payload that only your application center can decode, or `blueprint.error.payload_size_mismatch` for a payload that does not have the length the blueprint describes. `data` always holds the payload as it was received.
+- `decodeStatus` is `success`, `failed`, `skipped` (no blueprint) or `pending`. On success `decodedPayload` holds the decoded values and `blueprintTypeEui` names the blueprint's device type; on failure `decodeErrorCode` names the reason, for example `blueprint.error.application_signature_mismatch` for a protected payload whose application signature does not verify, or `blueprint.error.payload_size_mismatch` for a payload that does not have the length the blueprint describes. `data` always holds the payload as it was received.
 
 ### `event/attach`
 

@@ -15,27 +15,38 @@ import (
 )
 
 // DecoderService implements the BlueprintDecoder interface for payload decoding.
-// It decodes payloads according to the MIOTY Application Layer Specification 1.1.0, section 2.2.
+// It decodes payloads according to the MIOTY Application Layer Specification
+// 1.1.0, section 2.2, after opening them per section 3.
 type DecoderService struct {
-	log logger.Logger
+	log     logger.Logger
+	openers map[blueprint.CryptoMode]payloadOpener
 }
 
 // componentBlueprintDecoder labels this component in structured logs.
 const componentBlueprintDecoder = "blueprint-decoder"
 
-// NewDecoderService creates a new DecoderService instance.
-func NewDecoderService(log logger.Logger) *DecoderService {
-	return &DecoderService{log: log.WithField(logger.FieldComponent, componentBlueprintDecoder)}
+// NewDecoderService creates a decoder that opens protected payloads with layer.
+func NewDecoderService(log logger.Logger, layer ApplicationLayer) (*DecoderService, error) {
+	if layer.Keys == nil || layer.Counters == nil {
+		return nil, errNilApplicationLayer
+	}
+	return &DecoderService{
+		log:     log.WithField(logger.FieldComponent, componentBlueprintDecoder),
+		openers: newPayloadOpeners(layer),
+	}, nil
 }
 
-// Decode decodes raw payload using blueprint spec for given format ID.
-// Implements the BlueprintDecoder interface: a payload that cannot be decoded is a failed result, not an error.
+// Decode decodes raw payload using blueprint spec for given format ID; uplink
+// names the telegram it arrived in, nil for a preview. Implements the
+// BlueprintDecoder interface: a payload that cannot be decoded is a failed
+// result, and only unavailable application layer state is an error.
 func (s *DecoderService) Decode(
 	ctx context.Context,
 	bp *models.Blueprint,
 	userData []byte,
 	formatID uint8,
 	calibration map[string]interface{},
+	uplink *blueprint.Uplink,
 ) (*blueprint.DecodeResult, error) {
 	spec, err := blueprint.ParseAndValidate(bp.SpecJSON)
 	if err != nil {
@@ -51,7 +62,10 @@ func (s *DecoderService) Decode(
 			fmt.Sprintf(errFmtFormatIDNotInBlueprint, formatID, blueprint.FormatName(formatID)),
 		), nil
 	}
-	decoded, err := decodeFormat(format, userData, mergeCalibration(spec.Calibration, calibration))
+	decoded, err := s.decodeFormat(ctx, format, uplink, userData, mergeCalibration(spec.Calibration, calibration))
+	if errors.Is(err, errApplicationLayerUnavailable) {
+		return nil, err
+	}
 	if err != nil {
 		s.log.DebugContext(ctx, LogBlueprintPayloadDecodeFailed,
 			logger.FieldBlueprintID, bp.ID,
@@ -67,23 +81,27 @@ func (s *DecoderService) Decode(
 	return blueprint.NewDecodeResult(decoded, formatID, bp.Version), nil
 }
 
-// decodeFormat reads no payload bit before the format is known to be unprotected.
-func decodeFormat(format *blueprint.PayloadFormat, userData []byte, calibration map[string]interface{}) (map[string]interface{}, error) {
+// decodeFormat reads no payload bit before the payload is opened with its cryptography mode.
+func (s *DecoderService) decodeFormat(
+	ctx context.Context, format *blueprint.PayloadFormat, uplink *blueprint.Uplink, userData []byte, calibration map[string]interface{},
+) (map[string]interface{}, error) {
 	mode, err := format.CryptoMode()
 	if err != nil {
 		return nil, err
 	}
-	if mode.Protected() {
-		return nil, &blueprint.DecodeError{
-			Token:  blueprint.ErrProtectedPayload,
-			Detail: fmt.Sprintf(errFmtCryptoModeProtected, uint8(mode)),
-		}
+	opener, ok := s.openers[mode]
+	if !ok {
+		return nil, fmt.Errorf(errFmtNoPayloadOpener, uint8(mode))
 	}
 	program, err := compileFormat(format)
 	if err != nil {
 		return nil, err
 	}
-	return program.decodePayload(userData, calibration)
+	applicationData, err := opener.open(ctx, uplink, userData)
+	if err != nil {
+		return nil, err
+	}
+	return program.decodePayload(applicationData, calibration)
 }
 
 func (s *DecoderService) refuseBlueprint(ctx context.Context, bp *models.Blueprint, err error) *blueprint.DecodeResult {

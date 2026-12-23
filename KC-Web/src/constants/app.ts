@@ -761,9 +761,18 @@ export const DECODE_STATUS = {
 
 /** Blueprint error tokens (KC-Core pkg/blueprint) that have a text of their own. */
 export const DECODE_ERROR_CODE = {
-  PROTECTED_PAYLOAD: "blueprint.error.protected_payload_requires_ac",
   PAYLOAD_SIZE_MISMATCH: "blueprint.error.payload_size_mismatch",
   PAYLOAD_TOO_SHORT: "blueprint.error.payload_too_short",
+  APPLICATION_KEY_MISSING: "blueprint.error.application_key_missing",
+  ATTACHMENT_NONCE_MISMATCH: "blueprint.error.attachment_nonce_mismatch",
+  FORWARD_SECRECY_REQUIRES_ATTACH:
+    "blueprint.error.forward_secrecy_requires_attach",
+  SESSION_KEY_UNREACHABLE: "blueprint.error.session_key_unreachable",
+  APPLICATION_SIGNATURE_MISMATCH:
+    "blueprint.error.application_signature_mismatch",
+  APPLICATION_COUNTER_NOT_ADVANCED:
+    "blueprint.error.application_counter_not_advanced",
+  NETWORK_COUNTER_REUSED: "blueprint.error.network_counter_reused",
 } as const;
 
 /** Hex characters of an uplink payload an Activity caption shows before it is cut short. */

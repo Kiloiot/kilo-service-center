@@ -838,6 +838,7 @@ type BlueprintDecoder interface {
 	//   - userData: Raw payload bytes to decode
 	//   - formatID: MIOTY format identifier from uplink message
 	//   - calibration: Per-endpoint calibration data (can be nil)
+	//   - uplink: The telegram the payload arrived in, whose keys and counters open a protected payload
 	//
 	// Returns:
 	//   - DecodeResult: Success with decodedData, or failure with errorCode/errorDetail
@@ -846,7 +847,7 @@ type BlueprintDecoder interface {
 	// Decode errors (invalid JSON, missing fields, etc.) are returned as DecodeResult
 	// with Success=false and appropriate error token from errors_catalog.go.
 	Decode(ctx context.Context, bp *models.Blueprint, userData []byte,
-		formatID uint8, calibration map[string]interface{}) (*blueprint.DecodeResult, error)
+		formatID uint8, calibration map[string]interface{}, uplink *blueprint.Uplink) (*blueprint.DecodeResult, error)
 }
 
 // BlueprintResolver finds blueprints for endpoints based on TypeEUI and device model

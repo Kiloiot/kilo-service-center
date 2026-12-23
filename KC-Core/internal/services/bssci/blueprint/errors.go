@@ -23,7 +23,6 @@ var (
 // Error format strings for failures that carry positional or value context.
 const (
 	errFmtFormatIDNotInBlueprint = "format_id=%d (%s) not found in blueprint"
-	errFmtCryptoModeProtected    = "crypto mode 0x%02X"
 	errFmtPayloadBitsShort       = "need %d bits at bit %d, payload has %d bits"
 	errFmtPayloadBitsUnused      = "blueprint describes %d of %d payload bits"
 	errFmtPayloadBitsRead        = "components read more than %d bits"
@@ -39,7 +38,22 @@ const (
 	errFmtFunctionArguments      = "function %s takes %d arguments, got %d"
 	errFmtCalibrationKeyNotFound = "calibration key '%s' not found"
 	errFmtCalibrationNotNumeric  = "calibration key '%s' is not a number"
+	errFmtCounterNotAdvanced     = "packet counter %d is not above the last accepted %d"
+	errFmtCounterRecorded        = "packet counter %d is already recorded"
+	errFmtNoPayloadOpener        = "no opener for crypto mode 0x%02X"
 )
+
+// Details of application layer refusals.
+const (
+	detailNoEndpoint       = "a preview has no endpoint to take the application key from"
+	detailCountedSignature = "the signature verifies with no application packet counter that can follow"
+)
+
+// errApplicationLayerUnavailable marks a failure to read or record application layer state.
+var errApplicationLayerUnavailable = errors.New("application layer state is unavailable")
+
+// errNilApplicationLayer rejects a decoder built without application session keys or packet counters.
+var errNilApplicationLayer = errors.New("blueprint decoder: application session keys and packet counters are required")
 
 // errWrapListUnpinned prefixes a failed read of a tenant's endpoints without a snapshot.
 const errWrapListUnpinned = "list endpoints without a snapshot"
