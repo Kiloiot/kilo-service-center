@@ -307,7 +307,7 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 		Endpoints: grpcSvcBundle.EndpointSvc,
 		Events:    protocol.BSSCIServices.AuditLogger,
 		Audit:     auditRecorder,
-		Stations:  infra.Repos.BaseStations,
+		Stations:  infra.StationView(),
 		Log:       infra.LoggerIface,
 	})
 	if err != nil {

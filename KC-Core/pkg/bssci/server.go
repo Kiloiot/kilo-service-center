@@ -133,6 +133,7 @@ type Server struct {
 	downlinkRevoke     DownlinkRevocationStore
 	pendingDownlinks   PendingDownlinkLister
 	servingStations    ServingStationLocator
+	stationSight       StationSight
 
 	// Automatic propagation (BSSCI §5.8.3)
 	propagationSvc propagation.Service
@@ -216,6 +217,7 @@ type ProtocolServices struct {
 	ServingStations    ServingStationLocator
 	AttachmentDecider  AttachmentDecider
 	StationEvents      StationEventRecorder
+	StationSight       StationSight
 }
 
 func (p ProtocolServices) missing() string {
@@ -232,6 +234,7 @@ func (p ProtocolServices) missing() string {
 		required{depNameServingStationLocator, p.ServingStations == nil},
 		required{depNameAttachmentDecider, p.AttachmentDecider == nil},
 		required{depNameStationEventRecorder, p.StationEvents == nil},
+		required{depNameStationSight, p.StationSight == nil},
 	)
 }
 
@@ -413,6 +416,7 @@ func NewServer(cfg *Config, log logger.Logger, deps Dependencies) (*Server, erro
 		downlinkRevoke:     deps.Storage.DownlinkRevoke,
 		pendingDownlinks:   deps.Storage.PendingDownlinks,
 		servingStations:    deps.Protocol.ServingStations,
+		stationSight:       deps.Protocol.StationSight,
 		attachPersistence:  deps.Storage.AttachPersistence,
 		sessionKeys:        deps.Storage.SessionKeys,
 

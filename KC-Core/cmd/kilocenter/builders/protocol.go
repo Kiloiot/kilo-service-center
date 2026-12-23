@@ -151,7 +151,6 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 
 	bssciSvcBundle, err := bssciservices.NewBSSCIServices(
 		infra.Repos.BaseStationSessions,
-		infra.Repos.BaseStations,
 		infra.Repos.PendingOperations,
 		infra.Repos.Downlinks,
 		infra.SystemEventStore,
@@ -316,6 +315,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 			ServingStations:    bssciSvcBundle.ServingStations,
 			AttachmentDecider:  attachments.decider,
 			StationEvents:      infra.EventRecorder,
+			StationSight:       infra.StationView(),
 		},
 		Storage: bssci.StorageContracts{
 			Events:            bssciInfra.SystemEventStore,
@@ -807,7 +807,7 @@ func BuildFederationIngestDeps(_ context.Context, infra *Infrastructure) (*bssci
 	syntheticEUI := syntheticBsEUI(cfg.Protocol.Federation.SyntheticBsEUI, infra.Log)
 
 	downlinkEvents, err := bssciservices.NewAuditLogger(bssciservices.AuditLogDeps{
-		Events: infra.SystemEventStore, Downlinks: infra.Repos.Downlinks, Stations: infra.Repos.BaseStations,
+		Events: infra.SystemEventStore, Downlinks: infra.Repos.Downlinks, Stations: infra.StationView(),
 		Clock: infra.Clock, Logger: infra.LoggerIface,
 	})
 	if err != nil {

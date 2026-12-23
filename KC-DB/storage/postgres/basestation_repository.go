@@ -140,22 +140,18 @@ const (
 	sqlGetBaseStationByEUI       = `SELECT` + baseStationColumns + ` FROM basestations WHERE tenant_id = $1 AND bs_eui = $2`
 	sqlGetBaseStationByEUIGlobal = `SELECT` + baseStationColumns + ` FROM basestations WHERE bs_eui = $1`
 	sqlDeleteBaseStationByEUI    = `DELETE FROM basestations WHERE tenant_id = $1 AND bs_eui = $2 RETURNING` + baseStationColumns
-	sqlOwnedStations             = `SELECT bs_eui FROM basestations WHERE tenant_id = $1 AND bs_eui = ANY($2)`
+	sqlOwnedStations             = `SELECT bs_eui, id, name FROM basestations WHERE tenant_id = $1 AND bs_eui = ANY($2)`
 )
 
-// OwnedStations returns which of the stations the tenant registered, in one query.
-func (r *BaseStationRepository) OwnedStations(ctx context.Context, tenantID int64, euis []uint64) ([]uint64, error) {
+// OwnedStations returns which of the stations the tenant registered, with their IDs and names, in one query.
+func (r *BaseStationRepository) OwnedStations(ctx context.Context, tenantID int64, euis []uint64) ([]models.OwnedStation, error) {
 	asked := make(pq.ByteaArray, len(euis))
 	for i, eui := range euis {
 		asked[i] = mioty.EUI64Bytes(eui)
 	}
-	var rows [][]byte
-	if err := r.db.SelectContext(ctx, &rows, sqlOwnedStations, tenantID, asked); err != nil {
+	owned := []models.OwnedStation{}
+	if err := r.db.SelectContext(ctx, &owned, sqlOwnedStations, tenantID, asked); err != nil {
 		return nil, fmt.Errorf("%s: %w", errWrapOwnedStations, err)
-	}
-	owned := make([]uint64, len(rows))
-	for i, eui := range rows {
-		owned[i] = mioty.EUI64FromBytes(eui)
 	}
 	return owned, nil
 }

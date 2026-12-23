@@ -545,7 +545,7 @@ func (s *Server) recordAttachEvent(ownerCtx context.Context, heardBy *Session, o
 	rxTime, _ := metadata["rxTime"].(int64)
 	rssi, _ := metadata["rssi"].(float64)
 	snr, _ := metadata["snr"].(float64)
-	station := IdentifyStation(ownerCtx, s.basestationRepo, ownerTenantID, heardBy.BaseStationEUI)
+	station := IdentifyStation(ownerCtx, s.stationSight, ownerTenantID, heardBy.BaseStationEUI)
 	details := map[string]interface{}{
 		models.EventDetailKeyEpEui:     mioty.FormatEUI64(epEUI),
 		models.EventDetailKeyAttachCnt: attachCnt,

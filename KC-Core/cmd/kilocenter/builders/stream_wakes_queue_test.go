@@ -126,7 +126,7 @@ func TestStreamWakes_EveryQueueChangeReachesAnEndpointManagersStream(t *testing.
 	t.Cleanup(stop)
 	stream := endpointManagerStream(t, repos, tenantID, wakes)
 	queue, err := bssciservices.NewAuditLogger(bssciservices.AuditLogDeps{
-		Events: repos.SystemEvents, Downlinks: repos.Downlinks, Stations: repos.BaseStations,
+		Events: repos.SystemEvents, Downlinks: repos.Downlinks, Stations: stationview.NewDirectory(repos.BaseStations),
 		Clock: pkgclock.SystemClock{}, Logger: logger.NewNop(),
 	})
 	require.NoError(t, err)

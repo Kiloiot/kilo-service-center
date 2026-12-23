@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/downlinks"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
-	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // messageSvcFake is what the downlink listing, edit and DL RX status fakes
@@ -58,13 +58,6 @@ func (f downlinkFakes) withDefaults() downlinkFakes {
 	return f
 }
 
-// everyStationRegistered has every base station registered to the caller's tenant.
-type everyStationRegistered struct{}
-
-func (everyStationRegistered) GetByEUI(context.Context, int64, []byte) (*models.BaseStation, error) {
-	return &models.BaseStation{}, nil
-}
-
 // discardedDownlinkEvents accepts every downlink announcement.
 type discardedDownlinkEvents struct{}
 
@@ -87,7 +80,7 @@ func buildDownlinkHandlerDeps(f downlinkFakes) (DownlinkHandlerDeps, error) {
 	f = f.withDefaults()
 	commands, err := downlinks.NewService(downlinks.Deps{
 		Queuer: f.queuer, Editor: f.messages, Revoker: f.revoker, Endpoints: f.endpoints, Events: f.events, Audit: f.audit,
-		Stations: everyStationRegistered{}, Log: logger.NewNop(),
+		Stations: stationtest.Directory(stationtest.Everyone{}), Log: logger.NewNop(),
 	})
 	if err != nil {
 		return DownlinkHandlerDeps{}, err

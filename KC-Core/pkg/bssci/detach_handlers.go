@@ -583,7 +583,7 @@ func (s *Server) recordDetachEvent(c detachCompletion) {
 		CreatedAt: s.clock.Now(),
 	}
 	if c.session.ownedBy(c.ownerTenantID) {
-		IdentifyStation(c.ownerCtx, s.basestationRepo, c.ownerTenantID, c.session.BaseStationEUI).AddDetails(details)
+		IdentifyStation(c.ownerCtx, s.stationSight, c.ownerTenantID, c.session.BaseStationEUI).AddDetails(details)
 		event.EventType, event.Severity = models.EventTypeEndpointDetached, SeverityInfo
 		event.Title = fmt.Sprintf(models.EventTitleEndpointDetachedViaBS, epEUI, mioty.FormatEUI64(c.session.BaseStationEUI))
 		event.Description = eventDescEndpointDetached

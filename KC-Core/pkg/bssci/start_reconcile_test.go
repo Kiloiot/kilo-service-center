@@ -61,6 +61,7 @@ func newFullyWiredServer(t *testing.T, reconciler AbandonedSessionReconciler) *S
 			ServingStations:    struct{ ServingStationLocator }{},
 			AttachmentDecider:  struct{ AttachmentDecider }{},
 			StationEvents:      struct{ StationEventRecorder }{},
+			StationSight:       struct{ StationSight }{},
 		},
 		Storage: StorageContracts{
 			Events:            struct{ EventStore }{},

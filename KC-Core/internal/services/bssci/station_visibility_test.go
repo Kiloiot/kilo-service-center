@@ -17,6 +17,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // otherTenantsStation is a station none of these tests' tenants registered.
@@ -33,7 +34,7 @@ func sharedNetworkStations() StationSight {
 // unreachableOwners cannot tell which stations a tenant registered.
 type unreachableOwners struct{}
 
-func (unreachableOwners) OwnedStations(context.Context, int64, []uint64) ([]uint64, error) {
+func (unreachableOwners) OwnedStations(context.Context, int64, []uint64) ([]models.OwnedStation, error) {
 	return nil, errors.New("station registry unreachable")
 }
 

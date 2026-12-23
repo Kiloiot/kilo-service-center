@@ -497,6 +497,7 @@ const (
 	depNamePropagatedAttachmentStore   = "propagated attachment store"
 	depNameStatusService               = "status service"
 	depNameStationEventRecorder        = "station event recorder"
+	depNameStationSight                = "station sight"
 	depNameTenantResolver              = "tenant resolver"
 	depNameUplinkIngestService         = "uplink ingest service"
 	depNameVersionNegotiator           = "version negotiator"

@@ -12,12 +12,8 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/authz"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
-
-// ForeignSignalVisible decides whether a tenant sees the radio values of a
-// reception by another tenant's base station; the station stays unnamed
-// either way.
-const ForeignSignalVisible = true
 
 // NoStation is the stand-in that leaves another tenant's station unnamed.
 const NoStation uint64 = 0
@@ -45,7 +41,7 @@ func Tenant(tenantID int64) Viewer {
 
 // Ownership finds which of the stations a tenant registered.
 type Ownership interface {
-	OwnedStations(ctx context.Context, tenantID int64, euis []uint64) ([]uint64, error)
+	OwnedStations(ctx context.Context, tenantID int64, euis []uint64) ([]models.OwnedStation, error)
 }
 
 // Directory answers which base stations a viewer may know.
@@ -62,9 +58,9 @@ func NewDirectory(owners Ownership) *Directory {
 // administrator needs none.
 func (d *Directory) Sight(ctx context.Context, viewer Viewer, euis ...uint64) (Sight, error) {
 	if viewer.Admin {
-		return Sight{everything: true, foreignSignal: ForeignSignalVisible}, nil
+		return Sight{everything: true}, nil
 	}
-	sight := Sight{own: map[uint64]struct{}{}, foreignSignal: ForeignSignalVisible}
+	sight := Sight{own: map[uint64]models.OwnedStation{}}
 	asked := distinctStations(euis)
 	if len(asked) == 0 {
 		return sight, nil
@@ -73,8 +69,8 @@ func (d *Directory) Sight(ctx context.Context, viewer Viewer, euis ...uint64) (S
 	if err != nil {
 		return Sight{}, fmt.Errorf("station view: %w", err)
 	}
-	for _, eui := range owned {
-		sight.own[eui] = struct{}{}
+	for _, station := range owned {
+		sight.own[station.EUI.ToUint64()] = station
 	}
 	return sight, nil
 }

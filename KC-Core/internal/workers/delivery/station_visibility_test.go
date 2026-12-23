@@ -82,7 +82,7 @@ func TestWorker_AnUplinkHeardOnlyByAnotherTenantsStationStillArrives(t *testing.
 // unreachableOwners cannot tell which stations a tenant registered.
 type unreachableOwners struct{}
 
-func (unreachableOwners) OwnedStations(context.Context, int64, []uint64) ([]uint64, error) {
+func (unreachableOwners) OwnedStations(context.Context, int64, []uint64) ([]models.OwnedStation, error) {
 	return nil, errors.New("station registry unreachable")
 }
 

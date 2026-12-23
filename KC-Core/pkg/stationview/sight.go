@@ -1,13 +1,22 @@
 package stationview
 
-import "github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+import (
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
+)
 
 // Sight is what one viewer may know of the stations a Directory resolved;
 // a station outside them reads as another tenant's.
 type Sight struct {
-	everything    bool
-	own           map[uint64]struct{}
-	foreignSignal bool
+	everything bool
+	own        map[uint64]models.OwnedStation
+}
+
+// Own is the viewer's own record of the station; false for a station the
+// viewer may not know, and for an administrator's sight, which holds none.
+func (s Sight) Own(eui uint64) (models.OwnedStation, bool) {
+	station, own := s.own[eui]
+	return station, own
 }
 
 // Shows reports whether the viewer may know the station.
@@ -71,26 +80,30 @@ func (s Sight) Uplink(msg *mioty.ULDataMessage, standIn uint64) *mioty.ULDataMes
 		return &seen
 	}
 	seen.BsEui = standIn
-	if !s.foreignSignal {
-		seen.SNR, seen.RSSI, seen.EqSnr, seen.Subpackets = 0, 0, nil, nil
-	}
 	return &seen
 }
 
+// receptions keeps the viewer's own receptions and merges every reception by
+// another tenant's station into one under standIn, the strongest by SNR (the
+// first on a tie), at the place of the first, so the rows never count them.
 func (s Sight) receptions(receptions []mioty.BaseStationReception, standIn uint64) []mioty.BaseStationReception {
 	if receptions == nil {
 		return nil
 	}
-	seen := make([]mioty.BaseStationReception, len(receptions))
-	for i, reception := range receptions {
-		seen[i] = reception
+	seen := make([]mioty.BaseStationReception, 0, len(receptions))
+	foreignAt := -1
+	for _, reception := range receptions {
 		if s.Shows(reception.BsEui) {
+			seen = append(seen, reception)
 			continue
 		}
-		seen[i].BsEui = standIn
-		if !s.foreignSignal {
-			seen[i].Snr, seen[i].Rssi, seen[i].EqSnr, seen[i].Subpackets = 0, 0, nil, nil
-			seen[i].DlRxSnr, seen[i].DlRxRssi = nil, nil
+		reception.BsEui = standIn
+		switch {
+		case foreignAt < 0:
+			foreignAt = len(seen)
+			seen = append(seen, reception)
+		case reception.Snr > seen[foreignAt].Snr:
+			seen[foreignAt] = reception
 		}
 	}
 	return seen

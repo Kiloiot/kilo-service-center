@@ -97,7 +97,7 @@ func CreateTestServices(log logger.Logger, eventStore interfaces.SystemEventStor
 		recorder = &repodoubles.SystemEventStore{}
 	}
 	auditLogger, err := bssciservices.NewAuditLogger(bssciservices.AuditLogDeps{
-		Events: recorder, Downlinks: repodoubles.DownlinkLookup{}, Stations: &repodoubles.BaseStationRepo{},
+		Events: recorder, Downlinks: repodoubles.DownlinkLookup{}, Stations: stationtest.Directory(stationtest.Owners{}),
 		Clock: clock.SystemClock{}, Logger: log,
 	})
 	if err != nil {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -138,7 +139,7 @@ func TestReclaimReservations_ReturnsOrphanedRowToPending(t *testing.T) {
 	require.NoError(t, err, "seed reserved downlink row")
 
 	repos := postgres.NewRepositories(db)
-	events := mustAuditLogger(t, repos.SystemEvents, repos.Downlinks, repos.BaseStations)
+	events := mustAuditLogger(t, repos.SystemEvents, repos.Downlinks, stationview.NewDirectory(repos.BaseStations))
 	released, err := mustReclaimer(t, repos.Downlinks, events).ReclaimReservations(ctx, station, nil)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), released)

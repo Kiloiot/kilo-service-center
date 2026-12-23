@@ -10,6 +10,7 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/authz"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 const (
@@ -29,22 +30,28 @@ type registry struct {
 	err     error
 }
 
-func (r *registry) OwnedStations(_ context.Context, tenantID int64, euis []uint64) ([]uint64, error) {
+func (r *registry) OwnedStations(_ context.Context, tenantID int64, euis []uint64) ([]models.OwnedStation, error) {
 	r.lookups++
 	r.asked = euis
 	if r.err != nil {
 		return nil, r.err
 	}
-	var owned []uint64
+	var owned []models.OwnedStation
 	for _, eui := range euis {
 		for _, mine := range r.owned[tenantID] {
 			if eui == mine {
-				owned = append(owned, eui)
+				owned = append(owned, models.OwnedStation{EUI: euiOf(eui), ID: int64(eui & 0xFF), Name: nameOf(eui)})
 			}
 		}
 	}
 	return owned, nil
 }
+
+func euiOf(eui uint64) models.EUI {
+	return models.EUI(mioty.EUI64Bytes(eui)[0:8:8])
+}
+
+func nameOf(eui uint64) string { return "station-" + mioty.FormatEUI64(eui) }
 
 func directory(t *testing.T, r *registry) *Directory {
 	t.Helper()
@@ -169,41 +176,69 @@ func TestUplink_AnOwnPrimaryStaysAndOnlyForeignReceptionsAreUnnamed(t *testing.T
 
 	assert.Equal(t, otherStation, seen.BsEui)
 	assert.Equal(t, 9.0, seen.SNR)
-	assert.Equal(t, []uint64{otherStation, NoStation, NoStation}, UplinkStations(seen)[1:])
+	assert.Equal(t, []uint64{otherStation, NoStation}, UplinkStations(seen)[1:])
 }
 
 func TestUplink_AnAdministratorSeesTheStoredUplink(t *testing.T) {
 	stored := uplinkHeardByBoth()
 
-	seen := Sight{everything: true, foreignSignal: true}.Uplink(stored, NoStation)
+	seen := Sight{everything: true}.Uplink(stored, NoStation)
 
 	assert.Same(t, stored, seen)
 }
 
-func TestUplink_WhenForeignSignalIsHiddenForeignReceptionsCarryNoRadioValues(t *testing.T) {
-	dlRx := -3.0
-	stored := uplinkHeardByBoth()
-	stored.BaseStations[0].DlRxSnr = &dlRx
-	stored.BaseStations = append(stored.BaseStations[:1], mioty.BaseStationReception{BsEui: otherStation2, Snr: 1, Rssi: -110})
-	sight := Sight{own: map[uint64]struct{}{}}
-
-	seen := sight.Uplink(stored, NoStation)
-
-	assert.Equal(t, NoStation, seen.BsEui)
-	assert.Zero(t, seen.SNR)
-	assert.Zero(t, seen.RSSI)
-	assert.Nil(t, seen.EqSnr)
-	for _, reception := range seen.BaseStations {
-		assert.Equal(t, mioty.BaseStationReception{RxTime: reception.RxTime}, reception)
-	}
-}
-
 func TestUplinks_RendersEveryMessage(t *testing.T) {
-	sight := Sight{own: map[uint64]struct{}{}, foreignSignal: true}
+	sight := Sight{own: map[uint64]models.OwnedStation{}}
 
 	seen := sight.Uplinks([]*mioty.ULDataMessage{uplinkHeardByBoth(), nil}, viewStandIn)
 
 	require.Len(t, seen, 2)
 	assert.Equal(t, viewStandIn, seen[0].BsEui)
 	assert.Nil(t, seen[1])
+}
+
+func TestUplink_ReceptionsByForeignStationsCollapseIntoTheStrongestOne(t *testing.T) {
+	r := &registry{owned: map[int64][]uint64{viewTenant: {ownStation}}}
+	stored := &mioty.ULDataMessage{ID: "u2", BsEui: ownStation, BaseStations: []mioty.BaseStationReception{
+		{BsEui: otherStation, RxTime: 1, Snr: 2, Rssi: -90},
+		{BsEui: ownStation, RxTime: 2, Snr: 3, Rssi: -95},
+		{BsEui: otherStation2, RxTime: 3, Snr: 8, Rssi: -70},
+		{BsEui: otherStation, RxTime: 4, Snr: 5, Rssi: -80},
+	}}
+	sight, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant), UplinkStations(stored)...)
+	require.NoError(t, err)
+
+	seen := sight.Uplink(stored, viewStandIn)
+
+	require.Len(t, seen.BaseStations, 2)
+	assert.Equal(t, mioty.BaseStationReception{BsEui: viewStandIn, RxTime: 3, Snr: 8, Rssi: -70}, seen.BaseStations[0])
+	assert.Equal(t, ownStation, seen.BaseStations[1].BsEui)
+	assert.Len(t, stored.BaseStations, 4, "the stored uplink is untouched")
+}
+
+func TestUplink_AForeignTieKeepsTheFirstReception(t *testing.T) {
+	stored := &mioty.ULDataMessage{ID: "u3", BsEui: otherStation, BaseStations: []mioty.BaseStationReception{
+		{BsEui: otherStation, RxTime: 1, Snr: 4, Rssi: -90},
+		{BsEui: otherStation2, RxTime: 2, Snr: 4, Rssi: -60},
+	}}
+
+	seen := Sight{own: map[uint64]models.OwnedStation{}}.Uplink(stored, viewStandIn)
+
+	require.Len(t, seen.BaseStations, 1)
+	assert.Equal(t, int64(1), seen.BaseStations[0].RxTime)
+}
+
+func TestSight_OwnIsTheViewersRecordOfItsOwnStationOnly(t *testing.T) {
+	r := &registry{owned: map[int64][]uint64{viewTenant: {ownStation}}}
+	sight, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant), ownStation, otherStation)
+	require.NoError(t, err)
+
+	own, ok := sight.Own(ownStation)
+	assert.True(t, ok)
+	assert.Equal(t, nameOf(ownStation), own.Name)
+	assert.Equal(t, ownStation, own.EUI.ToUint64())
+	_, ok = sight.Own(otherStation)
+	assert.False(t, ok)
+	_, ok = sight.Own(NoStation)
+	assert.False(t, ok)
 }

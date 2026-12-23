@@ -190,3 +190,11 @@ type IssuedCertificate struct {
 	Fingerprint   string
 	ExpiresAt     time.Time
 }
+
+// OwnedStation is a base station registered to a tenant, as much of it as a
+// station view needs.
+type OwnedStation struct {
+	EUI  EUI    `db:"bs_eui"`
+	ID   int64  `db:"id"`
+	Name string `db:"name"`
+}

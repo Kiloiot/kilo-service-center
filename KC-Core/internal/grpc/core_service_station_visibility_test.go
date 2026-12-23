@@ -38,10 +38,13 @@ const (
 	sharedEndpoint    = uint64(0x70B3D56770116161)
 	sharedOwnBS       = uint64(0x70B3D59CD0006101)
 	sharedOtherBS     = uint64(0x70B3D59CD0006201)
+	sharedOtherBS2    = uint64(0x70B3D59CD0006202)
 	sharedOtherRssi   = -71.0
 	sharedOtherSnr    = 14.0
 	sharedOwnRssi     = -98.0
 	sharedOwnSnr      = 2.5
+	sharedWeakRssi    = -85.0
+	sharedWeakSnr     = 9.0
 	sharedPageSize    = 10
 	sharedPoll        = 5 * time.Millisecond
 	sharedWait        = 300 * time.Millisecond
@@ -64,6 +67,7 @@ func newSharedNetwork() *sharedNetwork {
 		RSSI: sharedOtherRssi, SNR: sharedOtherSnr, UserData: []byte{0x42},
 		BaseStations: []mioty.BaseStationReception{
 			{BsEui: sharedOtherBS, Rssi: sharedOtherRssi, Snr: sharedOtherSnr},
+			{BsEui: sharedOtherBS2, Rssi: sharedWeakRssi, Snr: sharedWeakSnr},
 			{BsEui: sharedOwnBS, Rssi: sharedOwnRssi, Snr: sharedOwnSnr},
 		},
 	}}}
@@ -158,7 +162,7 @@ func (everRegistered) Start(_ context.Context, _ int64, _ []byte, requested *tim
 // sharedNetworkService serves the uplinks through the real listing service
 // and storage adapter; each tenant owns one station.
 func sharedNetworkService() *CoreService {
-	owners := stationtest.Owners{sharedTenant: {sharedOwnBS}, sharedOtherTenant: {sharedOtherBS}}
+	owners := stationtest.Owners{sharedTenant: {sharedOwnBS}, sharedOtherTenant: {sharedOtherBS, sharedOtherBS2}}
 	listing := messagesservice.New(adapters.NewMessageListingStoreAdapter(newSharedNetwork()), everRegistered{},
 		stationtest.Directory(owners), sharedPoll, time.Second, streamwake.NewSignal(), 0, logger.NewNop())
 	return testCoreService(coreFields{
@@ -174,7 +178,10 @@ func sharedAdminCtx() context.Context {
 	return authz.WithRoles(testutil.TestContextWithTenant(sharedTenant), authz.AllRoles)
 }
 
-var otherStationHex = strings.ToLower(mioty.FormatEUI64(sharedOtherBS))
+var (
+	otherStationHex  = strings.ToLower(mioty.FormatEUI64(sharedOtherBS))
+	otherStation2Hex = strings.ToLower(mioty.FormatEUI64(sharedOtherBS2))
+)
 
 // assertNamesNoOtherStation fails when the rendered answer names the other
 // tenant's station anywhere.
@@ -183,6 +190,7 @@ func assertNamesNoOtherStation(t *testing.T, answer proto.Message) {
 	text := strings.ToLower(protojson.Format(answer))
 	assert.NotContains(t, text, otherStationHex, "the answer names another tenant's station")
 	assert.NotContains(t, text, strings.ToUpper(otherStationHex))
+	assert.NotContains(t, text, otherStation2Hex)
 }
 
 // collectingStream keeps what a server stream sends.
@@ -223,7 +231,7 @@ func TestUplinks_NeverNameAnotherTenantsStation(t *testing.T) {
 	assertNamesNoOtherStation(t, got)
 	assert.Equal(t, own, got.BsEui, "the tenant's own reception stands as the primary one")
 	assert.Equal(t, sharedOwnRssi, got.Rssi)
-	require.Len(t, got.BaseStations, 2)
+	require.Len(t, got.BaseStations, 2, "two foreign stations heard it, yet only one unnamed reception shows")
 	assert.Empty(t, got.BaseStations[0].BsEui)
 	assert.Equal(t, sharedOtherRssi, got.BaseStations[0].Rssi, "the signal of another tenant's reception stays")
 

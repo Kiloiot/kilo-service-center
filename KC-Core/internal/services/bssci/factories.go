@@ -42,7 +42,6 @@ type DownlinkQueueStores interface {
 // NewBSSCIServices creates all BSSCI services with explicit dependencies
 func NewBSSCIServices(
 	sessionRepo BaseStationSessionStore,
-	baseStationRepo BaseStationStore,
 	pendingOpsRepo PendingOperationStore,
 	downlinkRepo DownlinkQueueStores,
 	systemEventStore SystemEventRecorder,
@@ -80,7 +79,7 @@ func NewBSSCIServices(
 	connectionSvc := NewConnectionRegistry(connectionMgr, log)
 	queueSerializer := NewQueueSerializer()
 	auditLogger, err := NewAuditLogger(AuditLogDeps{
-		Events: systemEventStore, Downlinks: downlinkRepo, Stations: baseStationRepo, Clock: clk, Logger: log,
+		Events: systemEventStore, Downlinks: downlinkRepo, Stations: stations, Clock: clk, Logger: log,
 	})
 	if err != nil {
 		return nil, err

@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/audit"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/scaci"
@@ -86,15 +87,8 @@ func (f endpointsFake) GetByEUI(context.Context, []byte, int64) (*models.EndPoin
 	return &models.EndPoint{}, f.err
 }
 
-// stationsFake has the tenant's own station registered.
-type stationsFake struct{}
-
-func (stationsFake) GetByEUI(_ context.Context, tenantID int64, eui []byte) (*models.BaseStation, error) {
-	if tenantID != serviceTenant || mioty.EUI64FromBytes(eui) != serviceStation {
-		return nil, storage.ErrNotFound
-	}
-	return &models.BaseStation{ID: 1, Name: "Roof"}, nil
-}
+// ownStations has the tenant's own station registered.
+var ownStations = stationtest.Directory(stationtest.Named{serviceTenant: {stationtest.Station(serviceStation, 1, "Roof")}})
 
 type auditFake struct{ events []audit.Event }
 
@@ -120,7 +114,7 @@ func newServiceFakes() serviceFakes {
 }
 
 func (f serviceFakes) deps() Deps {
-	return Deps{Queuer: f.queuer, Editor: f.editor, Revoker: f.revoker, Endpoints: f.endpoints, Events: f.events, Audit: f.audit, Stations: stationsFake{}, Log: logger.NewNop()}
+	return Deps{Queuer: f.queuer, Editor: f.editor, Revoker: f.revoker, Endpoints: f.endpoints, Events: f.events, Audit: f.audit, Stations: ownStations, Log: logger.NewNop()}
 }
 
 func (f serviceFakes) service(t *testing.T) *Service {

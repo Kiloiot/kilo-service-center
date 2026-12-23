@@ -480,7 +480,7 @@ func (s *Server) recordDLRxStatus(ownerCtx context.Context, session *Session, te
 	if s.eventStore == nil {
 		return
 	}
-	station := IdentifyStation(ownerCtx, s.basestationRepo, tenantID, session.BaseStationEUI)
+	station := IdentifyStation(ownerCtx, s.stationSight, tenantID, session.BaseStationEUI)
 	eventData := map[string]interface{}{
 		models.EventDetailKeyEpEui:     mioty.FormatEUI64(status.EpEui),
 		models.EventDetailKeyRxTime:    status.RxTime,

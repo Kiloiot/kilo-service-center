@@ -33,7 +33,7 @@ type lookupWarner interface {
 type DownlinkAuditLog struct {
 	eventStore SystemEventRecorder
 	downlinks  DownlinkLookup
-	stations   bssci.StationDirectory
+	stations   bssci.StationSight
 	clock      clock.Clock
 	log        lookupWarner
 }
@@ -43,7 +43,7 @@ type DownlinkAuditLog struct {
 type AuditLogDeps struct {
 	Events    SystemEventRecorder
 	Downlinks DownlinkLookup
-	Stations  bssci.StationDirectory
+	Stations  bssci.StationSight
 	Clock     clock.Clock
 	Logger    lookupWarner
 }

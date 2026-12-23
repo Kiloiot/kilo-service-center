@@ -320,7 +320,6 @@ func TestBSSCIToSCACIWiring(t *testing.T) {
 
 	bundle, err := NewBSSCIServices(
 		repodoubles.NewBaseStationSessionRepo(),
-		&repodoubles.BaseStationRepo{},
 		&repodoubles.PendingOperationRepository{},
 		&wiringDownlinkWriter{},
 		&repodoubles.SystemEventStore{},

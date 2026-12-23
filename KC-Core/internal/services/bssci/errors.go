@@ -38,8 +38,8 @@ var (
 	ErrNilClock = errors.New("audit logger: clock is nil")
 	// ErrNilAuditDownlinks rejects an audit logger built without the downlink queue lookup.
 	ErrNilAuditDownlinks = errors.New("audit logger: downlink lookup is nil")
-	// ErrNilAuditStations rejects an audit logger built without the base station directory.
-	ErrNilAuditStations = errors.New("audit logger: base station directory is nil")
+	// ErrNilAuditStations rejects an audit logger built without the station view.
+	ErrNilAuditStations = errors.New("audit logger: station view is nil")
 	// ErrNilAuditLogger rejects an audit logger built without a logger.
 	ErrNilAuditLogger = errors.New("audit logger: logger is nil")
 	// ErrNilQueuer rejects an MQTT downlink adapter built without a queuer.

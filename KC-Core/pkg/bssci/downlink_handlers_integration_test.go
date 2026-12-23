@@ -55,7 +55,7 @@ func newDownlinkIntegrationServer(t *testing.T, db *postgres.DB) (*bssci.Server,
 	sessionSvc, _, statusSvc, connectionSvc, broadcaster, queueSerializer, _, tenantResolver, _ := bssci.CreateTestServices(testLogger, nil)
 	downlinks := postgres.NewRepositories(db).Downlinks
 	auditLogger, err := bssciservices.NewAuditLogger(bssciservices.AuditLogDeps{
-		Events: &repodoubles.SystemEventStore{}, Downlinks: downlinks, Stations: &repodoubles.BaseStationRepo{},
+		Events: &repodoubles.SystemEventStore{}, Downlinks: downlinks, Stations: stationtest.Directory(stationtest.Owners{}),
 		Clock: clock.SystemClock{}, Logger: logger.NewNop(),
 	})
 	require.NoError(t, err)

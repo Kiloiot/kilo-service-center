@@ -33,11 +33,16 @@ func TestBaseStationRepository_OwnedStations_NamesOnlyTheTenantsOwn(t *testing.T
 
 	owned, err := repo.OwnedStations(ctx, 100, []uint64{own.ToUint64(), foreign.ToUint64(), unknown.ToUint64()})
 	require.NoError(t, err)
-	assert.Equal(t, []uint64{own.ToUint64()}, owned)
+	require.Len(t, owned, 1)
+	assert.Equal(t, own, owned[0].EUI)
+	assert.Equal(t, "TestOwned-own", owned[0].Name)
+	assert.NotZero(t, owned[0].ID)
 
 	owned, err = repo.OwnedStations(ctx, 200, []uint64{own.ToUint64(), foreign.ToUint64()})
 	require.NoError(t, err)
-	assert.Equal(t, []uint64{foreign.ToUint64()}, owned)
+	require.Len(t, owned, 1)
+	assert.Equal(t, foreign, owned[0].EUI)
+	assert.Equal(t, "TestOwned-foreign", owned[0].Name)
 
 	owned, err = repo.OwnedStations(ctx, 100, nil)
 	require.NoError(t, err)

@@ -24,7 +24,7 @@ type Deps struct {
 	Events    UpdateRecorder
 	Audit     AuditRecorder
 	// Stations names in the owner's events only the owner's own base stations.
-	Stations bssci.StationDirectory
+	Stations bssci.StationSight
 	Log      logger.Logger
 }
 
@@ -36,7 +36,7 @@ type Service struct {
 	endpoints EndpointLookup
 	events    UpdateRecorder
 	audit     AuditRecorder
-	stations  bssci.StationDirectory
+	stations  bssci.StationSight
 	log       logger.Logger
 }
 

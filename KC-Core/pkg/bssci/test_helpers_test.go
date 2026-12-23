@@ -15,6 +15,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/basestation"
@@ -185,8 +186,7 @@ func NewTestServer(
 	return s
 }
 
-// unregisteredStations is a base station store that knows no station, so
-// events name stations by EUI.
+// unregisteredStations is a base station store that knows no station.
 type unregisteredStations struct{}
 
 func (unregisteredStations) GetByEUI(context.Context, int64, []byte) (*models.BaseStation, error) {
@@ -211,6 +211,7 @@ func wireRequiredTestCollaborators(s *Server) {
 	s.servingStations = unknownServingStations{}
 	s.stationCertificates = anyStationCertificate{}
 	s.basestationRepo = unregisteredStations{}
+	s.stationSight = stationtest.Directory(stationtest.Owners{})
 	s.stationEvents = discardingStationEvents{}
 	if s.eventStore == nil {
 		s.eventStore = discardingEvents{}
