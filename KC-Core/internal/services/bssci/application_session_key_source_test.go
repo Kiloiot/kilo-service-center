@@ -113,9 +113,7 @@ func TestNewApplicationSessionKeySource_RefusesMissingCollaborators(t *testing.T
 func TestApplicationSession_PreAttachedUsesTheApplicationKey(t *testing.T) {
 	endpoint, _ := alEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
 	for name, session := range map[string]*models.EndPointSession{
-		"no session":            nil,
-		"pre-attached session":  activeSession(endpoint.NwkSnKey),
-		"another attach's keys": activeSession(alHex(t, alAnnexSessionKey)),
+		"no session": nil,
 	} {
 		t.Run(name, func(t *testing.T) {
 			source := newApplicationKeySource(t, endpoint, session, &memoryChain{})
@@ -149,6 +147,19 @@ func TestApplicationSession_OverTheAirDerivesTheAnnexKey(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, alAnnexSessionKey, hex.EncodeToString(got.Key))
 	assert.Zero(t, chain.saves, "a static session key is derived, not kept")
+}
+
+// An edited network key does not end the over-the-air session: the endpoint
+// keeps the application session key its attach derived until it attaches again.
+func TestApplicationSession_OverTheAirSurvivesAnEditedNetworkKey(t *testing.T) {
+	endpoint, networkKey := alEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
+	session := activeSession(networkKey)
+	endpoint.NwkSnKey = alHex(t, "f1f2f3f4f5f6f7f8f9fafbfcfdfeff00")
+	source := newApplicationKeySource(t, endpoint, session, &memoryChain{})
+
+	got, err := source.ApplicationSession(testutil.TestContext(), alUplink(), false)
+	require.NoError(t, err)
+	assert.Equal(t, alAnnexSessionKey, hex.EncodeToString(got.Key))
 }
 
 func TestApplicationSession_RefusesANonceTheApplicationKeyDidNotSign(t *testing.T) {
@@ -256,4 +267,19 @@ func TestApplicationSession_StoreFailures(t *testing.T) {
 			assert.NotErrorAs(t, err, &refused, "a store failure is no verdict on the payload")
 		})
 	}
+}
+
+type sessionKeyEndpoints struct {
+	endpoint *models.EndPoint
+	err      error
+}
+
+func (e sessionKeyEndpoints) GetByID(_ context.Context, id int64, tenantID int64) (*models.EndPoint, error) {
+	if e.err != nil {
+		return nil, e.err
+	}
+	if e.endpoint.ID != id || e.endpoint.TenantID != tenantID {
+		return nil, storage.ErrNotFound
+	}
+	return e.endpoint, nil
 }

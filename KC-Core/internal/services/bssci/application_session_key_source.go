@@ -15,6 +15,12 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
+// EndpointProvisioningReader reads an endpoint's provisioning: its keys and
+// the nonce, signature and counter of its last over-the-air attach.
+type EndpointProvisioningReader interface {
+	GetByID(ctx context.Context, id int64, tenantID int64) (*models.EndPoint, error)
+}
+
 // ForwardSessionKeyStore keeps the forward secret application session key each endpoint has reached (AL 1.1.0 §3.2).
 type ForwardSessionKeyStore interface {
 	Get(ctx context.Context, tenantID, endpointID int64) (*models.ApplicationSessionKey, error)
@@ -85,7 +91,9 @@ func (s *ApplicationSessionKeySource) ApplicationSession(
 	return &pkgblueprint.ApplicationSession{Key: key, AppKeyCheck: appKeyCheck}, nil
 }
 
-// overTheAirAttachment is the attach counter of the over-the-air attachment in force, if one is.
+// overTheAirAttachment is the attach counter of the over-the-air attachment in
+// force, if one is: an endpoint with an active session attached over the air,
+// the same rule the network session key follows.
 func (s *ApplicationSessionKeySource) overTheAirAttachment(ctx context.Context, endpoint *models.EndPoint) (uint32, bool, error) {
 	session, err := s.sessions.GetActive(ctx, strconv.FormatInt(endpoint.ID, 10))
 	if errors.Is(err, storage.ErrNotFound) || (err == nil && session == nil) {
@@ -95,8 +103,8 @@ func (s *ApplicationSessionKeySource) overTheAirAttachment(ctx context.Context, 
 		return 0, false, fmt.Errorf("%w: %w", errLoadEndpointSession, err)
 	}
 	attachCnt := endpoint.OverTheAirAttachCounter()
-	if attachCnt == nil || !bssci.InOverTheAirSession(endpoint, session.SessionKey) {
-		return 0, false, nil
+	if attachCnt == nil {
+		return 0, false, errSessionWithoutAttachCounter
 	}
 	return *attachCnt, true, nil
 }

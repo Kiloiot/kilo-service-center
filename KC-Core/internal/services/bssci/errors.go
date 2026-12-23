@@ -29,6 +29,10 @@ var (
 	errRecordDetachment = errors.New("endpoint attachment service: record detachment")
 	// errLoadEndpointSession reports a failed active endpoint-session load.
 	errLoadEndpointSession = errors.New("failed to load endpoint session")
+	// errLoadEndpointProvisioning reports a failed endpoint provisioning load for its application session key.
+	errLoadEndpointProvisioning = errors.New("failed to load endpoint provisioning")
+	// errSessionWithoutAttachCounter reports an active over-the-air session whose endpoint records no attach counter.
+	errSessionWithoutAttachCounter = errors.New("active endpoint session has no recorded attach counter")
 	// errInvalidActiveSessionKey refuses to propagate an over-the-air session whose stored key is not Numeric[16].
 	errInvalidActiveSessionKey = errors.New("active endpoint session key is not 16 bytes")
 
@@ -172,6 +176,8 @@ var (
 	errDetachEndPoint = errors.New("endpoint attachment service: detach")
 	// errCreateAttachedEndpoint reports a pre-attached endpoint that could not be stored.
 	errCreateAttachedEndpoint = errors.New("endpoint attachment service: create attached endpoint")
+	// errNilProvisioningReader rejects an application session key source built without the endpoint provisioning.
+	errNilProvisioningReader = errors.New("application session key source: endpoint provisioning reader is nil")
 	// errNilActiveSessionReader rejects a network session key source built without the endpoint sessions.
 	errNilActiveSessionReader = errors.New("network session key source: active session reader is nil")
 	// errNilForwardSessionKeyStore rejects an application session key source built without its key chain store.
