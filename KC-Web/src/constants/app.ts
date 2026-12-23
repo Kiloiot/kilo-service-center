@@ -772,6 +772,7 @@ export const DECODE_ERROR_CODE = {
     "blueprint.error.application_signature_mismatch",
   APPLICATION_COUNTER_NOT_ADVANCED:
     "blueprint.error.application_counter_not_advanced",
+  NETWORK_COUNTER_REUSED: "blueprint.error.network_counter_reused",
 } as const;
 
 /** Hex characters of an uplink payload an Activity caption shows before it is cut short. */

@@ -514,6 +514,8 @@ export const DECODE_FAILURE: Record<string, string> = {
     "Protected payload. The application signature does not match.",
   [DECODE_ERROR_CODE.APPLICATION_COUNTER_NOT_ADVANCED]:
     "Protected payload. Its counter was already used, so it is refused as a replay.",
+  [DECODE_ERROR_CODE.NETWORK_COUNTER_REUSED]:
+    "Protected payload. Its network packet counter was already used, so it is refused as a replay.",
 };
 
 /** A device's Activity table: its events and uplinks in the Events Log columns. */
