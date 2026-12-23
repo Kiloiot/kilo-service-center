@@ -403,8 +403,6 @@ const (
 
 	// operation_status_repository.go
 	errFmtEndpointNotFoundForTenant                               = "%w: endpoint not found for tenant"
-	errFmtInvalidOperationType                                    = "%w: invalid operation type %q"
-	errWrapIterateEventSummary                                    = "iterate event summary"
 	errWrapPostgresOperationStatusGetEndpointOperationsInvalidEUI = "postgres: operation_status: get endpoint operations: invalid EUI length"
 
 	// organization_repository.go

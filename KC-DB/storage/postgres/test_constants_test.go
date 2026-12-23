@@ -23,8 +23,6 @@ const (
 	testVerifiedPasswordHash = "pbkdf2-verified-hash"
 	// testNewerPasswordHash is a password hash stored after a sign-in verified the previous one.
 	testNewerPasswordHash = "pbkdf2-newer-hash"
-	// testAggregationWindow is the summary aggregation window used by event tests.
-	testAggregationWindow = 5 * time.Minute
 	// testEventQueryLimit is the default page size for event query tests.
 	testEventQueryLimit = 10
 	// testEventLimitFilterValue exercises the limit filter with fewer rows than exist.
