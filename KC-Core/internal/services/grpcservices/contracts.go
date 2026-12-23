@@ -379,7 +379,7 @@ type Event struct {
 	UserEmail   string // Acting user's email, only when that user belongs to the event's tenant
 	Timestamp   time.Time
 	Data        []byte    // JSON-encoded extra data (bs_eui, ep_eui, etc.)
-	StoredAt    time.Time // When the database stored the event, or last moved it forward
+	StoredAt    time.Time // When the database stored the event, or last moved it forward; zero when not recorded
 }
 
 // AlertFilters contains filters for alert queries

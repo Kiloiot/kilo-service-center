@@ -219,30 +219,45 @@ const sqlActorEmail = `COALESCE((
 		WHERE u.id::text = system_events.user_id AND o.tenant_id = system_events.tenant_id
 		LIMIT 1), '')`
 
-// sqlSelectEvents is the event listing's projection; filters append to its WHERE.
-const sqlSelectEvents = `SELECT id, tenant_id, event_type, event_category, severity,
-		source_type, source_id, source_name, user_id, ` + sqlActorEmail + `, title, description, data,
-		status, occurred_at, recorded_at, stored_at
-		FROM system_events WHERE 1=1`
+// sqlStoredAtOrNull reads stored_at without the -infinity that migration 000185
+// leaves on events stored before it, which database/sql cannot scan into a time.
+const sqlStoredAtOrNull = `NULLIF(stored_at, '-infinity'::timestamptz)`
 
-// GetEvents retrieves events with filters
-func (s *SystemEventStore) GetEvents(ctx context.Context, filter models.SystemEventFilter) ([]*models.SystemEvent, error) {
+// sqlSelectEventsFmt is the event listing's projection over one page of events,
+// which takes the filters and the order of the page, then that order again. The
+// page is cut before the projection: PostgreSQL evaluates a projection for every
+// row OFFSET skips, and the actor email is a lookup.
+const sqlSelectEventsFmt = `SELECT id, tenant_id, event_type, event_category, severity,
+		source_type, source_id, source_name, user_id, ` + sqlActorEmail + `, title, description, data,
+		status, occurred_at, recorded_at, ` + sqlStoredAtOrNull + `
+		FROM (SELECT * FROM system_events WHERE 1=1%s ORDER BY %s LIMIT $%d OFFSET $%d) AS system_events
+		ORDER BY %s`
+
+// eventListQuery renders the query of one page of events and the values it binds.
+func eventListQuery(filter models.SystemEventFilter) (string, []interface{}, error) {
 	where, args, err := eventFilterWhere(filter)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	column, direction, err := eventOrdering(filter)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	var limit interface{}
 	if filter.Limit > 0 {
 		limit = filter.Limit
 	}
-	query := sqlSelectEvents
-	query += where
-	query += fmt.Sprintf(" ORDER BY %s LIMIT $%d OFFSET $%d", eventOrderClause(column, direction), len(args)+1, len(args)+2)
-	args = append(args, limit, max(filter.Offset, 0))
+	order := eventOrderClause(column, direction)
+	query := fmt.Sprintf(sqlSelectEventsFmt, where, order, len(args)+1, len(args)+2, order)
+	return query, append(args, limit, max(filter.Offset, 0)), nil
+}
+
+// GetEvents retrieves events with filters
+func (s *SystemEventStore) GetEvents(ctx context.Context, filter models.SystemEventFilter) ([]*models.SystemEvent, error) {
+	query, args, err := eventListQuery(filter)
+	if err != nil {
+		return nil, err
+	}
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -262,6 +277,7 @@ func (s *SystemEventStore) GetEvents(ctx context.Context, filter models.SystemEv
 		var sourceID sql.NullString
 		var userID sql.NullString
 		var status sql.NullString
+		var storedAt sql.NullTime
 
 		err := rows.Scan(
 			&e.ID,
@@ -280,11 +296,13 @@ func (s *SystemEventStore) GetEvents(ctx context.Context, filter models.SystemEv
 			&status,
 			&e.CreatedAt,
 			&e.UpdatedAt,
-			&e.StoredAt,
+			&storedAt,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", errWrapScanEvent, err)
 		}
+
+		e.StoredAt = storedAt.Time
 
 		// Convert tenantID int64 to string for model
 		e.TenantID = strconv.FormatInt(tenantID, 10)

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
@@ -532,4 +533,110 @@ func TestGetEvents_ResolvesTheActorEmailWithinTheTenant(t *testing.T) {
 	assert.Equal(t, "former@tenant-a.example", emails[former.String()], "a removed member stays named on the events they caused")
 	assert.Empty(t, emails[foreigner.String()], "another tenant's user never reveals an email")
 	assert.Empty(t, emails[outsider.String()], "a user of no organization of the tenant never reveals an email")
+}
+
+// TestGetEvents_LegacyStoredAt verifies an event stored before migration 000185,
+// which keeps stored_at at -infinity, is listed instead of failing the page.
+func TestGetEvents_LegacyStoredAt(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test")
+	}
+
+	db := setupSystemEventsTestDB(t)
+	defer func() { _ = db.Close() }()
+
+	const tenantID = int64(701)
+	createSystemEventsTestTenant(t, db, tenantID, "LegacyStoredAt")
+
+	now := time.Now()
+	insertTestEvent(t, db, tenantID, "endpoint.attached", "endpoint", "Legacy", now.Add(-time.Hour), map[string]interface{}{})
+	insertTestEvent(t, db, tenantID, "endpoint.attached", "endpoint", "Current", now, map[string]interface{}{})
+	_, err := db.Exec(`UPDATE system_events SET stored_at = '-infinity' WHERE tenant_id = $1 AND title = 'Legacy'`, tenantID)
+	require.NoError(t, err)
+
+	store := NewSystemEventStore(db.DB, clock.SystemClock{}, logger.Get())
+	ctx, cancel := context.WithTimeout(testutil.TestContext(), testContextTimeout)
+	defer cancel()
+
+	events, err := store.GetEvents(ctx, models.SystemEventFilter{TenantID: "701", Limit: testEventQueryLimit})
+	require.NoError(t, err)
+	require.Len(t, events, 2)
+	assert.False(t, events[0].StoredAt.IsZero(), "a current event keeps its stored time")
+	assert.True(t, events[1].StoredAt.IsZero(), "a legacy event reports no stored time")
+
+	for _, since := range []time.Time{time.Unix(0, 0), events[1].StoredAt.Add(-time.Second)} {
+		stored, err := store.GetEvents(ctx, models.SystemEventFilter{
+			TenantID: "701", Limit: testEventQueryLimit, StoredSince: &since, OrderBy: models.EventOrderByStored,
+		})
+		require.NoError(t, err)
+		require.Len(t, stored, 1, "a legacy event is before every bound, %s included", since)
+		assert.Equal(t, "Current", stored[0].Title)
+	}
+}
+
+// planNode is the part of a PostgreSQL JSON plan that says how often a subquery ran.
+type planNode struct {
+	Parent string     `json:"Parent Relationship"`
+	Loops  int        `json:"Actual Loops"`
+	Plans  []planNode `json:"Plans"`
+}
+
+// subPlanParent marks a subquery that runs once per row of the node above it.
+const subPlanParent = "SubPlan"
+
+func (n planNode) subPlanLoops() int {
+	loops := 0
+	if n.Parent == subPlanParent {
+		loops = n.Loops
+	}
+	for _, child := range n.Plans {
+		loops = max(loops, child.subPlanLoops())
+	}
+	return loops
+}
+
+// TestGetEvents_ResolvesActorEmailsOfThePageOnly verifies the events before a
+// page cost no actor lookup, so the oldest page of a large log opens in time.
+func TestGetEvents_ResolvesActorEmailsOfThePageOnly(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test")
+	}
+
+	db := setupSystemEventsTestDB(t)
+	defer func() { _ = db.Close() }()
+
+	const (
+		tenantID = int64(702)
+		total    = 30
+		pageSize = 5
+	)
+	createSystemEventsTestTenant(t, db, tenantID, "ActorEmailsOfThePage")
+	now := time.Now()
+	for i := range total {
+		insertTestEvent(t, db, tenantID, "endpoint.attached", "endpoint", fmt.Sprintf("Event %02d", i), now.Add(-time.Duration(i)*time.Minute), map[string]interface{}{})
+	}
+	_, err := db.Exec(`UPDATE system_events SET user_id = $2 WHERE tenant_id = $1`, tenantID, uuid.NewString())
+	require.NoError(t, err)
+
+	filter := models.SystemEventFilter{TenantID: "702", Limit: pageSize, Offset: total - pageSize}
+	query, args, err := eventListQuery(filter)
+	require.NoError(t, err)
+	var plan []byte
+	require.NoError(t, db.QueryRow("EXPLAIN (ANALYZE, FORMAT JSON) "+query, args...).Scan(&plan))
+	var explained []struct {
+		Plan planNode `json:"Plan"`
+	}
+	require.NoError(t, json.Unmarshal(plan, &explained))
+	require.Len(t, explained, 1)
+	assert.Equal(t, pageSize, explained[0].Plan.subPlanLoops(), "one actor lookup per listed event: %s", plan)
+
+	ctx, cancel := context.WithTimeout(testutil.TestContext(), testContextTimeout)
+	defer cancel()
+	events, err := NewSystemEventStore(db.DB, clock.SystemClock{}, logger.Get()).GetEvents(ctx, filter)
+	require.NoError(t, err)
+	titles := make([]string, 0, len(events))
+	for _, event := range events {
+		titles = append(titles, event.Title)
+	}
+	assert.Equal(t, []string{"Event 25", "Event 26", "Event 27", "Event 28", "Event 29"}, titles, "the page keeps its order")
 }
