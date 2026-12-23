@@ -211,11 +211,6 @@ func (svc *UplinkIngestServiceImpl) Ingest(
 	if ownerTenantID <= 0 {
 		return nil, fmt.Errorf(errFmtInvalidResolvedTenant, ownerTenantID, payload.EpEUI)
 	}
-	if opts.Source == bssci.UplinkSourceBSSCI && !opts.Reach.Includes(ownerTenantID) {
-		svc.logger.WarnContext(ctx, bssci.LogBSSCIEndpointOutsideStationReach,
-			logger.FieldEpEuiSnake, payload.EpEUI, logger.FieldServingTenantSnake, servingTenantID)
-		return nil, fmt.Errorf(errFmtEndpointOutsideStationReach, payload.EpEUI)
-	}
 
 	// Step 4: Build owner context
 	ownerCtx := pkgcontext.WithTenantID(ctx, ownerTenantID)

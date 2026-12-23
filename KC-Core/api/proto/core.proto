@@ -32,11 +32,6 @@ service CoreService {
   rpc ListBaseStations(ListBaseStationsRequest) returns (ListBaseStationsResponse);
   rpc GetBaseStationStats(GetBaseStationStatsRequest) returns (GetBaseStationStatsResponse);
   rpc UpdateBaseStationEui(UpdateBaseStationEuiRequest) returns (BaseStation);
-  // Approves a base station for the shared network, or withdraws the approval,
-  // whichever tenant owns it (system administrators only). An approved station
-  // is sent the attachments of every tenant, any other only its own tenant's;
-  // the change ends the station's session and it reconnects with a new one.
-  rpc SetBaseStationNetworkApproval(SetBaseStationNetworkApprovalRequest) returns (BaseStation);
   // Per-bucket availability (online fraction) time series for a base station.
   rpc GetBaseStationAvailability(GetBaseStationAvailabilityRequest) returns (GetBaseStationAvailabilityResponse);
   // Per-bucket received-message (RX uplink) counts time series for a base station.
@@ -268,7 +263,8 @@ message BaseStation {
   google.protobuf.Timestamp certificate_expires_at = 24; // Expiry of the certificate the service center issued; unset when none
   string tls_cert_fingerprint = 25;                      // SHA-256 fingerprint of the issued client certificate
   google.protobuf.Timestamp session_started_at = 26;     // Last completed BSSCI connect handshake (conCmp)
-  bool is_network_approved = 27;                         // Approved by a system administrator for the shared network
+  reserved 27;
+  reserved "is_network_approved";
 }
 
 // Subpacket-level radio metrics per BSSCI spec
@@ -416,11 +412,6 @@ message DeleteBaseStationRequest {
 message UpdateBaseStationEuiRequest {
   string bs_eui = 1;      // Current EUI (accepts dashed or non-dashed)
   string new_bs_eui = 2;  // New EUI (accepts dashed or non-dashed)
-}
-
-message SetBaseStationNetworkApprovalRequest {
-  string bs_eui = 1;     // EUI (accepts dashed or non-dashed)
-  bool approved = 2;     // true approves the station for the shared network, false withdraws the approval
 }
 
 message ListBaseStationsRequest {

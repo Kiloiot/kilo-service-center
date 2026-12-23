@@ -164,7 +164,6 @@ const BaseStationDetails: React.FC<BaseStationDetailsProps> = ({
                 baseStationDetails?.certificateFingerprint
               }
               lastHandshake={baseStationDetails?.lastHandshake}
-              networkApproved={baseStationDetails?.isNetworkApproved ?? false}
             />
           </Grid>
 

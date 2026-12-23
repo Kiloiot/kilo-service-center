@@ -9,6 +9,7 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
@@ -34,7 +35,12 @@ type MessageStatsReader interface {
 	GetWeeklyActivity(ctx context.Context, tenantID int64, startTime, endTime time.Time) ([]mioty.WeeklyActivity, error)
 	GetMonthlyActivity(ctx context.Context, tenantID int64, startTime, endTime time.Time) ([]mioty.MonthlyActivity, error)
 	GetMessageCountsByEndpoint(ctx context.Context, tenantID int64, startTime, endTime time.Time) (map[string]int64, error)
-	GetMessageCountsByBaseStation(ctx context.Context, tenantID int64, startTime, endTime time.Time) (map[string]int64, error)
+	GetMessageCountsByBaseStation(ctx context.Context, tenantID int64, startTime, endTime time.Time) (map[uint64]int64, error)
+}
+
+// StationSight resolves which base stations a caller may know.
+type StationSight interface {
+	Sight(ctx context.Context, viewer stationview.Viewer, euis ...uint64) (stationview.Sight, error)
 }
 
 // Service implements grpcservices.StatisticsService.
@@ -42,20 +48,24 @@ type Service struct {
 	endpointRepo EndpointCounter
 	bsRepo       BaseStationStatsReader
 	msgRepo      MessageStatsReader
+	stations     StationSight
 	logger       logger.Logger
 }
 
-// New creates a new statistics service.
+// New creates a new statistics service; stations leaves out of the counts
+// the base stations the caller may not know.
 func New(
 	endpointRepo EndpointCounter,
 	bsRepo BaseStationStatsReader,
 	msgRepo MessageStatsReader,
+	stations StationSight,
 	log logger.Logger,
 ) *Service {
 	return &Service{
 		endpointRepo: endpointRepo,
 		bsRepo:       bsRepo,
 		msgRepo:      msgRepo,
+		stations:     stations,
 		logger:       log,
 	}
 }
@@ -112,7 +122,20 @@ func (s *Service) GetStatistics(ctx context.Context, tenantID int64, startTime, 
 		s.logger.ErrorContext(ctx, LogStatsBaseStationMessageCountsFailed, logger.FieldTenantID, tenantID, logger.FieldError, err)
 		return nil, fmt.Errorf("%w: %w", errBaseStationMessageCounts, err)
 	}
-	result.BaseStationMessageCounts = bsCounts
+	euis := make([]uint64, 0, len(bsCounts))
+	for eui := range bsCounts {
+		euis = append(euis, eui)
+	}
+	sight, err := s.stations.Sight(ctx, stationview.Caller(ctx, tenantID), euis...)
+	if err != nil {
+		s.logger.ErrorContext(ctx, LogStatsStationViewFailed, logger.FieldTenantID, tenantID, logger.FieldError, err)
+		return nil, fmt.Errorf("%w: %w", errStationView, err)
+	}
+	for eui, count := range bsCounts {
+		if sight.Shows(eui) {
+			result.BaseStationMessageCounts[mioty.FormatEUI64(eui)] = count
+		}
+	}
 
 	return result, nil
 }

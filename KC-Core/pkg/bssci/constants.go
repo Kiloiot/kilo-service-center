@@ -158,8 +158,6 @@ const (
 	EventKeyEndpointID    = models.EventDetailKeyEndpointID
 	EventKeyEpEui         = models.EventDetailKeyEpEui
 	EventKeyQueID         = models.EventDetailKeyQueID
-	EventKeyTargetBS      = models.EventDetailKeyTargetBS
-	EventKeyTargetBSCount = models.EventDetailKeyTargetBSCount
 	EventKeyError         = models.EventDetailKeyError
 	EventKeyBsEui         = models.EventDetailKeyBsEui
 )
@@ -285,9 +283,8 @@ const (
 	// DescriptionDetachPropagateEndpoint is the description for detach propagate initiated events
 	DescriptionDetachPropagateEndpoint = "Detach propagate initiated"
 
-	// DescriptionOperationFailedFormat is the format string for operation failure descriptions
-	// Use with fmt.Sprintf(DescriptionOperationFailedFormat, targetBS, err)
-	DescriptionOperationFailedFormat = "Failed to propagate to %s: %v"
+	// DescriptionOperationFailedFormat describes a failed propagation by its catalog reason.
+	DescriptionOperationFailedFormat = "Failed to propagate to the base stations: %v"
 )
 
 // DL Data Revoke Operation Constants (BSSCI §5.13)
@@ -432,6 +429,7 @@ const (
 	eventDescResumeRefused           = "The base station refused the offered session resume; the session was retired and its next connect starts a new session"
 	eventDescEndpointAttached        = "Endpoint successfully attached to network"
 	eventDescEndpointDetached        = "Endpoint successfully detached from network"
+	eventDescEndpointDetachRefused   = "The endpoint stays attached: only a base station of its own tenant can detach it"
 	eventReasonNoConnectedBS         = "No connected base stations available"
 	eventDescNoBSForAttachPropagate  = "No connected base stations available to propagate attach"
 	eventDescNoBSForDetachPropagate  = "No connected base stations available to propagate detach"
@@ -499,6 +497,7 @@ const (
 	depNamePropagatedAttachmentStore   = "propagated attachment store"
 	depNameStatusService               = "status service"
 	depNameStationEventRecorder        = "station event recorder"
+	depNameStationSight                = "station sight"
 	depNameTenantResolver              = "tenant resolver"
 	depNameUplinkIngestService         = "uplink ingest service"
 	depNameVersionNegotiator           = "version negotiator"

@@ -29,8 +29,8 @@ var (
 	errRecordDetachment = errors.New("endpoint attachment service: record detachment")
 	// errLoadEndpointSession reports a failed active endpoint-session load.
 	errLoadEndpointSession = errors.New("failed to load endpoint session")
-	// errLoadEndpointProvisioning reports a failed endpoint provisioning load for its session key.
-	errLoadEndpointProvisioning = errors.New("failed to load endpoint provisioning")
+	// errInvalidActiveSessionKey refuses to propagate an over-the-air session whose stored key is not Numeric[16].
+	errInvalidActiveSessionKey = errors.New("active endpoint session key is not 16 bytes")
 
 	// ErrNilEventStore rejects an audit logger built without a system event store.
 	ErrNilEventStore = errors.New("audit logger: system event store is nil")
@@ -38,8 +38,8 @@ var (
 	ErrNilClock = errors.New("audit logger: clock is nil")
 	// ErrNilAuditDownlinks rejects an audit logger built without the downlink queue lookup.
 	ErrNilAuditDownlinks = errors.New("audit logger: downlink lookup is nil")
-	// ErrNilAuditStations rejects an audit logger built without the base station directory.
-	ErrNilAuditStations = errors.New("audit logger: base station directory is nil")
+	// ErrNilAuditStations rejects an audit logger built without the station view.
+	ErrNilAuditStations = errors.New("audit logger: station view is nil")
 	// ErrNilAuditLogger rejects an audit logger built without a logger.
 	ErrNilAuditLogger = errors.New("audit logger: logger is nil")
 	// ErrNilQueuer rejects an MQTT downlink adapter built without a queuer.
@@ -120,6 +120,8 @@ var (
 	ErrNilDownlinkResultEvents = errors.New("downlink result reporter: event recorder is nil")
 	// ErrNilLateResultEvents rejects a result reporter built without the recorder of results that contradict an expiry.
 	ErrNilLateResultEvents = errors.New("downlink result reporter: late result recorder is nil")
+	// ErrNilReporterStations rejects a result reporter built without the station view.
+	ErrNilReporterStations = errors.New("downlink result reporter: station view is nil")
 	// ErrNilReporterRunner rejects a result reporter built without its background runner.
 	ErrNilReporterRunner = errors.New("downlink result reporter: background runner is nil")
 	// ErrNilReporterLogger rejects a result reporter built without a logger.
@@ -170,8 +172,6 @@ var (
 	errDetachEndPoint = errors.New("endpoint attachment service: detach")
 	// errCreateAttachedEndpoint reports a pre-attached endpoint that could not be stored.
 	errCreateAttachedEndpoint = errors.New("endpoint attachment service: create attached endpoint")
-	// errNilProvisioningReader rejects a network session key source built without the endpoint provisioning.
-	errNilProvisioningReader = errors.New("network session key source: endpoint provisioning reader is nil")
 	// errNilActiveSessionReader rejects a network session key source built without the endpoint sessions.
 	errNilActiveSessionReader = errors.New("network session key source: active session reader is nil")
 	// errNilStatusTransitioner rejects an attachment decider built without its status store.
@@ -186,6 +186,8 @@ var (
 	errNilAttachmentEventPublisher = errors.New("MQTT attachment notifier: publisher is nil")
 	// errNilOwnerOrganizations rejects an MQTT attachment notifier built without the owner organizations.
 	errNilOwnerOrganizations = errors.New("MQTT attachment notifier: owner organizations are nil")
+	// errNilAttachmentStations rejects an MQTT attachment notifier built without the station view.
+	errNilAttachmentStations = errors.New("MQTT attachment notifier: station view is nil")
 	// errNilEndpointStatusLogger rejects an endpoint status notifier built without a logger.
 	errNilEndpointStatusLogger = errors.New("endpoint status notifier: logger is nil")
 	// errNilEndpointOwnerLookup rejects an endpoint owner resolver built without its endpoint lookup.
@@ -265,7 +267,6 @@ const (
 	errFmtAggregateFailures            = "%s: %d failures, first: %w"
 	errFmtEndpointNotFoundDuringIngest = "endpoint not found during ingest: ep_eui=%d"
 	errFmtInvalidResolvedTenant        = "tenant resolution yielded invalid tenant id %d for ep_eui=%d"
-	errFmtEndpointOutsideStationReach  = "endpoint outside the serving station's reach: ep_eui=%d"
 	errFmtResumeActivation             = "resume activation for session %d: %w"
 	errFmtMalformedSupportedVersion    = "malformed supported version %q: %s"
 	errFmtDuplicateSupportedVersion    = "duplicate supported version %q"

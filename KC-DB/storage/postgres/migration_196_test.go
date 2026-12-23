@@ -39,7 +39,7 @@ func (h *migrationHarness) insertPreviousReleaseSession(tenantID, basestationID 
 
 // Migration 000196 leaves out of the network-wide sessions every row written
 // before it and every row a previous release's process writes during the
-// upgrade; which of them resume is migration 000199's rule.
+// upgrade; which of them resume is pinned with migration 000200.
 func TestMigration196MarksPreviousReleaseSessionsNotNetworkWide(t *testing.T) {
 	h := newMigrationHarness(t)
 	h.migrateTo(migrationNetworkWideSessions - 1)

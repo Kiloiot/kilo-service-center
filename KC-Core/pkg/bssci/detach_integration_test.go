@@ -7,7 +7,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strconv"
 	"sync"
 	"testing"
@@ -263,10 +262,9 @@ func newDetachTestEnv(t *testing.T, cfg *Config, endpoint *models.EndPoint) *det
 			BaseStationEUI:   0xABCDEF1234567890,
 			ResolvedTenantID: sessionTenant,
 			// Non-zero to enable database persistence for crash recovery tests
-			DbSessionID:     1,
-			SessionUUID:     uuidBytes(),
-			Encoding:        EncodingJSON,
-			NetworkApproved: true,
+			DbSessionID: 1,
+			SessionUUID: uuidBytes(),
+			Encoding:    EncodingJSON,
 		},
 		Conn: conn,
 	}
@@ -630,7 +628,7 @@ func (r *stubMIOTYMessageRepo) GetMessageCountsByEndpoint(context.Context, int64
 	return nil, nil
 }
 
-func (r *stubMIOTYMessageRepo) GetMessageCountsByBaseStation(context.Context, int64, time.Time, time.Time) (map[string]int64, error) {
+func (r *stubMIOTYMessageRepo) GetMessageCountsByBaseStation(context.Context, int64, time.Time, time.Time) (map[uint64]int64, error) {
 	return nil, nil
 }
 
@@ -924,105 +922,6 @@ func TestDetachCrossTenantLookup(t *testing.T) {
 	require.NotNil(t, pending, "pending op must be stored for roaming detach")
 	assert.Equal(t, endpoint.ID, pending.Metadata["endpointID"],
 		"pending op must reference correct endpoint")
-}
-
-// A station not approved for the shared network never received another
-// tenant's endpoint, so its detach of one is handled as an unknown endpoint's:
-// answered without detaching the endpoint or recording anything for its
-// owner, and, with signature validation on, refused as not found.
-func TestDetachOfForeignEndpointAtAnUnapprovedStationIsHandledAsUnknown(t *testing.T) {
-	t.Parallel()
-
-	const (
-		opID           = int64(506)
-		epEui          = uint64(0x001234567890ABD)
-		endpointTenant = int64(200)
-		sessionTenant  = int64(300)
-	)
-	for _, validation := range []bool{detachSigValidationOff, detachSigValidationOn} {
-		env := newDetachTestEnv(t, &Config{DetachSignatureValidationEnabled: validation, MessageEncoding: EncodingJSON},
-			buildTestEndpoint(epEui, endpointTenant))
-		env.session.ResolvedTenantID = sessionTenant
-		env.session.NetworkApproved = false
-
-		payload := buildDetachPayload(epEui)
-		require.NoError(t, env.server.handleDetach(env.session, &Message{Command: mioty.CmdDetach, OpId: opID, Data: payload}, payload))
-
-		if validation {
-			code, message := env.conn.LastError()
-			assert.Equal(t, POSIX_ENOENT, code)
-			assert.Equal(t, ResolveErrorMessage(errEndpointNotFound), message)
-		} else {
-			require.True(t, env.conn.SeenCommand(mioty.CmdDetachResponse), "answered as an unknown endpoint's detach")
-			pending, err := env.server.statusSvc.GetPendingOperation(env.session, opID)
-			require.NoError(t, err)
-			require.NotNil(t, pending)
-			assert.EqualValues(t, 0, pending.Metadata["endpointID"], "the owner's endpoint is not the detach's subject")
-			assert.EqualValues(t, 0, pending.Metadata["tenantId"], "nor is its owner")
-		}
-		assert.Empty(t, env.repo.detachStateCalls, "validation %v: the endpoint stays attached", validation)
-		assert.Empty(t, env.events.created, "validation %v: nothing is recorded for the owner", validation)
-	}
-}
-
-// TestDetachCompleteUsesOwnerTenant verifies the detCmp leg targets the
-// endpoint owner recorded in the pending-operation metadata: under roaming the
-// serving session belongs to a different tenant, and the owner's endpoint
-// state, radio metrics, and system event must land under the owner tenant.
-func TestDetachCompleteUsesOwnerTenant(t *testing.T) {
-	t.Parallel()
-
-	const (
-		opID          = int64(507)
-		epEui         = uint64(0x004444555566667)
-		ownerTenant   = int64(200) // Endpoint owned by tenant 200
-		servingTenant = int64(300) // Serving base station belongs to tenant 300
-	)
-
-	endpoint := buildTestEndpoint(epEui, ownerTenant)
-	env := newDetachTestEnv(t, &Config{
-		DetachSignatureValidationEnabled: detachSigValidationOff,
-		MessageEncoding:                  EncodingJSON,
-	}, endpoint)
-	env.session.ResolvedTenantID = servingTenant
-
-	payload := buildDetachPayload(epEui)
-	msg := &Message{Command: mioty.CmdDetach, OpId: opID, Data: payload}
-	require.NoError(t, env.server.handleDetach(env.session, msg, payload))
-
-	require.NoError(t, env.server.handleDetachComplete(env.session, &Message{
-		Command: mioty.CmdDetachComplete,
-		OpId:    opID,
-	}, map[string]interface{}{}))
-
-	env.repo.mu.Lock()
-	detachTenants := append([]int64(nil), env.repo.detachStateTenants...)
-	radioTenants := append([]int64(nil), env.repo.radioMetricsTenants...)
-	env.repo.mu.Unlock()
-
-	require.NotEmpty(t, detachTenants, "detach state must be written")
-	for _, tid := range detachTenants {
-		assert.Equal(t, ownerTenant, tid,
-			"every detach state write must target the endpoint owner, not the serving tenant")
-	}
-	require.NotEmpty(t, radioTenants, "radio metrics must be written on detCmp")
-	for _, tid := range radioTenants {
-		assert.Equal(t, ownerTenant, tid,
-			"radio metrics must target the endpoint owner, not the serving tenant")
-	}
-
-	env.events.mu.Lock()
-	events := append([]*models.SystemEvent(nil), env.events.created...)
-	env.events.mu.Unlock()
-	var sawDetached bool
-	for _, ev := range events {
-		if ev.EventType == models.EventTypeEndpointDetached {
-			sawDetached = true
-			assert.Equal(t, fmt.Sprintf("%d", ownerTenant), ev.TenantID,
-				"the detach event must be filed under the endpoint owner tenant")
-		}
-	}
-	assert.True(t, sawDetached, "an endpoint_detached event must be recorded")
 }
 
 // TestDetachPayloadNormalization verifies DET-03: handler correctly processes
@@ -1545,8 +1444,8 @@ func TestDetach_OwnerLookupFailure_FailsClosed(t *testing.T) {
 
 // TestDetach_RoamingFailure_OwnerNotReassigned proves that when roaming
 // validation fails for a known endpoint detaching through another tenant's
-// base station, the detach is still recorded under the true owner tenant and
-// never reassigned to the serving tenant.
+// base station, nothing is written under the serving tenant, and the
+// endpoint's detach state is not written at all.
 func TestDetach_RoamingFailure_OwnerNotReassigned(t *testing.T) {
 	t.Parallel()
 
@@ -1572,9 +1471,6 @@ func TestDetach_RoamingFailure_OwnerNotReassigned(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, env.conn.SeenCommand(mioty.CmdDetachResponse))
 
-	require.NotEmpty(t, env.repo.detachStateTenants, "a telemetry write must occur for the known endpoint")
-	for _, tid := range env.repo.detachStateTenants {
-		assert.Equal(t, ownerTenant, tid,
-			"detach must be recorded under the owner tenant, never the serving tenant")
-	}
+	assert.Empty(t, env.repo.detachStateTenants,
+		"a base station of another tenant writes no detach state, under any tenant")
 }

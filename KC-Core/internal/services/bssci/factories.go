@@ -42,7 +42,6 @@ type DownlinkQueueStores interface {
 // NewBSSCIServices creates all BSSCI services with explicit dependencies
 func NewBSSCIServices(
 	sessionRepo BaseStationSessionStore,
-	baseStationRepo BaseStationStore,
 	pendingOpsRepo PendingOperationStore,
 	downlinkRepo DownlinkQueueStores,
 	systemEventStore SystemEventRecorder,
@@ -56,6 +55,7 @@ func NewBSSCIServices(
 	supportedProtocolVersions []string,
 	clk clock.Clock,
 	mqttResults DownlinkResultPublisher,
+	stations StationSight,
 	work BackgroundRunner,
 	revokeNotHeldCodes []int,
 ) (*BSSCIServiceBundle, error) {
@@ -79,7 +79,7 @@ func NewBSSCIServices(
 	connectionSvc := NewConnectionRegistry(connectionMgr, log)
 	queueSerializer := NewQueueSerializer()
 	auditLogger, err := NewAuditLogger(AuditLogDeps{
-		Events: systemEventStore, Downlinks: downlinkRepo, Stations: baseStationRepo, Clock: clk, Logger: log,
+		Events: systemEventStore, Downlinks: downlinkRepo, Stations: stations, Clock: clk, Logger: log,
 	})
 	if err != nil {
 		return nil, err
@@ -95,7 +95,7 @@ func NewBSSCIServices(
 	epStatusBroadcaster := NewSCACIEPStatusAdapter(log)
 
 	// The broadcaster reaches Application Centers once the SCACI server is wired.
-	resultReporter, err := NewDownlinkResultReporter(broadcaster, mqttResults, auditLogger, auditLogger, work, log)
+	resultReporter, err := NewDownlinkResultReporter(broadcaster, mqttResults, auditLogger, auditLogger, stations, work, log)
 	if err != nil {
 		return nil, err
 	}

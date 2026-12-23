@@ -223,7 +223,7 @@ func (s *Server) recordRevokeInitiated(session *Session, ownerTenantID int64, ep
 		return
 	}
 	ctx := s.sessionContext(session)
-	station := IdentifyStation(ctx, s.basestationRepo, ownerTenantID, session.BaseStationEUI)
+	station := IdentifyStation(ctx, s.stationSight, ownerTenantID, session.BaseStationEUI)
 	eventData := map[string]interface{}{
 		models.EventDetailKeyEpEui:     mioty.FormatEUI64(epEui),
 		models.EventDetailKeyQueID:     queId,

@@ -27,9 +27,22 @@ const (
 	// sqlReceivedByStationFmt matches an uplink the station received as the
 	// primary receiver or as one of the SCACI §3.8.1 receptions.
 	sqlReceivedByStationFmt = "(bs_eui = %s OR base_stations @> %s::jsonb)"
+	// sqlSeenDuplicateFmt compares the duplicate flag as the tenant sees the
+	// uplink with the boolean: a tenant counts its own stations' receptions
+	// and those of all other stations as one, so it sees a duplicate when
+	// the uplink has more than one reception and one of them is its own.
+	// %[1]s binds the tenant, %[2]s the boolean; a station EUI reads as the
+	// unsigned number the reception stores: the bigint read of its eight
+	// bytes is negative when the first byte's top bit is set.
+	sqlSeenDuplicateFmt = `((jsonb_array_length(COALESCE(base_stations, '[]'::jsonb)) > 1 AND EXISTS (
+		SELECT 1 FROM basestations seen_by, jsonb_array_elements(COALESCE(base_stations, '[]'::jsonb)) reception
+		WHERE seen_by.tenant_id = %[1]s
+		AND (reception->>'bsEui')::numeric = ('x' || encode(seen_by.bs_eui, 'hex'))::bit(64)::bigint::numeric
+			+ CASE WHEN get_byte(seen_by.bs_eui, 0) >= 128 THEN 18446744073709551616 ELSE 0 END)) = %[2]s)`
 	// sqlUplinkSearchFmt matches the search pattern in the hex of the
-	// endpoint, the base station or the payload, ignoring case.
-	sqlUplinkSearchFmt = "(encode(ep_eui, 'hex') ILIKE %[1]s OR encode(bs_eui, 'hex') ILIKE %[1]s OR encode(user_data, 'hex') ILIKE %[1]s)"
+	// endpoint or the payload, ignoring case; never in a station EUI, which
+	// may be another tenant's.
+	sqlUplinkSearchFmt = "(encode(ep_eui, 'hex') ILIKE %[1]s OR encode(user_data, 'hex') ILIKE %[1]s)"
 	// sqlContainsPatternFmt is the LIKE pattern matching the term anywhere.
 	sqlContainsPatternFmt = "%%%s%%"
 	// sqlULDataOrder lists newest first; uplinks sharing a reception time
@@ -199,7 +212,10 @@ func ulDataWhere(filter mioty.ULDataMessageFilter) *sqlScope {
 	if filter.StoredSince != nil {
 		scope.atLeast(colCreatedAt, *filter.StoredSince)
 	}
-	if filter.Duplicate != nil {
+	switch {
+	case filter.Duplicate != nil && filter.DuplicateSeenBy != nil:
+		scope.and(fmt.Sprintf(sqlSeenDuplicateFmt, scope.bind(*filter.DuplicateSeenBy), scope.bind(*filter.Duplicate)))
+	case filter.Duplicate != nil:
 		scope.equals(colDuplicate, *filter.Duplicate)
 	}
 	if filter.DlOpen != nil {

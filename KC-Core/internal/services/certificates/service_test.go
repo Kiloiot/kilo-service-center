@@ -344,7 +344,7 @@ func TestPersistCertsToBaseStation_MissingCACert(t *testing.T) {
 	}
 
 	ctx := testutil.TestContext()
-	_, err := svc.persistCertsToBaseStation(ctx, tempDir, 1, 1, time.Now())
+	err := svc.persistCertsToBaseStation(ctx, tempDir, 1, 1, time.Now())
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -385,19 +385,13 @@ func (m *mockBaseStationRepo) Update(context.Context, int64, int64, map[string]i
 	return errNotImplemented
 }
 
-// StoreIssuedCertificate stores the certificate and withdraws the approval in
-// one step, as the repository's single write does.
-func (m *mockBaseStationRepo) StoreIssuedCertificate(_ context.Context, _, id int64, cert models.IssuedCertificate) (bool, error) {
+func (m *mockBaseStationRepo) StoreIssuedCertificate(_ context.Context, _, id int64, cert models.IssuedCertificate) error {
 	if m.updateErr != nil {
-		return false, m.updateErr
+		return m.updateErr
 	}
 	m.updateID = id
 	m.issued = &cert
-	wasApproved := m.bs != nil && m.bs.IsNetworkApproved
-	if m.bs != nil {
-		m.bs.IsNetworkApproved = false
-	}
-	return wasApproved, nil
+	return nil
 }
 
 // TakeTLSKey hands the stored key to its owner once and keeps it when open
@@ -444,10 +438,6 @@ func (m *mockBaseStationRepo) GetByEUIGlobal(_ context.Context, _ []byte) (*mode
 
 func (m *mockBaseStationRepo) ListAllLocations(_ context.Context) ([]*models.BaseStation, error) {
 	return nil, nil
-}
-
-func (*mockBaseStationRepo) SetNetworkApproval(context.Context, []byte, bool) (*models.BaseStation, bool, error) {
-	return nil, false, nil
 }
 
 func TestRenewServerCertificates_FailsWhenCAFilesMissing(t *testing.T) {
@@ -833,64 +823,6 @@ func TestGenerateCertificate_EndsTheStationsLiveSession(t *testing.T) {
 	}
 	if len(sessions.closed) != 1 || sessions.closed[0] != 0xcafecafecafecafe {
 		t.Fatalf("closed sessions = %x, want the issued station's", sessions.closed)
-	}
-}
-
-// The approval was given to the station's old key; its tenant holds the new
-// one, so the new key reaches no other tenant's endpoints until an
-// administrator approves the station again, and the station's tenant sees why.
-func TestGenerateCertificate_WithdrawsTheApprovalOfAnApprovedStation(t *testing.T) {
-	repo := &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42, EUI: models.EUIFromString("cafecafecafecafe"), IsNetworkApproved: true}}
-	svc := newIssuanceTestService(t, repo)
-	disclosures := &captureDisclosures{}
-	svc.disclosures = disclosures
-
-	if _, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
-		BsEUI: "cafecafecafecafe", ValidityDays: 365, TenantID: 42,
-	}); err != nil {
-		t.Fatalf("issuance failed: %v", err)
-	}
-	if repo.bs.IsNetworkApproved {
-		t.Fatal("the reissued station is still approved for the shared network")
-	}
-	if len(disclosures.events) != 1 || disclosures.events[0].EventType != models.EventTypeBSNetworkApprovalChanged ||
-		disclosures.events[0].TenantID != 42 || disclosures.events[0].Details[models.EventDetailKeyNetworkApproved] != false {
-		t.Fatalf("recorded events = %+v, want the withdrawal under the station's tenant", disclosures.events)
-	}
-}
-
-func TestGenerateCertificate_LeavesAStationThatIsNotApprovedAlone(t *testing.T) {
-	repo := &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42}}
-	svc := newIssuanceTestService(t, repo)
-	disclosures := &captureDisclosures{}
-	svc.disclosures = disclosures
-
-	if _, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
-		BsEUI: "cafecafecafecafe", ValidityDays: 365, TenantID: 42,
-	}); err != nil {
-		t.Fatalf("issuance failed: %v", err)
-	}
-	if len(disclosures.events) != 0 {
-		t.Fatalf("events %+v for a station that was not approved", disclosures.events)
-	}
-}
-
-// The withdrawal is part of storing the certificate; failing to record it in
-// the station's activity does not give the approval back.
-func TestGenerateCertificate_WithdrawalStandsWhenItsRecordFails(t *testing.T) {
-	repo := &mockBaseStationRepo{bs: &models.BaseStation{ID: 1, TenantID: 42, EUI: models.EUIFromString("cafecafecafecafe"), IsNetworkApproved: true}}
-	svc := newIssuanceTestService(t, repo)
-	svc.disclosures = &captureDisclosures{err: errRepoUnavailable}
-	sessions := &recordingSessions{}
-	svc.sessions = sessions
-
-	if _, err := svc.GenerateCertificate(testutil.TestContext(), &grpcservices.CertificateRequest{
-		BsEUI: "cafecafecafecafe", ValidityDays: 365, TenantID: 42,
-	}); err != nil {
-		t.Fatalf("issuance failed: %v", err)
-	}
-	if repo.bs.IsNetworkApproved || len(sessions.closed) != 1 {
-		t.Fatalf("approved %v, sessions closed %x: want withdrawn and the session ended", repo.bs.IsNetworkApproved, sessions.closed)
 	}
 }
 

@@ -32,14 +32,16 @@ func TestProjectDetails_RefusedConnectKeepsItsCatalogError(t *testing.T) {
 }
 
 // A connectivity event and a propagate as migration 179 leaves them project
-// their camelCase details, the keys the writers use.
+// their camelCase details, the keys the writers use; the count of stations a
+// propagate went to stays out, as it tells of other tenants' stations.
 func TestProjectDetails_ReadsMigratedCamelCaseRows(t *testing.T) {
 	online := json.RawMessage(`{"baseStationName":"tims base","bsEui":"70B3D59CD00179A1","connectionType":"bssci","isOnline":true,"sessionID":"s-1"}`)
 	assert.JSONEq(t, `{"baseStationName":"tims base","bsEui":"70B3D59CD00179A1","connectionType":"bssci","isOnline":true}`,
 		string(projectDetails(models.EventTypeBaseStationOnline, online)))
 
 	propagate := json.RawMessage(`{"operationId":"attach-7","operationType":"attach","endpointId":7,"epEui":"AA","targetBs":"none","targetBsList":[],"targetBsCount":0}`)
-	assert.JSONEq(t, string(propagate), string(projectDetails(bssci.EventTypeAttachPropagateInitiated, propagate)))
+	assert.JSONEq(t, `{"operationId":"attach-7","operationType":"attach","endpointId":7,"epEui":"AA"}`,
+		string(projectDetails(bssci.EventTypeAttachPropagateInitiated, propagate)))
 }
 
 // Every key the browser can receive is camelCase.
@@ -69,7 +71,6 @@ func TestDetailProjection_CoversEveryModelEventType(t *testing.T) {
 	for _, eventType := range []string{
 		models.EventTypeEndpointCreated, models.EventTypeEndpointUpdated, models.EventTypeEndpointDeleted,
 		models.EventTypeBSRegistered, models.EventTypeBSUpdated, models.EventTypeBSDeregistered,
-		models.EventTypeBSNetworkApprovalChanged,
 		models.EventTypeUserCreated, models.EventTypeUserUpdated, models.EventTypeUserDeleted,
 		models.EventTypeOrgCreated, models.EventTypeOrgUpdated, models.EventTypeOrgDeleted,
 		models.EventTypeOrgMemberAdded, models.EventTypeOrgMemberUpdated, models.EventTypeOrgMemberRemoved,

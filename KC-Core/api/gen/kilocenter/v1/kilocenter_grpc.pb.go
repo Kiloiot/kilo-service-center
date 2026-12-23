@@ -34,7 +34,6 @@ const (
 	KiloCenterService_ListBaseStations_FullMethodName               = "/kilocenter.api.v1.KiloCenterService/ListBaseStations"
 	KiloCenterService_GetBaseStationStats_FullMethodName            = "/kilocenter.api.v1.KiloCenterService/GetBaseStationStats"
 	KiloCenterService_UpdateBaseStationEui_FullMethodName           = "/kilocenter.api.v1.KiloCenterService/UpdateBaseStationEui"
-	KiloCenterService_SetBaseStationNetworkApproval_FullMethodName  = "/kilocenter.api.v1.KiloCenterService/SetBaseStationNetworkApproval"
 	KiloCenterService_GetBaseStationAvailability_FullMethodName     = "/kilocenter.api.v1.KiloCenterService/GetBaseStationAvailability"
 	KiloCenterService_GetBaseStationMessagesReceived_FullMethodName = "/kilocenter.api.v1.KiloCenterService/GetBaseStationMessagesReceived"
 	KiloCenterService_GetMessage_FullMethodName                     = "/kilocenter.api.v1.KiloCenterService/GetMessage"
@@ -174,11 +173,6 @@ type KiloCenterServiceClient interface {
 	ListBaseStations(ctx context.Context, in *ListBaseStationsRequest, opts ...grpc.CallOption) (*ListBaseStationsResponse, error)
 	GetBaseStationStats(ctx context.Context, in *GetBaseStationStatsRequest, opts ...grpc.CallOption) (*GetBaseStationStatsResponse, error)
 	UpdateBaseStationEui(ctx context.Context, in *UpdateBaseStationEuiRequest, opts ...grpc.CallOption) (*BaseStation, error)
-	// Approves a base station for the shared network, or withdraws the approval,
-	// whichever tenant owns it (system administrators only). An approved station
-	// is sent the attachments of every tenant, any other only its own tenant's;
-	// the change ends the station's session and it reconnects with a new one.
-	SetBaseStationNetworkApproval(ctx context.Context, in *SetBaseStationNetworkApprovalRequest, opts ...grpc.CallOption) (*BaseStation, error)
 	// Per-bucket availability (online fraction) time series for a base station.
 	GetBaseStationAvailability(ctx context.Context, in *GetBaseStationAvailabilityRequest, opts ...grpc.CallOption) (*GetBaseStationAvailabilityResponse, error)
 	// Per-bucket received-message (RX uplink) counts time series for a base station.
@@ -473,16 +467,6 @@ func (c *kiloCenterServiceClient) UpdateBaseStationEui(ctx context.Context, in *
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(BaseStation)
 	err := c.cc.Invoke(ctx, KiloCenterService_UpdateBaseStationEui_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *kiloCenterServiceClient) SetBaseStationNetworkApproval(ctx context.Context, in *SetBaseStationNetworkApprovalRequest, opts ...grpc.CallOption) (*BaseStation, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(BaseStation)
-	err := c.cc.Invoke(ctx, KiloCenterService_SetBaseStationNetworkApproval_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1661,11 +1645,6 @@ type KiloCenterServiceServer interface {
 	ListBaseStations(context.Context, *ListBaseStationsRequest) (*ListBaseStationsResponse, error)
 	GetBaseStationStats(context.Context, *GetBaseStationStatsRequest) (*GetBaseStationStatsResponse, error)
 	UpdateBaseStationEui(context.Context, *UpdateBaseStationEuiRequest) (*BaseStation, error)
-	// Approves a base station for the shared network, or withdraws the approval,
-	// whichever tenant owns it (system administrators only). An approved station
-	// is sent the attachments of every tenant, any other only its own tenant's;
-	// the change ends the station's session and it reconnects with a new one.
-	SetBaseStationNetworkApproval(context.Context, *SetBaseStationNetworkApprovalRequest) (*BaseStation, error)
 	// Per-bucket availability (online fraction) time series for a base station.
 	GetBaseStationAvailability(context.Context, *GetBaseStationAvailabilityRequest) (*GetBaseStationAvailabilityResponse, error)
 	// Per-bucket received-message (RX uplink) counts time series for a base station.
@@ -1866,9 +1845,6 @@ func (UnimplementedKiloCenterServiceServer) GetBaseStationStats(context.Context,
 }
 func (UnimplementedKiloCenterServiceServer) UpdateBaseStationEui(context.Context, *UpdateBaseStationEuiRequest) (*BaseStation, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateBaseStationEui not implemented")
-}
-func (UnimplementedKiloCenterServiceServer) SetBaseStationNetworkApproval(context.Context, *SetBaseStationNetworkApprovalRequest) (*BaseStation, error) {
-	return nil, status.Error(codes.Unimplemented, "method SetBaseStationNetworkApproval not implemented")
 }
 func (UnimplementedKiloCenterServiceServer) GetBaseStationAvailability(context.Context, *GetBaseStationAvailabilityRequest) (*GetBaseStationAvailabilityResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetBaseStationAvailability not implemented")
@@ -2474,24 +2450,6 @@ func _KiloCenterService_UpdateBaseStationEui_Handler(srv interface{}, ctx contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(KiloCenterServiceServer).UpdateBaseStationEui(ctx, req.(*UpdateBaseStationEuiRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _KiloCenterService_SetBaseStationNetworkApproval_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(SetBaseStationNetworkApprovalRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(KiloCenterServiceServer).SetBaseStationNetworkApproval(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: KiloCenterService_SetBaseStationNetworkApproval_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(KiloCenterServiceServer).SetBaseStationNetworkApproval(ctx, req.(*SetBaseStationNetworkApprovalRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -4553,10 +4511,6 @@ var KiloCenterService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateBaseStationEui",
 			Handler:    _KiloCenterService_UpdateBaseStationEui_Handler,
-		},
-		{
-			MethodName: "SetBaseStationNetworkApproval",
-			Handler:    _KiloCenterService_SetBaseStationNetworkApproval_Handler,
 		},
 		{
 			MethodName: "GetBaseStationAvailability",

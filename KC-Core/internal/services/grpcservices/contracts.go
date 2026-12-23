@@ -51,7 +51,6 @@ type BaseStationStore interface {
 	DeleteByEUI(ctx context.Context, tenantID int64, eui []byte) (*models.BaseStation, error)
 	List(ctx context.Context, filter *models.BaseStationFilter) ([]*models.BaseStation, int64, error)
 	ListAllLocations(ctx context.Context) ([]*models.BaseStation, error)
-	SetNetworkApproval(ctx context.Context, eui []byte, approved bool) (*models.BaseStation, bool, error)
 }
 
 // DownlinkResultsStore pages the finished downlinks for DownlinkListingService.
@@ -105,7 +104,6 @@ type BaseStationService interface {
 	Delete(ctx context.Context, eui []byte, tenantID int64) (*models.BaseStation, error)
 	List(ctx context.Context, tenantID int64, limit, offset int) ([]*models.BaseStation, error)
 	ListAllLocations(ctx context.Context) ([]*models.BaseStation, error)
-	SetNetworkApproval(ctx context.Context, eui []byte, approved bool) (*models.BaseStation, bool, error)
 }
 
 // AnalyticsService handles analytics queries
@@ -619,9 +617,11 @@ type MessageFilters struct {
 	EndTime   *time.Time
 	Direction string // Filter by direction: DirectionUplink | DirectionDownlink | "" (all)
 	Duplicate *bool  // SCACI §3.8.1 multi-base-station reception flag
-	DlOpen    *bool  // SCACI §3.8.1 dlOpen
-	Profile   string // SCACI §3.8.1 profile
-	Mode      string // SCACI §3.8.1 mode
+	// DuplicateSeenBy is the tenant whose view answers Duplicate; nil asks the stored flag.
+	DuplicateSeenBy *int64
+	DlOpen          *bool  // SCACI §3.8.1 dlOpen
+	Profile         string // SCACI §3.8.1 profile
+	Mode            string // SCACI §3.8.1 mode
 }
 
 // IntegrationCreateRequest contains fields for creating an integration

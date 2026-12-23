@@ -14,10 +14,8 @@ import (
 // station, in every edition. A refusal reads like an unregistered station, so
 // it never reveals that the EUI is registered. The tenant settles before the
 // certificate is bound, so a certificate of another tenant never pins itself
-// to the station; the approval is read again after the bind, so it is never an
-// approval that storing a newer certificate already withdrew. Every read
-// follows the admission epoch, so a change that lands in between keeps the
-// session from going live.
+// to the station. The read follows the admission epoch, so a change that
+// lands after it keeps the session from going live.
 func (s *Server) admitStation(ctx context.Context, session *Session) (*basestation.BaseStation, bool) {
 	session.admissionEpoch = s.sessions.admissionEpoch(session.BaseStationEUI)
 	registered, found := s.registeredStation(ctx, session)
@@ -36,12 +34,7 @@ func (s *Server) admitStation(ctx context.Context, session *Session) (*basestati
 			logger.FieldError, err)
 		return nil, false
 	}
-	bound, found := s.registeredStation(ctx, session)
-	if !found || bound.ID != registered.ID {
-		return nil, false
-	}
-	session.NetworkApproved = bound.NetworkApproved
-	return bound, true
+	return registered, true
 }
 
 // registeredStation reads the base station registered under the connect's EUI.

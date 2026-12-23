@@ -280,10 +280,6 @@ func (f *fakeBasestationSvc) ListAllLocations(_ context.Context) ([]*models.Base
 	return nil, nil
 }
 
-func (f *fakeBasestationSvc) SetNetworkApproval(_ context.Context, _ []byte, _ bool) (*models.BaseStation, bool, error) {
-	return nil, false, nil
-}
-
 // fakeMessageSvc is the downlink listing, edit and DL RX status fake that answers nothing.
 type fakeMessageSvc struct{}
 
@@ -381,7 +377,7 @@ func TestSendDownlink_ValidPacketCounters(t *testing.T) {
 			// Use single shared storage instance to mirror production state sharing
 			storage := &fakeLegacyStorage{}
 
-			svc, err := NewCoreService(withSnapshotOnlyOff(CoreServiceDeps{
+			svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 				Log:          logger.NewNop(),
 				Audit:        &captureAuditRecorder{},
 				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
@@ -474,7 +470,7 @@ func TestSendDownlink_NegativePacketCounter(t *testing.T) {
 			scaciQueuer := &fakeSCACIQueuer{}
 			storage := &fakeLegacyStorage{}
 
-			svc, err := NewCoreService(withSnapshotOnlyOff(CoreServiceDeps{
+			svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 				Log:          logger.NewNop(),
 				Audit:        &captureAuditRecorder{},
 				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
@@ -556,7 +552,7 @@ func TestSendDownlink_OverflowPacketCounter(t *testing.T) {
 			scaciQueuer := &fakeSCACIQueuer{}
 			storage := &fakeLegacyStorage{}
 
-			svc, err := NewCoreService(withSnapshotOnlyOff(CoreServiceDeps{
+			svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 				Log:          logger.NewNop(),
 				Audit:        &captureAuditRecorder{},
 				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
@@ -643,7 +639,7 @@ func TestSendDownlink_MixedValidInvalid(t *testing.T) {
 			scaciQueuer := &fakeSCACIQueuer{}
 			storage := &fakeLegacyStorage{}
 
-			svc, err := NewCoreService(withSnapshotOnlyOff(CoreServiceDeps{
+			svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 				Log:          logger.NewNop(),
 				Audit:        &captureAuditRecorder{},
 				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},

@@ -43,9 +43,6 @@ const (
 	detailKeySuccess      = models.EventDetailKeySuccess
 	detailKeyTime         = models.EventDetailKeyTime
 	detailKeyFailureCode  = models.EventDetailKeyFailureCode
-	detailKeyTargetBS     = models.EventDetailKeyTargetBS
-	detailKeyTargetBSList = models.EventDetailKeyTargetBSList
-	detailKeyTargetBSCnt  = models.EventDetailKeyTargetBSCount
 	detailKeyEndpointID   = models.EventDetailKeyEndpointID
 	detailKeyBSID         = models.EventDetailKeyBaseStationID
 	detailKeyOpType       = models.EventDetailKeyOperationType
@@ -91,7 +88,7 @@ var (
 	connectivityKeys = []string{detailKeyBsEui, detailKeyBSName, detailKeyIsOnline, detailKeyConnType}
 	radioAttachKeys  = []string{detailKeyEpEui, detailKeyBsEui, detailKeyAttachCnt, detailKeyRxTime, detailKeyRssi, detailKeySnr, detailKeyEqSnr, detailKeyDualChan, detailKeyRepetition, detailKeyWideCarrOff, detailKeyLongBlkDist, detailKeyOperation, detailKeyOpID}
 	propagateKeys    = []string{detailKeyEpEui, detailKeyBsEui, detailKeyShAddr, detailKeySuccess, detailKeyTime, detailKeyOperation, detailKeyOperationID, detailKeyFailureCode, detailKeyReason, detailKeyOpID, detailKeyBidi, detailKeyDualChan, detailKeyRepetition, detailKeyWideCarrOff, detailKeyLongBlkDist}
-	attachmentKeys   = []string{detailKeyOperationID, detailKeyOpType, detailKeyEndpointID, detailKeyEpEui, detailKeyTargetBS, detailKeyTargetBSList, detailKeyTargetBSCnt, detailKeyError}
+	attachmentKeys   = []string{detailKeyOperationID, detailKeyOpType, detailKeyEndpointID, detailKeyEpEui, detailKeyError}
 	vmKeys           = []string{detailKeyEpEui, detailKeyBsEui, detailKeyMacType, detailKeyActiveMacs, detailKeyOpID, detailKeyMessage, detailKeyError}
 	downlinkOpKeys   = []string{detailKeyEpEui, detailKeyBsEui, detailKeyQueID, detailKeyOpID, detailKeyOperation, detailKeyStatus, detailKeyBSName, detailKeyTimestamp, detailKeyUserData, detailKeyTxTime, detailKeyPacketCnt, detailKeyResult}
 	securityKeys     = []string{detailKeyMethod, detailKeyReason}
@@ -118,7 +115,6 @@ var detailProjection = map[string][]string{
 	models.EventTypeBSRegistered:               {detailKeyBsEui},
 	models.EventTypeBSUpdated:                  {detailKeyBsEui},
 	models.EventTypeBSDeregistered:             {detailKeyBsEui, detailKeyBSName, detailKeyBSID},
-	models.EventTypeBSNetworkApprovalChanged:   {detailKeyBsEui, models.EventDetailKeyNetworkApproved},
 	models.EventTypeCertificateGenerated:       {detailKeyBsEui, detailKeyValidityDays, detailKeyBSName},
 	models.EventTypeCertificateServerGenerated: {detailKeyScope},
 	models.EventTypeCertificateServerRenewed:   {detailKeyScope},
@@ -165,6 +161,7 @@ var detailProjection = map[string][]string{
 	models.EventTypeSCACIConnectRefused:        {detailKeySessionID, detailKeyAcEui, detailKeyRemoteAddr, detailKeyErrorToken, detailKeyMessage, detailKeyCount, detailKeyFirstSeen, detailKeyLastSeen},
 	models.EventTypeEndpointAttached:           radioAttachKeys,
 	models.EventTypeEndpointDetached:           radioAttachKeys,
+	models.EventTypeEndpointDetachRefused:      {detailKeyEpEui, detailKeyOperation},
 	models.EventTypeDetachPropagateCompleted:   propagateKeys,
 	models.EventTypeBaseStationOnline:          connectivityKeys,
 	models.EventTypeBaseStationOffline:         connectivityKeys,

@@ -7,6 +7,10 @@ const (
 	LogInvalidNetworkKeyBypassedValidation = "invalid network key bypassed synchronous validation"
 	LogFailedToLogFailureEvent             = "failed to log failure event"
 	LogFailedToLogStartEvent               = "failed to log start event"
+	// LogStationViewFailed is logged when the base stations of a tenant cannot be found, so none is named to it.
+	LogStationViewFailed = "finding the tenant's base stations failed: no station is named"
+	// LogAttachmentPropagationStarted is logged with the number of base stations an attach or detach is propagated to.
+	LogAttachmentPropagationStarted = "attachment propagation started"
 	// LogAttachmentPropagationFailed is logged with the cause when a propagation fails at one or more base stations.
 	LogAttachmentPropagationFailed = "attachment propagation failed"
 	// LogDetachPropagationSuperseded is logged when an endpoint is attached again before its detachment is propagated.
@@ -30,12 +34,6 @@ const (
 	LogSessionRowRemovedWithStation = "session row already removed with its base station: nothing to persist"
 	// LogSentAfterExpiryEventFailed is logged when a "sent" contradicting a reported expiry cannot be filed in the events.
 	LogSentAfterExpiryEventFailed = "sent result for an expired downlink not filed in the events"
-)
-
-// Target base-station descriptions used in attachment operation events.
-const (
-	descNoBaseStations      = "no base stations available"
-	descFmtBaseStationCount = "base stations: %d"
 )
 
 // Downlink lifecycle event descriptions recorded by the audit logger; each

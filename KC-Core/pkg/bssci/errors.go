@@ -24,7 +24,7 @@ var ErrDetachSignatureInvalid = errors.New("detach signature validation failed")
 var ErrAttachCounterStale = errors.New("attach counter does not advance the stored counter")
 
 // ErrStationAdmissionChanged is returned when a connect would go live after
-// what admitted its station (approval, certificate, identity) changed.
+// what admitted its station (certificate, identity) changed.
 var ErrStationAdmissionChanged = errors.New("base station changed during the connect")
 
 // CatalogError wraps error catalog tokens for structured error handling

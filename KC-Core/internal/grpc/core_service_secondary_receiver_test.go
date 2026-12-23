@@ -14,6 +14,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/adapters/streamwake"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	messagesservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/messages"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
@@ -77,7 +78,8 @@ func secondaryReceiverService() *CoreService {
 		},
 	}
 	listing := messagesservice.New(receptionStore{tenantID: receiverTenant, uplinks: []*mioty.ULDataMessage{uplink}},
-		nil, receiverPoll, receiverPoll, streamwake.NewSignal(), 0, logger.NewNop())
+		nil, stationtest.Directory(stationtest.Owners{receiverTenant: {receiverPrimary, receiverSecondary}}),
+		receiverPoll, receiverPoll, streamwake.NewSignal(), 0, logger.NewNop())
 	return testCoreService(coreFields{log: testLogger{}, msgListingSvc: listing})
 }
 

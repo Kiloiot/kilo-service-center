@@ -130,7 +130,7 @@ func (r *capturingDetPrpMIOTYMessageRepo) GetMessageCountsByEndpoint(_ context.C
 	return nil, nil
 }
 
-func (r *capturingDetPrpMIOTYMessageRepo) GetMessageCountsByBaseStation(_ context.Context, _ int64, _, _ time.Time) (map[string]int64, error) {
+func (r *capturingDetPrpMIOTYMessageRepo) GetMessageCountsByBaseStation(_ context.Context, _ int64, _, _ time.Time) (map[uint64]int64, error) {
 	return nil, nil
 }
 
@@ -261,14 +261,6 @@ func (*detPrpTestEndpointRepo) ListByStatus(context.Context, string, int64, int)
 }
 
 func (*detPrpTestEndpointRepo) ListAttachmentChangedSince(context.Context, string, *time.Time, int64, int) (models.EndpointPage, error) {
-	return models.EndpointPage{}, nil
-}
-
-func (*detPrpTestEndpointRepo) ListTenantByStatus(context.Context, int64, string, int64, int) (models.EndpointPage, error) {
-	return models.EndpointPage{}, nil
-}
-
-func (*detPrpTestEndpointRepo) ListTenantAttachmentChangedSince(context.Context, int64, string, *time.Time, int64, int) (models.EndpointPage, error) {
 	return models.EndpointPage{}, nil
 }
 

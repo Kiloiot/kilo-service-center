@@ -88,11 +88,6 @@ type BaseStation struct {
 	TLSCertFingerprint      *string        `json:"tls_cert_fingerprint,omitempty" db:"tls_cert_fingerprint"`
 	TLSCertExpiresAt        *time.Time     `json:"tls_cert_expires_at,omitempty" db:"tls_cert_expires_at"`
 
-	// IsNetworkApproved is set only by a system administrator: an approved
-	// station is sent the attachments of every tenant, any other only its own
-	// tenant's.
-	IsNetworkApproved bool `json:"is_network_approved" db:"is_network_approved"`
-
 	// MQTT Configuration
 	MQTTBrokerURL   *string `json:"mqtt_broker_url,omitempty" db:"mqtt_broker_url"`
 	MQTTClientID    *string `json:"mqtt_client_id,omitempty" db:"mqtt_client_id"`
@@ -194,4 +189,12 @@ type IssuedCertificate struct {
 	SealedKey     string
 	Fingerprint   string
 	ExpiresAt     time.Time
+}
+
+// OwnedStation is a base station registered to a tenant, as much of it as a
+// station view needs.
+type OwnedStation struct {
+	EUI  EUI    `db:"bs_eui"`
+	ID   int64  `db:"id"`
+	Name string `db:"name"`
 }

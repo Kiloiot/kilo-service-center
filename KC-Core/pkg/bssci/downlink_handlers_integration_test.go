@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 
 	bssciutil "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci/testutil"
@@ -54,12 +55,12 @@ func newDownlinkIntegrationServer(t *testing.T, db *postgres.DB) (*bssci.Server,
 	sessionSvc, _, statusSvc, connectionSvc, broadcaster, queueSerializer, _, tenantResolver, _ := bssci.CreateTestServices(testLogger, nil)
 	downlinks := postgres.NewRepositories(db).Downlinks
 	auditLogger, err := bssciservices.NewAuditLogger(bssciservices.AuditLogDeps{
-		Events: &repodoubles.SystemEventStore{}, Downlinks: downlinks, Stations: &repodoubles.BaseStationRepo{},
+		Events: &repodoubles.SystemEventStore{}, Downlinks: downlinks, Stations: stationtest.Directory(stationtest.Owners{}),
 		Clock: clock.SystemClock{}, Logger: logger.NewNop(),
 	})
 	require.NoError(t, err)
 	reporter, err := bssciservices.NewDownlinkResultReporter(bssciservices.NewSCACIForwarder(logger.NewNop()),
-		bssciservices.DownlinkResultsWithoutMQTT{}, auditLogger, auditLogger, bssciservices.NewBackgroundWork(), logger.NewNop())
+		bssciservices.DownlinkResultsWithoutMQTT{}, auditLogger, auditLogger, stationtest.Directory(stationtest.Everyone{}), bssciservices.NewBackgroundWork(), logger.NewNop())
 	require.NoError(t, err)
 	revokeAnswers, err := bssciservices.NewRevokeAnswers(bssciservices.RevokeAnswerDeps{
 		Logger: logger.NewNop(), Tenants: tenantResolver, Revocations: downlinks, Expiries: reporter,

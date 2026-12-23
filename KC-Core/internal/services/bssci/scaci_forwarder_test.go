@@ -320,7 +320,6 @@ func TestBSSCIToSCACIWiring(t *testing.T) {
 
 	bundle, err := NewBSSCIServices(
 		repodoubles.NewBaseStationSessionRepo(),
-		&repodoubles.BaseStationRepo{},
 		&repodoubles.PendingOperationRepository{},
 		&wiringDownlinkWriter{},
 		&repodoubles.SystemEventStore{},
@@ -334,6 +333,7 @@ func TestBSSCIToSCACIWiring(t *testing.T) {
 		[]string{"1.0.0"},
 		clock.SystemClock{},
 		DownlinkResultsWithoutMQTT{},
+		everyStation(),
 		NewBackgroundWork(),
 		[]int{bssci.POSIX_ENOENT},
 	)

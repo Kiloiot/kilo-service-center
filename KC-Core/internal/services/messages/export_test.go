@@ -1,4 +1,4 @@
-package adapters
+package messages
 
 import (
 	"bytes"
@@ -11,7 +11,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	messagesservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/messages"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/adapters/streamwake"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
@@ -30,10 +33,10 @@ const (
 
 // exportStore returns one fully populated uplink.
 type exportStore struct {
-	messageListingStore
+	MessageStore
 }
 
-func (exportStore) ListULDataMessages(context.Context, mioty.ULDataMessageFilter) ([]*mioty.ULDataMessage, int64, error) {
+func (exportStore) ListByBaseStation(context.Context, int64, []byte, *grpcservices.MessageFilters, int, int) ([]*mioty.ULDataMessage, int64, error) {
 	eqSnr, profile, mode, duplicate := exportTestEqSNR, exportTestProfile, exportTestMode, true
 	return []*mioty.ULDataMessage{{
 		ID: "7", OpId: exportTestOpID, EpEui: exportTestEpEUI, BsEui: exportTestBsEUI, RxTime: exportTestRxTime,
@@ -45,7 +48,8 @@ func (exportStore) ListULDataMessages(context.Context, mioty.ULDataMessageFilter
 
 func exportOf(t *testing.T, format string) []byte {
 	t.Helper()
-	out, err := NewMessageListingStoreAdapter(exportStore{}).Export(testutil.TestContext(), exportTestTenant, nil, nil, format)
+	svc := New(exportStore{}, nil, stationtest.Directory(stationtest.Everyone{}), testPollInterval, testOverlap, streamwake.NewSignal(), testBatchSize, logger.NewNop())
+	out, err := svc.ExportBaseStationMessages(testutil.TestContext(), exportTestTenant, mioty.EUI64Bytes(exportTestBsEUI), nil, format)
 	require.NoError(t, err)
 	return out
 }
@@ -54,7 +58,7 @@ func exportOf(t *testing.T, format string) []byte {
 // as strings; EUIs and payloads read as the CSV and the web interface show them.
 func TestExport_JSONCarriesExactIdentifiers(t *testing.T) {
 	var rows []map[string]any
-	decoder := json.NewDecoder(bytes.NewReader(exportOf(t, messagesservice.ExportFormatJSON)))
+	decoder := json.NewDecoder(bytes.NewReader(exportOf(t, ExportFormatJSON)))
 	decoder.UseNumber()
 	require.NoError(t, decoder.Decode(&rows))
 	require.Len(t, rows, 1)
@@ -72,12 +76,12 @@ func TestExport_JSONCarriesExactIdentifiers(t *testing.T) {
 
 // Both formats carry the same fields under the same names.
 func TestExport_CSVAndJSONShareTheFields(t *testing.T) {
-	records, err := csv.NewReader(bytes.NewReader(exportOf(t, messagesservice.ExportFormatCSV))).ReadAll()
+	records, err := csv.NewReader(bytes.NewReader(exportOf(t, ExportFormatCSV))).ReadAll()
 	require.NoError(t, err)
 	require.Len(t, records, 2)
 
 	var rows []map[string]any
-	require.NoError(t, json.Unmarshal(exportOf(t, messagesservice.ExportFormatJSON), &rows))
+	require.NoError(t, json.Unmarshal(exportOf(t, ExportFormatJSON), &rows))
 	keys := make([]string, 0, len(rows[0]))
 	for key := range rows[0] {
 		keys = append(keys, key)

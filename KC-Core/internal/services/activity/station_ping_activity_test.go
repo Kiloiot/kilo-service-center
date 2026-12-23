@@ -12,6 +12,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/adapters/streamwake"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/adapters"
 	eventsservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/events"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/authz"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/basestation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -64,7 +65,7 @@ func TestListBaseStationActivity_ReturnsRecordedPings(t *testing.T) {
 		map[string]interface{}{models.EventDetailKeyOpID: pingActivityOpID}))
 
 	events := eventsservice.New(adapters.NewSystemEventStoreAdapter(eventStore),
-		adapters.NewEUIResolver(stations, nil), nil, pingActivityPoll, pingActivityOverlap, streamwake.NewSignal(), 0, log)
+		adapters.NewEUIResolver(stations, nil), nil, stationtest.Directory(stationtest.Everyone{}), pingActivityPoll, pingActivityOverlap, streamwake.NewSignal(), 0, log)
 	svc := New(events, noMessages{}, log)
 	ctx := authz.WithRoles(testutil.TestContextWithTenant(pingActivityTenant), authz.Roles{BaseStationManager: true})
 

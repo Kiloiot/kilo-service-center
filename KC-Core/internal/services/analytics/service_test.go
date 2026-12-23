@@ -9,13 +9,18 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/authz"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
 const (
-	analyticsTestTenant  int64 = 7
-	analyticsTestStation       = "70-B3-D5-9C-D0-00-09-E6"
+	analyticsTestTenant   int64  = 7
+	analyticsOwnStation   uint64 = 0x70B3D59CD00009E6
+	analyticsOwnStation2  uint64 = 0x70B3D59CD00009E7
+	analyticsOtherStation uint64 = 0x70B3D59CD00009B1
 )
 
 // Figures the fake message store reports.
@@ -70,14 +75,15 @@ type fixedClock time.Time
 func (c fixedClock) Now() time.Time { return time.Time(c) }
 
 func newTestService(store *fakeMessageStore) *Service {
-	return New(store, logger.NewNop(), fixedClock(analyticsNow))
+	owners := stationtest.Owners{analyticsTestTenant: {analyticsOwnStation, analyticsOwnStation2}}
+	return New(store, stationtest.Directory(owners), logger.NewNop(), fixedClock(analyticsNow))
 }
 
 func TestGetActivity_TotalsComeFromTheWholeWindowAndSlotsKeepTheirOrder(t *testing.T) {
 	day1 := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
 	day2 := day1.AddDate(0, 0, 1)
 	store := &fakeMessageStore{
-		overview: &Stats{TotalMessages: 42, ActiveEndpoints: 5, ActiveBaseStations: 2},
+		overview: &Stats{TotalMessages: 42, ActiveEndpoints: 5, BaseStations: []uint64{analyticsOwnStation, analyticsOwnStation2}},
 		days: []DailyActivity{
 			{Day: day1, MessageCount: firstDayMessages, UniqueEndpoints: 3},
 			{Day: day2, MessageCount: secondDayMessages, UniqueEndpoints: 4},
@@ -130,7 +136,7 @@ func TestGetSignalQuality_ReportsMediansAndPerStationQuality(t *testing.T) {
 	store := &fakeMessageStore{
 		signal: &SignalStats{AvgRSSI: -80, MinRSSI: -110, MaxRSSI: -50, MedianRSSI: -82, AvgSNR: 9, MinSNR: lowestSNR, MaxSNR: highestSNR, MedianSNR: 8},
 		stations: []BaseStationSignalStats{
-			{EUI: analyticsTestStation, AvgRSSI: -79, AvgSNR: 10, MessageCount: stationMessages},
+			{BsEui: analyticsOwnStation, AvgRSSI: -79, AvgSNR: 10, MessageCount: stationMessages},
 		},
 	}
 
@@ -141,17 +147,62 @@ func TestGetSignalQuality_ReportsMediansAndPerStationQuality(t *testing.T) {
 	assert.InDelta(t, 8, quality.MedianSNR, 0.0001)
 	assert.Equal(t, [2]float64{-110, -50}, quality.RSSIRange)
 	require.Len(t, quality.ByBaseStation, 1)
-	assert.Equal(t, analyticsTestStation, quality.ByBaseStation[0].EUI)
+	assert.Equal(t, mioty.FormatEUI64(analyticsOwnStation), quality.ByBaseStation[0].EUI)
 	assert.Equal(t, int64(stationMessages), quality.ByBaseStation[0].MessageCount)
 	assert.Equal(t, defaultAnalyticsWindow, quality.EndTime.Sub(quality.StartTime))
 }
 
 func TestGetOverview_ReportsTheActiveBaseStations(t *testing.T) {
-	store := &fakeMessageStore{overview: &Stats{TotalMessages: 3, ActiveEndpoints: 2, ActiveBaseStations: 1}}
+	store := &fakeMessageStore{overview: &Stats{TotalMessages: 3, ActiveEndpoints: 2, BaseStations: []uint64{analyticsOwnStation}}}
 
 	overview, err := newTestService(store).GetOverview(testutil.TestContext(), analyticsTestTenant, nil, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), overview.ActiveBaseStations)
 	assert.Equal(t, int64(2), overview.ActiveEndpoints)
+}
+
+// sharedRadio is a window in which another tenant's station was the primary
+// receiver of some of the tenant's uplinks.
+func sharedRadio() *fakeMessageStore {
+	return &fakeMessageStore{
+		overview: &Stats{TotalMessages: 9, ActiveEndpoints: 2, BaseStations: []uint64{analyticsOwnStation, analyticsOtherStation}},
+		signal:   &SignalStats{},
+		stations: []BaseStationSignalStats{
+			{BsEui: analyticsOtherStation, AvgRSSI: -70, AvgSNR: 15, MessageCount: 6},
+			{BsEui: analyticsOwnStation, AvgRSSI: -95, AvgSNR: 3, MessageCount: 3},
+		},
+	}
+}
+
+func TestAnalytics_LeaveOutAnotherTenantsStations(t *testing.T) {
+	svc := newTestService(sharedRadio())
+	ctx := testutil.TestContext()
+
+	overview, err := svc.GetOverview(ctx, analyticsTestTenant, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), overview.ActiveBaseStations)
+	assert.Equal(t, int64(9), overview.TotalMessages, "the tenant's uplinks still count")
+
+	activity, err := svc.GetActivity(ctx, analyticsTestTenant, nil, nil, "")
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), activity.UniqueBaseStations)
+
+	quality, err := svc.GetSignalQuality(ctx, analyticsTestTenant, nil, nil)
+	require.NoError(t, err)
+	require.Len(t, quality.ByBaseStation, 1)
+	assert.Equal(t, mioty.FormatEUI64(analyticsOwnStation), quality.ByBaseStation[0].EUI)
+}
+
+func TestAnalytics_AnAdministratorSeesEveryStation(t *testing.T) {
+	svc := newTestService(sharedRadio())
+	ctx := authz.WithRoles(testutil.TestContext(), authz.AllRoles)
+
+	overview, err := svc.GetOverview(ctx, analyticsTestTenant, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), overview.ActiveBaseStations)
+
+	quality, err := svc.GetSignalQuality(ctx, analyticsTestTenant, nil, nil)
+	require.NoError(t, err)
+	assert.Len(t, quality.ByBaseStation, 2)
 }

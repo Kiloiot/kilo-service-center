@@ -40,7 +40,7 @@ func TestReconcileResendsOnlyAttachedEndpoints(t *testing.T) {
 		{ID: 1004, TenantID: tenantID, Bidi: false, EpStatus: endpoint.EndpointStatusDetached},
 	}
 	env := newPropagationTestEnv(t, endpoints...)
-	session := propagation.BaseStationSession{ID: "session-1", BaseStationEUI: 0x0011223344556677, TenantID: tenantID, Reach: propagation.NewReach(false, tenantID)}
+	session := propagation.BaseStationSession{ID: "session-1", BaseStationEUI: 0x0011223344556677, TenantID: tenantID}
 
 	require.NoError(t, env.service.ReconcileBaseStation(testutil.TestContext(), session, nil))
 
@@ -72,7 +72,6 @@ func TestUnidirectionalEndpointPropagated(t *testing.T) {
 		ID:             "session-1",
 		BaseStationEUI: 0x0011223344556677,
 		TenantID:       tenantID,
-		Reach:          propagation.NewReach(false, tenantID),
 	}
 
 	ctx := testutil.TestContext()
@@ -111,7 +110,6 @@ func TestMultiBSPropagation(t *testing.T) {
 		BaseStationEUI: 0x1122334455667788,
 		// Different BS
 		TenantID: tenantID,
-		Reach:    propagation.NewReach(false, tenantID),
 	}
 
 	ctx := testutil.TestContext()
@@ -237,17 +235,6 @@ func (f *fakeEndpointRepo) ListAttachmentChangedSince(_ context.Context, status 
 	}), nil
 }
 
-func (f *fakeEndpointRepo) ListTenantByStatus(_ context.Context, tenantID int64, status string, afterID int64, limit int) (models.EndpointPage, error) {
-	return f.listed(afterID, limit, func(ep *models.EndPoint) bool { return ep.TenantID == tenantID && ep.EpStatus == status }), nil
-}
-
-func (f *fakeEndpointRepo) ListTenantAttachmentChangedSince(_ context.Context, tenantID int64, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error) {
-	return f.listed(afterID, limit, func(ep *models.EndPoint) bool {
-		at, recorded := f.attachmentChangedAt[ep.ID]
-		return ep.TenantID == tenantID && ep.EpStatus == status && recorded && (since == nil || at.After(*since))
-	}), nil
-}
-
 func (f *fakeEndpointRepo) GetByID(_ context.Context, id int64, tenantID int64) (*models.EndPoint, error) {
 	for _, ep := range f.endpoints {
 		if ep.ID == id && ep.TenantID == tenantID {
@@ -361,7 +348,7 @@ func TestReconcileSendsEveryAttachmentAPageAtATime(t *testing.T) {
 	}
 	env := newPropagationTestEnv(t, stored...)
 
-	require.NoError(t, env.service.ReconcileBaseStation(testutil.TestContext(), propagation.BaseStationSession{ID: "station", Reach: propagation.NewReach(true, 0)}, nil))
+	require.NoError(t, env.service.ReconcileBaseStation(testutil.TestContext(), propagation.BaseStationSession{ID: "station"}, nil))
 
 	require.Len(t, env.sender.calls, endpoints)
 	for _, call := range env.sender.calls {

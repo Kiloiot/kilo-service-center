@@ -18,8 +18,8 @@ import (
 type sessionRegistry struct {
 	mu   sync.RWMutex
 	byID map[string]*Session
-	// admissions counts the changes to what admitted each station (approval,
-	// certificate, identity), so a connect admitted before one never goes live.
+	// admissions counts the changes to what admitted each station (certificate,
+	// identity), so a connect admitted before one never goes live.
 	admissions map[uint64]uint64
 }
 
@@ -114,10 +114,10 @@ func (r *sessionRegistry) displace(session *Session) ([]*Session, bool) {
 	return displaced, true
 }
 
-// PropagationTargetCount counts the stations an endpoint the tenant owns is
-// propagated to, which the attachment operation events report.
-func (s *Server) PropagationTargetCount(endpointTenantID int64) int {
-	return len(s.propagationTargets(noExcludedSession, attachmentAudience(endpointTenantID)))
+// PropagationTargetCount counts the stations an endpoint is propagated to,
+// which the attachment operation events report.
+func (s *Server) PropagationTargetCount() int {
+	return len(s.propagationTargets(noExcludedSession))
 }
 
 // Keys of the session snapshot GetConnectedSessions emits.
@@ -199,8 +199,8 @@ func (s *Server) publishLiveSession(ctx context.Context, session *Session) error
 }
 
 // CloseSessionByEUI ends every session of the base station with the given
-// EUI after what admitted it changed (its approval, certificate or EUI, or
-// its deletion) and reports whether it held one. Each session is terminated,
+// EUI after what admitted it changed (its certificate or EUI, or its
+// deletion) and reports whether it held one. Each session is terminated,
 // closed and its station taken offline, so the next connect starts a new
 // session under the station as it is now, and a connect still in progress is
 // refused before it goes live.
@@ -273,17 +273,17 @@ func (s *Server) ConnectedStations() []uint64 {
 	return stations
 }
 
-// ConnectedSessionsSnapshot returns snapshots of the propagation targets of
-// an endpoint the tenant owns, which the SCACI pre-attachment sends its attPrp
-// to (BSSCI §5.8-5.8.3). Implements SessionSnapshotProvider.
-func (s *Server) ConnectedSessionsSnapshot(endpointTenantID int64) []propagation.BaseStationSession {
-	return s.propagationSnapshot(noExcludedSession, endpointTenantID)
+// ConnectedSessionsSnapshot returns snapshots of every propagation target,
+// which the SCACI pre-attachment sends its attPrp to (BSSCI §5.8-5.8.3).
+// Implements SessionSnapshotProvider.
+func (s *Server) ConnectedSessionsSnapshot() []propagation.BaseStationSession {
+	return s.propagationSnapshot(noExcludedSession)
 }
 
-// propagationSnapshot returns snapshots of the propagation targets of an
-// endpoint the tenant owns, leaving out the excluded session.
-func (s *Server) propagationSnapshot(excluded string, endpointTenantID int64) []propagation.BaseStationSession {
-	targets := s.propagationTargets(excluded, attachmentAudience(endpointTenantID))
+// propagationSnapshot returns snapshots of the propagation targets, leaving
+// out the excluded session.
+func (s *Server) propagationSnapshot(excluded string) []propagation.BaseStationSession {
+	targets := s.propagationTargets(excluded)
 	snapshots := make([]propagation.BaseStationSession, 0, len(targets))
 	for _, session := range targets {
 		var orgIDStr *string
@@ -298,7 +298,6 @@ func (s *Server) propagationSnapshot(excluded string, endpointTenantID int64) []
 			TenantID:          session.ResolvedTenantID,
 			OrganizationID:    orgIDStr,
 			HandshakeComplete: session.HandshakeComplete,
-			Reach:             s.reachOf(session),
 		})
 	}
 	return snapshots

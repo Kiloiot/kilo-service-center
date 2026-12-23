@@ -78,7 +78,7 @@ func (r *windowRecorder) recorded() []models.SystemEventFilter {
 // whole seconds.
 func TestEventListing_ReadsTheRequestedWindowExactly(t *testing.T) {
 	store := &windowRecorder{}
-	svc := eventsservice.New(NewSystemEventStoreAdapter(store), nil, nil, windowTestPoll, windowTestOverlap, streamwake.NewSignal(), 0, logger.NewNop())
+	svc := eventsservice.New(NewSystemEventStoreAdapter(store), nil, nil, nil, windowTestPoll, windowTestOverlap, streamwake.NewSignal(), 0, logger.NewNop())
 	end := windowTestAt.Add(time.Millisecond)
 
 	_, _, err := svc.List(testutil.TestContext(), windowTestTenant, &grpcservices.EventFilters{StartTime: &windowTestAt, EndTime: &end}, windowTestLimit, 0)
@@ -98,7 +98,7 @@ func TestEventListing_ReadsTheRequestedWindowExactly(t *testing.T) {
 func TestEventStream_ReadsTheStoreInStorageOrder(t *testing.T) {
 	store := &windowRecorder{}
 	wake := streamwake.NewSignal()
-	svc := eventsservice.New(NewSystemEventStoreAdapter(store), nil, nil, windowTestPoll, windowTestOverlap, wake, windowTestBatch, logger.NewNop())
+	svc := eventsservice.New(NewSystemEventStoreAdapter(store), nil, nil, nil, windowTestPoll, windowTestOverlap, wake, windowTestBatch, logger.NewNop())
 	ctx, cancel := testutil.TestContextWithCancel()
 	defer cancel()
 	stream, err := svc.Stream(ctx, windowTestTenant, nil)

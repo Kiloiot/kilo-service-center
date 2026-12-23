@@ -23,7 +23,9 @@ type Deps struct {
 	Endpoints EndpointLookup
 	Events    UpdateRecorder
 	Audit     AuditRecorder
-	Log       logger.Logger
+	// Stations names in the owner's events only the owner's own base stations.
+	Stations bssci.StationSight
+	Log      logger.Logger
 }
 
 // Service queues, edits and revokes downlinks for an organization.
@@ -34,15 +36,16 @@ type Service struct {
 	endpoints EndpointLookup
 	events    UpdateRecorder
 	audit     AuditRecorder
+	stations  bssci.StationSight
 	log       logger.Logger
 }
 
 // NewService validates the dependencies and builds the service.
 func NewService(d Deps) (*Service, error) {
-	if d.Queuer == nil || d.Editor == nil || d.Revoker == nil || d.Endpoints == nil || d.Events == nil || d.Audit == nil || d.Log == nil {
+	if d.Queuer == nil || d.Editor == nil || d.Revoker == nil || d.Endpoints == nil || d.Events == nil || d.Audit == nil || d.Stations == nil || d.Log == nil {
 		return nil, ErrMissingDependency
 	}
-	return &Service{queuer: d.Queuer, editor: d.Editor, revoker: d.Revoker, endpoints: d.Endpoints, events: d.Events, audit: d.Audit, log: d.Log}, nil
+	return &Service{queuer: d.Queuer, editor: d.Editor, revoker: d.Revoker, endpoints: d.Endpoints, events: d.Events, audit: d.Audit, stations: d.Stations, log: d.Log}, nil
 }
 
 // Queue checks the content and queues it for the owner's endpoint through

@@ -34,7 +34,6 @@ const (
 	CoreService_ListBaseStations_FullMethodName               = "/kilocenter.api.v1.CoreService/ListBaseStations"
 	CoreService_GetBaseStationStats_FullMethodName            = "/kilocenter.api.v1.CoreService/GetBaseStationStats"
 	CoreService_UpdateBaseStationEui_FullMethodName           = "/kilocenter.api.v1.CoreService/UpdateBaseStationEui"
-	CoreService_SetBaseStationNetworkApproval_FullMethodName  = "/kilocenter.api.v1.CoreService/SetBaseStationNetworkApproval"
 	CoreService_GetBaseStationAvailability_FullMethodName     = "/kilocenter.api.v1.CoreService/GetBaseStationAvailability"
 	CoreService_GetBaseStationMessagesReceived_FullMethodName = "/kilocenter.api.v1.CoreService/GetBaseStationMessagesReceived"
 	CoreService_GetMessage_FullMethodName                     = "/kilocenter.api.v1.CoreService/GetMessage"
@@ -146,11 +145,6 @@ type CoreServiceClient interface {
 	ListBaseStations(ctx context.Context, in *ListBaseStationsRequest, opts ...grpc.CallOption) (*ListBaseStationsResponse, error)
 	GetBaseStationStats(ctx context.Context, in *GetBaseStationStatsRequest, opts ...grpc.CallOption) (*GetBaseStationStatsResponse, error)
 	UpdateBaseStationEui(ctx context.Context, in *UpdateBaseStationEuiRequest, opts ...grpc.CallOption) (*BaseStation, error)
-	// Approves a base station for the shared network, or withdraws the approval,
-	// whichever tenant owns it (system administrators only). An approved station
-	// is sent the attachments of every tenant, any other only its own tenant's;
-	// the change ends the station's session and it reconnects with a new one.
-	SetBaseStationNetworkApproval(ctx context.Context, in *SetBaseStationNetworkApprovalRequest, opts ...grpc.CallOption) (*BaseStation, error)
 	// Per-bucket availability (online fraction) time series for a base station.
 	GetBaseStationAvailability(ctx context.Context, in *GetBaseStationAvailabilityRequest, opts ...grpc.CallOption) (*GetBaseStationAvailabilityResponse, error)
 	// Per-bucket received-message (RX uplink) counts time series for a base station.
@@ -413,16 +407,6 @@ func (c *coreServiceClient) UpdateBaseStationEui(ctx context.Context, in *Update
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(BaseStation)
 	err := c.cc.Invoke(ctx, CoreService_UpdateBaseStationEui_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *coreServiceClient) SetBaseStationNetworkApproval(ctx context.Context, in *SetBaseStationNetworkApprovalRequest, opts ...grpc.CallOption) (*BaseStation, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(BaseStation)
-	err := c.cc.Invoke(ctx, CoreService_SetBaseStationNetworkApproval_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1330,11 +1314,6 @@ type CoreServiceServer interface {
 	ListBaseStations(context.Context, *ListBaseStationsRequest) (*ListBaseStationsResponse, error)
 	GetBaseStationStats(context.Context, *GetBaseStationStatsRequest) (*GetBaseStationStatsResponse, error)
 	UpdateBaseStationEui(context.Context, *UpdateBaseStationEuiRequest) (*BaseStation, error)
-	// Approves a base station for the shared network, or withdraws the approval,
-	// whichever tenant owns it (system administrators only). An approved station
-	// is sent the attachments of every tenant, any other only its own tenant's;
-	// the change ends the station's session and it reconnects with a new one.
-	SetBaseStationNetworkApproval(context.Context, *SetBaseStationNetworkApprovalRequest) (*BaseStation, error)
 	// Per-bucket availability (online fraction) time series for a base station.
 	GetBaseStationAvailability(context.Context, *GetBaseStationAvailabilityRequest) (*GetBaseStationAvailabilityResponse, error)
 	// Per-bucket received-message (RX uplink) counts time series for a base station.
@@ -1503,9 +1482,6 @@ func (UnimplementedCoreServiceServer) GetBaseStationStats(context.Context, *GetB
 }
 func (UnimplementedCoreServiceServer) UpdateBaseStationEui(context.Context, *UpdateBaseStationEuiRequest) (*BaseStation, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateBaseStationEui not implemented")
-}
-func (UnimplementedCoreServiceServer) SetBaseStationNetworkApproval(context.Context, *SetBaseStationNetworkApprovalRequest) (*BaseStation, error) {
-	return nil, status.Error(codes.Unimplemented, "method SetBaseStationNetworkApproval not implemented")
 }
 func (UnimplementedCoreServiceServer) GetBaseStationAvailability(context.Context, *GetBaseStationAvailabilityRequest) (*GetBaseStationAvailabilityResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetBaseStationAvailability not implemented")
@@ -2030,24 +2006,6 @@ func _CoreService_UpdateBaseStationEui_Handler(srv interface{}, ctx context.Cont
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(CoreServiceServer).UpdateBaseStationEui(ctx, req.(*UpdateBaseStationEuiRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _CoreService_SetBaseStationNetworkApproval_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(SetBaseStationNetworkApprovalRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(CoreServiceServer).SetBaseStationNetworkApproval(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: CoreService_SetBaseStationNetworkApproval_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(CoreServiceServer).SetBaseStationNetworkApproval(ctx, req.(*SetBaseStationNetworkApprovalRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3623,10 +3581,6 @@ var CoreService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateBaseStationEui",
 			Handler:    _CoreService_UpdateBaseStationEui_Handler,
-		},
-		{
-			MethodName: "SetBaseStationNetworkApproval",
-			Handler:    _CoreService_SetBaseStationNetworkApproval_Handler,
 		},
 		{
 			MethodName: "GetBaseStationAvailability",

@@ -141,6 +141,7 @@ const (
 	errWrapGetStatistics                  = "get statistics"
 	errWrapIncrementRetryCount            = "increment retry count"
 	errWrapListAllLocations               = "list all locations"
+	errWrapOwnedStations                  = "find the tenant's stations"
 	errWrapListBaseStations               = "list base stations"
 	errWrapQueryBaseStationsWithStats     = "query base stations with stats"
 	errWrapUpdateBaseStation              = "update base station"
@@ -402,8 +403,6 @@ const (
 
 	// operation_status_repository.go
 	errFmtEndpointNotFoundForTenant                               = "%w: endpoint not found for tenant"
-	errFmtInvalidOperationType                                    = "%w: invalid operation type %q"
-	errWrapIterateEventSummary                                    = "iterate event summary"
 	errWrapPostgresOperationStatusGetEndpointOperationsInvalidEUI = "postgres: operation_status: get endpoint operations: invalid EUI length"
 
 	// organization_repository.go
@@ -453,7 +452,6 @@ const (
 	errFmtInvalidTenantID                         = "invalid tenant ID: %s"
 	errWrapCountDownlinkResults                   = "failed to count downlink results"
 	errWrapOpDeleteBaseStation                    = "DeleteBaseStation"
-	errWrapSetNetworkApproval                     = "set base station network approval"
 	errWrapEnqueueDownlink                        = "failed to enqueue downlink"
 	errWrapCommandQueued                          = "look up the downlink an MQTT command ref queued"
 	errWrapErrorIteratingDownlinkResults          = "error iterating downlink results"

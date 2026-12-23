@@ -19,7 +19,6 @@ export {
   useExportBaseStationMessages,
   useGenerateCertificate,
   useRetryCertificateGeneration,
-  useSetBaseStationNetworkApproval,
   useUpdateBaseStation,
   useUpdateBaseStationEui,
 } from "./useBaseStations";

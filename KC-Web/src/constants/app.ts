@@ -408,6 +408,7 @@ export const EVENT_OPERATION_TYPES = {
   epStat: [
     "endpoint_attached",
     "endpoint_detached",
+    "endpoint_detach_refused",
     "endpoint_attach_failed",
     "endpoint_detach_failed",
     "attach_operation_failed",
@@ -694,8 +695,6 @@ export const BACKEND_EVENT_TO_REALTIME: Record<
   "basestation.registered": REALTIME_EVENT_TYPE.BASESTATION_CHANGED,
   "basestation.updated": REALTIME_EVENT_TYPE.BASESTATION_CHANGED,
   "basestation.deregistered": REALTIME_EVENT_TYPE.BASESTATION_CHANGED,
-  "basestation.network_approval_changed":
-    REALTIME_EVENT_TYPE.BASESTATION_CHANGED,
   "certificate.generated": REALTIME_EVENT_TYPE.BASESTATION_CHANGED,
   "endpoint.created": REALTIME_EVENT_TYPE.ENDPOINT_CHANGED,
   "endpoint.updated": REALTIME_EVENT_TYPE.ENDPOINT_CHANGED,

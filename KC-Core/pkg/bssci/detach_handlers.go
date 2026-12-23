@@ -122,15 +122,6 @@ func (s *Server) handleDetach(session *Session, msg *Message, data map[string]in
 			logger.FieldError, err)
 		return s.sendError(session, msg.OpId, POSIX_EIO, ResolveErrorMessage(errDetachOwnerLookupFailed))
 	}
-	if err == nil && endpoint != nil && !s.reachOf(session).Includes(owner.TenantID) {
-		// The station never received this endpoint, so its detach must not
-		// detach it: it is handled as one of an unknown endpoint.
-		s.logger.WarnContext(ctx, LogBSSCIDetachOutsideStationReach, logger.FieldEpEui, epEUI)
-		if s.config != nil && s.config.DetachSignatureValidationEnabled {
-			return s.sendError(session, msg.OpId, POSIX_ENOENT, ResolveErrorMessage(errEndpointNotFound))
-		}
-		endpoint, err = nil, storage.ErrNotFound
-	}
 
 	// The owner is the endpoint's tenant; a detach of an endpoint no tenant
 	// owns is answered but recorded for no tenant.
@@ -220,6 +211,10 @@ func (s *Server) handleDetach(session *Session, msg *Message, data map[string]in
 				logger.FieldEpEui, epEUI)
 		}
 	}
+
+	// A base station of another tenant relays the endpoint but cannot detach
+	// it, since no detach signature can be checked (radio spec §3.7.1).
+	ownersStation := endpoint != nil && session.ownedBy(ownerTenantID)
 
 	// Update typed metadata with owner context for crash-safe resume
 	typedMetadata.TenantID = ownerTenantID
@@ -350,9 +345,9 @@ func (s *Server) handleDetach(session *Session, msg *Message, data map[string]in
 			logger.FieldOpID, msg.OpId)
 	}
 
-	// Update endpoint telemetry if the endpoint was found. The detach signature
-	// was already validated before any persistence above.
-	if endpoint != nil {
+	// Update the endpoint's detach telemetry when its owner's station heard the
+	// det. The detach signature was already validated before any persistence above.
+	if ownersStation {
 		// Update endpoints table with detach telemetry (BSSCI §5.7.1 Finding 2).
 		// The detach-state update persists the last_detach_* columns that
 		// Update() does not touch.
@@ -477,8 +472,9 @@ func (s *Server) readDetachCompletion(session *Session, pendingOp *PendingOperat
 // decideOverTheAirDetach has the attachment decider detach the endpoint the
 // completion names, with the det's telemetry, records the det's radio
 // metrics, and reports whether the endpoint was detached by this completion.
+// A det reported by a base station of another tenant changes nothing.
 func (s *Server) decideOverTheAirDetach(c detachCompletion) bool {
-	if c.epEUI == 0 || c.endpointID <= 0 {
+	if c.epEUI == 0 || c.endpointID <= 0 || !c.session.ownedBy(c.ownerTenantID) {
 		return false
 	}
 	reception := readDetachReception(c.typedMeta, c.metadata)
@@ -565,7 +561,8 @@ func (r detachReception) telemetry() *endpoint.DetachTelemetry {
 }
 
 // recordDetachEvent records the completed detach as a system event of the
-// endpoint owner.
+// endpoint owner; a det reported by a base station of another tenant is
+// recorded as ignored, without naming that station.
 func (s *Server) recordDetachEvent(c detachCompletion) {
 	if c.epEUI == 0 {
 		return
@@ -574,29 +571,34 @@ func (s *Server) recordDetachEvent(c detachCompletion) {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCIUnknownEndpointDetachRecordedForNoTenant, logger.FieldEpEui, c.epEUI)
 		return
 	}
-	station := IdentifyStation(c.ownerCtx, s.basestationRepo, c.ownerTenantID, c.session.BaseStationEUI)
+	epEUI := mioty.FormatEUI64(c.epEUI) // Use hex string to avoid JSON precision loss
 	details := map[string]interface{}{
-		models.EventDetailKeyEpEui:     mioty.FormatEUI64(c.epEUI), // Use hex string to avoid JSON precision loss
+		models.EventDetailKeyEpEui:     epEUI,
 		models.EventDetailKeyOperation: "detach_complete",
 	}
-	station.AddDetails(details)
+	event := &models.SystemEvent{
+		TenantID:  fmt.Sprintf("%d", c.ownerTenantID),
+		Category:  mioty.CategoryEndpoint,
+		Status:    EventStatusNew,
+		CreatedAt: s.clock.Now(),
+	}
+	if c.session.ownedBy(c.ownerTenantID) {
+		IdentifyStation(c.ownerCtx, s.stationSight, c.ownerTenantID, c.session.BaseStationEUI).AddDetails(details)
+		event.EventType, event.Severity = models.EventTypeEndpointDetached, SeverityInfo
+		event.Title = fmt.Sprintf(models.EventTitleEndpointDetachedViaBS, epEUI, mioty.FormatEUI64(c.session.BaseStationEUI))
+		event.Description = eventDescEndpointDetached
+	} else {
+		event.EventType, event.Severity = models.EventTypeEndpointDetachRefused, SeverityWarning
+		event.Title = fmt.Sprintf(models.EventTitleEndpointDetachRefused, epEUI)
+		event.Description = eventDescEndpointDetachRefused
+	}
 	detailsJSON, err := json.Marshal(details)
 	if err != nil {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCIFailedToCreateDetachEvent, logger.FieldError, err)
 		return
 	}
-
-	if err := s.eventStore.CreateEvent(c.ownerCtx, &models.SystemEvent{
-		TenantID:    fmt.Sprintf("%d", c.ownerTenantID),
-		EventType:   models.EventTypeEndpointDetached,
-		Category:    mioty.CategoryEndpoint,
-		Severity:    SeverityInfo,
-		Title:       viaStationTitle(models.EventTitleEndpointDetachedViaBS, models.EventTitleEndpointDetachedViaForeignBS, c.epEUI, station),
-		Description: eventDescEndpointDetached,
-		Details:     detailsJSON,
-		Status:      EventStatusNew,
-		CreatedAt:   s.clock.Now(),
-	}); err != nil {
+	event.Details = detailsJSON
+	if err := s.eventStore.CreateEvent(c.ownerCtx, event); err != nil {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCIFailedToCreateDetachEvent, logger.FieldError, err)
 	}
 }
@@ -630,7 +632,7 @@ func (s *Server) propagateOverTheAirDetach(ownerCtx context.Context, reporting *
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		for _, err := range s.sendDetachPropagateTo(s.propagationTargetIDs(reporting.ID, detachmentAudience(endpoint.TenantID)), endpoint) {
+		for _, err := range s.sendDetachPropagateTo(s.propagationTargetIDs(reporting.ID), endpoint) {
 			s.logger.WarnContext(ownerCtx, LogBSSCIDetachPropagationFailedAfterOTADetach,
 				logger.FieldEpEui, mioty.FormatEUI64(endpoint.EUI),
 				logger.FieldError, err)

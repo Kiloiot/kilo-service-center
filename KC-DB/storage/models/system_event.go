@@ -108,8 +108,6 @@ const (
 	EventTypeBSRegistered   = "basestation.registered"
 	EventTypeBSUpdated      = "basestation.updated"
 	EventTypeBSDeregistered = "basestation.deregistered"
-	// EventTypeBSNetworkApprovalChanged records a system administrator approving a base station for the shared network or withdrawing it.
-	EventTypeBSNetworkApprovalChanged = "basestation.network_approval_changed"
 )
 
 // User/Org CRUD event types (category: audit)
@@ -213,8 +211,10 @@ const (
 // Realtime event types (category: endpoint, basestation, bssci)
 // NOTE: Underscore format preserved for backward compatibility with existing DB rows
 const (
-	EventTypeEndpointAttached         = "endpoint_attached"
-	EventTypeEndpointDetached         = "endpoint_detached"
+	EventTypeEndpointAttached = "endpoint_attached"
+	EventTypeEndpointDetached = "endpoint_detached"
+	// EventTypeEndpointDetachRefused records a detach a base station of another tenant reported, which leaves the endpoint attached.
+	EventTypeEndpointDetachRefused    = "endpoint_detach_refused"
 	EventTypeBaseStationOnline        = "basestation_online"
 	EventTypeBaseStationOffline       = "basestation_offline"
 	EventTypeDetachPropagateCompleted = "detach_propagate_completed"
@@ -267,8 +267,6 @@ const (
 	EventTitleBSUpdated = "Base station updated"
 	// EventTitleBSDeregistered is the title for base station deregistration events.
 	EventTitleBSDeregistered = "Base station deregistered"
-	// EventTitleBSNetworkApprovalChanged is the title for base station network approval events.
-	EventTitleBSNetworkApprovalChanged = "Base station network approval changed"
 	// EventTitleUserCreated is the title for user creation events.
 	EventTitleUserCreated = "User created"
 	// EventTitleUserUpdated is the title for user update events.
@@ -307,8 +305,8 @@ const (
 	EventTitleEndpointDetachedViaBS = "Endpoint %s detached via BS %s"
 	// EventTitleEndpointAttachedViaForeignBS titles an endpoint attach heard by a base station of another tenant.
 	EventTitleEndpointAttachedViaForeignBS = "Endpoint %s attached via a base station of another tenant"
-	// EventTitleEndpointDetachedViaForeignBS titles an endpoint detach heard by a base station of another tenant.
-	EventTitleEndpointDetachedViaForeignBS = "Endpoint %s detached via a base station of another tenant"
+	// EventTitleEndpointDetachRefused titles a detach a base station of another tenant reported.
+	EventTitleEndpointDetachRefused = "Detach of endpoint %s via a base station of another tenant ignored"
 	// EventTitlePendingOperationDropped is the title format for a pending
 	// operation skipped during session resume (operation type, operation ID).
 	EventTitlePendingOperationDropped = "Pending operation %s %d dropped during session resume"
@@ -404,12 +402,6 @@ const (
 	EventDescriptionBSUpdated = "Base station %s updated"
 	// EventDescriptionBSDeleted is the description format for base station deletion events.
 	EventDescriptionBSDeleted = "Base station %s deleted"
-	// EventDescriptionBSNetworkApproved is the description format for a base station approved for the shared network.
-	EventDescriptionBSNetworkApproved = "Base station %s approved for the shared network"
-	// EventDescriptionBSNetworkApprovalWithdrawn is the description format for a base station whose shared network approval was withdrawn.
-	EventDescriptionBSNetworkApprovalWithdrawn = "Shared network approval of base station %s withdrawn"
-	// EventDetailKeyNetworkApproved is the detail key of the station's new shared network approval.
-	EventDetailKeyNetworkApproved = "isNetworkApproved"
 	// EventDescriptionUserCreated is the description format for user creation events.
 	EventDescriptionUserCreated = "User %s created"
 	// EventDescriptionUserUpdated is the description format for user update events.
@@ -504,9 +496,6 @@ const (
 	EventDetailKeySuccess         = "success"
 	EventDetailKeyFailureCode     = "failureCode"
 	EventDetailKeyTenantID        = "tenantID"
-	EventDetailKeyTargetBS        = "targetBs"
-	EventDetailKeyTargetBSList    = "targetBsList"
-	EventDetailKeyTargetBSCount   = "targetBsCount"
 	EventDetailKeyIsOnline        = "isOnline"
 	EventDetailKeyConnectionType  = "connectionType"
 )

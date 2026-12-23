@@ -27,7 +27,7 @@ var (
 // binds the width of a day in nanoseconds, which counts the UTC days they
 // were received on, and %[2]s is the uplink predicate.
 const sqlEndpointUplinkStatsFmt = `
-	SELECT COUNT(*), COUNT(DISTINCT bs_eui), COALESCE(AVG(rssi), 0), COALESCE(AVG(snr), 0),
+	SELECT COUNT(*), COALESCE(array_agg(DISTINCT bs_eui), '{}'), COALESCE(AVG(rssi), 0), COALESCE(AVG(snr), 0),
 		MIN(rx_time), MAX(rx_time), COUNT(DISTINCT rx_time / %[1]s)
 	FROM messages
 	WHERE %[2]s`
@@ -81,9 +81,10 @@ func (r *MessageAnalyticsRepository) endpointUplinkStats(ctx context.Context, fi
 	var stats mioty.MessageStats
 	var first, last sql.NullInt64
 	var activeDays int
+	var stations pq.ByteaArray
 	err := r.db.QueryRowContext(ctx, query, scope.args...).Scan(
 		&stats.TotalCount,
-		&stats.UniqueEndpoints, // unique base stations for a single endpoint
+		&stations,
 		&stats.AvgRSSI,
 		&stats.AvgSNR,
 		&first, &last, &activeDays,
@@ -94,6 +95,7 @@ func (r *MessageAnalyticsRepository) endpointUplinkStats(ctx context.Context, fi
 	stats.FirstSeen = nullUnixNanosPtr(first)
 	stats.LastSeen = nullUnixNanosPtr(last)
 	stats.ActiveDays = &activeDays
+	stats.BaseStations = stationEUIs(stations)
 	return &stats, nil
 }
 
@@ -128,7 +130,7 @@ func (r *MessageAnalyticsRepository) GetAnalyticsOverview(ctx context.Context, t
 		SELECT
 			COUNT(*) as total_messages,
 			COUNT(DISTINCT ep_eui) as active_endpoints,
-			COUNT(DISTINCT bs_eui) as active_basestations,
+			COALESCE(array_agg(DISTINCT bs_eui), '{}') as basestations,
 			AVG(rssi) as avg_rssi,
 			AVG(snr) as avg_snr,
 			MIN(received_at) as first_message,
@@ -137,10 +139,11 @@ func (r *MessageAnalyticsRepository) GetAnalyticsOverview(ctx context.Context, t
 		WHERE ` + sqlFramesInWindow
 
 	var stats mioty.AnalyticsOverviewStats
+	var stations pq.ByteaArray
 	err := r.db.QueryRowContext(ctx, query, tenantID, endpointFrameCommands(), startTime, endTime).Scan(
 		&stats.TotalMessages,
 		&stats.ActiveEndpoints,
-		&stats.ActiveBaseStations,
+		&stations,
 		&stats.AvgRSSI,
 		&stats.AvgSNR,
 		&stats.FirstMessage,
@@ -149,6 +152,7 @@ func (r *MessageAnalyticsRepository) GetAnalyticsOverview(ctx context.Context, t
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errWrapGetAnalyticsOverview, err)
 	}
+	stats.BaseStations = stationEUIs(stations)
 
 	return &stats, nil
 }
@@ -180,8 +184,7 @@ func (r *MessageAnalyticsRepository) GetDailyActivity(ctx context.Context, tenan
 		SELECT
 			DATE(received_at) as day,
 			COUNT(*) as message_count,
-			COUNT(DISTINCT ep_eui) as unique_endpoints,
-			COUNT(DISTINCT bs_eui) as unique_basestations
+			COUNT(DISTINCT ep_eui) as unique_endpoints
 		FROM messages
 		WHERE ` + sqlFramesInWindow + `
 		GROUP BY day
@@ -368,7 +371,7 @@ func (r *MessageAnalyticsRepository) GetMonthlyActivity(ctx context.Context, ten
 }
 
 // GetMessageCountsByBaseStation returns uncapped message counts grouped by base station EUI.
-func (r *MessageAnalyticsRepository) GetMessageCountsByBaseStation(ctx context.Context, tenantID int64, startTime, endTime time.Time) (counts map[string]int64, err error) {
+func (r *MessageAnalyticsRepository) GetMessageCountsByBaseStation(ctx context.Context, tenantID int64, startTime, endTime time.Time) (counts map[uint64]int64, err error) {
 	query := `
 		SELECT bs_eui, COUNT(*) as message_count
 		FROM messages
@@ -381,18 +384,27 @@ func (r *MessageAnalyticsRepository) GetMessageCountsByBaseStation(ctx context.C
 	}
 	defer sqlcleanup.CloseRows(rows, errWrapIterateBaseStationMessageCounts, &err)
 
-	counts = make(map[string]int64)
+	counts = make(map[uint64]int64)
 	for rows.Next() {
 		var eui []byte
 		var count int64
 		if err := rows.Scan(&eui, &count); err != nil {
 			return nil, fmt.Errorf("%s: %w", errWrapScanBaseStationMessageCount, err)
 		}
-		counts[mioty.FormatEUI64(mioty.EUI64FromBytes(eui))] = count
+		counts[mioty.EUI64FromBytes(eui)] = count
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("%s: %w", errWrapIterateBaseStationMessageCounts, err)
 	}
 
 	return counts, nil
+}
+
+// stationEUIs decodes the stored station EUIs an aggregate collected.
+func stationEUIs(stored pq.ByteaArray) []uint64 {
+	euis := make([]uint64, len(stored))
+	for i, eui := range stored {
+		euis[i] = mioty.EUI64FromBytes(eui)
+	}
+	return euis
 }

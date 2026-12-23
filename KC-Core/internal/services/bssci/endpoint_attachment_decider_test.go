@@ -231,7 +231,7 @@ func TestAttachThroughTheServiceCenterPublishesOneMQTTAttachEvent(t *testing.T) 
 	}}
 	org := uuid.New()
 	events := &recordingAttachmentEvents{}
-	mqttNotifier, err := NewMQTTAttachmentNotifier(events, tenantOrganizations{decisionTestTenant: org}, logger.NewNop())
+	mqttNotifier, err := NewMQTTAttachmentNotifier(events, tenantOrganizations{decisionTestTenant: org}, everyStation(), logger.NewNop())
 	require.NoError(t, err)
 	work := NewBackgroundWork()
 	fanout, err := NewEndpointStatusFanout(work, mqttNotifier)
@@ -258,7 +258,7 @@ func TestAttachThroughTheServiceCenterPublishesOneMQTTAttachEvent(t *testing.T) 
 func TestMQTTAttachmentNotifierPublishesUnderTheOwnersOrganization(t *testing.T) {
 	org := uuid.New()
 	events := &recordingAttachmentEvents{}
-	notifier, err := NewMQTTAttachmentNotifier(events, tenantOrganizations{decisionTestTenant: org}, logger.NewNop())
+	notifier, err := NewMQTTAttachmentNotifier(events, tenantOrganizations{decisionTestTenant: org}, everyStation(), logger.NewNop())
 	require.NoError(t, err)
 	heardBy := deciderTestStation
 	detached := &pkgbssci.EPStatusData{EpEui: deciderTestEpEUI, EpStatus: endpoint.EndpointStatusDetached}
@@ -275,10 +275,12 @@ func TestNewEndpointStatusNotifiersRefuseMissingCollaborators(t *testing.T) {
 	assert.ErrorIs(t, err, errNilEPStatusBroadcaster)
 	_, err = NewEPStatNotifier(&recordingEPStat{}, nil)
 	assert.ErrorIs(t, err, errNilEndpointStatusLogger)
-	_, err = NewMQTTAttachmentNotifier(nil, tenantOrganizations{}, logger.NewNop())
+	_, err = NewMQTTAttachmentNotifier(nil, tenantOrganizations{}, everyStation(), logger.NewNop())
 	assert.ErrorIs(t, err, errNilAttachmentEventPublisher)
-	_, err = NewMQTTAttachmentNotifier(&recordingAttachmentEvents{}, nil, logger.NewNop())
+	_, err = NewMQTTAttachmentNotifier(&recordingAttachmentEvents{}, nil, everyStation(), logger.NewNop())
 	assert.ErrorIs(t, err, errNilOwnerOrganizations)
-	_, err = NewMQTTAttachmentNotifier(&recordingAttachmentEvents{}, tenantOrganizations{}, nil)
+	_, err = NewMQTTAttachmentNotifier(&recordingAttachmentEvents{}, tenantOrganizations{}, nil, logger.NewNop())
+	assert.ErrorIs(t, err, errNilAttachmentStations)
+	_, err = NewMQTTAttachmentNotifier(&recordingAttachmentEvents{}, tenantOrganizations{}, everyStation(), nil)
 	assert.ErrorIs(t, err, errNilEndpointStatusLogger)
 }

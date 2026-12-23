@@ -151,7 +151,6 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 
 	bssciSvcBundle, err := bssciservices.NewBSSCIServices(
 		infra.Repos.BaseStationSessions,
-		infra.Repos.BaseStations,
 		infra.Repos.PendingOperations,
 		infra.Repos.Downlinks,
 		infra.SystemEventStore,
@@ -165,6 +164,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		[]string{mioty.MIOTYProtocolVersion},
 		infra.Clock,
 		mqttResults,
+		infra.StationView(),
 		backgroundWork,
 		cfg.Protocol.DownlinkExpiry.RevokeNotHeldCodes,
 	)
@@ -282,7 +282,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
 	}
 
-	sessionKeys, err := bssciservices.NewNetworkSessionKeySource(bssciInfra.EndpointRepo, infra.Repos.EndpointSessions)
+	sessionKeys, err := bssciservices.NewNetworkSessionKeySource(infra.Repos.EndpointSessions)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
 	}
@@ -315,6 +315,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 			ServingStations:    bssciSvcBundle.ServingStations,
 			AttachmentDecider:  attachments.decider,
 			StationEvents:      infra.EventRecorder,
+			StationSight:       infra.StationView(),
 		},
 		Storage: bssci.StorageContracts{
 			Events:            bssciInfra.SystemEventStore,
@@ -806,7 +807,7 @@ func BuildFederationIngestDeps(_ context.Context, infra *Infrastructure) (*bssci
 	syntheticEUI := syntheticBsEUI(cfg.Protocol.Federation.SyntheticBsEUI, infra.Log)
 
 	downlinkEvents, err := bssciservices.NewAuditLogger(bssciservices.AuditLogDeps{
-		Events: infra.SystemEventStore, Downlinks: infra.Repos.Downlinks, Stations: infra.Repos.BaseStations,
+		Events: infra.SystemEventStore, Downlinks: infra.Repos.Downlinks, Stations: infra.StationView(),
 		Clock: infra.Clock, Logger: infra.LoggerIface,
 	})
 	if err != nil {
@@ -918,6 +919,7 @@ func buildDeliveryWorker(infra *Infrastructure, channels []models.DeliveryChanne
 		Messages:  infra.Repos.Messages,
 		Downlinks: infra.Repos.Downlinks,
 		Channels:  senders,
+		Stations:  infra.StationView(),
 		Events:    events,
 		Clock:     infra.Clock,
 		Logger:    infra.LoggerIface,

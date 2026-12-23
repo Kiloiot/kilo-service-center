@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 
 	repodoubles "github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/repodoubles"
@@ -96,7 +97,7 @@ func CreateTestServices(log logger.Logger, eventStore interfaces.SystemEventStor
 		recorder = &repodoubles.SystemEventStore{}
 	}
 	auditLogger, err := bssciservices.NewAuditLogger(bssciservices.AuditLogDeps{
-		Events: recorder, Downlinks: repodoubles.DownlinkLookup{}, Stations: &repodoubles.BaseStationRepo{},
+		Events: recorder, Downlinks: repodoubles.DownlinkLookup{}, Stations: stationtest.Directory(stationtest.Owners{}),
 		Clock: clock.SystemClock{}, Logger: log,
 	})
 	if err != nil {
@@ -110,7 +111,7 @@ func CreateTestServices(log logger.Logger, eventStore interfaces.SystemEventStor
 	mockStore := repodoubles.NewStorage()
 
 	resultReporter, err := bssciservices.NewDownlinkResultReporter(broadcaster, bssciservices.DownlinkResultsWithoutMQTT{},
-		auditLogger, auditLogger, bssciservices.NewBackgroundWork(), log)
+		auditLogger, auditLogger, stationtest.Directory(stationtest.Everyone{}), bssciservices.NewBackgroundWork(), log)
 	if err != nil {
 		panic(fmt.Sprintf(errFmtDownlinkServiceWiring, err))
 	}

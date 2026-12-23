@@ -14,6 +14,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/basestation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -392,7 +393,7 @@ func (s *BaseStationHandlers) CreateBaseStation(ctx context.Context, req *pb.Cre
 	}
 
 	eui := models.EUIFromString(req.Basestation.BsEui)
-	if eui == (models.EUI{}) {
+	if !registrableEUI(eui) {
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidBasestationEUIFormat),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidBasestationEUIFormat))
 	}
@@ -741,11 +742,16 @@ func parseEUIChange(req *pb.UpdateBaseStationEuiRequest) (models.EUI, models.EUI
 	}
 	oldEui := models.EUIFromString(req.BsEui)
 	newEui := models.EUIFromString(req.NewBsEui)
-	if oldEui == (models.EUI{}) || newEui == (models.EUI{}) {
+	if oldEui == (models.EUI{}) || !registrableEUI(newEui) {
 		return models.EUI{}, models.EUI{}, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidBasestationEUIFormat),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidBasestationEUIFormat))
 	}
 	return oldEui, newEui, nil
+}
+
+// registrableEUI refuses zero, which an unparsable EUI reads as, and the stand-in for other tenants' stations.
+func registrableEUI(eui models.EUI) bool {
+	return eui != (models.EUI{}) && eui.ToUint64() != stationview.StandInStation
 }
 
 // retireOldIdentitySession closes the live BSSCI session held under the
@@ -910,6 +916,11 @@ func (s *BaseStationHandlers) GetBaseStationStats(ctx context.Context, req *pb.G
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidBasestationEUIFormat))
 	}
 
+	bs, err := s.resolveBaseStationForMetrics(ctx, eui, tenantID, grpcerrors.ErrTokenGetBaseStationStatsFailed)
+	if err != nil {
+		return nil, err
+	}
+
 	// Get message stats from storage
 	stats, err := s.statsStore.GetBaseStationMessageStats(ctx, tenantID, eui[:],
 		timestampToTime(req.StartTime), timestampToTime(req.EndTime))
@@ -934,17 +945,9 @@ func (s *BaseStationHandlers) GetBaseStationStats(ctx context.Context, req *pb.G
 		s.log.ErrorContext(ctx, LogFailedToGetLastSeenTimestamp, logger.FieldError, err)
 	}
 
-	// Get base station status from storage
-	bs, err := s.basestationSvc.GetByEUI(ctx, eui[:], tenantID)
-	var bsStatus string
-	if err == nil && bs != nil {
-		if bs.IsOnline {
-			bsStatus = grpcerrors.StatusOnline
-		} else {
-			bsStatus = grpcerrors.StatusOffline
-		}
-	} else {
-		bsStatus = grpcerrors.StatusOffline
+	bsStatus := grpcerrors.StatusOffline
+	if bs.IsOnline {
+		bsStatus = grpcerrors.StatusOnline
 	}
 
 	// Convert to protobuf response

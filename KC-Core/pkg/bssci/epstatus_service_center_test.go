@@ -52,8 +52,7 @@ func (f *attachFixture) completeOperation(t *testing.T, sessionID string, conn *
 // neither attaches it again nor announces it, whichever station confirms.
 func TestLateAttachPropagateDoesNotUndoADetachment(t *testing.T) {
 	f, broadcaster, second := newServiceCenterStatusFixture(t, endpoint.EndpointStatusDetached)
-	foreignSession, foreign := f.newStation("attach-foreign-station", TestBsEui03, attachRoamingOwnerTenant)
-	foreignSession.NetworkApproved = true
+	_, foreign := f.newStation("attach-foreign-station", TestBsEui03, attachRoamingOwnerTenant)
 
 	require.Empty(t, f.server.SendAttachPropagateToAll(f.attachment()))
 	f.completeOperation(t, "attach-foreign-station", foreign, mioty.CmdAttachPropagate, mioty.CmdAttachPropagateResponse)

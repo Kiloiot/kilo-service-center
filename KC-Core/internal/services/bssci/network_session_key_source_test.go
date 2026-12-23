@@ -26,17 +26,15 @@ const (
 
 var errSessionKeyTestStore = errors.New("store unavailable")
 
-func newSessionKeySource(t *testing.T, endpoints EndpointProvisioningReader, sessions ActiveEndpointSessionReader) bssci.NetworkSessionKeySource {
+func newSessionKeySource(t *testing.T, sessions ActiveEndpointSessionReader) bssci.NetworkSessionKeySource {
 	t.Helper()
-	source, err := NewNetworkSessionKeySource(endpoints, sessions)
+	source, err := NewNetworkSessionKeySource(sessions)
 	require.NoError(t, err)
 	return source
 }
 
 func TestNewNetworkSessionKeySourceRefusesMissingCollaborators(t *testing.T) {
-	_, err := NewNetworkSessionKeySource(nil, sessionKeySessions{})
-	assert.ErrorIs(t, err, errNilProvisioningReader)
-	_, err = NewNetworkSessionKeySource(sessionKeyEndpoints{}, nil)
+	_, err := NewNetworkSessionKeySource(nil)
 	assert.ErrorIs(t, err, errNilActiveSessionReader)
 }
 
@@ -45,21 +43,6 @@ type fixedSessionKeys struct{}
 
 func (fixedSessionKeys) NetworkSessionKey(_ context.Context, endpoint *models.EndPoint) ([]byte, error) {
 	return endpoint.NwkSnKey, nil
-}
-
-type sessionKeyEndpoints struct {
-	endpoint *models.EndPoint
-	err      error
-}
-
-func (e sessionKeyEndpoints) GetByID(_ context.Context, id int64, tenantID int64) (*models.EndPoint, error) {
-	if e.err != nil {
-		return nil, e.err
-	}
-	if e.endpoint.ID != id || e.endpoint.TenantID != tenantID {
-		return nil, storage.ErrNotFound
-	}
-	return e.endpoint, nil
 }
 
 type sessionKeySessions struct {
@@ -102,38 +85,48 @@ func TestNetworkSessionKeySource(t *testing.T) {
 	endpoint, sessionKey := overTheAirEndpoint(t)
 
 	t.Run("over-the-air session in force", func(t *testing.T) {
-		source := newSessionKeySource(t, sessionKeyEndpoints{endpoint: endpoint}, sessionKeySessions{session: activeSession(sessionKey)})
+		source := newSessionKeySource(t, sessionKeySessions{session: activeSession(sessionKey)})
 		key, err := source.NetworkSessionKey(testutil.TestContext(), endpoint)
 		require.NoError(t, err)
 		assert.Equal(t, sessionKey, key)
 	})
 
 	t.Run("no session yet", func(t *testing.T) {
-		source := newSessionKeySource(t, sessionKeyEndpoints{endpoint: endpoint}, sessionKeySessions{})
+		source := newSessionKeySource(t, sessionKeySessions{})
 		key, err := source.NetworkSessionKey(testutil.TestContext(), endpoint)
 		require.NoError(t, err)
 		assert.Equal(t, endpoint.NwkSnKey, key)
 	})
 
 	t.Run("pre-attached session", func(t *testing.T) {
-		source := newSessionKeySource(t, sessionKeyEndpoints{endpoint: endpoint}, sessionKeySessions{session: activeSession(endpoint.NwkSnKey)})
+		source := newSessionKeySource(t, sessionKeySessions{session: activeSession(endpoint.NwkSnKey)})
 		key, err := source.NetworkSessionKey(testutil.TestContext(), endpoint)
 		require.NoError(t, err)
 		assert.Equal(t, endpoint.NwkSnKey, key)
 	})
 
+	t.Run("network key edited after the over-the-air attach", func(t *testing.T) {
+		edited := *endpoint
+		edited.NwkSnKey = []byte{0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF, 0xF0}
+		source := newSessionKeySource(t, sessionKeySessions{session: activeSession(sessionKey)})
+		key, err := source.NetworkSessionKey(testutil.TestContext(), &edited)
+		require.NoError(t, err)
+		assert.Equal(t, sessionKey, key, "the device keeps its session key until it attaches again")
+		assert.NotEqual(t, edited.NwkSnKey, key, "the edited pre-shared key stays in the service center")
+	})
+
 	t.Run("session store failure", func(t *testing.T) {
-		source := newSessionKeySource(t, sessionKeyEndpoints{endpoint: endpoint}, sessionKeySessions{err: errSessionKeyTestStore})
+		source := newSessionKeySource(t, sessionKeySessions{err: errSessionKeyTestStore})
 		_, err := source.NetworkSessionKey(testutil.TestContext(), endpoint)
 		require.ErrorIs(t, err, errLoadEndpointSession)
 		require.ErrorIs(t, err, errSessionKeyTestStore)
 	})
 
-	t.Run("provisioning read failure", func(t *testing.T) {
-		source := newSessionKeySource(t, sessionKeyEndpoints{err: errSessionKeyTestStore}, sessionKeySessions{session: activeSession(sessionKey)})
-		_, err := source.NetworkSessionKey(testutil.TestContext(), endpoint)
-		require.ErrorIs(t, err, errLoadEndpointProvisioning)
-		require.ErrorIs(t, err, errSessionKeyTestStore)
+	t.Run("stored session key is not 16 bytes", func(t *testing.T) {
+		source := newSessionKeySource(t, sessionKeySessions{session: activeSession(sessionKey[:8])})
+		key, err := source.NetworkSessionKey(testutil.TestContext(), endpoint)
+		require.ErrorIs(t, err, errInvalidActiveSessionKey)
+		assert.Nil(t, key, "nothing is sent")
 	})
 }
 
@@ -151,7 +144,7 @@ func (r *recordingPropagateSender) SendDetachPropagateToAll(bssci.PropagatedEndp
 	return nil
 }
 
-func (r *recordingPropagateSender) PropagationTargetCount(int64) int { return 0 }
+func (r *recordingPropagateSender) PropagationTargetCount() int { return 0 }
 
 type sessionKeyEndpointLookup struct {
 	endpoint *models.EndPoint
@@ -183,7 +176,7 @@ func (l sessionKeyEndpointLookup) RestateEndpointStatus(ctx context.Context, ten
 func TestAttachEndPointPropagatesTheCurrentSessionKey(t *testing.T) {
 	endpoint, sessionKey := overTheAirEndpoint(t)
 	sender := &recordingPropagateSender{keys: make(chan []byte, 1)}
-	source := newSessionKeySource(t, sessionKeyEndpoints{endpoint: endpoint}, sessionKeySessions{session: activeSession(sessionKey)})
+	source := newSessionKeySource(t, sessionKeySessions{session: activeSession(sessionKey)})
 	svc := newAttachmentFixture(t, sessionKeyEndpointLookup{endpoint: endpoint}, noEndpointCreation{}, sender, source,
 		&failureEventStore{recorded: make(chan error, 1)}).svc
 

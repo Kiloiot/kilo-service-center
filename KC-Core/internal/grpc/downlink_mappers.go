@@ -15,6 +15,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/scaci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/scheduler"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
@@ -96,8 +97,8 @@ func mapSCACIErrorToGRPC(err error) error {
 }
 
 // downlinkToProto renders a downlink row with the result its originators see
-// and the base station the row names.
-func downlinkToProto(msg *storage.DownlinkMessage) *pb.DownlinkMessage {
+// and the base station the row names, if the caller may know it.
+func downlinkToProto(msg *storage.DownlinkMessage, sight stationview.Sight) *pb.DownlinkMessage {
 	protoMsg := &pb.DownlinkMessage{
 		Id:                    strconv.FormatInt(msg.ID, 10),
 		QueId:                 msg.QueID,
@@ -118,7 +119,7 @@ func downlinkToProto(msg *storage.DownlinkMessage) *pb.DownlinkMessage {
 		Result:                msg.Outcome(),
 		TxTime:                msg.TxTime,
 		TransmissionPacketCnt: msg.TransmissionPacketCnt,
-		BsEui:                 baseStationEUI(msg.BsEui),
+		BsEui:                 baseStationEUI(sight.Station(msg.BsEui, stationview.NoStation)),
 		ScheduledAt:           optionalTimestamp(msg.ScheduledAt),
 		TransmittedAt:         optionalTimestamp(msg.SentAt),
 		EndpointAckedAt:       optionalTimestamp(msg.EndpointAckedAt),
@@ -132,8 +133,8 @@ func downlinkToProto(msg *storage.DownlinkMessage) *pb.DownlinkMessage {
 
 // downlinkQueueEntryToProto renders a queue row under its queue id; the BSSCI
 // result name wins over the internal status once a result is known.
-func downlinkQueueEntryToProto(msg *storage.DownlinkMessage) *pb.DownlinkMessage {
-	protoMsg := downlinkToProto(msg)
+func downlinkQueueEntryToProto(msg *storage.DownlinkMessage, sight stationview.Sight) *pb.DownlinkMessage {
+	protoMsg := downlinkToProto(msg, sight)
 	protoMsg.Id = strconv.FormatInt(msg.QueID, 10)
 	if protoMsg.Result != "" {
 		protoMsg.Status = protoMsg.Result
@@ -141,13 +142,30 @@ func downlinkQueueEntryToProto(msg *storage.DownlinkMessage) *pb.DownlinkMessage
 	return protoMsg
 }
 
-// baseStationEUI renders a stored base station EUI; zero, no station, renders
-// empty.
+// baseStationEUI renders a base station EUI; zero, no station or one the caller
+// may not know, renders empty.
 func baseStationEUI(eui uint64) string {
 	if eui == 0 {
 		return ""
 	}
 	return mioty.FormatEUI64(eui)
+}
+
+// downlinkSight resolves which of the rows' stations and the filter's station
+// the caller may know; known is false when the filter names a station the
+// caller may not know, which finds no row.
+func (s *DownlinkHandlers) downlinkSight(ctx context.Context, tenantID int64, token string, filter []byte, rows []*storage.DownlinkMessage) (sight stationview.Sight, known bool, err error) {
+	station := mioty.EUI64FromBytes(filter)
+	euis := make([]uint64, 0, len(rows)+1)
+	euis = append(euis, station)
+	for _, row := range rows {
+		euis = append(euis, row.BsEui)
+	}
+	sight, err = callerSight(ctx, s.stationView, s.log, token, tenantID, euis...)
+	if err != nil {
+		return stationview.Sight{}, false, err
+	}
+	return sight, filter == nil || sight.Shows(station), nil
 }
 
 // requireOrganization reads the organization every downlink write and

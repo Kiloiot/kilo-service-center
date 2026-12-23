@@ -6,8 +6,6 @@ import (
 	"encoding/binary"
 
 	"github.com/aead/cmac"
-
-	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // ValidateAttachSignature validates the attach signature per MIOTY radio spec §3.7.1.3:
@@ -78,20 +76,4 @@ func DeriveSessionKey(epEUI uint64, nonce []byte, signature []byte, key []byte) 
 	block.Encrypt(sessionKey, seed)
 
 	return sessionKey, nil
-}
-
-// CurrentNetworkSessionKey returns the network session key the endpoint
-// operates on (radio spec §3.7.1.3): its over-the-air session key while the
-// active session holds the key its recorded nonce and signature derive from
-// its pre-shared key, otherwise the pre-shared key, which is the session key of
-// a pre-attached endpoint.
-func CurrentNetworkSessionKey(endpoint *models.EndPoint, activeSessionKey []byte) []byte {
-	if len(activeSessionKey) == 0 {
-		return endpoint.NwkSnKey
-	}
-	overTheAirKey, err := DeriveSessionKey(endpoint.EUI.ToUint64(), endpoint.Nonce, endpoint.Sign, endpoint.NwkSnKey)
-	if err != nil || subtle.ConstantTimeCompare(overTheAirKey, activeSessionKey) != 1 {
-		return endpoint.NwkSnKey
-	}
-	return overTheAirKey
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/adapters/streamwake"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
@@ -37,7 +38,7 @@ func scopedUplinks(window RegistrationWindow) (*Service, *uplinkStore) {
 	store := newUplinkStore()
 	store.add(&mioty.ULDataMessage{RxTime: endpointRegistered.Add(-time.Hour).UnixNano()})
 	store.add(&mioty.ULDataMessage{RxTime: endpointRegistered.Add(time.Minute).UnixNano()})
-	return New(store, window, testPollInterval, testOverlap, streamwake.NewSignal(), testBatchSize, logger.NewNop()), store
+	return New(store, window, stationtest.Directory(stationtest.Everyone{}), testPollInterval, testOverlap, streamwake.NewSignal(), testBatchSize, logger.NewNop()), store
 }
 
 // An endpoint's uplinks start at its registration: those an earlier

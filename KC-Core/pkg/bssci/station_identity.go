@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
-// StationDirectory finds a tenant's registered base station by EUI.
-type StationDirectory interface {
-	GetByEUI(ctx context.Context, tenantID int64, eui []byte) (*models.BaseStation, error)
+// StationSight resolves which base stations a viewer may know.
+type StationSight interface {
+	Sight(ctx context.Context, viewer stationview.Viewer, euis ...uint64) (stationview.Sight, error)
 }
 
 // StationIdentity is how an event names a base station: by its EUI, name and
@@ -24,14 +25,18 @@ type StationIdentity struct {
 }
 
 // IdentifyStation names the base station bsEUI for an event of tenantID; a
-// station that cannot be found under tenantID is named as another tenant's.
-func IdentifyStation(ctx context.Context, stations StationDirectory, tenantID int64, bsEUI uint64) StationIdentity {
-	eui := mioty.EUI64(bsEUI).ToBytes()
-	station, err := stations.GetByEUI(ctx, tenantID, eui[:])
-	if err != nil || station == nil {
+// station the tenant may not know, or one that cannot be looked up, is named
+// as another tenant's.
+func IdentifyStation(ctx context.Context, stations StationSight, tenantID int64, bsEUI uint64) StationIdentity {
+	sight, err := stations.Sight(ctx, stationview.Tenant(tenantID), bsEUI)
+	if err != nil {
 		return StationIdentity{}
 	}
-	return StationIdentity{EUI: mioty.FormatEUI64(bsEUI), Name: station.Name, ID: &station.ID}
+	own, ok := sight.Own(bsEUI)
+	if !ok {
+		return StationIdentity{}
+	}
+	return StationIdentity{EUI: mioty.FormatEUI64(bsEUI), Name: own.Name, ID: &own.ID}
 }
 
 // Foreign reports whether the station is another tenant's.

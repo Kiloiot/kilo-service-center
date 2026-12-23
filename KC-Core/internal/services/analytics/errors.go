@@ -14,4 +14,5 @@ var (
 	errDailyActivity          = errors.New("get daily activity")
 	errSignalQualityStats     = errors.New("get signal quality stats")
 	errSignalQualityByStation = errors.New("get signal quality by base station")
+	errStationView            = errors.New("find the caller's base stations")
 )

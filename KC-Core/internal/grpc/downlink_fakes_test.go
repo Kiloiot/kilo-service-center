@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/downlinks"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 )
@@ -28,6 +29,7 @@ type downlinkFakes struct {
 	endpoints downlinks.EndpointLookup
 	events    downlinks.UpdateRecorder
 	audit     AuditRecorder
+	stations  StationSight
 }
 
 // withDefaults fills the collaborators a test leaves unset.
@@ -49,6 +51,9 @@ func (f downlinkFakes) withDefaults() downlinkFakes {
 	}
 	if f.audit == nil {
 		f.audit = &captureAuditRecorder{}
+	}
+	if f.stations == nil {
+		f.stations = everyStation()
 	}
 	return f
 }
@@ -74,12 +79,13 @@ func downlinkHandlerDeps(t testing.TB, f downlinkFakes) DownlinkHandlerDeps {
 func buildDownlinkHandlerDeps(f downlinkFakes) (DownlinkHandlerDeps, error) {
 	f = f.withDefaults()
 	commands, err := downlinks.NewService(downlinks.Deps{
-		Queuer: f.queuer, Editor: f.messages, Revoker: f.revoker, Endpoints: f.endpoints, Events: f.events, Audit: f.audit, Log: logger.NewNop(),
+		Queuer: f.queuer, Editor: f.messages, Revoker: f.revoker, Endpoints: f.endpoints, Events: f.events, Audit: f.audit,
+		Stations: stationtest.Directory(stationtest.Everyone{}), Log: logger.NewNop(),
 	})
 	if err != nil {
 		return DownlinkHandlerDeps{}, err
 	}
-	return DownlinkHandlerDeps{Commands: commands, Queue: f.messages, Results: f.messages}, nil
+	return DownlinkHandlerDeps{Commands: commands, Queue: f.messages, Results: f.messages, StationView: f.stations}, nil
 }
 
 // testDownlinkHandlers builds the downlink handler group on fakes.
@@ -88,7 +94,7 @@ func testDownlinkHandlers(f downlinkFakes) *DownlinkHandlers {
 	if err != nil {
 		panic(err)
 	}
-	return &DownlinkHandlers{commands: deps.Commands, queue: deps.Queue, results: deps.Results, log: logger.NewNop()}
+	return &DownlinkHandlers{commands: deps.Commands, queue: deps.Queue, results: deps.Results, stationView: deps.StationView, log: logger.NewNop()}
 }
 
 // useDownlinks rewires a test service's downlink handlers onto fakes.

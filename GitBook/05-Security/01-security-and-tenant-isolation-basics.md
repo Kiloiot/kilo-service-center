@@ -228,47 +228,32 @@ station and download its certificate, so a completed handshake proves little.
 - On Kubernetes, give the LoadBalancer Service exposing BSSCI and SCACI
   `externalTrafficPolicy: Local` so the logs show the real source addresses.
 
-## Which base stations receive the endpoints of other organizations?
+## What do tenants see of each other's base stations?
 
-A base station that serves an endpoint holds its network session key, so whoever controls the
-station can read and forge the endpoint's traffic. Any organization with a Base Station Manager can
-register a base station and download its certificate, so KiloCenter does not trust a station with
-another organization's keys until a system administrator approves it.
+Every tenant's base stations form one radio network: a base station receives the uplinks of every
+endpoint in range, whoever registered the station, and the endpoint's owner receives them. An
+endpoint's owner never learns which of another tenant's base stations served it, nor how many there
+are. System administrators see every base station.
 
-- **Not approved** (every new base station, and every base station that existed before the upgrade
-  to this version): the station receives and serves only the endpoints of its own tenant. Attaches
-  and uplinks of another tenant's endpoints are answered as for an unknown endpoint, and the
-  station never carries their downlinks or downlink reception status queries.
-- **Approved for the shared network**: the station receives the endpoints of every tenant and
-  serves them when they roam to it.
-
-**Approve only a station you trust with every organization's keys**: one you operate, or one of a
-partner you trust as much. The station's organization holds its certificate and private key, and
-whoever holds them receives every key the approved station receives, with the station or without
-it. Issuing the station a new certificate withdraws its approval in the same step that stores the
-certificate, because the approval was given to the old key: approve the station again once you
-trust whoever holds the new one. A station that has no certificate yet cannot be approved: issue its
-certificate and let it connect once, so the approval belongs to that certificate. Withdrawing an
-approval stops further keys, but cannot take back the ones already sent: change the keys of the
-endpoints that were served there.
-
-To approve a station, sign in as an administrator, open the base station and click **Approve** on
-the **Shared network** card; **Withdraw approval** takes it back. Base Station Managers see whether
-the station is approved; only administrators see the buttons. The API call is
-`SetBaseStationNetworkApproval` (Admin role); creating or updating a base station never changes the
-approval.
-
-A change disconnects the station at once, and it reconnects with a new session: its old session
-cannot be resumed, so the station keeps no endpoint it may no longer hold, and an approved station
-receives every endpoint in its new reach. Each change is recorded as a base station event of the
-station's tenant, in the station's Activity table.
-
-Detaching an endpoint that no tenant owns any longer, for example after its deletion, is sent to
-every connected station, approved or not: the detach carries no key, and it removes the endpoint
-wherever it is still held.
-
-KiloCenter applies a change to the stations connected to the KC-Core instance that made it. Run
-KC-Core as a single replica, which the Helm chart does by default.
+- **Receptions keep their radio values.** Receptions by other tenants' base stations appear as one
+  unnamed reception with the strongest signal (its `snr`, `rssi` and subpackets) of them, so the
+  number of such stations stays hidden. Your own stations' receptions are listed as they are. When
+  another tenant's station received an uplink first and one of your own stations received it too,
+  the uplink is reported with your station's strongest reception. The `duplicate` flag and its
+  filter are true only when you see more than one reception, so two receptions by other tenants'
+  stations read as one, and the `op_id` of another tenant's station is left empty.
+- **KC-Web and the API** leave another tenant's base station unnamed (an empty `bs_eui`) in
+  messages and their exports, the downlink queue and downlink results, DL RX status, an endpoint's
+  serving base station, and events. Base station counts (dashboard, analytics, statistics, endpoint
+  statistics) and signal quality per base station include only your own stations, and attach or
+  detach events do not count the base stations they are sent to.
+- **Filters and search.** A filter on a base station EUI that is not yours finds nothing, exactly
+  like an EUI no station has. Searching messages does not match base station EUIs.
+- **MQTT** leaves `bsEui` out for such a station on `event/up` (at the top level and in
+  `baseStations`), `event/attach`, `event/detach` and `event/downlink_result`.
+- **SCACI** requires a base station EUI in every `ulData` reception and in a `sent` `dlDataRes`,
+  so another tenant's station is named `FFFFFFFFFFFFFFFF` there. Its group bit marks it as the EUI
+  of no single station, and no base station can be registered or renamed to it.
 
 ## Hardening Checklist
 
@@ -277,7 +262,6 @@ KC-Core as a single replica, which the Helm chart does by default.
 - [ ] Store certificate private keys with restricted file permissions
 - [ ] Enable audit-level logging in production environments
 - [ ] Review `config.yaml` for any remaining development defaults
-- [ ] Approve for the shared network only the base stations you operate or trust
 
 ## Authentication and edition boundaries
 

@@ -90,9 +90,8 @@ each call on its own:
 - **Base Station Managers** may read base station availability, request a
   station's status, ping it and download its certificate.
 - **Only administrators** may manage integrations, download the diagnostics
-  bundle, read alerts, read the locations of every base station of the
-  installation and approve a base station for the shared network (see
-  [Which base stations receive the endpoints of other organizations?](01-security-and-tenant-isolation-basics.md#which-base-stations-receive-the-endpoints-of-other-organizations)).
+  bundle, read alerts and read the locations of every base station of the
+  installation.
 
 [Which roles does each API call require?](#which-roles-does-each-api-call-require)
 lists every call.
@@ -244,7 +243,7 @@ roles below; an administrator may make every call.
 | Base Station Manager | `CreateBaseStation`, `GetBaseStation`, `UpdateBaseStation`, `DeleteBaseStation`, `ListBaseStations`, `GetBaseStationStats`, `UpdateBaseStationEui`, `GetBaseStationAvailability`, `GetBaseStationMessagesReceived`, `RequestBaseStationStatus`, `InitiatePing`, `ListBaseStationActivity`, `ListBaseStationMessages`, `GetBaseStationMessage`, `GetBaseStationMessageStats`, `SearchBaseStationMessages`, `ExportBaseStationMessages`, `StreamBaseStationMessages`, `GenerateCertificate`, `DownloadCertificate`, `DownloadBaseStationCertificate`, `GetServerCertificateStatus` |
 | Any role | `GetSystemStatus`, `GetStatistics`, `GetAnalyticsOverview`, `GetActivityAnalytics`, `GetSignalQualityAnalytics`, `ListCapabilities`, `ListEvents`, `StreamEvents`, `ListErrorGroups` (each list shows only the categories your roles cover), `GetSnapshotOnlyDecoding` |
 | Tenant Manager | `AddOrganizationUser`, `GetOrganizationUser`, `UpdateOrganizationUser`, `RemoveOrganizationUser`, `ListOrganizationUsers` (organizations of your own tenant) |
-| Admin | `GetDiagnosticsBundle`, `ListAlerts`, `GetAlertSummary`, `GenerateServerCertificates`, `RenewServerCertificates`, `ListAllBaseStationLocations`, `SetBaseStationNetworkApproval`, `ListCEInstances`, `RevokeCEInstance`, `CompleteCEOnboarding`, `CreateIntegration`, `GetIntegration`, `UpdateIntegration`, `DeleteIntegration`, `ListIntegrations`, `SetSnapshotOnlyDecoding`, `CreateUser`, `GetUser`, `UpdateUser`, `DeleteUser`, `ListUsers`, `UpdateUserPassword`, `CreateOrganization`, `GetOrganization`, `UpdateOrganization`, `DeleteOrganization`, `ListOrganizations`, `ListUserOrganizations`, `CreateApiKey`, `GetApiKey`, `DeleteApiKey`, `ListApiKeys` |
+| Admin | `GetDiagnosticsBundle`, `ListAlerts`, `GetAlertSummary`, `GenerateServerCertificates`, `RenewServerCertificates`, `ListAllBaseStationLocations`, `ListCEInstances`, `RevokeCEInstance`, `CompleteCEOnboarding`, `CreateIntegration`, `GetIntegration`, `UpdateIntegration`, `DeleteIntegration`, `ListIntegrations`, `SetSnapshotOnlyDecoding`, `CreateUser`, `GetUser`, `UpdateUser`, `DeleteUser`, `ListUsers`, `UpdateUserPassword`, `CreateOrganization`, `GetOrganization`, `UpdateOrganization`, `DeleteOrganization`, `ListOrganizations`, `ListUserOrganizations`, `CreateApiKey`, `GetApiKey`, `DeleteApiKey`, `ListApiKeys` |
 
 Creating, changing or deleting a **system** catalog entry (a manufacturer,
 device model or blueprint shared by every organization) also needs the Admin

@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
@@ -12,7 +13,7 @@ import (
 // receiving base station, and the blueprint decode outcome.
 type mqttUplinkEvent struct {
 	EpEui           string             `json:"epEui"`
-	BsEui           string             `json:"bsEui"`
+	BsEui           string             `json:"bsEui,omitempty"`
 	RSSI            float64            `json:"rssi"`
 	SNR             float64            `json:"snr"`
 	EqSnr           *float64           `json:"eqSnr,omitempty"`
@@ -38,7 +39,7 @@ type mqttUplinkEvent struct {
 
 // mqttUplinkRxInfo is one base station's reception of the uplink.
 type mqttUplinkRxInfo struct {
-	BsEui      string            `json:"bsEui"`
+	BsEui      string            `json:"bsEui,omitempty"`
 	RxTime     int64             `json:"rxTime"`
 	RxDuration *int64            `json:"rxDuration,omitempty"`
 	SNR        float64           `json:"snr"`
@@ -54,7 +55,7 @@ type mqttUplinkRxInfo struct {
 func newMQTTUplinkEvent(msg *mioty.ULDataMessage) mqttUplinkEvent {
 	event := mqttUplinkEvent{
 		EpEui:           mioty.FormatEUI64Lower(msg.EpEui),
-		BsEui:           mioty.FormatEUI64Lower(msg.BsEui),
+		BsEui:           mqttStationEUI(msg.BsEui),
 		RSSI:            msg.RSSI,
 		SNR:             msg.SNR,
 		EqSnr:           msg.EqSnr,
@@ -80,7 +81,7 @@ func newMQTTUplinkEvent(msg *mioty.ULDataMessage) mqttUplinkEvent {
 	}
 	for _, rx := range msg.BaseStations {
 		event.BaseStations = append(event.BaseStations, mqttUplinkRxInfo{
-			BsEui:      mioty.FormatEUI64Lower(rx.BsEui),
+			BsEui:      mqttStationEUI(rx.BsEui),
 			RxTime:     rx.RxTime,
 			RxDuration: rx.RxDuration,
 			SNR:        rx.Snr,
@@ -94,4 +95,12 @@ func newMQTTUplinkEvent(msg *mioty.ULDataMessage) mqttUplinkEvent {
 		})
 	}
 	return event
+}
+
+// mqttStationEUI names the station, or nothing for one the owner may not know.
+func mqttStationEUI(eui uint64) string {
+	if eui == stationview.NoStation {
+		return ""
+	}
+	return mioty.FormatEUI64Lower(eui)
 }

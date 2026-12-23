@@ -98,3 +98,36 @@ func TestOversizedUplinkIsRefusedOnEveryRoute(t *testing.T) {
 		})
 	}
 }
+
+const (
+	droppedTestTenant      = int64(5)
+	droppedTestOtherTenant = int64(77)
+)
+
+func TestADropEvictingAnotherTenantsPairFilesItsFinalReportUnderThatTenant(t *testing.T) {
+	events := &stationEventLog{}
+	server, session, _ := newPingServer(t, events)
+	server.SetDispositionResolver(fixedDisposition(DispositionDrop))
+	now := time.Date(2026, time.December, 16, 9, 0, 0, 0, time.UTC)
+	server.clock = steppingClock{&now}
+	stations := uint64(maxDroppedUplinkPairs / maxDroppedUplinkPairsPerStation)
+	for station := uint64(1); station <= stations; station++ {
+		for ep := uint64(0); ep < maxDroppedUplinkPairsPerStation; ep++ {
+			server.droppedUplinks.note(droppedUplinkKey{station, ep}, droppedTestOtherTenant, now)
+			server.droppedUplinks.note(droppedUplinkKey{station, ep}, droppedTestOtherTenant, now.Add(time.Second))
+		}
+	}
+	now = now.Add(droppedUplinkReportWindow + time.Minute)
+
+	frame := droppedUplinkFrame(1, 1)
+	require.NoError(t, server.handleULData(session, &Message{Command: mioty.CmdULData, OpId: 1, Data: frame}, frame))
+
+	require.Len(t, events.events, 2, "the station's own report and the evicted pair's final report")
+	for _, event := range events.events {
+		if event.eui == mioty.EUI64(uint64(TestBsEui01)).ToBytes() {
+			assert.Equal(t, pingTestTenant, event.tenantID)
+			continue
+		}
+		assert.Equal(t, droppedTestOtherTenant, event.tenantID, "the evicted pair belongs to another tenant's station")
+	}
+}

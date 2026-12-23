@@ -40,7 +40,7 @@ func scopedEvents(window RegistrationWindow) *Service {
 		&models.SystemEvent{ID: "1", CreatedAt: endpointRegistered.Add(-time.Hour)},
 		&models.SystemEvent{ID: "2", CreatedAt: endpointRegistered.Add(time.Minute)},
 	)
-	return New(store, &mockResolver{}, window, time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
+	return New(store, &mockResolver{}, window, everyStation(), time.Second, testStreamOverlap, streamwake.NewSignal(), 100, &mockLogger{})
 }
 
 // An endpoint's events start at its registration, in the Logs views

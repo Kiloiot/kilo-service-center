@@ -26,7 +26,6 @@ type analyticsMessageStore interface {
 }
 
 // AnalyticsMessageStoreAdapter adapts the KC-DB message repository to analyticsservice.MessageStore.
-// Uses canonical formatters for EUI display.
 type AnalyticsMessageStoreAdapter struct {
 	repo analyticsMessageStore
 }
@@ -44,13 +43,13 @@ func (a *AnalyticsMessageStoreAdapter) GetAnalyticsOverview(ctx context.Context,
 	}
 
 	return &analyticsservice.Stats{
-		TotalMessages:      stats.TotalMessages,
-		ActiveEndpoints:    stats.ActiveEndpoints,
-		ActiveBaseStations: stats.ActiveBaseStations,
-		AvgRSSI:            stats.AvgRSSI,
-		AvgSNR:             stats.AvgSNR,
-		FirstMessage:       stats.FirstMessage,
-		LastMessage:        stats.LastMessage,
+		TotalMessages:   stats.TotalMessages,
+		ActiveEndpoints: stats.ActiveEndpoints,
+		BaseStations:    stats.BaseStations,
+		AvgRSSI:         stats.AvgRSSI,
+		AvgSNR:          stats.AvgSNR,
+		FirstMessage:    stats.FirstMessage,
+		LastMessage:     stats.LastMessage,
 	}, nil
 }
 
@@ -68,10 +67,9 @@ func (a *AnalyticsMessageStoreAdapter) GetDailyActivity(ctx context.Context, ten
 			return nil, fmt.Errorf("%w: %w", errParseActivityDay, err)
 		}
 		result[i] = analyticsservice.DailyActivity{
-			Day:                day,
-			MessageCount:       int64(act.MessageCount),
-			UniqueEndpoints:    int64(act.UniqueEndpoints),
-			UniqueBaseStations: int64(act.UniqueBaseStations),
+			Day:             day,
+			MessageCount:    int64(act.MessageCount),
+			UniqueEndpoints: int64(act.UniqueEndpoints),
 		}
 	}
 
@@ -108,7 +106,7 @@ func (a *AnalyticsMessageStoreAdapter) GetSignalQualityByBaseStation(ctx context
 	result := make([]analyticsservice.BaseStationSignalStats, len(stations))
 	for i, station := range stations {
 		result[i] = analyticsservice.BaseStationSignalStats{
-			EUI:          mioty.FormatEUI64(station.BsEui),
+			BsEui:        station.BsEui,
 			AvgRSSI:      station.AvgRSSI,
 			AvgSNR:       station.AvgSNR,
 			MessageCount: station.MessageCount,

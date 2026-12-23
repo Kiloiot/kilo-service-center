@@ -92,6 +92,34 @@ func TestListULDataMessages_StationFilterMatchesEveryReceiver(t *testing.T) {
 	assert.Len(t, found[0].BaseStations, 2, "the merged receptions decode")
 }
 
+// TestListULDataMessages_SearchDoesNotMatchTheReceivingStation: a search
+// term matches the endpoint or the payload, never part of a station EUI, so
+// a search on one station cannot probe the EUI of another that heard the
+// same uplink.
+func TestListULDataMessages_SearchDoesNotMatchTheReceivingStation(t *testing.T) {
+	f := newUplinkStoreFixture(t)
+	repo := NewMessageRepository(f.db, clock.SystemClock{}, logger.Get())
+	ctx := testutil.TestContext()
+	first := uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiOne, readerPacketCnt, []byte{readerReusedPayload}, models.DeliveryChannelSCACI)
+	_, err := f.store.Persist(ctx, first)
+	require.NoError(t, err)
+	merged := uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiTwo, readerPacketCnt, []byte{readerReusedPayload}, models.DeliveryChannelSCACI)
+	withReceptionTime(merged, first.Message.RxTime)
+	_, err = f.store.Persist(ctx, merged)
+	require.NoError(t, err)
+
+	station := uplinkStoreBsEuiTwo
+	primaryPart := mioty.FormatEUI64(uplinkStoreBsEuiOne)[8:]
+	_, total, err := repo.ListULDataMessages(ctx, mioty.ULDataMessageFilter{TenantID: uplinkStoreTenantA, BsEui: &station, SearchTerm: &primaryPart, Limit: uplinkStoreTestLimit})
+	require.NoError(t, err)
+	assert.Zero(t, total, "part of the primary station EUI matches nothing")
+
+	endpointPart := mioty.FormatEUI64(uplinkStoreEpEui)[8:]
+	_, total, err = repo.ListULDataMessages(ctx, mioty.ULDataMessageFilter{TenantID: uplinkStoreTenantA, BsEui: &station, SearchTerm: &endpointPart, Limit: uplinkStoreTestLimit})
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), total, "part of the endpoint EUI matches")
+}
+
 // TestListULDataMessages_PagesUplinksSharingAReceptionTimeByID: uplinks with
 // one reception time list newest first and then by descending id, so a page
 // boundary inside the tie neither repeats nor skips one.

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/adapters/streamwake"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
@@ -125,7 +126,7 @@ func TestStreams_DeliverEachNewUplinkOnce(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			now := time.Now()
 			store := newUplinkStore(uplink("history", now.Add(-time.Minute)))
-			svc := New(store, registrationAt{registered: true}, testPollInterval, testOverlap, streamwake.NewSignal(), testBatchSize, logger.NewNop())
+			svc := New(store, registrationAt{registered: true}, stationtest.Directory(stationtest.Everyone{}), testPollInterval, testOverlap, streamwake.NewSignal(), testBatchSize, logger.NewNop())
 			ctx, cancel := testutil.TestContextWithTimeout(testStreamWindow)
 			defer cancel()
 

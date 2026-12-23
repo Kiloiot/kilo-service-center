@@ -161,6 +161,7 @@ mosquitto_sub -h localhost -p 1883 \
 
 - `epEui` is the endpoint; it is also the device segment of the topic.
 - `bsEui`, `rssi`, `snr`, `eqSnr`, `rxTime`, `rxDuration`, `profile`, `mode` and `subpackets` describe the first reception; `baseStations` lists every base station that received the uplink, each with its own metrics, and a base station that reported downlink reception quality adds `dlRxSnr` and `dlRxRssi`.
+- Receptions by other tenants' base stations appear as one reception without `bsEui`, with the strongest signal of them. When such a station received the uplink first, the top-level fields describe your own station's strongest reception, and without one they keep that reception's metrics with no `bsEui` (see [What do tenants see of each other's base stations?](../05-Security/01-security-and-tenant-isolation-basics.md#what-do-tenants-see-of-each-others-base-stations)).
 - `data` is base64-encoded payload bytes; `format` is the uplink's payload format number.
 - `rxTime` and `rxDuration` are nanoseconds. `rxTime` is larger than 2^53, so a JavaScript client that needs every nanosecond must read it with a big-integer JSON parser.
 - `subpackets` holds the per-subpacket `snr` (dB), `rssi` (dBm), `frequency` (Hz) and, when the base station reports it, `phase` (degrees).
@@ -190,7 +191,7 @@ mosquitto_sub -h localhost -p 1883 \
 }
 ```
 
-Each attachment and detachment is published once. `bsEui` names the base station that heard an over-the-air attach or detach; an attach or detach made in KC-Web, through the API or by an Application Center has no `bsEui`.
+Each attachment and detachment is published once. `bsEui` names the base station that heard an over-the-air attach or detach when it is one of your tenant's; an attach or detach made in KC-Web, through the API or by an Application Center, and one heard by another tenant's base station, have no `bsEui`.
 
 ### `event/downlink_queued`
 
@@ -263,7 +264,7 @@ Possible `result` values:
 | `invalid` | A base station refused the downlink |
 | `acknowledged` | The endpoint confirmed it received the transmitted downlink |
 
-- Only a `sent` result carries `bsEui` (the base station that transmitted the downlink) and `txTime` (Unix time of transmission in nanoseconds).
+- Only a `sent` result carries `bsEui` (the base station that transmitted the downlink, left out when it is another tenant's) and `txTime` (Unix time of transmission in nanoseconds).
 - `packetCnt` is the endpoint packet counter of the downlink window: the window the downlink was sent in for `sent`, and the window the endpoint acknowledged for `acknowledged`.
 - `ref` is the `ref` of the `command/down` that queued the downlink, on every result, and is omitted when the command had none. A downlink queued by an Application Center or through the API has no `ref`.
 

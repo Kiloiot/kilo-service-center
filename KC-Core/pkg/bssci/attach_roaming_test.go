@@ -52,15 +52,6 @@ type attachFixture struct {
 // tenant for an endpoint provisioned under the owner tenant.
 func newAttachRoamingFixture(t *testing.T, roaming RoamingService) *attachFixture {
 	t.Helper()
-	f := newUnapprovedAttachRoamingFixture(t, roaming)
-	f.session.NetworkApproved = true
-	return f
-}
-
-// newUnapprovedAttachRoamingFixture is the roaming fixture on a station not
-// approved for the shared network.
-func newUnapprovedAttachRoamingFixture(t *testing.T, roaming RoamingService) *attachFixture {
-	t.Helper()
 	var eui models.EUI
 	binary.BigEndian.PutUint64(eui[:], TestEpEui01)
 	return newAttachFixture(t, &models.EndPoint{
@@ -156,35 +147,12 @@ func (f *attachFixture) assertServedForOwner(t *testing.T) {
 	assert.Equal(t, []int64{attachRoamingOwnerTenant}, f.endpoints.radioMetricsTenants, "radio metrics land with the owner")
 }
 
-// With roaming disabled every base station approved for the shared network
-// serves every endpoint under its owning tenant, as uplinks and detaches do.
+// With roaming disabled every base station of the RF mesh serves every
+// endpoint under its owning tenant, as uplinks and detaches already do.
 func TestAttachOfForeignEndpointWithRoamingDisabled(t *testing.T) {
 	f := newAttachRoamingFixture(t, nil)
 	f.attach(t)
 	f.assertServedForOwner(t)
-}
-
-// A station not approved for the shared network serves only its own tenant's
-// endpoints: another tenant's attach is answered exactly as an unknown
-// endpoint's, so the station learns neither the key nor that the endpoint
-// exists, and nothing is recorded.
-func TestAttachOfForeignEndpointAtAnUnapprovedStationIsAnsweredAsUnknown(t *testing.T) {
-	foreign := newUnapprovedAttachRoamingFixture(t, nil)
-	foreign.attach(t)
-	unknown := newUnapprovedAttachRoamingFixture(t, nil)
-	delete(unknown.endpoints.endpoints, TestEpEui01)
-	unknown.attach(t)
-
-	code, message := foreign.conn.LastError()
-	unknownCode, unknownMessage := unknown.conn.LastError()
-	assert.Equal(t, POSIX_EPROTO, code)
-	assert.Equal(t, ResolveErrorMessage(errEndpointNotProvisioned), message)
-	assert.Equal(t, unknownCode, code)
-	assert.Equal(t, unknownMessage, message)
-	assert.False(t, foreign.conn.SeenCommand(mioty.CmdAttachResponse), "no attRsp, and so no session key, reaches the station")
-	assert.Empty(t, foreign.persistence.persisted())
-	assert.Empty(t, foreign.endpoints.radioMetricsTenants)
-	assert.Empty(t, foreign.events.recorded())
 }
 
 // With roaming enabled an allowed roaming attach is served for the owner and

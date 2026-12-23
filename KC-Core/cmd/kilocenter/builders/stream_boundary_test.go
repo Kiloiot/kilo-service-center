@@ -14,6 +14,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	messagesservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/messages"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -69,7 +70,7 @@ func TestStreams_EventsOnAWholeSecondReachTheStreamThroughPostgres(t *testing.T)
 	wakes, stop := startStreamWakes(ctx, storage, logger.NewNop())
 	t.Cleanup(stop)
 	events := eventsservice.New(adapters.NewSystemEventStoreAdapter(repos.SystemEvents),
-		adapters.NewEUIResolver(repos.BaseStations, repos.Endpoints), nil, wakeTestPoll, wakeTestOverlap, wakes.events, boundaryBatch, logger.NewNop())
+		adapters.NewEUIResolver(repos.BaseStations, repos.Endpoints), nil, stationview.NewDirectory(repos.BaseStations), wakeTestPoll, wakeTestOverlap, wakes.events, boundaryBatch, logger.NewNop())
 	stream, err := events.Stream(ctx, tenantID, nil)
 	require.NoError(t, err)
 	eventID := func(e *grpcservices.Event) string { return e.ID }
@@ -109,7 +110,7 @@ func TestStreams_UplinksSharingAReceptionTimeReachTheStreamThroughPostgres(t *te
 	defer cancel()
 	wakes, stop := startStreamWakes(ctx, storage, logger.NewNop())
 	t.Cleanup(stop)
-	messages := messagesservice.New(adapters.NewMessageListingStoreAdapter(repos.Messages), nil, wakeTestPoll, wakeTestOverlap, wakes.uplinks, boundaryBatch, logger.NewNop())
+	messages := messagesservice.New(adapters.NewMessageListingStoreAdapter(repos.Messages), nil, stationview.NewDirectory(repos.BaseStations), wakeTestPoll, wakeTestOverlap, wakes.uplinks, boundaryBatch, logger.NewNop())
 	stream, err := messages.StreamMessages(ctx, tenantID, &grpcservices.MessageFilters{})
 	require.NoError(t, err)
 	uplinkID := func(m *mioty.ULDataMessage) string { return m.ID }

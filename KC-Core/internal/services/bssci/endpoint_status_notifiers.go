@@ -7,6 +7,7 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
 )
@@ -89,22 +90,26 @@ func (n *epStatNotifier) NotifyEndpointStatus(ctx context.Context, notice Endpoi
 type mqttAttachmentNotifier struct {
 	publisher AttachmentEventPublisher
 	orgs      OwnerOrganizations
+	stations  StationSight
 	logger    logger.Logger
 }
 
 // NewMQTTAttachmentNotifier publishes each decision as the endpoint's MQTT
 // event/attach or event/detach under its owner's organization.
-func NewMQTTAttachmentNotifier(publisher AttachmentEventPublisher, orgs OwnerOrganizations, log logger.Logger) (EndpointStatusNotifier, error) {
+func NewMQTTAttachmentNotifier(publisher AttachmentEventPublisher, orgs OwnerOrganizations, stations StationSight, log logger.Logger) (EndpointStatusNotifier, error) {
 	if publisher == nil {
 		return nil, errNilAttachmentEventPublisher
 	}
 	if orgs == nil {
 		return nil, errNilOwnerOrganizations
 	}
+	if stations == nil {
+		return nil, errNilAttachmentStations
+	}
 	if log == nil {
 		return nil, errNilEndpointStatusLogger
 	}
-	return &mqttAttachmentNotifier{publisher: publisher, orgs: orgs, logger: log}, nil
+	return &mqttAttachmentNotifier{publisher: publisher, orgs: orgs, stations: stations, logger: log}, nil
 }
 
 func (n *mqttAttachmentNotifier) NotifyEndpointStatus(ctx context.Context, notice EndpointStatusNotice) {
@@ -121,9 +126,25 @@ func (n *mqttAttachmentNotifier) NotifyEndpointStatus(ctx context.Context, notic
 	if notice.Status.EpStatus == bssci.EndpointStatusAttached {
 		publish = n.publisher.PublishAttach
 	}
-	if err := publish(pkgcontext.WithOrganizationID(ctx, org), org.String(), epEUI, notice.HeardBy); err != nil {
+	if err := publish(pkgcontext.WithOrganizationID(ctx, org), org.String(), epEUI, n.knownStation(ctx, notice)); err != nil {
 		n.logger.WarnContext(ctx, LogEndpointStatusMQTTNotPublished,
 			logger.FieldEpEui, mioty.FormatEUI64(epEUI),
 			logger.FieldError, err)
 	}
+}
+
+// knownStation leaves out a station the owner may not know, or that cannot be checked.
+func (n *mqttAttachmentNotifier) knownStation(ctx context.Context, notice EndpointStatusNotice) *uint64 {
+	if notice.HeardBy == nil {
+		return nil
+	}
+	sight, err := n.stations.Sight(ctx, stationview.Tenant(notice.TenantID), *notice.HeardBy)
+	if err != nil {
+		n.logger.WarnContext(ctx, LogStationViewFailed, logger.FieldTenantID, notice.TenantID, logger.FieldError, err)
+		return nil
+	}
+	if !sight.Shows(*notice.HeardBy) {
+		return nil
+	}
+	return notice.HeardBy
 }

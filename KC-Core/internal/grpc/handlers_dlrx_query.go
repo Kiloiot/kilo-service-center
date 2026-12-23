@@ -13,6 +13,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	grpcerrors "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/grpc"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/common/validation"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
@@ -54,13 +55,17 @@ func (s *DLRXHandlers) QueryDLRXStatus(ctx context.Context, req *pb.QueryDLRXSta
 		return &pb.QueryDLRXStatusResponse{Message: grpcerrors.MsgEndpointNotAttached}, nil
 	}
 	bsEui := mioty.FormatEUI64(station)
+	sight, err := callerSight(ctx, s.stationView, s.log, grpcerrors.ErrTokenEndpointSessionLookupFailed, tenantID, station)
+	if err != nil {
+		return nil, err
+	}
 	s.log.InfoContext(ctx, LogQueryDLRXStatusLookingForSession, logger.FieldTenantIDCamel, tenantID, logger.FieldEpEui, req.EpEui, logger.FieldBsEui, bsEui)
 	// The lookup was scoped to the tenant's endpoint, so the station may belong to any tenant (roaming).
 	sessionID, err := s.sessions.FindSessionForEndpointAttachment(station)
 	if err != nil {
 		s.log.WarnContext(ctx, LogFailedToFindBaseStationSessionForDLRXStatusQuery, logger.FieldTenantIDCamel, tenantID,
 			logger.FieldBsEui, bsEui, logger.FieldEpEui, req.EpEui, logger.FieldError, err)
-		return &pb.QueryDLRXStatusResponse{Message: sessionLookupMessage(err, bsEui)}, nil
+		return &pb.QueryDLRXStatusResponse{Message: sessionLookupMessage(err, baseStationEUI(sight.Station(station, stationview.NoStation)))}, nil
 	}
 	s.log.InfoContext(ctx, LogQueryDLRXStatusFoundServingBaseStationSession, logger.FieldTenantIDCamel, tenantID,
 		logger.FieldSessionIDCamel, sessionID, logger.FieldBsEui, bsEui)
@@ -71,8 +76,12 @@ func (s *DLRXHandlers) QueryDLRXStatus(ctx context.Context, req *pb.QueryDLRXSta
 }
 
 // sessionLookupMessage tells why the serving station's session cannot take
-// the query.
+// the query; about a station the caller may not know, bsEui empty, it tells
+// nothing.
 func sessionLookupMessage(err error, bsEui string) string {
+	if bsEui == "" {
+		return grpcerrors.MsgNoSuitableBSSession
+	}
 	for _, known := range sessionLookupMessages {
 		if errors.Is(err, known.err) {
 			return fmt.Sprintf(known.fmt, bsEui)
@@ -104,13 +113,21 @@ func (s *DLRXHandlers) GetDLRXStatusQueries(ctx context.Context, req *pb.GetDLRX
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenDLRxStatusQueryHistoryFailed),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenDLRxStatusQueryHistoryFailed))
 	}
+	stations := make([]uint64, len(queries))
+	for i, q := range queries {
+		stations[i] = mioty.EUI64FromBytes(q.BsEui)
+	}
+	sight, err := callerSight(ctx, s.stationView, s.log, grpcerrors.ErrTokenDLRxStatusQueryHistoryFailed, tenantID, stations...)
+	if err != nil {
+		return nil, err
+	}
 	pending, received, timeout, err := s.queries.GetDLRXStatusQueryStats(ctx, tenantID, epEuiBytes, startTime, endTime)
 	if err != nil {
 		s.log.WarnContext(ctx, LogFailedToGetDLRXStatusQueryStats, logger.FieldError, err,
 			logger.FieldEpEui, mioty.FormatEUIBytes(epEuiBytes), logger.FieldTenantIDCamel, tenantID)
 	}
 	return &pb.GetDLRXStatusQueriesResponse{
-		Queries:    dlrxQueriesToProto(queries),
+		Queries:    dlrxQueriesToProto(queries, sight),
 		TotalCount: int64(totalCount),
 		Stats:      &pb.DLRXStatusQueryStats{Pending: pending, Received: received, Timeout: timeout},
 	}, nil
@@ -140,13 +157,14 @@ func dlrxQueriesPage(req *pb.GetDLRXStatusQueriesRequest) (limit, offset int, er
 }
 
 // dlrxQueriesToProto renders the query history; the receive time and the
-// organization are set only when known.
-func dlrxQueriesToProto(queries []*mioty.DLRXStatusQuery) []*pb.DLRXStatusQuery {
+// organization are set only when known, the station only when the caller may
+// know it.
+func dlrxQueriesToProto(queries []*mioty.DLRXStatusQuery, sight stationview.Sight) []*pb.DLRXStatusQuery {
 	result := make([]*pb.DLRXStatusQuery, len(queries))
 	for i, q := range queries {
 		result[i] = &pb.DLRXStatusQuery{
 			EpEui:       mioty.FormatEUIBytes(q.EpEui),
-			BsEui:       mioty.FormatEUIBytes(q.BsEui),
+			BsEui:       baseStationEUI(sight.Station(mioty.EUI64FromBytes(q.BsEui), stationview.NoStation)),
 			OpId:        q.OpId,
 			Status:      q.Status,
 			RequestedAt: timestamppb.New(q.RequestedAt),

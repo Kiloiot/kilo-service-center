@@ -26,7 +26,7 @@ var File_kilocenter_proto protoreflect.FileDescriptor
 const file_kilocenter_proto_rawDesc = "" +
 	"\n" +
 	"\x10kilocenter.proto\x12\x11kilocenter.api.v1\x1a\x0eidentity.proto\x1a\n" +
-	"core.proto\x1a\x1bgoogle/protobuf/empty.proto2\xc7k\n" +
+	"core.proto\x1a\x1bgoogle/protobuf/empty.proto2\xcdj\n" +
 	"\x11KiloCenterService\x12W\n" +
 	"\x0eCreateEndPoint\x12(.kilocenter.api.v1.CreateEndPointRequest\x1a\x1b.kilocenter.api.v1.EndPoint\x12Q\n" +
 	"\vGetEndPoint\x12%.kilocenter.api.v1.GetEndPointRequest\x1a\x1b.kilocenter.api.v1.EndPoint\x12W\n" +
@@ -41,8 +41,7 @@ const file_kilocenter_proto_rawDesc = "" +
 	"\x11DeleteBaseStation\x12+.kilocenter.api.v1.DeleteBaseStationRequest\x1a\x16.google.protobuf.Empty\x12k\n" +
 	"\x10ListBaseStations\x12*.kilocenter.api.v1.ListBaseStationsRequest\x1a+.kilocenter.api.v1.ListBaseStationsResponse\x12t\n" +
 	"\x13GetBaseStationStats\x12-.kilocenter.api.v1.GetBaseStationStatsRequest\x1a..kilocenter.api.v1.GetBaseStationStatsResponse\x12f\n" +
-	"\x14UpdateBaseStationEui\x12..kilocenter.api.v1.UpdateBaseStationEuiRequest\x1a\x1e.kilocenter.api.v1.BaseStation\x12x\n" +
-	"\x1dSetBaseStationNetworkApproval\x127.kilocenter.api.v1.SetBaseStationNetworkApprovalRequest\x1a\x1e.kilocenter.api.v1.BaseStation\x12\x89\x01\n" +
+	"\x14UpdateBaseStationEui\x12..kilocenter.api.v1.UpdateBaseStationEuiRequest\x1a\x1e.kilocenter.api.v1.BaseStation\x12\x89\x01\n" +
 	"\x1aGetBaseStationAvailability\x124.kilocenter.api.v1.GetBaseStationAvailabilityRequest\x1a5.kilocenter.api.v1.GetBaseStationAvailabilityResponse\x12\x95\x01\n" +
 	"\x1eGetBaseStationMessagesReceived\x128.kilocenter.api.v1.GetBaseStationMessagesReceivedRequest\x1a9.kilocenter.api.v1.GetBaseStationMessagesReceivedResponse\x12N\n" +
 	"\n" +
@@ -178,228 +177,227 @@ var file_kilocenter_proto_goTypes = []any{
 	(*ListBaseStationsRequest)(nil),                // 11: kilocenter.api.v1.ListBaseStationsRequest
 	(*GetBaseStationStatsRequest)(nil),             // 12: kilocenter.api.v1.GetBaseStationStatsRequest
 	(*UpdateBaseStationEuiRequest)(nil),            // 13: kilocenter.api.v1.UpdateBaseStationEuiRequest
-	(*SetBaseStationNetworkApprovalRequest)(nil),   // 14: kilocenter.api.v1.SetBaseStationNetworkApprovalRequest
-	(*GetBaseStationAvailabilityRequest)(nil),      // 15: kilocenter.api.v1.GetBaseStationAvailabilityRequest
-	(*GetBaseStationMessagesReceivedRequest)(nil),  // 16: kilocenter.api.v1.GetBaseStationMessagesReceivedRequest
-	(*GetMessageRequest)(nil),                      // 17: kilocenter.api.v1.GetMessageRequest
-	(*SendDownlinkRequest)(nil),                    // 18: kilocenter.api.v1.SendDownlinkRequest
-	(*RevokeDownlinkRequest)(nil),                  // 19: kilocenter.api.v1.RevokeDownlinkRequest
-	(*ListDownlinkQueueRequest)(nil),               // 20: kilocenter.api.v1.ListDownlinkQueueRequest
-	(*GetDownlinkResultsRequest)(nil),              // 21: kilocenter.api.v1.GetDownlinkResultsRequest
-	(*UpdatePendingDownlinkRequest)(nil),           // 22: kilocenter.api.v1.UpdatePendingDownlinkRequest
-	(*SendULTransmitRequest)(nil),                  // 23: kilocenter.api.v1.SendULTransmitRequest
-	(*BaseStationStatusRequest)(nil),               // 24: kilocenter.api.v1.BaseStationStatusRequest
-	(*InitiatePingRequest)(nil),                    // 25: kilocenter.api.v1.InitiatePingRequest
-	(*GetDLRXStatusRequest)(nil),                   // 26: kilocenter.api.v1.GetDLRXStatusRequest
-	(*QueryDLRXStatusRequest)(nil),                 // 27: kilocenter.api.v1.QueryDLRXStatusRequest
-	(*GetDLRXStatusQueriesRequest)(nil),            // 28: kilocenter.api.v1.GetDLRXStatusQueriesRequest
-	(*emptypb.Empty)(nil),                          // 29: google.protobuf.Empty
-	(*GetStatisticsRequest)(nil),                   // 30: kilocenter.api.v1.GetStatisticsRequest
-	(*GetDiagnosticsBundleRequest)(nil),            // 31: kilocenter.api.v1.GetDiagnosticsBundleRequest
-	(*LoginRequest)(nil),                           // 32: kilocenter.api.v1.LoginRequest
-	(*RefreshTokensRequest)(nil),                   // 33: kilocenter.api.v1.RefreshTokensRequest
-	(*GetProfileRequest)(nil),                      // 34: kilocenter.api.v1.GetProfileRequest
-	(*GetAuthSettingsRequest)(nil),                 // 35: kilocenter.api.v1.GetAuthSettingsRequest
-	(*LogoutRequest)(nil),                          // 36: kilocenter.api.v1.LogoutRequest
-	(*ChangePasswordRequest)(nil),                  // 37: kilocenter.api.v1.ChangePasswordRequest
-	(*ExchangeOIDCRequest)(nil),                    // 38: kilocenter.api.v1.ExchangeOIDCRequest
-	(*ExchangeOAuth2Request)(nil),                  // 39: kilocenter.api.v1.ExchangeOAuth2Request
-	(*RegisterAccountRequest)(nil),                 // 40: kilocenter.api.v1.RegisterAccountRequest
-	(*CreateUserRequest)(nil),                      // 41: kilocenter.api.v1.CreateUserRequest
-	(*GetUserRequest)(nil),                         // 42: kilocenter.api.v1.GetUserRequest
-	(*UpdateUserRequest)(nil),                      // 43: kilocenter.api.v1.UpdateUserRequest
-	(*DeleteUserRequest)(nil),                      // 44: kilocenter.api.v1.DeleteUserRequest
-	(*ListUsersRequest)(nil),                       // 45: kilocenter.api.v1.ListUsersRequest
-	(*UpdateUserPasswordRequest)(nil),              // 46: kilocenter.api.v1.UpdateUserPasswordRequest
-	(*CreateOrganizationRequest)(nil),              // 47: kilocenter.api.v1.CreateOrganizationRequest
-	(*GetOrganizationRequest)(nil),                 // 48: kilocenter.api.v1.GetOrganizationRequest
-	(*UpdateOrganizationRequest)(nil),              // 49: kilocenter.api.v1.UpdateOrganizationRequest
-	(*DeleteOrganizationRequest)(nil),              // 50: kilocenter.api.v1.DeleteOrganizationRequest
-	(*ListOrganizationsRequest)(nil),               // 51: kilocenter.api.v1.ListOrganizationsRequest
-	(*AddOrganizationUserRequest)(nil),             // 52: kilocenter.api.v1.AddOrganizationUserRequest
-	(*GetOrganizationUserRequest)(nil),             // 53: kilocenter.api.v1.GetOrganizationUserRequest
-	(*UpdateOrganizationUserRequest)(nil),          // 54: kilocenter.api.v1.UpdateOrganizationUserRequest
-	(*RemoveOrganizationUserRequest)(nil),          // 55: kilocenter.api.v1.RemoveOrganizationUserRequest
-	(*ListOrganizationUsersRequest)(nil),           // 56: kilocenter.api.v1.ListOrganizationUsersRequest
-	(*ListUserOrganizationsRequest)(nil),           // 57: kilocenter.api.v1.ListUserOrganizationsRequest
-	(*CreateApiKeyRequest)(nil),                    // 58: kilocenter.api.v1.CreateApiKeyRequest
-	(*GetApiKeyRequest)(nil),                       // 59: kilocenter.api.v1.GetApiKeyRequest
-	(*DeleteApiKeyRequest)(nil),                    // 60: kilocenter.api.v1.DeleteApiKeyRequest
-	(*ListApiKeysRequest)(nil),                     // 61: kilocenter.api.v1.ListApiKeysRequest
-	(*CreateIntegrationRequest)(nil),               // 62: kilocenter.api.v1.CreateIntegrationRequest
-	(*GetIntegrationRequest)(nil),                  // 63: kilocenter.api.v1.GetIntegrationRequest
-	(*UpdateIntegrationRequest)(nil),               // 64: kilocenter.api.v1.UpdateIntegrationRequest
-	(*DeleteIntegrationRequest)(nil),               // 65: kilocenter.api.v1.DeleteIntegrationRequest
-	(*ListIntegrationsRequest)(nil),                // 66: kilocenter.api.v1.ListIntegrationsRequest
-	(*GetAnalyticsOverviewRequest)(nil),            // 67: kilocenter.api.v1.GetAnalyticsOverviewRequest
-	(*GetActivityAnalyticsRequest)(nil),            // 68: kilocenter.api.v1.GetActivityAnalyticsRequest
-	(*GetSignalQualityAnalyticsRequest)(nil),       // 69: kilocenter.api.v1.GetSignalQualityAnalyticsRequest
-	(*ListEventsRequest)(nil),                      // 70: kilocenter.api.v1.ListEventsRequest
-	(*ListErrorGroupsRequest)(nil),                 // 71: kilocenter.api.v1.ListErrorGroupsRequest
-	(*ListBaseStationActivityRequest)(nil),         // 72: kilocenter.api.v1.ListBaseStationActivityRequest
-	(*ListEndpointActivityRequest)(nil),            // 73: kilocenter.api.v1.ListEndpointActivityRequest
-	(*StreamEventsRequest)(nil),                    // 74: kilocenter.api.v1.StreamEventsRequest
-	(*ListAlertsRequest)(nil),                      // 75: kilocenter.api.v1.ListAlertsRequest
-	(*GetAlertSummaryRequest)(nil),                 // 76: kilocenter.api.v1.GetAlertSummaryRequest
-	(*ListScaciSessionsRequest)(nil),               // 77: kilocenter.api.v1.ListScaciSessionsRequest
-	(*GetScaciSessionRequest)(nil),                 // 78: kilocenter.api.v1.GetScaciSessionRequest
-	(*GetScaciStatisticsRequest)(nil),              // 79: kilocenter.api.v1.GetScaciStatisticsRequest
-	(*ListScaciErrorsRequest)(nil),                 // 80: kilocenter.api.v1.ListScaciErrorsRequest
-	(*ListScaciQueuesRequest)(nil),                 // 81: kilocenter.api.v1.ListScaciQueuesRequest
-	(*GetScaciStatusRequest)(nil),                  // 82: kilocenter.api.v1.GetScaciStatusRequest
-	(*GenerateCertificateRequest)(nil),             // 83: kilocenter.api.v1.GenerateCertificateRequest
-	(*DownloadCertificateRequest)(nil),             // 84: kilocenter.api.v1.DownloadCertificateRequest
-	(*DownloadBaseStationCertificateRequest)(nil),  // 85: kilocenter.api.v1.DownloadBaseStationCertificateRequest
-	(*GenerateServerCertificatesRequest)(nil),      // 86: kilocenter.api.v1.GenerateServerCertificatesRequest
-	(*RenewServerCertificatesRequest)(nil),         // 87: kilocenter.api.v1.RenewServerCertificatesRequest
-	(*GetServerCertificateStatusRequest)(nil),      // 88: kilocenter.api.v1.GetServerCertificateStatusRequest
-	(*CreateManufacturerRequest)(nil),              // 89: kilocenter.api.v1.CreateManufacturerRequest
-	(*GetManufacturerRequest)(nil),                 // 90: kilocenter.api.v1.GetManufacturerRequest
-	(*UpdateManufacturerRequest)(nil),              // 91: kilocenter.api.v1.UpdateManufacturerRequest
-	(*DeleteManufacturerRequest)(nil),              // 92: kilocenter.api.v1.DeleteManufacturerRequest
-	(*ListManufacturersRequest)(nil),               // 93: kilocenter.api.v1.ListManufacturersRequest
-	(*CreateDeviceModelRequest)(nil),               // 94: kilocenter.api.v1.CreateDeviceModelRequest
-	(*GetDeviceModelRequest)(nil),                  // 95: kilocenter.api.v1.GetDeviceModelRequest
-	(*UpdateDeviceModelRequest)(nil),               // 96: kilocenter.api.v1.UpdateDeviceModelRequest
-	(*DeleteDeviceModelRequest)(nil),               // 97: kilocenter.api.v1.DeleteDeviceModelRequest
-	(*ListDeviceModelsRequest)(nil),                // 98: kilocenter.api.v1.ListDeviceModelsRequest
-	(*CreateBlueprintRequest)(nil),                 // 99: kilocenter.api.v1.CreateBlueprintRequest
-	(*GetBlueprintRequest)(nil),                    // 100: kilocenter.api.v1.GetBlueprintRequest
-	(*UpdateBlueprintRequest)(nil),                 // 101: kilocenter.api.v1.UpdateBlueprintRequest
-	(*DeleteBlueprintRequest)(nil),                 // 102: kilocenter.api.v1.DeleteBlueprintRequest
-	(*ListBlueprintsRequest)(nil),                  // 103: kilocenter.api.v1.ListBlueprintsRequest
-	(*SetDefaultBlueprintRequest)(nil),             // 104: kilocenter.api.v1.SetDefaultBlueprintRequest
-	(*SubmitBlueprintToRegistryRequest)(nil),       // 105: kilocenter.api.v1.SubmitBlueprintToRegistryRequest
-	(*BulkAssignBlueprintRequest)(nil),             // 106: kilocenter.api.v1.BulkAssignBlueprintRequest
-	(*CreateDeviceModelWithBlueprintRequest)(nil),  // 107: kilocenter.api.v1.CreateDeviceModelWithBlueprintRequest
-	(*DecodePreviewRequest)(nil),                   // 108: kilocenter.api.v1.DecodePreviewRequest
-	(*ListMessagesRequest)(nil),                    // 109: kilocenter.api.v1.ListMessagesRequest
-	(*StreamMessagesRequest)(nil),                  // 110: kilocenter.api.v1.StreamMessagesRequest
-	(*ListBaseStationMessagesRequest)(nil),         // 111: kilocenter.api.v1.ListBaseStationMessagesRequest
-	(*GetBaseStationMessageRequest)(nil),           // 112: kilocenter.api.v1.GetBaseStationMessageRequest
-	(*GetBaseStationMessageStatsRequest)(nil),      // 113: kilocenter.api.v1.GetBaseStationMessageStatsRequest
-	(*SearchBaseStationMessagesRequest)(nil),       // 114: kilocenter.api.v1.SearchBaseStationMessagesRequest
-	(*ExportBaseStationMessagesRequest)(nil),       // 115: kilocenter.api.v1.ExportBaseStationMessagesRequest
-	(*StreamBaseStationMessagesRequest)(nil),       // 116: kilocenter.api.v1.StreamBaseStationMessagesRequest
-	(*ListEndpointMessagesRequest)(nil),            // 117: kilocenter.api.v1.ListEndpointMessagesRequest
-	(*GetEndPointStatsRequest)(nil),                // 118: kilocenter.api.v1.GetEndPointStatsRequest
-	(*GetEndPointOperationsRequest)(nil),           // 119: kilocenter.api.v1.GetEndPointOperationsRequest
-	(*ListAllBaseStationLocationsRequest)(nil),     // 120: kilocenter.api.v1.ListAllBaseStationLocationsRequest
-	(*GetCEStatusRequest)(nil),                     // 121: kilocenter.api.v1.GetCEStatusRequest
-	(*CompleteCEOnboardingRequest)(nil),            // 122: kilocenter.api.v1.CompleteCEOnboardingRequest
-	(*ListCEInstancesRequest)(nil),                 // 123: kilocenter.api.v1.ListCEInstancesRequest
-	(*RevokeCEInstanceRequest)(nil),                // 124: kilocenter.api.v1.RevokeCEInstanceRequest
-	(*EndPoint)(nil),                               // 125: kilocenter.api.v1.EndPoint
-	(*ListEndPointsResponse)(nil),                  // 126: kilocenter.api.v1.ListEndPointsResponse
-	(*AttachEndPointResponse)(nil),                 // 127: kilocenter.api.v1.AttachEndPointResponse
-	(*DetachEndPointResponse)(nil),                 // 128: kilocenter.api.v1.DetachEndPointResponse
-	(*BaseStation)(nil),                            // 129: kilocenter.api.v1.BaseStation
-	(*ListBaseStationsResponse)(nil),               // 130: kilocenter.api.v1.ListBaseStationsResponse
-	(*GetBaseStationStatsResponse)(nil),            // 131: kilocenter.api.v1.GetBaseStationStatsResponse
-	(*GetBaseStationAvailabilityResponse)(nil),     // 132: kilocenter.api.v1.GetBaseStationAvailabilityResponse
-	(*GetBaseStationMessagesReceivedResponse)(nil), // 133: kilocenter.api.v1.GetBaseStationMessagesReceivedResponse
-	(*Message)(nil),                                // 134: kilocenter.api.v1.Message
-	(*SendDownlinkResponse)(nil),                   // 135: kilocenter.api.v1.SendDownlinkResponse
-	(*RevokeDownlinkResponse)(nil),                 // 136: kilocenter.api.v1.RevokeDownlinkResponse
-	(*ListDownlinkQueueResponse)(nil),              // 137: kilocenter.api.v1.ListDownlinkQueueResponse
-	(*GetDownlinkResultsResponse)(nil),             // 138: kilocenter.api.v1.GetDownlinkResultsResponse
-	(*DownlinkMessage)(nil),                        // 139: kilocenter.api.v1.DownlinkMessage
-	(*SendULTransmitResponse)(nil),                 // 140: kilocenter.api.v1.SendULTransmitResponse
-	(*BaseStationStatusResponse)(nil),              // 141: kilocenter.api.v1.BaseStationStatusResponse
-	(*InitiatePingResponse)(nil),                   // 142: kilocenter.api.v1.InitiatePingResponse
-	(*GetDLRXStatusResponse)(nil),                  // 143: kilocenter.api.v1.GetDLRXStatusResponse
-	(*QueryDLRXStatusResponse)(nil),                // 144: kilocenter.api.v1.QueryDLRXStatusResponse
-	(*GetDLRXStatusQueriesResponse)(nil),           // 145: kilocenter.api.v1.GetDLRXStatusQueriesResponse
-	(*SystemStatus)(nil),                           // 146: kilocenter.api.v1.SystemStatus
-	(*Statistics)(nil),                             // 147: kilocenter.api.v1.Statistics
-	(*ReleaseInfo)(nil),                            // 148: kilocenter.api.v1.ReleaseInfo
-	(*ListCapabilitiesResponse)(nil),               // 149: kilocenter.api.v1.ListCapabilitiesResponse
-	(*GetDiagnosticsBundleResponse)(nil),           // 150: kilocenter.api.v1.GetDiagnosticsBundleResponse
-	(*LoginResponse)(nil),                          // 151: kilocenter.api.v1.LoginResponse
-	(*RefreshTokensResponse)(nil),                  // 152: kilocenter.api.v1.RefreshTokensResponse
-	(*GetProfileResponse)(nil),                     // 153: kilocenter.api.v1.GetProfileResponse
-	(*GetAuthSettingsResponse)(nil),                // 154: kilocenter.api.v1.GetAuthSettingsResponse
-	(*LogoutResponse)(nil),                         // 155: kilocenter.api.v1.LogoutResponse
-	(*ChangePasswordResponse)(nil),                 // 156: kilocenter.api.v1.ChangePasswordResponse
-	(*CreateUserResponse)(nil),                     // 157: kilocenter.api.v1.CreateUserResponse
-	(*GetUserResponse)(nil),                        // 158: kilocenter.api.v1.GetUserResponse
-	(*UpdateUserResponse)(nil),                     // 159: kilocenter.api.v1.UpdateUserResponse
-	(*DeleteUserResponse)(nil),                     // 160: kilocenter.api.v1.DeleteUserResponse
-	(*ListUsersResponse)(nil),                      // 161: kilocenter.api.v1.ListUsersResponse
-	(*UpdateUserPasswordResponse)(nil),             // 162: kilocenter.api.v1.UpdateUserPasswordResponse
-	(*CreateOrganizationResponse)(nil),             // 163: kilocenter.api.v1.CreateOrganizationResponse
-	(*GetOrganizationResponse)(nil),                // 164: kilocenter.api.v1.GetOrganizationResponse
-	(*UpdateOrganizationResponse)(nil),             // 165: kilocenter.api.v1.UpdateOrganizationResponse
-	(*DeleteOrganizationResponse)(nil),             // 166: kilocenter.api.v1.DeleteOrganizationResponse
-	(*ListOrganizationsResponse)(nil),              // 167: kilocenter.api.v1.ListOrganizationsResponse
-	(*AddOrganizationUserResponse)(nil),            // 168: kilocenter.api.v1.AddOrganizationUserResponse
-	(*GetOrganizationUserResponse)(nil),            // 169: kilocenter.api.v1.GetOrganizationUserResponse
-	(*UpdateOrganizationUserResponse)(nil),         // 170: kilocenter.api.v1.UpdateOrganizationUserResponse
-	(*RemoveOrganizationUserResponse)(nil),         // 171: kilocenter.api.v1.RemoveOrganizationUserResponse
-	(*ListOrganizationUsersResponse)(nil),          // 172: kilocenter.api.v1.ListOrganizationUsersResponse
-	(*ListUserOrganizationsResponse)(nil),          // 173: kilocenter.api.v1.ListUserOrganizationsResponse
-	(*CreateApiKeyResponse)(nil),                   // 174: kilocenter.api.v1.CreateApiKeyResponse
-	(*GetApiKeyResponse)(nil),                      // 175: kilocenter.api.v1.GetApiKeyResponse
-	(*DeleteApiKeyResponse)(nil),                   // 176: kilocenter.api.v1.DeleteApiKeyResponse
-	(*ListApiKeysResponse)(nil),                    // 177: kilocenter.api.v1.ListApiKeysResponse
-	(*Integration)(nil),                            // 178: kilocenter.api.v1.Integration
-	(*ListIntegrationsResponse)(nil),               // 179: kilocenter.api.v1.ListIntegrationsResponse
-	(*GetAnalyticsOverviewResponse)(nil),           // 180: kilocenter.api.v1.GetAnalyticsOverviewResponse
-	(*GetActivityAnalyticsResponse)(nil),           // 181: kilocenter.api.v1.GetActivityAnalyticsResponse
-	(*GetSignalQualityAnalyticsResponse)(nil),      // 182: kilocenter.api.v1.GetSignalQualityAnalyticsResponse
-	(*ListEventsResponse)(nil),                     // 183: kilocenter.api.v1.ListEventsResponse
-	(*ListErrorGroupsResponse)(nil),                // 184: kilocenter.api.v1.ListErrorGroupsResponse
-	(*ListBaseStationActivityResponse)(nil),        // 185: kilocenter.api.v1.ListBaseStationActivityResponse
-	(*ListEndpointActivityResponse)(nil),           // 186: kilocenter.api.v1.ListEndpointActivityResponse
-	(*Event)(nil),                                  // 187: kilocenter.api.v1.Event
-	(*ListAlertsResponse)(nil),                     // 188: kilocenter.api.v1.ListAlertsResponse
-	(*GetAlertSummaryResponse)(nil),                // 189: kilocenter.api.v1.GetAlertSummaryResponse
-	(*ListScaciSessionsResponse)(nil),              // 190: kilocenter.api.v1.ListScaciSessionsResponse
-	(*GetScaciSessionResponse)(nil),                // 191: kilocenter.api.v1.GetScaciSessionResponse
-	(*GetScaciStatisticsResponse)(nil),             // 192: kilocenter.api.v1.GetScaciStatisticsResponse
-	(*ListScaciErrorsResponse)(nil),                // 193: kilocenter.api.v1.ListScaciErrorsResponse
-	(*ListScaciQueuesResponse)(nil),                // 194: kilocenter.api.v1.ListScaciQueuesResponse
-	(*GetScaciStatusResponse)(nil),                 // 195: kilocenter.api.v1.GetScaciStatusResponse
-	(*GenerateCertificateResponse)(nil),            // 196: kilocenter.api.v1.GenerateCertificateResponse
-	(*DownloadCertificateResponse)(nil),            // 197: kilocenter.api.v1.DownloadCertificateResponse
-	(*GenerateServerCertificatesResponse)(nil),     // 198: kilocenter.api.v1.GenerateServerCertificatesResponse
-	(*RenewServerCertificatesResponse)(nil),        // 199: kilocenter.api.v1.RenewServerCertificatesResponse
-	(*GetServerCertificateStatusResponse)(nil),     // 200: kilocenter.api.v1.GetServerCertificateStatusResponse
-	(*CreateManufacturerResponse)(nil),             // 201: kilocenter.api.v1.CreateManufacturerResponse
-	(*GetManufacturerResponse)(nil),                // 202: kilocenter.api.v1.GetManufacturerResponse
-	(*UpdateManufacturerResponse)(nil),             // 203: kilocenter.api.v1.UpdateManufacturerResponse
-	(*DeleteManufacturerResponse)(nil),             // 204: kilocenter.api.v1.DeleteManufacturerResponse
-	(*ListManufacturersResponse)(nil),              // 205: kilocenter.api.v1.ListManufacturersResponse
-	(*CreateDeviceModelResponse)(nil),              // 206: kilocenter.api.v1.CreateDeviceModelResponse
-	(*GetDeviceModelResponse)(nil),                 // 207: kilocenter.api.v1.GetDeviceModelResponse
-	(*UpdateDeviceModelResponse)(nil),              // 208: kilocenter.api.v1.UpdateDeviceModelResponse
-	(*DeleteDeviceModelResponse)(nil),              // 209: kilocenter.api.v1.DeleteDeviceModelResponse
-	(*ListDeviceModelsResponse)(nil),               // 210: kilocenter.api.v1.ListDeviceModelsResponse
-	(*CreateBlueprintResponse)(nil),                // 211: kilocenter.api.v1.CreateBlueprintResponse
-	(*GetBlueprintResponse)(nil),                   // 212: kilocenter.api.v1.GetBlueprintResponse
-	(*UpdateBlueprintResponse)(nil),                // 213: kilocenter.api.v1.UpdateBlueprintResponse
-	(*DeleteBlueprintResponse)(nil),                // 214: kilocenter.api.v1.DeleteBlueprintResponse
-	(*ListBlueprintsResponse)(nil),                 // 215: kilocenter.api.v1.ListBlueprintsResponse
-	(*SetDefaultBlueprintResponse)(nil),            // 216: kilocenter.api.v1.SetDefaultBlueprintResponse
-	(*SubmitBlueprintToRegistryResponse)(nil),      // 217: kilocenter.api.v1.SubmitBlueprintToRegistryResponse
-	(*BulkAssignBlueprintResponse)(nil),            // 218: kilocenter.api.v1.BulkAssignBlueprintResponse
-	(*CreateDeviceModelWithBlueprintResponse)(nil), // 219: kilocenter.api.v1.CreateDeviceModelWithBlueprintResponse
-	(*DecodePreviewResponse)(nil),                  // 220: kilocenter.api.v1.DecodePreviewResponse
-	(*ListMessagesResponse)(nil),                   // 221: kilocenter.api.v1.ListMessagesResponse
-	(*ListBaseStationMessagesResponse)(nil),        // 222: kilocenter.api.v1.ListBaseStationMessagesResponse
-	(*GetBaseStationMessageResponse)(nil),          // 223: kilocenter.api.v1.GetBaseStationMessageResponse
-	(*GetBaseStationMessageStatsResponse)(nil),     // 224: kilocenter.api.v1.GetBaseStationMessageStatsResponse
-	(*SearchBaseStationMessagesResponse)(nil),      // 225: kilocenter.api.v1.SearchBaseStationMessagesResponse
-	(*ExportBaseStationMessagesResponse)(nil),      // 226: kilocenter.api.v1.ExportBaseStationMessagesResponse
-	(*BaseStationMessage)(nil),                     // 227: kilocenter.api.v1.BaseStationMessage
-	(*ListEndpointMessagesResponse)(nil),           // 228: kilocenter.api.v1.ListEndpointMessagesResponse
-	(*GetEndPointStatsResponse)(nil),               // 229: kilocenter.api.v1.GetEndPointStatsResponse
-	(*GetEndPointOperationsResponse)(nil),          // 230: kilocenter.api.v1.GetEndPointOperationsResponse
-	(*ListAllBaseStationLocationsResponse)(nil),    // 231: kilocenter.api.v1.ListAllBaseStationLocationsResponse
-	(*GetCEStatusResponse)(nil),                    // 232: kilocenter.api.v1.GetCEStatusResponse
-	(*CompleteCEOnboardingResponse)(nil),           // 233: kilocenter.api.v1.CompleteCEOnboardingResponse
-	(*ListCEInstancesResponse)(nil),                // 234: kilocenter.api.v1.ListCEInstancesResponse
-	(*RevokeCEInstanceResponse)(nil),               // 235: kilocenter.api.v1.RevokeCEInstanceResponse
+	(*GetBaseStationAvailabilityRequest)(nil),      // 14: kilocenter.api.v1.GetBaseStationAvailabilityRequest
+	(*GetBaseStationMessagesReceivedRequest)(nil),  // 15: kilocenter.api.v1.GetBaseStationMessagesReceivedRequest
+	(*GetMessageRequest)(nil),                      // 16: kilocenter.api.v1.GetMessageRequest
+	(*SendDownlinkRequest)(nil),                    // 17: kilocenter.api.v1.SendDownlinkRequest
+	(*RevokeDownlinkRequest)(nil),                  // 18: kilocenter.api.v1.RevokeDownlinkRequest
+	(*ListDownlinkQueueRequest)(nil),               // 19: kilocenter.api.v1.ListDownlinkQueueRequest
+	(*GetDownlinkResultsRequest)(nil),              // 20: kilocenter.api.v1.GetDownlinkResultsRequest
+	(*UpdatePendingDownlinkRequest)(nil),           // 21: kilocenter.api.v1.UpdatePendingDownlinkRequest
+	(*SendULTransmitRequest)(nil),                  // 22: kilocenter.api.v1.SendULTransmitRequest
+	(*BaseStationStatusRequest)(nil),               // 23: kilocenter.api.v1.BaseStationStatusRequest
+	(*InitiatePingRequest)(nil),                    // 24: kilocenter.api.v1.InitiatePingRequest
+	(*GetDLRXStatusRequest)(nil),                   // 25: kilocenter.api.v1.GetDLRXStatusRequest
+	(*QueryDLRXStatusRequest)(nil),                 // 26: kilocenter.api.v1.QueryDLRXStatusRequest
+	(*GetDLRXStatusQueriesRequest)(nil),            // 27: kilocenter.api.v1.GetDLRXStatusQueriesRequest
+	(*emptypb.Empty)(nil),                          // 28: google.protobuf.Empty
+	(*GetStatisticsRequest)(nil),                   // 29: kilocenter.api.v1.GetStatisticsRequest
+	(*GetDiagnosticsBundleRequest)(nil),            // 30: kilocenter.api.v1.GetDiagnosticsBundleRequest
+	(*LoginRequest)(nil),                           // 31: kilocenter.api.v1.LoginRequest
+	(*RefreshTokensRequest)(nil),                   // 32: kilocenter.api.v1.RefreshTokensRequest
+	(*GetProfileRequest)(nil),                      // 33: kilocenter.api.v1.GetProfileRequest
+	(*GetAuthSettingsRequest)(nil),                 // 34: kilocenter.api.v1.GetAuthSettingsRequest
+	(*LogoutRequest)(nil),                          // 35: kilocenter.api.v1.LogoutRequest
+	(*ChangePasswordRequest)(nil),                  // 36: kilocenter.api.v1.ChangePasswordRequest
+	(*ExchangeOIDCRequest)(nil),                    // 37: kilocenter.api.v1.ExchangeOIDCRequest
+	(*ExchangeOAuth2Request)(nil),                  // 38: kilocenter.api.v1.ExchangeOAuth2Request
+	(*RegisterAccountRequest)(nil),                 // 39: kilocenter.api.v1.RegisterAccountRequest
+	(*CreateUserRequest)(nil),                      // 40: kilocenter.api.v1.CreateUserRequest
+	(*GetUserRequest)(nil),                         // 41: kilocenter.api.v1.GetUserRequest
+	(*UpdateUserRequest)(nil),                      // 42: kilocenter.api.v1.UpdateUserRequest
+	(*DeleteUserRequest)(nil),                      // 43: kilocenter.api.v1.DeleteUserRequest
+	(*ListUsersRequest)(nil),                       // 44: kilocenter.api.v1.ListUsersRequest
+	(*UpdateUserPasswordRequest)(nil),              // 45: kilocenter.api.v1.UpdateUserPasswordRequest
+	(*CreateOrganizationRequest)(nil),              // 46: kilocenter.api.v1.CreateOrganizationRequest
+	(*GetOrganizationRequest)(nil),                 // 47: kilocenter.api.v1.GetOrganizationRequest
+	(*UpdateOrganizationRequest)(nil),              // 48: kilocenter.api.v1.UpdateOrganizationRequest
+	(*DeleteOrganizationRequest)(nil),              // 49: kilocenter.api.v1.DeleteOrganizationRequest
+	(*ListOrganizationsRequest)(nil),               // 50: kilocenter.api.v1.ListOrganizationsRequest
+	(*AddOrganizationUserRequest)(nil),             // 51: kilocenter.api.v1.AddOrganizationUserRequest
+	(*GetOrganizationUserRequest)(nil),             // 52: kilocenter.api.v1.GetOrganizationUserRequest
+	(*UpdateOrganizationUserRequest)(nil),          // 53: kilocenter.api.v1.UpdateOrganizationUserRequest
+	(*RemoveOrganizationUserRequest)(nil),          // 54: kilocenter.api.v1.RemoveOrganizationUserRequest
+	(*ListOrganizationUsersRequest)(nil),           // 55: kilocenter.api.v1.ListOrganizationUsersRequest
+	(*ListUserOrganizationsRequest)(nil),           // 56: kilocenter.api.v1.ListUserOrganizationsRequest
+	(*CreateApiKeyRequest)(nil),                    // 57: kilocenter.api.v1.CreateApiKeyRequest
+	(*GetApiKeyRequest)(nil),                       // 58: kilocenter.api.v1.GetApiKeyRequest
+	(*DeleteApiKeyRequest)(nil),                    // 59: kilocenter.api.v1.DeleteApiKeyRequest
+	(*ListApiKeysRequest)(nil),                     // 60: kilocenter.api.v1.ListApiKeysRequest
+	(*CreateIntegrationRequest)(nil),               // 61: kilocenter.api.v1.CreateIntegrationRequest
+	(*GetIntegrationRequest)(nil),                  // 62: kilocenter.api.v1.GetIntegrationRequest
+	(*UpdateIntegrationRequest)(nil),               // 63: kilocenter.api.v1.UpdateIntegrationRequest
+	(*DeleteIntegrationRequest)(nil),               // 64: kilocenter.api.v1.DeleteIntegrationRequest
+	(*ListIntegrationsRequest)(nil),                // 65: kilocenter.api.v1.ListIntegrationsRequest
+	(*GetAnalyticsOverviewRequest)(nil),            // 66: kilocenter.api.v1.GetAnalyticsOverviewRequest
+	(*GetActivityAnalyticsRequest)(nil),            // 67: kilocenter.api.v1.GetActivityAnalyticsRequest
+	(*GetSignalQualityAnalyticsRequest)(nil),       // 68: kilocenter.api.v1.GetSignalQualityAnalyticsRequest
+	(*ListEventsRequest)(nil),                      // 69: kilocenter.api.v1.ListEventsRequest
+	(*ListErrorGroupsRequest)(nil),                 // 70: kilocenter.api.v1.ListErrorGroupsRequest
+	(*ListBaseStationActivityRequest)(nil),         // 71: kilocenter.api.v1.ListBaseStationActivityRequest
+	(*ListEndpointActivityRequest)(nil),            // 72: kilocenter.api.v1.ListEndpointActivityRequest
+	(*StreamEventsRequest)(nil),                    // 73: kilocenter.api.v1.StreamEventsRequest
+	(*ListAlertsRequest)(nil),                      // 74: kilocenter.api.v1.ListAlertsRequest
+	(*GetAlertSummaryRequest)(nil),                 // 75: kilocenter.api.v1.GetAlertSummaryRequest
+	(*ListScaciSessionsRequest)(nil),               // 76: kilocenter.api.v1.ListScaciSessionsRequest
+	(*GetScaciSessionRequest)(nil),                 // 77: kilocenter.api.v1.GetScaciSessionRequest
+	(*GetScaciStatisticsRequest)(nil),              // 78: kilocenter.api.v1.GetScaciStatisticsRequest
+	(*ListScaciErrorsRequest)(nil),                 // 79: kilocenter.api.v1.ListScaciErrorsRequest
+	(*ListScaciQueuesRequest)(nil),                 // 80: kilocenter.api.v1.ListScaciQueuesRequest
+	(*GetScaciStatusRequest)(nil),                  // 81: kilocenter.api.v1.GetScaciStatusRequest
+	(*GenerateCertificateRequest)(nil),             // 82: kilocenter.api.v1.GenerateCertificateRequest
+	(*DownloadCertificateRequest)(nil),             // 83: kilocenter.api.v1.DownloadCertificateRequest
+	(*DownloadBaseStationCertificateRequest)(nil),  // 84: kilocenter.api.v1.DownloadBaseStationCertificateRequest
+	(*GenerateServerCertificatesRequest)(nil),      // 85: kilocenter.api.v1.GenerateServerCertificatesRequest
+	(*RenewServerCertificatesRequest)(nil),         // 86: kilocenter.api.v1.RenewServerCertificatesRequest
+	(*GetServerCertificateStatusRequest)(nil),      // 87: kilocenter.api.v1.GetServerCertificateStatusRequest
+	(*CreateManufacturerRequest)(nil),              // 88: kilocenter.api.v1.CreateManufacturerRequest
+	(*GetManufacturerRequest)(nil),                 // 89: kilocenter.api.v1.GetManufacturerRequest
+	(*UpdateManufacturerRequest)(nil),              // 90: kilocenter.api.v1.UpdateManufacturerRequest
+	(*DeleteManufacturerRequest)(nil),              // 91: kilocenter.api.v1.DeleteManufacturerRequest
+	(*ListManufacturersRequest)(nil),               // 92: kilocenter.api.v1.ListManufacturersRequest
+	(*CreateDeviceModelRequest)(nil),               // 93: kilocenter.api.v1.CreateDeviceModelRequest
+	(*GetDeviceModelRequest)(nil),                  // 94: kilocenter.api.v1.GetDeviceModelRequest
+	(*UpdateDeviceModelRequest)(nil),               // 95: kilocenter.api.v1.UpdateDeviceModelRequest
+	(*DeleteDeviceModelRequest)(nil),               // 96: kilocenter.api.v1.DeleteDeviceModelRequest
+	(*ListDeviceModelsRequest)(nil),                // 97: kilocenter.api.v1.ListDeviceModelsRequest
+	(*CreateBlueprintRequest)(nil),                 // 98: kilocenter.api.v1.CreateBlueprintRequest
+	(*GetBlueprintRequest)(nil),                    // 99: kilocenter.api.v1.GetBlueprintRequest
+	(*UpdateBlueprintRequest)(nil),                 // 100: kilocenter.api.v1.UpdateBlueprintRequest
+	(*DeleteBlueprintRequest)(nil),                 // 101: kilocenter.api.v1.DeleteBlueprintRequest
+	(*ListBlueprintsRequest)(nil),                  // 102: kilocenter.api.v1.ListBlueprintsRequest
+	(*SetDefaultBlueprintRequest)(nil),             // 103: kilocenter.api.v1.SetDefaultBlueprintRequest
+	(*SubmitBlueprintToRegistryRequest)(nil),       // 104: kilocenter.api.v1.SubmitBlueprintToRegistryRequest
+	(*BulkAssignBlueprintRequest)(nil),             // 105: kilocenter.api.v1.BulkAssignBlueprintRequest
+	(*CreateDeviceModelWithBlueprintRequest)(nil),  // 106: kilocenter.api.v1.CreateDeviceModelWithBlueprintRequest
+	(*DecodePreviewRequest)(nil),                   // 107: kilocenter.api.v1.DecodePreviewRequest
+	(*ListMessagesRequest)(nil),                    // 108: kilocenter.api.v1.ListMessagesRequest
+	(*StreamMessagesRequest)(nil),                  // 109: kilocenter.api.v1.StreamMessagesRequest
+	(*ListBaseStationMessagesRequest)(nil),         // 110: kilocenter.api.v1.ListBaseStationMessagesRequest
+	(*GetBaseStationMessageRequest)(nil),           // 111: kilocenter.api.v1.GetBaseStationMessageRequest
+	(*GetBaseStationMessageStatsRequest)(nil),      // 112: kilocenter.api.v1.GetBaseStationMessageStatsRequest
+	(*SearchBaseStationMessagesRequest)(nil),       // 113: kilocenter.api.v1.SearchBaseStationMessagesRequest
+	(*ExportBaseStationMessagesRequest)(nil),       // 114: kilocenter.api.v1.ExportBaseStationMessagesRequest
+	(*StreamBaseStationMessagesRequest)(nil),       // 115: kilocenter.api.v1.StreamBaseStationMessagesRequest
+	(*ListEndpointMessagesRequest)(nil),            // 116: kilocenter.api.v1.ListEndpointMessagesRequest
+	(*GetEndPointStatsRequest)(nil),                // 117: kilocenter.api.v1.GetEndPointStatsRequest
+	(*GetEndPointOperationsRequest)(nil),           // 118: kilocenter.api.v1.GetEndPointOperationsRequest
+	(*ListAllBaseStationLocationsRequest)(nil),     // 119: kilocenter.api.v1.ListAllBaseStationLocationsRequest
+	(*GetCEStatusRequest)(nil),                     // 120: kilocenter.api.v1.GetCEStatusRequest
+	(*CompleteCEOnboardingRequest)(nil),            // 121: kilocenter.api.v1.CompleteCEOnboardingRequest
+	(*ListCEInstancesRequest)(nil),                 // 122: kilocenter.api.v1.ListCEInstancesRequest
+	(*RevokeCEInstanceRequest)(nil),                // 123: kilocenter.api.v1.RevokeCEInstanceRequest
+	(*EndPoint)(nil),                               // 124: kilocenter.api.v1.EndPoint
+	(*ListEndPointsResponse)(nil),                  // 125: kilocenter.api.v1.ListEndPointsResponse
+	(*AttachEndPointResponse)(nil),                 // 126: kilocenter.api.v1.AttachEndPointResponse
+	(*DetachEndPointResponse)(nil),                 // 127: kilocenter.api.v1.DetachEndPointResponse
+	(*BaseStation)(nil),                            // 128: kilocenter.api.v1.BaseStation
+	(*ListBaseStationsResponse)(nil),               // 129: kilocenter.api.v1.ListBaseStationsResponse
+	(*GetBaseStationStatsResponse)(nil),            // 130: kilocenter.api.v1.GetBaseStationStatsResponse
+	(*GetBaseStationAvailabilityResponse)(nil),     // 131: kilocenter.api.v1.GetBaseStationAvailabilityResponse
+	(*GetBaseStationMessagesReceivedResponse)(nil), // 132: kilocenter.api.v1.GetBaseStationMessagesReceivedResponse
+	(*Message)(nil),                                // 133: kilocenter.api.v1.Message
+	(*SendDownlinkResponse)(nil),                   // 134: kilocenter.api.v1.SendDownlinkResponse
+	(*RevokeDownlinkResponse)(nil),                 // 135: kilocenter.api.v1.RevokeDownlinkResponse
+	(*ListDownlinkQueueResponse)(nil),              // 136: kilocenter.api.v1.ListDownlinkQueueResponse
+	(*GetDownlinkResultsResponse)(nil),             // 137: kilocenter.api.v1.GetDownlinkResultsResponse
+	(*DownlinkMessage)(nil),                        // 138: kilocenter.api.v1.DownlinkMessage
+	(*SendULTransmitResponse)(nil),                 // 139: kilocenter.api.v1.SendULTransmitResponse
+	(*BaseStationStatusResponse)(nil),              // 140: kilocenter.api.v1.BaseStationStatusResponse
+	(*InitiatePingResponse)(nil),                   // 141: kilocenter.api.v1.InitiatePingResponse
+	(*GetDLRXStatusResponse)(nil),                  // 142: kilocenter.api.v1.GetDLRXStatusResponse
+	(*QueryDLRXStatusResponse)(nil),                // 143: kilocenter.api.v1.QueryDLRXStatusResponse
+	(*GetDLRXStatusQueriesResponse)(nil),           // 144: kilocenter.api.v1.GetDLRXStatusQueriesResponse
+	(*SystemStatus)(nil),                           // 145: kilocenter.api.v1.SystemStatus
+	(*Statistics)(nil),                             // 146: kilocenter.api.v1.Statistics
+	(*ReleaseInfo)(nil),                            // 147: kilocenter.api.v1.ReleaseInfo
+	(*ListCapabilitiesResponse)(nil),               // 148: kilocenter.api.v1.ListCapabilitiesResponse
+	(*GetDiagnosticsBundleResponse)(nil),           // 149: kilocenter.api.v1.GetDiagnosticsBundleResponse
+	(*LoginResponse)(nil),                          // 150: kilocenter.api.v1.LoginResponse
+	(*RefreshTokensResponse)(nil),                  // 151: kilocenter.api.v1.RefreshTokensResponse
+	(*GetProfileResponse)(nil),                     // 152: kilocenter.api.v1.GetProfileResponse
+	(*GetAuthSettingsResponse)(nil),                // 153: kilocenter.api.v1.GetAuthSettingsResponse
+	(*LogoutResponse)(nil),                         // 154: kilocenter.api.v1.LogoutResponse
+	(*ChangePasswordResponse)(nil),                 // 155: kilocenter.api.v1.ChangePasswordResponse
+	(*CreateUserResponse)(nil),                     // 156: kilocenter.api.v1.CreateUserResponse
+	(*GetUserResponse)(nil),                        // 157: kilocenter.api.v1.GetUserResponse
+	(*UpdateUserResponse)(nil),                     // 158: kilocenter.api.v1.UpdateUserResponse
+	(*DeleteUserResponse)(nil),                     // 159: kilocenter.api.v1.DeleteUserResponse
+	(*ListUsersResponse)(nil),                      // 160: kilocenter.api.v1.ListUsersResponse
+	(*UpdateUserPasswordResponse)(nil),             // 161: kilocenter.api.v1.UpdateUserPasswordResponse
+	(*CreateOrganizationResponse)(nil),             // 162: kilocenter.api.v1.CreateOrganizationResponse
+	(*GetOrganizationResponse)(nil),                // 163: kilocenter.api.v1.GetOrganizationResponse
+	(*UpdateOrganizationResponse)(nil),             // 164: kilocenter.api.v1.UpdateOrganizationResponse
+	(*DeleteOrganizationResponse)(nil),             // 165: kilocenter.api.v1.DeleteOrganizationResponse
+	(*ListOrganizationsResponse)(nil),              // 166: kilocenter.api.v1.ListOrganizationsResponse
+	(*AddOrganizationUserResponse)(nil),            // 167: kilocenter.api.v1.AddOrganizationUserResponse
+	(*GetOrganizationUserResponse)(nil),            // 168: kilocenter.api.v1.GetOrganizationUserResponse
+	(*UpdateOrganizationUserResponse)(nil),         // 169: kilocenter.api.v1.UpdateOrganizationUserResponse
+	(*RemoveOrganizationUserResponse)(nil),         // 170: kilocenter.api.v1.RemoveOrganizationUserResponse
+	(*ListOrganizationUsersResponse)(nil),          // 171: kilocenter.api.v1.ListOrganizationUsersResponse
+	(*ListUserOrganizationsResponse)(nil),          // 172: kilocenter.api.v1.ListUserOrganizationsResponse
+	(*CreateApiKeyResponse)(nil),                   // 173: kilocenter.api.v1.CreateApiKeyResponse
+	(*GetApiKeyResponse)(nil),                      // 174: kilocenter.api.v1.GetApiKeyResponse
+	(*DeleteApiKeyResponse)(nil),                   // 175: kilocenter.api.v1.DeleteApiKeyResponse
+	(*ListApiKeysResponse)(nil),                    // 176: kilocenter.api.v1.ListApiKeysResponse
+	(*Integration)(nil),                            // 177: kilocenter.api.v1.Integration
+	(*ListIntegrationsResponse)(nil),               // 178: kilocenter.api.v1.ListIntegrationsResponse
+	(*GetAnalyticsOverviewResponse)(nil),           // 179: kilocenter.api.v1.GetAnalyticsOverviewResponse
+	(*GetActivityAnalyticsResponse)(nil),           // 180: kilocenter.api.v1.GetActivityAnalyticsResponse
+	(*GetSignalQualityAnalyticsResponse)(nil),      // 181: kilocenter.api.v1.GetSignalQualityAnalyticsResponse
+	(*ListEventsResponse)(nil),                     // 182: kilocenter.api.v1.ListEventsResponse
+	(*ListErrorGroupsResponse)(nil),                // 183: kilocenter.api.v1.ListErrorGroupsResponse
+	(*ListBaseStationActivityResponse)(nil),        // 184: kilocenter.api.v1.ListBaseStationActivityResponse
+	(*ListEndpointActivityResponse)(nil),           // 185: kilocenter.api.v1.ListEndpointActivityResponse
+	(*Event)(nil),                                  // 186: kilocenter.api.v1.Event
+	(*ListAlertsResponse)(nil),                     // 187: kilocenter.api.v1.ListAlertsResponse
+	(*GetAlertSummaryResponse)(nil),                // 188: kilocenter.api.v1.GetAlertSummaryResponse
+	(*ListScaciSessionsResponse)(nil),              // 189: kilocenter.api.v1.ListScaciSessionsResponse
+	(*GetScaciSessionResponse)(nil),                // 190: kilocenter.api.v1.GetScaciSessionResponse
+	(*GetScaciStatisticsResponse)(nil),             // 191: kilocenter.api.v1.GetScaciStatisticsResponse
+	(*ListScaciErrorsResponse)(nil),                // 192: kilocenter.api.v1.ListScaciErrorsResponse
+	(*ListScaciQueuesResponse)(nil),                // 193: kilocenter.api.v1.ListScaciQueuesResponse
+	(*GetScaciStatusResponse)(nil),                 // 194: kilocenter.api.v1.GetScaciStatusResponse
+	(*GenerateCertificateResponse)(nil),            // 195: kilocenter.api.v1.GenerateCertificateResponse
+	(*DownloadCertificateResponse)(nil),            // 196: kilocenter.api.v1.DownloadCertificateResponse
+	(*GenerateServerCertificatesResponse)(nil),     // 197: kilocenter.api.v1.GenerateServerCertificatesResponse
+	(*RenewServerCertificatesResponse)(nil),        // 198: kilocenter.api.v1.RenewServerCertificatesResponse
+	(*GetServerCertificateStatusResponse)(nil),     // 199: kilocenter.api.v1.GetServerCertificateStatusResponse
+	(*CreateManufacturerResponse)(nil),             // 200: kilocenter.api.v1.CreateManufacturerResponse
+	(*GetManufacturerResponse)(nil),                // 201: kilocenter.api.v1.GetManufacturerResponse
+	(*UpdateManufacturerResponse)(nil),             // 202: kilocenter.api.v1.UpdateManufacturerResponse
+	(*DeleteManufacturerResponse)(nil),             // 203: kilocenter.api.v1.DeleteManufacturerResponse
+	(*ListManufacturersResponse)(nil),              // 204: kilocenter.api.v1.ListManufacturersResponse
+	(*CreateDeviceModelResponse)(nil),              // 205: kilocenter.api.v1.CreateDeviceModelResponse
+	(*GetDeviceModelResponse)(nil),                 // 206: kilocenter.api.v1.GetDeviceModelResponse
+	(*UpdateDeviceModelResponse)(nil),              // 207: kilocenter.api.v1.UpdateDeviceModelResponse
+	(*DeleteDeviceModelResponse)(nil),              // 208: kilocenter.api.v1.DeleteDeviceModelResponse
+	(*ListDeviceModelsResponse)(nil),               // 209: kilocenter.api.v1.ListDeviceModelsResponse
+	(*CreateBlueprintResponse)(nil),                // 210: kilocenter.api.v1.CreateBlueprintResponse
+	(*GetBlueprintResponse)(nil),                   // 211: kilocenter.api.v1.GetBlueprintResponse
+	(*UpdateBlueprintResponse)(nil),                // 212: kilocenter.api.v1.UpdateBlueprintResponse
+	(*DeleteBlueprintResponse)(nil),                // 213: kilocenter.api.v1.DeleteBlueprintResponse
+	(*ListBlueprintsResponse)(nil),                 // 214: kilocenter.api.v1.ListBlueprintsResponse
+	(*SetDefaultBlueprintResponse)(nil),            // 215: kilocenter.api.v1.SetDefaultBlueprintResponse
+	(*SubmitBlueprintToRegistryResponse)(nil),      // 216: kilocenter.api.v1.SubmitBlueprintToRegistryResponse
+	(*BulkAssignBlueprintResponse)(nil),            // 217: kilocenter.api.v1.BulkAssignBlueprintResponse
+	(*CreateDeviceModelWithBlueprintResponse)(nil), // 218: kilocenter.api.v1.CreateDeviceModelWithBlueprintResponse
+	(*DecodePreviewResponse)(nil),                  // 219: kilocenter.api.v1.DecodePreviewResponse
+	(*ListMessagesResponse)(nil),                   // 220: kilocenter.api.v1.ListMessagesResponse
+	(*ListBaseStationMessagesResponse)(nil),        // 221: kilocenter.api.v1.ListBaseStationMessagesResponse
+	(*GetBaseStationMessageResponse)(nil),          // 222: kilocenter.api.v1.GetBaseStationMessageResponse
+	(*GetBaseStationMessageStatsResponse)(nil),     // 223: kilocenter.api.v1.GetBaseStationMessageStatsResponse
+	(*SearchBaseStationMessagesResponse)(nil),      // 224: kilocenter.api.v1.SearchBaseStationMessagesResponse
+	(*ExportBaseStationMessagesResponse)(nil),      // 225: kilocenter.api.v1.ExportBaseStationMessagesResponse
+	(*BaseStationMessage)(nil),                     // 226: kilocenter.api.v1.BaseStationMessage
+	(*ListEndpointMessagesResponse)(nil),           // 227: kilocenter.api.v1.ListEndpointMessagesResponse
+	(*GetEndPointStatsResponse)(nil),               // 228: kilocenter.api.v1.GetEndPointStatsResponse
+	(*GetEndPointOperationsResponse)(nil),          // 229: kilocenter.api.v1.GetEndPointOperationsResponse
+	(*ListAllBaseStationLocationsResponse)(nil),    // 230: kilocenter.api.v1.ListAllBaseStationLocationsResponse
+	(*GetCEStatusResponse)(nil),                    // 231: kilocenter.api.v1.GetCEStatusResponse
+	(*CompleteCEOnboardingResponse)(nil),           // 232: kilocenter.api.v1.CompleteCEOnboardingResponse
+	(*ListCEInstancesResponse)(nil),                // 233: kilocenter.api.v1.ListCEInstancesResponse
+	(*RevokeCEInstanceResponse)(nil),               // 234: kilocenter.api.v1.RevokeCEInstanceResponse
 }
 var file_kilocenter_proto_depIdxs = []int32{
 	0,   // 0: kilocenter.api.v1.KiloCenterService.CreateEndPoint:input_type -> kilocenter.api.v1.CreateEndPointRequest
@@ -416,248 +414,246 @@ var file_kilocenter_proto_depIdxs = []int32{
 	11,  // 11: kilocenter.api.v1.KiloCenterService.ListBaseStations:input_type -> kilocenter.api.v1.ListBaseStationsRequest
 	12,  // 12: kilocenter.api.v1.KiloCenterService.GetBaseStationStats:input_type -> kilocenter.api.v1.GetBaseStationStatsRequest
 	13,  // 13: kilocenter.api.v1.KiloCenterService.UpdateBaseStationEui:input_type -> kilocenter.api.v1.UpdateBaseStationEuiRequest
-	14,  // 14: kilocenter.api.v1.KiloCenterService.SetBaseStationNetworkApproval:input_type -> kilocenter.api.v1.SetBaseStationNetworkApprovalRequest
-	15,  // 15: kilocenter.api.v1.KiloCenterService.GetBaseStationAvailability:input_type -> kilocenter.api.v1.GetBaseStationAvailabilityRequest
-	16,  // 16: kilocenter.api.v1.KiloCenterService.GetBaseStationMessagesReceived:input_type -> kilocenter.api.v1.GetBaseStationMessagesReceivedRequest
-	17,  // 17: kilocenter.api.v1.KiloCenterService.GetMessage:input_type -> kilocenter.api.v1.GetMessageRequest
-	18,  // 18: kilocenter.api.v1.KiloCenterService.SendDownlink:input_type -> kilocenter.api.v1.SendDownlinkRequest
-	19,  // 19: kilocenter.api.v1.KiloCenterService.RevokeDownlink:input_type -> kilocenter.api.v1.RevokeDownlinkRequest
-	20,  // 20: kilocenter.api.v1.KiloCenterService.ListDownlinkQueue:input_type -> kilocenter.api.v1.ListDownlinkQueueRequest
-	21,  // 21: kilocenter.api.v1.KiloCenterService.GetDownlinkResults:input_type -> kilocenter.api.v1.GetDownlinkResultsRequest
-	22,  // 22: kilocenter.api.v1.KiloCenterService.UpdatePendingDownlink:input_type -> kilocenter.api.v1.UpdatePendingDownlinkRequest
-	23,  // 23: kilocenter.api.v1.KiloCenterService.SendULTransmit:input_type -> kilocenter.api.v1.SendULTransmitRequest
-	24,  // 24: kilocenter.api.v1.KiloCenterService.RequestBaseStationStatus:input_type -> kilocenter.api.v1.BaseStationStatusRequest
-	25,  // 25: kilocenter.api.v1.KiloCenterService.InitiatePing:input_type -> kilocenter.api.v1.InitiatePingRequest
-	26,  // 26: kilocenter.api.v1.KiloCenterService.GetDLRXStatus:input_type -> kilocenter.api.v1.GetDLRXStatusRequest
-	27,  // 27: kilocenter.api.v1.KiloCenterService.QueryDLRXStatus:input_type -> kilocenter.api.v1.QueryDLRXStatusRequest
-	28,  // 28: kilocenter.api.v1.KiloCenterService.GetDLRXStatusQueries:input_type -> kilocenter.api.v1.GetDLRXStatusQueriesRequest
-	29,  // 29: kilocenter.api.v1.KiloCenterService.GetSystemStatus:input_type -> google.protobuf.Empty
-	30,  // 30: kilocenter.api.v1.KiloCenterService.GetStatistics:input_type -> kilocenter.api.v1.GetStatisticsRequest
-	29,  // 31: kilocenter.api.v1.KiloCenterService.GetReleaseInfo:input_type -> google.protobuf.Empty
-	29,  // 32: kilocenter.api.v1.KiloCenterService.ListCapabilities:input_type -> google.protobuf.Empty
-	31,  // 33: kilocenter.api.v1.KiloCenterService.GetDiagnosticsBundle:input_type -> kilocenter.api.v1.GetDiagnosticsBundleRequest
-	32,  // 34: kilocenter.api.v1.KiloCenterService.Login:input_type -> kilocenter.api.v1.LoginRequest
-	33,  // 35: kilocenter.api.v1.KiloCenterService.RefreshTokens:input_type -> kilocenter.api.v1.RefreshTokensRequest
-	34,  // 36: kilocenter.api.v1.KiloCenterService.GetProfile:input_type -> kilocenter.api.v1.GetProfileRequest
-	35,  // 37: kilocenter.api.v1.KiloCenterService.GetAuthSettings:input_type -> kilocenter.api.v1.GetAuthSettingsRequest
-	36,  // 38: kilocenter.api.v1.KiloCenterService.Logout:input_type -> kilocenter.api.v1.LogoutRequest
-	37,  // 39: kilocenter.api.v1.KiloCenterService.ChangePassword:input_type -> kilocenter.api.v1.ChangePasswordRequest
-	38,  // 40: kilocenter.api.v1.KiloCenterService.ExchangeOIDC:input_type -> kilocenter.api.v1.ExchangeOIDCRequest
-	39,  // 41: kilocenter.api.v1.KiloCenterService.ExchangeOAuth2:input_type -> kilocenter.api.v1.ExchangeOAuth2Request
-	40,  // 42: kilocenter.api.v1.KiloCenterService.RegisterAccount:input_type -> kilocenter.api.v1.RegisterAccountRequest
-	41,  // 43: kilocenter.api.v1.KiloCenterService.CreateUser:input_type -> kilocenter.api.v1.CreateUserRequest
-	42,  // 44: kilocenter.api.v1.KiloCenterService.GetUser:input_type -> kilocenter.api.v1.GetUserRequest
-	43,  // 45: kilocenter.api.v1.KiloCenterService.UpdateUser:input_type -> kilocenter.api.v1.UpdateUserRequest
-	44,  // 46: kilocenter.api.v1.KiloCenterService.DeleteUser:input_type -> kilocenter.api.v1.DeleteUserRequest
-	45,  // 47: kilocenter.api.v1.KiloCenterService.ListUsers:input_type -> kilocenter.api.v1.ListUsersRequest
-	46,  // 48: kilocenter.api.v1.KiloCenterService.UpdateUserPassword:input_type -> kilocenter.api.v1.UpdateUserPasswordRequest
-	47,  // 49: kilocenter.api.v1.KiloCenterService.CreateOrganization:input_type -> kilocenter.api.v1.CreateOrganizationRequest
-	48,  // 50: kilocenter.api.v1.KiloCenterService.GetOrganization:input_type -> kilocenter.api.v1.GetOrganizationRequest
-	49,  // 51: kilocenter.api.v1.KiloCenterService.UpdateOrganization:input_type -> kilocenter.api.v1.UpdateOrganizationRequest
-	50,  // 52: kilocenter.api.v1.KiloCenterService.DeleteOrganization:input_type -> kilocenter.api.v1.DeleteOrganizationRequest
-	51,  // 53: kilocenter.api.v1.KiloCenterService.ListOrganizations:input_type -> kilocenter.api.v1.ListOrganizationsRequest
-	52,  // 54: kilocenter.api.v1.KiloCenterService.AddOrganizationUser:input_type -> kilocenter.api.v1.AddOrganizationUserRequest
-	53,  // 55: kilocenter.api.v1.KiloCenterService.GetOrganizationUser:input_type -> kilocenter.api.v1.GetOrganizationUserRequest
-	54,  // 56: kilocenter.api.v1.KiloCenterService.UpdateOrganizationUser:input_type -> kilocenter.api.v1.UpdateOrganizationUserRequest
-	55,  // 57: kilocenter.api.v1.KiloCenterService.RemoveOrganizationUser:input_type -> kilocenter.api.v1.RemoveOrganizationUserRequest
-	56,  // 58: kilocenter.api.v1.KiloCenterService.ListOrganizationUsers:input_type -> kilocenter.api.v1.ListOrganizationUsersRequest
-	57,  // 59: kilocenter.api.v1.KiloCenterService.ListUserOrganizations:input_type -> kilocenter.api.v1.ListUserOrganizationsRequest
-	58,  // 60: kilocenter.api.v1.KiloCenterService.CreateApiKey:input_type -> kilocenter.api.v1.CreateApiKeyRequest
-	59,  // 61: kilocenter.api.v1.KiloCenterService.GetApiKey:input_type -> kilocenter.api.v1.GetApiKeyRequest
-	60,  // 62: kilocenter.api.v1.KiloCenterService.DeleteApiKey:input_type -> kilocenter.api.v1.DeleteApiKeyRequest
-	61,  // 63: kilocenter.api.v1.KiloCenterService.ListApiKeys:input_type -> kilocenter.api.v1.ListApiKeysRequest
-	62,  // 64: kilocenter.api.v1.KiloCenterService.CreateIntegration:input_type -> kilocenter.api.v1.CreateIntegrationRequest
-	63,  // 65: kilocenter.api.v1.KiloCenterService.GetIntegration:input_type -> kilocenter.api.v1.GetIntegrationRequest
-	64,  // 66: kilocenter.api.v1.KiloCenterService.UpdateIntegration:input_type -> kilocenter.api.v1.UpdateIntegrationRequest
-	65,  // 67: kilocenter.api.v1.KiloCenterService.DeleteIntegration:input_type -> kilocenter.api.v1.DeleteIntegrationRequest
-	66,  // 68: kilocenter.api.v1.KiloCenterService.ListIntegrations:input_type -> kilocenter.api.v1.ListIntegrationsRequest
-	67,  // 69: kilocenter.api.v1.KiloCenterService.GetAnalyticsOverview:input_type -> kilocenter.api.v1.GetAnalyticsOverviewRequest
-	68,  // 70: kilocenter.api.v1.KiloCenterService.GetActivityAnalytics:input_type -> kilocenter.api.v1.GetActivityAnalyticsRequest
-	69,  // 71: kilocenter.api.v1.KiloCenterService.GetSignalQualityAnalytics:input_type -> kilocenter.api.v1.GetSignalQualityAnalyticsRequest
-	70,  // 72: kilocenter.api.v1.KiloCenterService.ListEvents:input_type -> kilocenter.api.v1.ListEventsRequest
-	71,  // 73: kilocenter.api.v1.KiloCenterService.ListErrorGroups:input_type -> kilocenter.api.v1.ListErrorGroupsRequest
-	72,  // 74: kilocenter.api.v1.KiloCenterService.ListBaseStationActivity:input_type -> kilocenter.api.v1.ListBaseStationActivityRequest
-	73,  // 75: kilocenter.api.v1.KiloCenterService.ListEndpointActivity:input_type -> kilocenter.api.v1.ListEndpointActivityRequest
-	74,  // 76: kilocenter.api.v1.KiloCenterService.StreamEvents:input_type -> kilocenter.api.v1.StreamEventsRequest
-	75,  // 77: kilocenter.api.v1.KiloCenterService.ListAlerts:input_type -> kilocenter.api.v1.ListAlertsRequest
-	76,  // 78: kilocenter.api.v1.KiloCenterService.GetAlertSummary:input_type -> kilocenter.api.v1.GetAlertSummaryRequest
-	77,  // 79: kilocenter.api.v1.KiloCenterService.ListScaciSessions:input_type -> kilocenter.api.v1.ListScaciSessionsRequest
-	78,  // 80: kilocenter.api.v1.KiloCenterService.GetScaciSession:input_type -> kilocenter.api.v1.GetScaciSessionRequest
-	79,  // 81: kilocenter.api.v1.KiloCenterService.GetScaciStatistics:input_type -> kilocenter.api.v1.GetScaciStatisticsRequest
-	80,  // 82: kilocenter.api.v1.KiloCenterService.ListScaciErrors:input_type -> kilocenter.api.v1.ListScaciErrorsRequest
-	81,  // 83: kilocenter.api.v1.KiloCenterService.ListScaciQueues:input_type -> kilocenter.api.v1.ListScaciQueuesRequest
-	82,  // 84: kilocenter.api.v1.KiloCenterService.GetScaciStatus:input_type -> kilocenter.api.v1.GetScaciStatusRequest
-	83,  // 85: kilocenter.api.v1.KiloCenterService.GenerateCertificate:input_type -> kilocenter.api.v1.GenerateCertificateRequest
-	84,  // 86: kilocenter.api.v1.KiloCenterService.DownloadCertificate:input_type -> kilocenter.api.v1.DownloadCertificateRequest
-	85,  // 87: kilocenter.api.v1.KiloCenterService.DownloadBaseStationCertificate:input_type -> kilocenter.api.v1.DownloadBaseStationCertificateRequest
-	86,  // 88: kilocenter.api.v1.KiloCenterService.GenerateServerCertificates:input_type -> kilocenter.api.v1.GenerateServerCertificatesRequest
-	87,  // 89: kilocenter.api.v1.KiloCenterService.RenewServerCertificates:input_type -> kilocenter.api.v1.RenewServerCertificatesRequest
-	88,  // 90: kilocenter.api.v1.KiloCenterService.GetServerCertificateStatus:input_type -> kilocenter.api.v1.GetServerCertificateStatusRequest
-	89,  // 91: kilocenter.api.v1.KiloCenterService.CreateManufacturer:input_type -> kilocenter.api.v1.CreateManufacturerRequest
-	90,  // 92: kilocenter.api.v1.KiloCenterService.GetManufacturer:input_type -> kilocenter.api.v1.GetManufacturerRequest
-	91,  // 93: kilocenter.api.v1.KiloCenterService.UpdateManufacturer:input_type -> kilocenter.api.v1.UpdateManufacturerRequest
-	92,  // 94: kilocenter.api.v1.KiloCenterService.DeleteManufacturer:input_type -> kilocenter.api.v1.DeleteManufacturerRequest
-	93,  // 95: kilocenter.api.v1.KiloCenterService.ListManufacturers:input_type -> kilocenter.api.v1.ListManufacturersRequest
-	94,  // 96: kilocenter.api.v1.KiloCenterService.CreateDeviceModel:input_type -> kilocenter.api.v1.CreateDeviceModelRequest
-	95,  // 97: kilocenter.api.v1.KiloCenterService.GetDeviceModel:input_type -> kilocenter.api.v1.GetDeviceModelRequest
-	96,  // 98: kilocenter.api.v1.KiloCenterService.UpdateDeviceModel:input_type -> kilocenter.api.v1.UpdateDeviceModelRequest
-	97,  // 99: kilocenter.api.v1.KiloCenterService.DeleteDeviceModel:input_type -> kilocenter.api.v1.DeleteDeviceModelRequest
-	98,  // 100: kilocenter.api.v1.KiloCenterService.ListDeviceModels:input_type -> kilocenter.api.v1.ListDeviceModelsRequest
-	99,  // 101: kilocenter.api.v1.KiloCenterService.CreateBlueprint:input_type -> kilocenter.api.v1.CreateBlueprintRequest
-	100, // 102: kilocenter.api.v1.KiloCenterService.GetBlueprint:input_type -> kilocenter.api.v1.GetBlueprintRequest
-	101, // 103: kilocenter.api.v1.KiloCenterService.UpdateBlueprint:input_type -> kilocenter.api.v1.UpdateBlueprintRequest
-	102, // 104: kilocenter.api.v1.KiloCenterService.DeleteBlueprint:input_type -> kilocenter.api.v1.DeleteBlueprintRequest
-	103, // 105: kilocenter.api.v1.KiloCenterService.ListBlueprints:input_type -> kilocenter.api.v1.ListBlueprintsRequest
-	104, // 106: kilocenter.api.v1.KiloCenterService.SetDefaultBlueprint:input_type -> kilocenter.api.v1.SetDefaultBlueprintRequest
-	105, // 107: kilocenter.api.v1.KiloCenterService.SubmitBlueprintToRegistry:input_type -> kilocenter.api.v1.SubmitBlueprintToRegistryRequest
-	106, // 108: kilocenter.api.v1.KiloCenterService.BulkAssignBlueprint:input_type -> kilocenter.api.v1.BulkAssignBlueprintRequest
-	107, // 109: kilocenter.api.v1.KiloCenterService.CreateDeviceModelWithBlueprint:input_type -> kilocenter.api.v1.CreateDeviceModelWithBlueprintRequest
-	108, // 110: kilocenter.api.v1.KiloCenterService.DecodePreview:input_type -> kilocenter.api.v1.DecodePreviewRequest
-	109, // 111: kilocenter.api.v1.KiloCenterService.ListMessages:input_type -> kilocenter.api.v1.ListMessagesRequest
-	110, // 112: kilocenter.api.v1.KiloCenterService.StreamMessages:input_type -> kilocenter.api.v1.StreamMessagesRequest
-	111, // 113: kilocenter.api.v1.KiloCenterService.ListBaseStationMessages:input_type -> kilocenter.api.v1.ListBaseStationMessagesRequest
-	112, // 114: kilocenter.api.v1.KiloCenterService.GetBaseStationMessage:input_type -> kilocenter.api.v1.GetBaseStationMessageRequest
-	113, // 115: kilocenter.api.v1.KiloCenterService.GetBaseStationMessageStats:input_type -> kilocenter.api.v1.GetBaseStationMessageStatsRequest
-	114, // 116: kilocenter.api.v1.KiloCenterService.SearchBaseStationMessages:input_type -> kilocenter.api.v1.SearchBaseStationMessagesRequest
-	115, // 117: kilocenter.api.v1.KiloCenterService.ExportBaseStationMessages:input_type -> kilocenter.api.v1.ExportBaseStationMessagesRequest
-	116, // 118: kilocenter.api.v1.KiloCenterService.StreamBaseStationMessages:input_type -> kilocenter.api.v1.StreamBaseStationMessagesRequest
-	117, // 119: kilocenter.api.v1.KiloCenterService.ListEndpointMessages:input_type -> kilocenter.api.v1.ListEndpointMessagesRequest
-	118, // 120: kilocenter.api.v1.KiloCenterService.GetEndPointStats:input_type -> kilocenter.api.v1.GetEndPointStatsRequest
-	119, // 121: kilocenter.api.v1.KiloCenterService.GetEndPointOperations:input_type -> kilocenter.api.v1.GetEndPointOperationsRequest
-	120, // 122: kilocenter.api.v1.KiloCenterService.ListAllBaseStationLocations:input_type -> kilocenter.api.v1.ListAllBaseStationLocationsRequest
-	121, // 123: kilocenter.api.v1.KiloCenterService.GetCEStatus:input_type -> kilocenter.api.v1.GetCEStatusRequest
-	122, // 124: kilocenter.api.v1.KiloCenterService.CompleteCEOnboarding:input_type -> kilocenter.api.v1.CompleteCEOnboardingRequest
-	123, // 125: kilocenter.api.v1.KiloCenterService.ListCEInstances:input_type -> kilocenter.api.v1.ListCEInstancesRequest
-	124, // 126: kilocenter.api.v1.KiloCenterService.RevokeCEInstance:input_type -> kilocenter.api.v1.RevokeCEInstanceRequest
-	125, // 127: kilocenter.api.v1.KiloCenterService.CreateEndPoint:output_type -> kilocenter.api.v1.EndPoint
-	125, // 128: kilocenter.api.v1.KiloCenterService.GetEndPoint:output_type -> kilocenter.api.v1.EndPoint
-	125, // 129: kilocenter.api.v1.KiloCenterService.UpdateEndPoint:output_type -> kilocenter.api.v1.EndPoint
-	29,  // 130: kilocenter.api.v1.KiloCenterService.DeleteEndPoint:output_type -> google.protobuf.Empty
-	126, // 131: kilocenter.api.v1.KiloCenterService.ListEndPoints:output_type -> kilocenter.api.v1.ListEndPointsResponse
-	127, // 132: kilocenter.api.v1.KiloCenterService.AttachEndPoint:output_type -> kilocenter.api.v1.AttachEndPointResponse
-	128, // 133: kilocenter.api.v1.KiloCenterService.DetachEndPoint:output_type -> kilocenter.api.v1.DetachEndPointResponse
-	129, // 134: kilocenter.api.v1.KiloCenterService.CreateBaseStation:output_type -> kilocenter.api.v1.BaseStation
-	129, // 135: kilocenter.api.v1.KiloCenterService.GetBaseStation:output_type -> kilocenter.api.v1.BaseStation
-	129, // 136: kilocenter.api.v1.KiloCenterService.UpdateBaseStation:output_type -> kilocenter.api.v1.BaseStation
-	29,  // 137: kilocenter.api.v1.KiloCenterService.DeleteBaseStation:output_type -> google.protobuf.Empty
-	130, // 138: kilocenter.api.v1.KiloCenterService.ListBaseStations:output_type -> kilocenter.api.v1.ListBaseStationsResponse
-	131, // 139: kilocenter.api.v1.KiloCenterService.GetBaseStationStats:output_type -> kilocenter.api.v1.GetBaseStationStatsResponse
-	129, // 140: kilocenter.api.v1.KiloCenterService.UpdateBaseStationEui:output_type -> kilocenter.api.v1.BaseStation
-	129, // 141: kilocenter.api.v1.KiloCenterService.SetBaseStationNetworkApproval:output_type -> kilocenter.api.v1.BaseStation
-	132, // 142: kilocenter.api.v1.KiloCenterService.GetBaseStationAvailability:output_type -> kilocenter.api.v1.GetBaseStationAvailabilityResponse
-	133, // 143: kilocenter.api.v1.KiloCenterService.GetBaseStationMessagesReceived:output_type -> kilocenter.api.v1.GetBaseStationMessagesReceivedResponse
-	134, // 144: kilocenter.api.v1.KiloCenterService.GetMessage:output_type -> kilocenter.api.v1.Message
-	135, // 145: kilocenter.api.v1.KiloCenterService.SendDownlink:output_type -> kilocenter.api.v1.SendDownlinkResponse
-	136, // 146: kilocenter.api.v1.KiloCenterService.RevokeDownlink:output_type -> kilocenter.api.v1.RevokeDownlinkResponse
-	137, // 147: kilocenter.api.v1.KiloCenterService.ListDownlinkQueue:output_type -> kilocenter.api.v1.ListDownlinkQueueResponse
-	138, // 148: kilocenter.api.v1.KiloCenterService.GetDownlinkResults:output_type -> kilocenter.api.v1.GetDownlinkResultsResponse
-	139, // 149: kilocenter.api.v1.KiloCenterService.UpdatePendingDownlink:output_type -> kilocenter.api.v1.DownlinkMessage
-	140, // 150: kilocenter.api.v1.KiloCenterService.SendULTransmit:output_type -> kilocenter.api.v1.SendULTransmitResponse
-	141, // 151: kilocenter.api.v1.KiloCenterService.RequestBaseStationStatus:output_type -> kilocenter.api.v1.BaseStationStatusResponse
-	142, // 152: kilocenter.api.v1.KiloCenterService.InitiatePing:output_type -> kilocenter.api.v1.InitiatePingResponse
-	143, // 153: kilocenter.api.v1.KiloCenterService.GetDLRXStatus:output_type -> kilocenter.api.v1.GetDLRXStatusResponse
-	144, // 154: kilocenter.api.v1.KiloCenterService.QueryDLRXStatus:output_type -> kilocenter.api.v1.QueryDLRXStatusResponse
-	145, // 155: kilocenter.api.v1.KiloCenterService.GetDLRXStatusQueries:output_type -> kilocenter.api.v1.GetDLRXStatusQueriesResponse
-	146, // 156: kilocenter.api.v1.KiloCenterService.GetSystemStatus:output_type -> kilocenter.api.v1.SystemStatus
-	147, // 157: kilocenter.api.v1.KiloCenterService.GetStatistics:output_type -> kilocenter.api.v1.Statistics
-	148, // 158: kilocenter.api.v1.KiloCenterService.GetReleaseInfo:output_type -> kilocenter.api.v1.ReleaseInfo
-	149, // 159: kilocenter.api.v1.KiloCenterService.ListCapabilities:output_type -> kilocenter.api.v1.ListCapabilitiesResponse
-	150, // 160: kilocenter.api.v1.KiloCenterService.GetDiagnosticsBundle:output_type -> kilocenter.api.v1.GetDiagnosticsBundleResponse
-	151, // 161: kilocenter.api.v1.KiloCenterService.Login:output_type -> kilocenter.api.v1.LoginResponse
-	152, // 162: kilocenter.api.v1.KiloCenterService.RefreshTokens:output_type -> kilocenter.api.v1.RefreshTokensResponse
-	153, // 163: kilocenter.api.v1.KiloCenterService.GetProfile:output_type -> kilocenter.api.v1.GetProfileResponse
-	154, // 164: kilocenter.api.v1.KiloCenterService.GetAuthSettings:output_type -> kilocenter.api.v1.GetAuthSettingsResponse
-	155, // 165: kilocenter.api.v1.KiloCenterService.Logout:output_type -> kilocenter.api.v1.LogoutResponse
-	156, // 166: kilocenter.api.v1.KiloCenterService.ChangePassword:output_type -> kilocenter.api.v1.ChangePasswordResponse
-	151, // 167: kilocenter.api.v1.KiloCenterService.ExchangeOIDC:output_type -> kilocenter.api.v1.LoginResponse
-	151, // 168: kilocenter.api.v1.KiloCenterService.ExchangeOAuth2:output_type -> kilocenter.api.v1.LoginResponse
-	151, // 169: kilocenter.api.v1.KiloCenterService.RegisterAccount:output_type -> kilocenter.api.v1.LoginResponse
-	157, // 170: kilocenter.api.v1.KiloCenterService.CreateUser:output_type -> kilocenter.api.v1.CreateUserResponse
-	158, // 171: kilocenter.api.v1.KiloCenterService.GetUser:output_type -> kilocenter.api.v1.GetUserResponse
-	159, // 172: kilocenter.api.v1.KiloCenterService.UpdateUser:output_type -> kilocenter.api.v1.UpdateUserResponse
-	160, // 173: kilocenter.api.v1.KiloCenterService.DeleteUser:output_type -> kilocenter.api.v1.DeleteUserResponse
-	161, // 174: kilocenter.api.v1.KiloCenterService.ListUsers:output_type -> kilocenter.api.v1.ListUsersResponse
-	162, // 175: kilocenter.api.v1.KiloCenterService.UpdateUserPassword:output_type -> kilocenter.api.v1.UpdateUserPasswordResponse
-	163, // 176: kilocenter.api.v1.KiloCenterService.CreateOrganization:output_type -> kilocenter.api.v1.CreateOrganizationResponse
-	164, // 177: kilocenter.api.v1.KiloCenterService.GetOrganization:output_type -> kilocenter.api.v1.GetOrganizationResponse
-	165, // 178: kilocenter.api.v1.KiloCenterService.UpdateOrganization:output_type -> kilocenter.api.v1.UpdateOrganizationResponse
-	166, // 179: kilocenter.api.v1.KiloCenterService.DeleteOrganization:output_type -> kilocenter.api.v1.DeleteOrganizationResponse
-	167, // 180: kilocenter.api.v1.KiloCenterService.ListOrganizations:output_type -> kilocenter.api.v1.ListOrganizationsResponse
-	168, // 181: kilocenter.api.v1.KiloCenterService.AddOrganizationUser:output_type -> kilocenter.api.v1.AddOrganizationUserResponse
-	169, // 182: kilocenter.api.v1.KiloCenterService.GetOrganizationUser:output_type -> kilocenter.api.v1.GetOrganizationUserResponse
-	170, // 183: kilocenter.api.v1.KiloCenterService.UpdateOrganizationUser:output_type -> kilocenter.api.v1.UpdateOrganizationUserResponse
-	171, // 184: kilocenter.api.v1.KiloCenterService.RemoveOrganizationUser:output_type -> kilocenter.api.v1.RemoveOrganizationUserResponse
-	172, // 185: kilocenter.api.v1.KiloCenterService.ListOrganizationUsers:output_type -> kilocenter.api.v1.ListOrganizationUsersResponse
-	173, // 186: kilocenter.api.v1.KiloCenterService.ListUserOrganizations:output_type -> kilocenter.api.v1.ListUserOrganizationsResponse
-	174, // 187: kilocenter.api.v1.KiloCenterService.CreateApiKey:output_type -> kilocenter.api.v1.CreateApiKeyResponse
-	175, // 188: kilocenter.api.v1.KiloCenterService.GetApiKey:output_type -> kilocenter.api.v1.GetApiKeyResponse
-	176, // 189: kilocenter.api.v1.KiloCenterService.DeleteApiKey:output_type -> kilocenter.api.v1.DeleteApiKeyResponse
-	177, // 190: kilocenter.api.v1.KiloCenterService.ListApiKeys:output_type -> kilocenter.api.v1.ListApiKeysResponse
-	178, // 191: kilocenter.api.v1.KiloCenterService.CreateIntegration:output_type -> kilocenter.api.v1.Integration
-	178, // 192: kilocenter.api.v1.KiloCenterService.GetIntegration:output_type -> kilocenter.api.v1.Integration
-	178, // 193: kilocenter.api.v1.KiloCenterService.UpdateIntegration:output_type -> kilocenter.api.v1.Integration
-	29,  // 194: kilocenter.api.v1.KiloCenterService.DeleteIntegration:output_type -> google.protobuf.Empty
-	179, // 195: kilocenter.api.v1.KiloCenterService.ListIntegrations:output_type -> kilocenter.api.v1.ListIntegrationsResponse
-	180, // 196: kilocenter.api.v1.KiloCenterService.GetAnalyticsOverview:output_type -> kilocenter.api.v1.GetAnalyticsOverviewResponse
-	181, // 197: kilocenter.api.v1.KiloCenterService.GetActivityAnalytics:output_type -> kilocenter.api.v1.GetActivityAnalyticsResponse
-	182, // 198: kilocenter.api.v1.KiloCenterService.GetSignalQualityAnalytics:output_type -> kilocenter.api.v1.GetSignalQualityAnalyticsResponse
-	183, // 199: kilocenter.api.v1.KiloCenterService.ListEvents:output_type -> kilocenter.api.v1.ListEventsResponse
-	184, // 200: kilocenter.api.v1.KiloCenterService.ListErrorGroups:output_type -> kilocenter.api.v1.ListErrorGroupsResponse
-	185, // 201: kilocenter.api.v1.KiloCenterService.ListBaseStationActivity:output_type -> kilocenter.api.v1.ListBaseStationActivityResponse
-	186, // 202: kilocenter.api.v1.KiloCenterService.ListEndpointActivity:output_type -> kilocenter.api.v1.ListEndpointActivityResponse
-	187, // 203: kilocenter.api.v1.KiloCenterService.StreamEvents:output_type -> kilocenter.api.v1.Event
-	188, // 204: kilocenter.api.v1.KiloCenterService.ListAlerts:output_type -> kilocenter.api.v1.ListAlertsResponse
-	189, // 205: kilocenter.api.v1.KiloCenterService.GetAlertSummary:output_type -> kilocenter.api.v1.GetAlertSummaryResponse
-	190, // 206: kilocenter.api.v1.KiloCenterService.ListScaciSessions:output_type -> kilocenter.api.v1.ListScaciSessionsResponse
-	191, // 207: kilocenter.api.v1.KiloCenterService.GetScaciSession:output_type -> kilocenter.api.v1.GetScaciSessionResponse
-	192, // 208: kilocenter.api.v1.KiloCenterService.GetScaciStatistics:output_type -> kilocenter.api.v1.GetScaciStatisticsResponse
-	193, // 209: kilocenter.api.v1.KiloCenterService.ListScaciErrors:output_type -> kilocenter.api.v1.ListScaciErrorsResponse
-	194, // 210: kilocenter.api.v1.KiloCenterService.ListScaciQueues:output_type -> kilocenter.api.v1.ListScaciQueuesResponse
-	195, // 211: kilocenter.api.v1.KiloCenterService.GetScaciStatus:output_type -> kilocenter.api.v1.GetScaciStatusResponse
-	196, // 212: kilocenter.api.v1.KiloCenterService.GenerateCertificate:output_type -> kilocenter.api.v1.GenerateCertificateResponse
-	197, // 213: kilocenter.api.v1.KiloCenterService.DownloadCertificate:output_type -> kilocenter.api.v1.DownloadCertificateResponse
-	197, // 214: kilocenter.api.v1.KiloCenterService.DownloadBaseStationCertificate:output_type -> kilocenter.api.v1.DownloadCertificateResponse
-	198, // 215: kilocenter.api.v1.KiloCenterService.GenerateServerCertificates:output_type -> kilocenter.api.v1.GenerateServerCertificatesResponse
-	199, // 216: kilocenter.api.v1.KiloCenterService.RenewServerCertificates:output_type -> kilocenter.api.v1.RenewServerCertificatesResponse
-	200, // 217: kilocenter.api.v1.KiloCenterService.GetServerCertificateStatus:output_type -> kilocenter.api.v1.GetServerCertificateStatusResponse
-	201, // 218: kilocenter.api.v1.KiloCenterService.CreateManufacturer:output_type -> kilocenter.api.v1.CreateManufacturerResponse
-	202, // 219: kilocenter.api.v1.KiloCenterService.GetManufacturer:output_type -> kilocenter.api.v1.GetManufacturerResponse
-	203, // 220: kilocenter.api.v1.KiloCenterService.UpdateManufacturer:output_type -> kilocenter.api.v1.UpdateManufacturerResponse
-	204, // 221: kilocenter.api.v1.KiloCenterService.DeleteManufacturer:output_type -> kilocenter.api.v1.DeleteManufacturerResponse
-	205, // 222: kilocenter.api.v1.KiloCenterService.ListManufacturers:output_type -> kilocenter.api.v1.ListManufacturersResponse
-	206, // 223: kilocenter.api.v1.KiloCenterService.CreateDeviceModel:output_type -> kilocenter.api.v1.CreateDeviceModelResponse
-	207, // 224: kilocenter.api.v1.KiloCenterService.GetDeviceModel:output_type -> kilocenter.api.v1.GetDeviceModelResponse
-	208, // 225: kilocenter.api.v1.KiloCenterService.UpdateDeviceModel:output_type -> kilocenter.api.v1.UpdateDeviceModelResponse
-	209, // 226: kilocenter.api.v1.KiloCenterService.DeleteDeviceModel:output_type -> kilocenter.api.v1.DeleteDeviceModelResponse
-	210, // 227: kilocenter.api.v1.KiloCenterService.ListDeviceModels:output_type -> kilocenter.api.v1.ListDeviceModelsResponse
-	211, // 228: kilocenter.api.v1.KiloCenterService.CreateBlueprint:output_type -> kilocenter.api.v1.CreateBlueprintResponse
-	212, // 229: kilocenter.api.v1.KiloCenterService.GetBlueprint:output_type -> kilocenter.api.v1.GetBlueprintResponse
-	213, // 230: kilocenter.api.v1.KiloCenterService.UpdateBlueprint:output_type -> kilocenter.api.v1.UpdateBlueprintResponse
-	214, // 231: kilocenter.api.v1.KiloCenterService.DeleteBlueprint:output_type -> kilocenter.api.v1.DeleteBlueprintResponse
-	215, // 232: kilocenter.api.v1.KiloCenterService.ListBlueprints:output_type -> kilocenter.api.v1.ListBlueprintsResponse
-	216, // 233: kilocenter.api.v1.KiloCenterService.SetDefaultBlueprint:output_type -> kilocenter.api.v1.SetDefaultBlueprintResponse
-	217, // 234: kilocenter.api.v1.KiloCenterService.SubmitBlueprintToRegistry:output_type -> kilocenter.api.v1.SubmitBlueprintToRegistryResponse
-	218, // 235: kilocenter.api.v1.KiloCenterService.BulkAssignBlueprint:output_type -> kilocenter.api.v1.BulkAssignBlueprintResponse
-	219, // 236: kilocenter.api.v1.KiloCenterService.CreateDeviceModelWithBlueprint:output_type -> kilocenter.api.v1.CreateDeviceModelWithBlueprintResponse
-	220, // 237: kilocenter.api.v1.KiloCenterService.DecodePreview:output_type -> kilocenter.api.v1.DecodePreviewResponse
-	221, // 238: kilocenter.api.v1.KiloCenterService.ListMessages:output_type -> kilocenter.api.v1.ListMessagesResponse
-	134, // 239: kilocenter.api.v1.KiloCenterService.StreamMessages:output_type -> kilocenter.api.v1.Message
-	222, // 240: kilocenter.api.v1.KiloCenterService.ListBaseStationMessages:output_type -> kilocenter.api.v1.ListBaseStationMessagesResponse
-	223, // 241: kilocenter.api.v1.KiloCenterService.GetBaseStationMessage:output_type -> kilocenter.api.v1.GetBaseStationMessageResponse
-	224, // 242: kilocenter.api.v1.KiloCenterService.GetBaseStationMessageStats:output_type -> kilocenter.api.v1.GetBaseStationMessageStatsResponse
-	225, // 243: kilocenter.api.v1.KiloCenterService.SearchBaseStationMessages:output_type -> kilocenter.api.v1.SearchBaseStationMessagesResponse
-	226, // 244: kilocenter.api.v1.KiloCenterService.ExportBaseStationMessages:output_type -> kilocenter.api.v1.ExportBaseStationMessagesResponse
-	227, // 245: kilocenter.api.v1.KiloCenterService.StreamBaseStationMessages:output_type -> kilocenter.api.v1.BaseStationMessage
-	228, // 246: kilocenter.api.v1.KiloCenterService.ListEndpointMessages:output_type -> kilocenter.api.v1.ListEndpointMessagesResponse
-	229, // 247: kilocenter.api.v1.KiloCenterService.GetEndPointStats:output_type -> kilocenter.api.v1.GetEndPointStatsResponse
-	230, // 248: kilocenter.api.v1.KiloCenterService.GetEndPointOperations:output_type -> kilocenter.api.v1.GetEndPointOperationsResponse
-	231, // 249: kilocenter.api.v1.KiloCenterService.ListAllBaseStationLocations:output_type -> kilocenter.api.v1.ListAllBaseStationLocationsResponse
-	232, // 250: kilocenter.api.v1.KiloCenterService.GetCEStatus:output_type -> kilocenter.api.v1.GetCEStatusResponse
-	233, // 251: kilocenter.api.v1.KiloCenterService.CompleteCEOnboarding:output_type -> kilocenter.api.v1.CompleteCEOnboardingResponse
-	234, // 252: kilocenter.api.v1.KiloCenterService.ListCEInstances:output_type -> kilocenter.api.v1.ListCEInstancesResponse
-	235, // 253: kilocenter.api.v1.KiloCenterService.RevokeCEInstance:output_type -> kilocenter.api.v1.RevokeCEInstanceResponse
-	127, // [127:254] is the sub-list for method output_type
-	0,   // [0:127] is the sub-list for method input_type
+	14,  // 14: kilocenter.api.v1.KiloCenterService.GetBaseStationAvailability:input_type -> kilocenter.api.v1.GetBaseStationAvailabilityRequest
+	15,  // 15: kilocenter.api.v1.KiloCenterService.GetBaseStationMessagesReceived:input_type -> kilocenter.api.v1.GetBaseStationMessagesReceivedRequest
+	16,  // 16: kilocenter.api.v1.KiloCenterService.GetMessage:input_type -> kilocenter.api.v1.GetMessageRequest
+	17,  // 17: kilocenter.api.v1.KiloCenterService.SendDownlink:input_type -> kilocenter.api.v1.SendDownlinkRequest
+	18,  // 18: kilocenter.api.v1.KiloCenterService.RevokeDownlink:input_type -> kilocenter.api.v1.RevokeDownlinkRequest
+	19,  // 19: kilocenter.api.v1.KiloCenterService.ListDownlinkQueue:input_type -> kilocenter.api.v1.ListDownlinkQueueRequest
+	20,  // 20: kilocenter.api.v1.KiloCenterService.GetDownlinkResults:input_type -> kilocenter.api.v1.GetDownlinkResultsRequest
+	21,  // 21: kilocenter.api.v1.KiloCenterService.UpdatePendingDownlink:input_type -> kilocenter.api.v1.UpdatePendingDownlinkRequest
+	22,  // 22: kilocenter.api.v1.KiloCenterService.SendULTransmit:input_type -> kilocenter.api.v1.SendULTransmitRequest
+	23,  // 23: kilocenter.api.v1.KiloCenterService.RequestBaseStationStatus:input_type -> kilocenter.api.v1.BaseStationStatusRequest
+	24,  // 24: kilocenter.api.v1.KiloCenterService.InitiatePing:input_type -> kilocenter.api.v1.InitiatePingRequest
+	25,  // 25: kilocenter.api.v1.KiloCenterService.GetDLRXStatus:input_type -> kilocenter.api.v1.GetDLRXStatusRequest
+	26,  // 26: kilocenter.api.v1.KiloCenterService.QueryDLRXStatus:input_type -> kilocenter.api.v1.QueryDLRXStatusRequest
+	27,  // 27: kilocenter.api.v1.KiloCenterService.GetDLRXStatusQueries:input_type -> kilocenter.api.v1.GetDLRXStatusQueriesRequest
+	28,  // 28: kilocenter.api.v1.KiloCenterService.GetSystemStatus:input_type -> google.protobuf.Empty
+	29,  // 29: kilocenter.api.v1.KiloCenterService.GetStatistics:input_type -> kilocenter.api.v1.GetStatisticsRequest
+	28,  // 30: kilocenter.api.v1.KiloCenterService.GetReleaseInfo:input_type -> google.protobuf.Empty
+	28,  // 31: kilocenter.api.v1.KiloCenterService.ListCapabilities:input_type -> google.protobuf.Empty
+	30,  // 32: kilocenter.api.v1.KiloCenterService.GetDiagnosticsBundle:input_type -> kilocenter.api.v1.GetDiagnosticsBundleRequest
+	31,  // 33: kilocenter.api.v1.KiloCenterService.Login:input_type -> kilocenter.api.v1.LoginRequest
+	32,  // 34: kilocenter.api.v1.KiloCenterService.RefreshTokens:input_type -> kilocenter.api.v1.RefreshTokensRequest
+	33,  // 35: kilocenter.api.v1.KiloCenterService.GetProfile:input_type -> kilocenter.api.v1.GetProfileRequest
+	34,  // 36: kilocenter.api.v1.KiloCenterService.GetAuthSettings:input_type -> kilocenter.api.v1.GetAuthSettingsRequest
+	35,  // 37: kilocenter.api.v1.KiloCenterService.Logout:input_type -> kilocenter.api.v1.LogoutRequest
+	36,  // 38: kilocenter.api.v1.KiloCenterService.ChangePassword:input_type -> kilocenter.api.v1.ChangePasswordRequest
+	37,  // 39: kilocenter.api.v1.KiloCenterService.ExchangeOIDC:input_type -> kilocenter.api.v1.ExchangeOIDCRequest
+	38,  // 40: kilocenter.api.v1.KiloCenterService.ExchangeOAuth2:input_type -> kilocenter.api.v1.ExchangeOAuth2Request
+	39,  // 41: kilocenter.api.v1.KiloCenterService.RegisterAccount:input_type -> kilocenter.api.v1.RegisterAccountRequest
+	40,  // 42: kilocenter.api.v1.KiloCenterService.CreateUser:input_type -> kilocenter.api.v1.CreateUserRequest
+	41,  // 43: kilocenter.api.v1.KiloCenterService.GetUser:input_type -> kilocenter.api.v1.GetUserRequest
+	42,  // 44: kilocenter.api.v1.KiloCenterService.UpdateUser:input_type -> kilocenter.api.v1.UpdateUserRequest
+	43,  // 45: kilocenter.api.v1.KiloCenterService.DeleteUser:input_type -> kilocenter.api.v1.DeleteUserRequest
+	44,  // 46: kilocenter.api.v1.KiloCenterService.ListUsers:input_type -> kilocenter.api.v1.ListUsersRequest
+	45,  // 47: kilocenter.api.v1.KiloCenterService.UpdateUserPassword:input_type -> kilocenter.api.v1.UpdateUserPasswordRequest
+	46,  // 48: kilocenter.api.v1.KiloCenterService.CreateOrganization:input_type -> kilocenter.api.v1.CreateOrganizationRequest
+	47,  // 49: kilocenter.api.v1.KiloCenterService.GetOrganization:input_type -> kilocenter.api.v1.GetOrganizationRequest
+	48,  // 50: kilocenter.api.v1.KiloCenterService.UpdateOrganization:input_type -> kilocenter.api.v1.UpdateOrganizationRequest
+	49,  // 51: kilocenter.api.v1.KiloCenterService.DeleteOrganization:input_type -> kilocenter.api.v1.DeleteOrganizationRequest
+	50,  // 52: kilocenter.api.v1.KiloCenterService.ListOrganizations:input_type -> kilocenter.api.v1.ListOrganizationsRequest
+	51,  // 53: kilocenter.api.v1.KiloCenterService.AddOrganizationUser:input_type -> kilocenter.api.v1.AddOrganizationUserRequest
+	52,  // 54: kilocenter.api.v1.KiloCenterService.GetOrganizationUser:input_type -> kilocenter.api.v1.GetOrganizationUserRequest
+	53,  // 55: kilocenter.api.v1.KiloCenterService.UpdateOrganizationUser:input_type -> kilocenter.api.v1.UpdateOrganizationUserRequest
+	54,  // 56: kilocenter.api.v1.KiloCenterService.RemoveOrganizationUser:input_type -> kilocenter.api.v1.RemoveOrganizationUserRequest
+	55,  // 57: kilocenter.api.v1.KiloCenterService.ListOrganizationUsers:input_type -> kilocenter.api.v1.ListOrganizationUsersRequest
+	56,  // 58: kilocenter.api.v1.KiloCenterService.ListUserOrganizations:input_type -> kilocenter.api.v1.ListUserOrganizationsRequest
+	57,  // 59: kilocenter.api.v1.KiloCenterService.CreateApiKey:input_type -> kilocenter.api.v1.CreateApiKeyRequest
+	58,  // 60: kilocenter.api.v1.KiloCenterService.GetApiKey:input_type -> kilocenter.api.v1.GetApiKeyRequest
+	59,  // 61: kilocenter.api.v1.KiloCenterService.DeleteApiKey:input_type -> kilocenter.api.v1.DeleteApiKeyRequest
+	60,  // 62: kilocenter.api.v1.KiloCenterService.ListApiKeys:input_type -> kilocenter.api.v1.ListApiKeysRequest
+	61,  // 63: kilocenter.api.v1.KiloCenterService.CreateIntegration:input_type -> kilocenter.api.v1.CreateIntegrationRequest
+	62,  // 64: kilocenter.api.v1.KiloCenterService.GetIntegration:input_type -> kilocenter.api.v1.GetIntegrationRequest
+	63,  // 65: kilocenter.api.v1.KiloCenterService.UpdateIntegration:input_type -> kilocenter.api.v1.UpdateIntegrationRequest
+	64,  // 66: kilocenter.api.v1.KiloCenterService.DeleteIntegration:input_type -> kilocenter.api.v1.DeleteIntegrationRequest
+	65,  // 67: kilocenter.api.v1.KiloCenterService.ListIntegrations:input_type -> kilocenter.api.v1.ListIntegrationsRequest
+	66,  // 68: kilocenter.api.v1.KiloCenterService.GetAnalyticsOverview:input_type -> kilocenter.api.v1.GetAnalyticsOverviewRequest
+	67,  // 69: kilocenter.api.v1.KiloCenterService.GetActivityAnalytics:input_type -> kilocenter.api.v1.GetActivityAnalyticsRequest
+	68,  // 70: kilocenter.api.v1.KiloCenterService.GetSignalQualityAnalytics:input_type -> kilocenter.api.v1.GetSignalQualityAnalyticsRequest
+	69,  // 71: kilocenter.api.v1.KiloCenterService.ListEvents:input_type -> kilocenter.api.v1.ListEventsRequest
+	70,  // 72: kilocenter.api.v1.KiloCenterService.ListErrorGroups:input_type -> kilocenter.api.v1.ListErrorGroupsRequest
+	71,  // 73: kilocenter.api.v1.KiloCenterService.ListBaseStationActivity:input_type -> kilocenter.api.v1.ListBaseStationActivityRequest
+	72,  // 74: kilocenter.api.v1.KiloCenterService.ListEndpointActivity:input_type -> kilocenter.api.v1.ListEndpointActivityRequest
+	73,  // 75: kilocenter.api.v1.KiloCenterService.StreamEvents:input_type -> kilocenter.api.v1.StreamEventsRequest
+	74,  // 76: kilocenter.api.v1.KiloCenterService.ListAlerts:input_type -> kilocenter.api.v1.ListAlertsRequest
+	75,  // 77: kilocenter.api.v1.KiloCenterService.GetAlertSummary:input_type -> kilocenter.api.v1.GetAlertSummaryRequest
+	76,  // 78: kilocenter.api.v1.KiloCenterService.ListScaciSessions:input_type -> kilocenter.api.v1.ListScaciSessionsRequest
+	77,  // 79: kilocenter.api.v1.KiloCenterService.GetScaciSession:input_type -> kilocenter.api.v1.GetScaciSessionRequest
+	78,  // 80: kilocenter.api.v1.KiloCenterService.GetScaciStatistics:input_type -> kilocenter.api.v1.GetScaciStatisticsRequest
+	79,  // 81: kilocenter.api.v1.KiloCenterService.ListScaciErrors:input_type -> kilocenter.api.v1.ListScaciErrorsRequest
+	80,  // 82: kilocenter.api.v1.KiloCenterService.ListScaciQueues:input_type -> kilocenter.api.v1.ListScaciQueuesRequest
+	81,  // 83: kilocenter.api.v1.KiloCenterService.GetScaciStatus:input_type -> kilocenter.api.v1.GetScaciStatusRequest
+	82,  // 84: kilocenter.api.v1.KiloCenterService.GenerateCertificate:input_type -> kilocenter.api.v1.GenerateCertificateRequest
+	83,  // 85: kilocenter.api.v1.KiloCenterService.DownloadCertificate:input_type -> kilocenter.api.v1.DownloadCertificateRequest
+	84,  // 86: kilocenter.api.v1.KiloCenterService.DownloadBaseStationCertificate:input_type -> kilocenter.api.v1.DownloadBaseStationCertificateRequest
+	85,  // 87: kilocenter.api.v1.KiloCenterService.GenerateServerCertificates:input_type -> kilocenter.api.v1.GenerateServerCertificatesRequest
+	86,  // 88: kilocenter.api.v1.KiloCenterService.RenewServerCertificates:input_type -> kilocenter.api.v1.RenewServerCertificatesRequest
+	87,  // 89: kilocenter.api.v1.KiloCenterService.GetServerCertificateStatus:input_type -> kilocenter.api.v1.GetServerCertificateStatusRequest
+	88,  // 90: kilocenter.api.v1.KiloCenterService.CreateManufacturer:input_type -> kilocenter.api.v1.CreateManufacturerRequest
+	89,  // 91: kilocenter.api.v1.KiloCenterService.GetManufacturer:input_type -> kilocenter.api.v1.GetManufacturerRequest
+	90,  // 92: kilocenter.api.v1.KiloCenterService.UpdateManufacturer:input_type -> kilocenter.api.v1.UpdateManufacturerRequest
+	91,  // 93: kilocenter.api.v1.KiloCenterService.DeleteManufacturer:input_type -> kilocenter.api.v1.DeleteManufacturerRequest
+	92,  // 94: kilocenter.api.v1.KiloCenterService.ListManufacturers:input_type -> kilocenter.api.v1.ListManufacturersRequest
+	93,  // 95: kilocenter.api.v1.KiloCenterService.CreateDeviceModel:input_type -> kilocenter.api.v1.CreateDeviceModelRequest
+	94,  // 96: kilocenter.api.v1.KiloCenterService.GetDeviceModel:input_type -> kilocenter.api.v1.GetDeviceModelRequest
+	95,  // 97: kilocenter.api.v1.KiloCenterService.UpdateDeviceModel:input_type -> kilocenter.api.v1.UpdateDeviceModelRequest
+	96,  // 98: kilocenter.api.v1.KiloCenterService.DeleteDeviceModel:input_type -> kilocenter.api.v1.DeleteDeviceModelRequest
+	97,  // 99: kilocenter.api.v1.KiloCenterService.ListDeviceModels:input_type -> kilocenter.api.v1.ListDeviceModelsRequest
+	98,  // 100: kilocenter.api.v1.KiloCenterService.CreateBlueprint:input_type -> kilocenter.api.v1.CreateBlueprintRequest
+	99,  // 101: kilocenter.api.v1.KiloCenterService.GetBlueprint:input_type -> kilocenter.api.v1.GetBlueprintRequest
+	100, // 102: kilocenter.api.v1.KiloCenterService.UpdateBlueprint:input_type -> kilocenter.api.v1.UpdateBlueprintRequest
+	101, // 103: kilocenter.api.v1.KiloCenterService.DeleteBlueprint:input_type -> kilocenter.api.v1.DeleteBlueprintRequest
+	102, // 104: kilocenter.api.v1.KiloCenterService.ListBlueprints:input_type -> kilocenter.api.v1.ListBlueprintsRequest
+	103, // 105: kilocenter.api.v1.KiloCenterService.SetDefaultBlueprint:input_type -> kilocenter.api.v1.SetDefaultBlueprintRequest
+	104, // 106: kilocenter.api.v1.KiloCenterService.SubmitBlueprintToRegistry:input_type -> kilocenter.api.v1.SubmitBlueprintToRegistryRequest
+	105, // 107: kilocenter.api.v1.KiloCenterService.BulkAssignBlueprint:input_type -> kilocenter.api.v1.BulkAssignBlueprintRequest
+	106, // 108: kilocenter.api.v1.KiloCenterService.CreateDeviceModelWithBlueprint:input_type -> kilocenter.api.v1.CreateDeviceModelWithBlueprintRequest
+	107, // 109: kilocenter.api.v1.KiloCenterService.DecodePreview:input_type -> kilocenter.api.v1.DecodePreviewRequest
+	108, // 110: kilocenter.api.v1.KiloCenterService.ListMessages:input_type -> kilocenter.api.v1.ListMessagesRequest
+	109, // 111: kilocenter.api.v1.KiloCenterService.StreamMessages:input_type -> kilocenter.api.v1.StreamMessagesRequest
+	110, // 112: kilocenter.api.v1.KiloCenterService.ListBaseStationMessages:input_type -> kilocenter.api.v1.ListBaseStationMessagesRequest
+	111, // 113: kilocenter.api.v1.KiloCenterService.GetBaseStationMessage:input_type -> kilocenter.api.v1.GetBaseStationMessageRequest
+	112, // 114: kilocenter.api.v1.KiloCenterService.GetBaseStationMessageStats:input_type -> kilocenter.api.v1.GetBaseStationMessageStatsRequest
+	113, // 115: kilocenter.api.v1.KiloCenterService.SearchBaseStationMessages:input_type -> kilocenter.api.v1.SearchBaseStationMessagesRequest
+	114, // 116: kilocenter.api.v1.KiloCenterService.ExportBaseStationMessages:input_type -> kilocenter.api.v1.ExportBaseStationMessagesRequest
+	115, // 117: kilocenter.api.v1.KiloCenterService.StreamBaseStationMessages:input_type -> kilocenter.api.v1.StreamBaseStationMessagesRequest
+	116, // 118: kilocenter.api.v1.KiloCenterService.ListEndpointMessages:input_type -> kilocenter.api.v1.ListEndpointMessagesRequest
+	117, // 119: kilocenter.api.v1.KiloCenterService.GetEndPointStats:input_type -> kilocenter.api.v1.GetEndPointStatsRequest
+	118, // 120: kilocenter.api.v1.KiloCenterService.GetEndPointOperations:input_type -> kilocenter.api.v1.GetEndPointOperationsRequest
+	119, // 121: kilocenter.api.v1.KiloCenterService.ListAllBaseStationLocations:input_type -> kilocenter.api.v1.ListAllBaseStationLocationsRequest
+	120, // 122: kilocenter.api.v1.KiloCenterService.GetCEStatus:input_type -> kilocenter.api.v1.GetCEStatusRequest
+	121, // 123: kilocenter.api.v1.KiloCenterService.CompleteCEOnboarding:input_type -> kilocenter.api.v1.CompleteCEOnboardingRequest
+	122, // 124: kilocenter.api.v1.KiloCenterService.ListCEInstances:input_type -> kilocenter.api.v1.ListCEInstancesRequest
+	123, // 125: kilocenter.api.v1.KiloCenterService.RevokeCEInstance:input_type -> kilocenter.api.v1.RevokeCEInstanceRequest
+	124, // 126: kilocenter.api.v1.KiloCenterService.CreateEndPoint:output_type -> kilocenter.api.v1.EndPoint
+	124, // 127: kilocenter.api.v1.KiloCenterService.GetEndPoint:output_type -> kilocenter.api.v1.EndPoint
+	124, // 128: kilocenter.api.v1.KiloCenterService.UpdateEndPoint:output_type -> kilocenter.api.v1.EndPoint
+	28,  // 129: kilocenter.api.v1.KiloCenterService.DeleteEndPoint:output_type -> google.protobuf.Empty
+	125, // 130: kilocenter.api.v1.KiloCenterService.ListEndPoints:output_type -> kilocenter.api.v1.ListEndPointsResponse
+	126, // 131: kilocenter.api.v1.KiloCenterService.AttachEndPoint:output_type -> kilocenter.api.v1.AttachEndPointResponse
+	127, // 132: kilocenter.api.v1.KiloCenterService.DetachEndPoint:output_type -> kilocenter.api.v1.DetachEndPointResponse
+	128, // 133: kilocenter.api.v1.KiloCenterService.CreateBaseStation:output_type -> kilocenter.api.v1.BaseStation
+	128, // 134: kilocenter.api.v1.KiloCenterService.GetBaseStation:output_type -> kilocenter.api.v1.BaseStation
+	128, // 135: kilocenter.api.v1.KiloCenterService.UpdateBaseStation:output_type -> kilocenter.api.v1.BaseStation
+	28,  // 136: kilocenter.api.v1.KiloCenterService.DeleteBaseStation:output_type -> google.protobuf.Empty
+	129, // 137: kilocenter.api.v1.KiloCenterService.ListBaseStations:output_type -> kilocenter.api.v1.ListBaseStationsResponse
+	130, // 138: kilocenter.api.v1.KiloCenterService.GetBaseStationStats:output_type -> kilocenter.api.v1.GetBaseStationStatsResponse
+	128, // 139: kilocenter.api.v1.KiloCenterService.UpdateBaseStationEui:output_type -> kilocenter.api.v1.BaseStation
+	131, // 140: kilocenter.api.v1.KiloCenterService.GetBaseStationAvailability:output_type -> kilocenter.api.v1.GetBaseStationAvailabilityResponse
+	132, // 141: kilocenter.api.v1.KiloCenterService.GetBaseStationMessagesReceived:output_type -> kilocenter.api.v1.GetBaseStationMessagesReceivedResponse
+	133, // 142: kilocenter.api.v1.KiloCenterService.GetMessage:output_type -> kilocenter.api.v1.Message
+	134, // 143: kilocenter.api.v1.KiloCenterService.SendDownlink:output_type -> kilocenter.api.v1.SendDownlinkResponse
+	135, // 144: kilocenter.api.v1.KiloCenterService.RevokeDownlink:output_type -> kilocenter.api.v1.RevokeDownlinkResponse
+	136, // 145: kilocenter.api.v1.KiloCenterService.ListDownlinkQueue:output_type -> kilocenter.api.v1.ListDownlinkQueueResponse
+	137, // 146: kilocenter.api.v1.KiloCenterService.GetDownlinkResults:output_type -> kilocenter.api.v1.GetDownlinkResultsResponse
+	138, // 147: kilocenter.api.v1.KiloCenterService.UpdatePendingDownlink:output_type -> kilocenter.api.v1.DownlinkMessage
+	139, // 148: kilocenter.api.v1.KiloCenterService.SendULTransmit:output_type -> kilocenter.api.v1.SendULTransmitResponse
+	140, // 149: kilocenter.api.v1.KiloCenterService.RequestBaseStationStatus:output_type -> kilocenter.api.v1.BaseStationStatusResponse
+	141, // 150: kilocenter.api.v1.KiloCenterService.InitiatePing:output_type -> kilocenter.api.v1.InitiatePingResponse
+	142, // 151: kilocenter.api.v1.KiloCenterService.GetDLRXStatus:output_type -> kilocenter.api.v1.GetDLRXStatusResponse
+	143, // 152: kilocenter.api.v1.KiloCenterService.QueryDLRXStatus:output_type -> kilocenter.api.v1.QueryDLRXStatusResponse
+	144, // 153: kilocenter.api.v1.KiloCenterService.GetDLRXStatusQueries:output_type -> kilocenter.api.v1.GetDLRXStatusQueriesResponse
+	145, // 154: kilocenter.api.v1.KiloCenterService.GetSystemStatus:output_type -> kilocenter.api.v1.SystemStatus
+	146, // 155: kilocenter.api.v1.KiloCenterService.GetStatistics:output_type -> kilocenter.api.v1.Statistics
+	147, // 156: kilocenter.api.v1.KiloCenterService.GetReleaseInfo:output_type -> kilocenter.api.v1.ReleaseInfo
+	148, // 157: kilocenter.api.v1.KiloCenterService.ListCapabilities:output_type -> kilocenter.api.v1.ListCapabilitiesResponse
+	149, // 158: kilocenter.api.v1.KiloCenterService.GetDiagnosticsBundle:output_type -> kilocenter.api.v1.GetDiagnosticsBundleResponse
+	150, // 159: kilocenter.api.v1.KiloCenterService.Login:output_type -> kilocenter.api.v1.LoginResponse
+	151, // 160: kilocenter.api.v1.KiloCenterService.RefreshTokens:output_type -> kilocenter.api.v1.RefreshTokensResponse
+	152, // 161: kilocenter.api.v1.KiloCenterService.GetProfile:output_type -> kilocenter.api.v1.GetProfileResponse
+	153, // 162: kilocenter.api.v1.KiloCenterService.GetAuthSettings:output_type -> kilocenter.api.v1.GetAuthSettingsResponse
+	154, // 163: kilocenter.api.v1.KiloCenterService.Logout:output_type -> kilocenter.api.v1.LogoutResponse
+	155, // 164: kilocenter.api.v1.KiloCenterService.ChangePassword:output_type -> kilocenter.api.v1.ChangePasswordResponse
+	150, // 165: kilocenter.api.v1.KiloCenterService.ExchangeOIDC:output_type -> kilocenter.api.v1.LoginResponse
+	150, // 166: kilocenter.api.v1.KiloCenterService.ExchangeOAuth2:output_type -> kilocenter.api.v1.LoginResponse
+	150, // 167: kilocenter.api.v1.KiloCenterService.RegisterAccount:output_type -> kilocenter.api.v1.LoginResponse
+	156, // 168: kilocenter.api.v1.KiloCenterService.CreateUser:output_type -> kilocenter.api.v1.CreateUserResponse
+	157, // 169: kilocenter.api.v1.KiloCenterService.GetUser:output_type -> kilocenter.api.v1.GetUserResponse
+	158, // 170: kilocenter.api.v1.KiloCenterService.UpdateUser:output_type -> kilocenter.api.v1.UpdateUserResponse
+	159, // 171: kilocenter.api.v1.KiloCenterService.DeleteUser:output_type -> kilocenter.api.v1.DeleteUserResponse
+	160, // 172: kilocenter.api.v1.KiloCenterService.ListUsers:output_type -> kilocenter.api.v1.ListUsersResponse
+	161, // 173: kilocenter.api.v1.KiloCenterService.UpdateUserPassword:output_type -> kilocenter.api.v1.UpdateUserPasswordResponse
+	162, // 174: kilocenter.api.v1.KiloCenterService.CreateOrganization:output_type -> kilocenter.api.v1.CreateOrganizationResponse
+	163, // 175: kilocenter.api.v1.KiloCenterService.GetOrganization:output_type -> kilocenter.api.v1.GetOrganizationResponse
+	164, // 176: kilocenter.api.v1.KiloCenterService.UpdateOrganization:output_type -> kilocenter.api.v1.UpdateOrganizationResponse
+	165, // 177: kilocenter.api.v1.KiloCenterService.DeleteOrganization:output_type -> kilocenter.api.v1.DeleteOrganizationResponse
+	166, // 178: kilocenter.api.v1.KiloCenterService.ListOrganizations:output_type -> kilocenter.api.v1.ListOrganizationsResponse
+	167, // 179: kilocenter.api.v1.KiloCenterService.AddOrganizationUser:output_type -> kilocenter.api.v1.AddOrganizationUserResponse
+	168, // 180: kilocenter.api.v1.KiloCenterService.GetOrganizationUser:output_type -> kilocenter.api.v1.GetOrganizationUserResponse
+	169, // 181: kilocenter.api.v1.KiloCenterService.UpdateOrganizationUser:output_type -> kilocenter.api.v1.UpdateOrganizationUserResponse
+	170, // 182: kilocenter.api.v1.KiloCenterService.RemoveOrganizationUser:output_type -> kilocenter.api.v1.RemoveOrganizationUserResponse
+	171, // 183: kilocenter.api.v1.KiloCenterService.ListOrganizationUsers:output_type -> kilocenter.api.v1.ListOrganizationUsersResponse
+	172, // 184: kilocenter.api.v1.KiloCenterService.ListUserOrganizations:output_type -> kilocenter.api.v1.ListUserOrganizationsResponse
+	173, // 185: kilocenter.api.v1.KiloCenterService.CreateApiKey:output_type -> kilocenter.api.v1.CreateApiKeyResponse
+	174, // 186: kilocenter.api.v1.KiloCenterService.GetApiKey:output_type -> kilocenter.api.v1.GetApiKeyResponse
+	175, // 187: kilocenter.api.v1.KiloCenterService.DeleteApiKey:output_type -> kilocenter.api.v1.DeleteApiKeyResponse
+	176, // 188: kilocenter.api.v1.KiloCenterService.ListApiKeys:output_type -> kilocenter.api.v1.ListApiKeysResponse
+	177, // 189: kilocenter.api.v1.KiloCenterService.CreateIntegration:output_type -> kilocenter.api.v1.Integration
+	177, // 190: kilocenter.api.v1.KiloCenterService.GetIntegration:output_type -> kilocenter.api.v1.Integration
+	177, // 191: kilocenter.api.v1.KiloCenterService.UpdateIntegration:output_type -> kilocenter.api.v1.Integration
+	28,  // 192: kilocenter.api.v1.KiloCenterService.DeleteIntegration:output_type -> google.protobuf.Empty
+	178, // 193: kilocenter.api.v1.KiloCenterService.ListIntegrations:output_type -> kilocenter.api.v1.ListIntegrationsResponse
+	179, // 194: kilocenter.api.v1.KiloCenterService.GetAnalyticsOverview:output_type -> kilocenter.api.v1.GetAnalyticsOverviewResponse
+	180, // 195: kilocenter.api.v1.KiloCenterService.GetActivityAnalytics:output_type -> kilocenter.api.v1.GetActivityAnalyticsResponse
+	181, // 196: kilocenter.api.v1.KiloCenterService.GetSignalQualityAnalytics:output_type -> kilocenter.api.v1.GetSignalQualityAnalyticsResponse
+	182, // 197: kilocenter.api.v1.KiloCenterService.ListEvents:output_type -> kilocenter.api.v1.ListEventsResponse
+	183, // 198: kilocenter.api.v1.KiloCenterService.ListErrorGroups:output_type -> kilocenter.api.v1.ListErrorGroupsResponse
+	184, // 199: kilocenter.api.v1.KiloCenterService.ListBaseStationActivity:output_type -> kilocenter.api.v1.ListBaseStationActivityResponse
+	185, // 200: kilocenter.api.v1.KiloCenterService.ListEndpointActivity:output_type -> kilocenter.api.v1.ListEndpointActivityResponse
+	186, // 201: kilocenter.api.v1.KiloCenterService.StreamEvents:output_type -> kilocenter.api.v1.Event
+	187, // 202: kilocenter.api.v1.KiloCenterService.ListAlerts:output_type -> kilocenter.api.v1.ListAlertsResponse
+	188, // 203: kilocenter.api.v1.KiloCenterService.GetAlertSummary:output_type -> kilocenter.api.v1.GetAlertSummaryResponse
+	189, // 204: kilocenter.api.v1.KiloCenterService.ListScaciSessions:output_type -> kilocenter.api.v1.ListScaciSessionsResponse
+	190, // 205: kilocenter.api.v1.KiloCenterService.GetScaciSession:output_type -> kilocenter.api.v1.GetScaciSessionResponse
+	191, // 206: kilocenter.api.v1.KiloCenterService.GetScaciStatistics:output_type -> kilocenter.api.v1.GetScaciStatisticsResponse
+	192, // 207: kilocenter.api.v1.KiloCenterService.ListScaciErrors:output_type -> kilocenter.api.v1.ListScaciErrorsResponse
+	193, // 208: kilocenter.api.v1.KiloCenterService.ListScaciQueues:output_type -> kilocenter.api.v1.ListScaciQueuesResponse
+	194, // 209: kilocenter.api.v1.KiloCenterService.GetScaciStatus:output_type -> kilocenter.api.v1.GetScaciStatusResponse
+	195, // 210: kilocenter.api.v1.KiloCenterService.GenerateCertificate:output_type -> kilocenter.api.v1.GenerateCertificateResponse
+	196, // 211: kilocenter.api.v1.KiloCenterService.DownloadCertificate:output_type -> kilocenter.api.v1.DownloadCertificateResponse
+	196, // 212: kilocenter.api.v1.KiloCenterService.DownloadBaseStationCertificate:output_type -> kilocenter.api.v1.DownloadCertificateResponse
+	197, // 213: kilocenter.api.v1.KiloCenterService.GenerateServerCertificates:output_type -> kilocenter.api.v1.GenerateServerCertificatesResponse
+	198, // 214: kilocenter.api.v1.KiloCenterService.RenewServerCertificates:output_type -> kilocenter.api.v1.RenewServerCertificatesResponse
+	199, // 215: kilocenter.api.v1.KiloCenterService.GetServerCertificateStatus:output_type -> kilocenter.api.v1.GetServerCertificateStatusResponse
+	200, // 216: kilocenter.api.v1.KiloCenterService.CreateManufacturer:output_type -> kilocenter.api.v1.CreateManufacturerResponse
+	201, // 217: kilocenter.api.v1.KiloCenterService.GetManufacturer:output_type -> kilocenter.api.v1.GetManufacturerResponse
+	202, // 218: kilocenter.api.v1.KiloCenterService.UpdateManufacturer:output_type -> kilocenter.api.v1.UpdateManufacturerResponse
+	203, // 219: kilocenter.api.v1.KiloCenterService.DeleteManufacturer:output_type -> kilocenter.api.v1.DeleteManufacturerResponse
+	204, // 220: kilocenter.api.v1.KiloCenterService.ListManufacturers:output_type -> kilocenter.api.v1.ListManufacturersResponse
+	205, // 221: kilocenter.api.v1.KiloCenterService.CreateDeviceModel:output_type -> kilocenter.api.v1.CreateDeviceModelResponse
+	206, // 222: kilocenter.api.v1.KiloCenterService.GetDeviceModel:output_type -> kilocenter.api.v1.GetDeviceModelResponse
+	207, // 223: kilocenter.api.v1.KiloCenterService.UpdateDeviceModel:output_type -> kilocenter.api.v1.UpdateDeviceModelResponse
+	208, // 224: kilocenter.api.v1.KiloCenterService.DeleteDeviceModel:output_type -> kilocenter.api.v1.DeleteDeviceModelResponse
+	209, // 225: kilocenter.api.v1.KiloCenterService.ListDeviceModels:output_type -> kilocenter.api.v1.ListDeviceModelsResponse
+	210, // 226: kilocenter.api.v1.KiloCenterService.CreateBlueprint:output_type -> kilocenter.api.v1.CreateBlueprintResponse
+	211, // 227: kilocenter.api.v1.KiloCenterService.GetBlueprint:output_type -> kilocenter.api.v1.GetBlueprintResponse
+	212, // 228: kilocenter.api.v1.KiloCenterService.UpdateBlueprint:output_type -> kilocenter.api.v1.UpdateBlueprintResponse
+	213, // 229: kilocenter.api.v1.KiloCenterService.DeleteBlueprint:output_type -> kilocenter.api.v1.DeleteBlueprintResponse
+	214, // 230: kilocenter.api.v1.KiloCenterService.ListBlueprints:output_type -> kilocenter.api.v1.ListBlueprintsResponse
+	215, // 231: kilocenter.api.v1.KiloCenterService.SetDefaultBlueprint:output_type -> kilocenter.api.v1.SetDefaultBlueprintResponse
+	216, // 232: kilocenter.api.v1.KiloCenterService.SubmitBlueprintToRegistry:output_type -> kilocenter.api.v1.SubmitBlueprintToRegistryResponse
+	217, // 233: kilocenter.api.v1.KiloCenterService.BulkAssignBlueprint:output_type -> kilocenter.api.v1.BulkAssignBlueprintResponse
+	218, // 234: kilocenter.api.v1.KiloCenterService.CreateDeviceModelWithBlueprint:output_type -> kilocenter.api.v1.CreateDeviceModelWithBlueprintResponse
+	219, // 235: kilocenter.api.v1.KiloCenterService.DecodePreview:output_type -> kilocenter.api.v1.DecodePreviewResponse
+	220, // 236: kilocenter.api.v1.KiloCenterService.ListMessages:output_type -> kilocenter.api.v1.ListMessagesResponse
+	133, // 237: kilocenter.api.v1.KiloCenterService.StreamMessages:output_type -> kilocenter.api.v1.Message
+	221, // 238: kilocenter.api.v1.KiloCenterService.ListBaseStationMessages:output_type -> kilocenter.api.v1.ListBaseStationMessagesResponse
+	222, // 239: kilocenter.api.v1.KiloCenterService.GetBaseStationMessage:output_type -> kilocenter.api.v1.GetBaseStationMessageResponse
+	223, // 240: kilocenter.api.v1.KiloCenterService.GetBaseStationMessageStats:output_type -> kilocenter.api.v1.GetBaseStationMessageStatsResponse
+	224, // 241: kilocenter.api.v1.KiloCenterService.SearchBaseStationMessages:output_type -> kilocenter.api.v1.SearchBaseStationMessagesResponse
+	225, // 242: kilocenter.api.v1.KiloCenterService.ExportBaseStationMessages:output_type -> kilocenter.api.v1.ExportBaseStationMessagesResponse
+	226, // 243: kilocenter.api.v1.KiloCenterService.StreamBaseStationMessages:output_type -> kilocenter.api.v1.BaseStationMessage
+	227, // 244: kilocenter.api.v1.KiloCenterService.ListEndpointMessages:output_type -> kilocenter.api.v1.ListEndpointMessagesResponse
+	228, // 245: kilocenter.api.v1.KiloCenterService.GetEndPointStats:output_type -> kilocenter.api.v1.GetEndPointStatsResponse
+	229, // 246: kilocenter.api.v1.KiloCenterService.GetEndPointOperations:output_type -> kilocenter.api.v1.GetEndPointOperationsResponse
+	230, // 247: kilocenter.api.v1.KiloCenterService.ListAllBaseStationLocations:output_type -> kilocenter.api.v1.ListAllBaseStationLocationsResponse
+	231, // 248: kilocenter.api.v1.KiloCenterService.GetCEStatus:output_type -> kilocenter.api.v1.GetCEStatusResponse
+	232, // 249: kilocenter.api.v1.KiloCenterService.CompleteCEOnboarding:output_type -> kilocenter.api.v1.CompleteCEOnboardingResponse
+	233, // 250: kilocenter.api.v1.KiloCenterService.ListCEInstances:output_type -> kilocenter.api.v1.ListCEInstancesResponse
+	234, // 251: kilocenter.api.v1.KiloCenterService.RevokeCEInstance:output_type -> kilocenter.api.v1.RevokeCEInstanceResponse
+	126, // [126:252] is the sub-list for method output_type
+	0,   // [0:126] is the sub-list for method input_type
 	0,   // [0:0] is the sub-list for extension type_name
 	0,   // [0:0] is the sub-list for extension extendee
 	0,   // [0:0] is the sub-list for field type_name

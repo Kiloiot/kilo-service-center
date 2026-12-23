@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/adapters/streamwake"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
@@ -29,7 +30,7 @@ func (w *statsWindow) GetBaseStationStats(_ context.Context, _ int64, _ []byte, 
 // never below this week's or this month's.
 func TestGetBaseStationMessageStats_WithoutAWindowCoversEveryUplink(t *testing.T) {
 	store := &statsWindow{}
-	svc := New(store, nil, testPollInterval, testOverlap, streamwake.NewSignal(), testBatchSize, logger.NewNop())
+	svc := New(store, nil, stationtest.Directory(stationtest.Everyone{}), testPollInterval, testOverlap, streamwake.NewSignal(), testBatchSize, logger.NewNop())
 
 	_, err := svc.GetBaseStationMessageStats(testutil.TestContext(), testTenant, testStationEUI, nil, nil)
 	require.NoError(t, err)

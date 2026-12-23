@@ -9,6 +9,7 @@ import (
 	bpresolver "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci/blueprint"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/downlinks"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/basestation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -66,6 +67,7 @@ type coreFields struct {
 	messageBucketReader    BaseStationMessageBucketReader
 	snapshotModes          SnapshotOnlyModeStore
 	pinner                 BlueprintPinner
+	stationView            StationSight
 }
 
 // switchOff is a tenant switch store that is off for every tenant.
@@ -83,9 +85,16 @@ func (nothingToPin) Pin(context.Context, int64, bool) ([]bpresolver.PinResult, e
 	return nil, nil
 }
 
-// withSnapshotOnlyOff completes deps with a switch that is off for every tenant
-// and a pinner with nothing to pin.
-func withSnapshotOnlyOff(d CoreServiceDeps) CoreServiceDeps {
+// everyStation is a station view under which the caller knows every station.
+func everyStation() StationSight {
+	return stationtest.Directory(stationtest.Everyone{})
+}
+
+// withRequiredTestDeps completes deps with a switch that is off for every
+// tenant, a pinner with nothing to pin and a station view that hides nothing.
+func withRequiredTestDeps(d CoreServiceDeps) CoreServiceDeps {
+	d.Endpoints.StationView = everyStation()
+	d.DLRX.StationView = everyStation()
 	d.Endpoints.Modes = switchOff{}
 	d.Blueprints.Modes = switchOff{}
 	d.Blueprints.Clock = clock.SystemClock{}
@@ -100,6 +109,9 @@ func testCoreService(f coreFields) *CoreService {
 	if f.pinner == nil {
 		f.pinner = nothingToPin{}
 	}
+	if f.stationView == nil {
+		f.stationView = everyStation()
+	}
 	recorder := f.audit
 	if recorder == nil {
 		recorder = &captureAuditRecorder{}
@@ -109,11 +121,11 @@ func testCoreService(f coreFields) *CoreService {
 		keyReveals = &captureAuditRecorder{}
 	}
 	return &CoreService{
-		EndpointHandlers:     &EndpointHandlers{endpointSvc: f.endpointSvc, blueprintSvc: f.blueprintSvc, endpointAttachmentSvc: f.endpointAttachmentSvc, endpointStatsStore: f.endpointStatsStore, registrationWindow: f.registrationWindow, opStatusAdapter: f.opStatusAdapter, audit: recorder, keyReveals: keyReveals, endpointActivityWindow: f.endpointActivityWindow, clock: clock.SystemClock{}, modes: f.snapshotModes, log: f.log},
+		EndpointHandlers:     &EndpointHandlers{endpointSvc: f.endpointSvc, blueprintSvc: f.blueprintSvc, endpointAttachmentSvc: f.endpointAttachmentSvc, endpointStatsStore: f.endpointStatsStore, registrationWindow: f.registrationWindow, opStatusAdapter: f.opStatusAdapter, audit: recorder, keyReveals: keyReveals, endpointActivityWindow: f.endpointActivityWindow, clock: clock.SystemClock{}, stationView: f.stationView, modes: f.snapshotModes, log: f.log},
 		BaseStationHandlers:  &BaseStationHandlers{basestationSvc: f.basestationSvc, statsStore: f.statsStore, statusReq: f.statusReq, pingCmd: f.pingCmd, sessionDir: f.sessionDir, bssciSessionCloser: f.bssciSessionCloser, bsEventRecorder: f.bsEventRecorder, audit: recorder, availabilityReader: f.availabilityReader, messageBucketReader: f.messageBucketReader, orgMapper: f.orgMapper, log: f.log},
-		DownlinkHandlers:     testDownlinkHandlers(downlinkFakes{messages: f.messageSvc, queuer: f.scaciQueuer, revoker: f.revoker, endpoints: f.endpointSvc, audit: recorder}),
+		DownlinkHandlers:     testDownlinkHandlers(downlinkFakes{messages: f.messageSvc, queuer: f.scaciQueuer, revoker: f.revoker, endpoints: f.endpointSvc, audit: recorder, stations: f.stationView}),
 		ULTransmitHandlers:   &ULTransmitHandlers{scheduler: f.ulScheduler, log: f.log},
-		DLRXHandlers:         &DLRXHandlers{queries: f.dlrxStorage, statuses: f.messageSvc, stations: f.messageSvc, command: f.downlinkCmd, sessions: f.sessionDir, log: f.log},
+		DLRXHandlers:         &DLRXHandlers{queries: f.dlrxStorage, statuses: f.messageSvc, stations: f.messageSvc, stationView: f.stationView, command: f.downlinkCmd, sessions: f.sessionDir, log: f.log},
 		MessageHandlers:      &MessageHandlers{msgListingSvc: f.msgListingSvc, activitySvc: f.activitySvc, log: f.log},
 		AnalyticsHandlers:    &AnalyticsHandlers{analyticsSvc: f.analyticsSvc, eventSvc: f.eventSvc, alertSvc: f.alertSvc, log: f.log},
 		CertificateHandlers:  &CertificateHandlers{certSvc: f.certSvc, audit: recorder, platformTenantID: f.platformTenantID, log: f.log},

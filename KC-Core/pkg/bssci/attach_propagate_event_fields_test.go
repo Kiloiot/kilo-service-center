@@ -54,7 +54,6 @@ func TestAttachPropagateCompletionMarksTheAttachmentThatWasSent(t *testing.T) {
 			HandshakeComplete: true,
 			ResolvedTenantID:  servingTenant,
 			DbSessionID:       1,
-			NetworkApproved:   true,
 		},
 		Conn:          conn,
 		Bidirectional: true,

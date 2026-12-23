@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
@@ -39,9 +40,8 @@ const (
 )
 
 var (
-	auditTestNow        = time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)
-	errAuditQueueDown   = errors.New("queue down")
-	errAuditStationGone = errors.New("no such station")
+	auditTestNow      = time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)
+	errAuditQueueDown = errors.New("queue down")
 )
 
 // mockEventStore keeps the last event the audit logger wrote.
@@ -65,23 +65,13 @@ func (q queuedDownlinks) GetDownlinkByQueueID(context.Context, uint64, string) (
 	return q.downlink, q.err
 }
 
-// ownerStations holds the base stations registered to the owner tenant.
-type ownerStations map[int64]*models.BaseStation
-
-func (o ownerStations) GetByEUI(_ context.Context, tenantID int64, _ []byte) (*models.BaseStation, error) {
-	if station, ok := o[tenantID]; ok {
-		return station, nil
-	}
-	return nil, errAuditStationGone
-}
-
-var ownersStation = ownerStations{auditOwnerTenantID: {ID: auditStationID, Name: auditStationName}}
+var ownersStation = stationtest.Directory(stationtest.Named{auditOwnerTenantID: {stationtest.Station(auditStationEUI, auditStationID, auditStationName)}})
 
 func auditSession() *bssci.Session {
 	return &bssci.Session{ProtocolSessionState: bssci.ProtocolSessionState{BaseStationEUI: auditStationEUI}}
 }
 
-func mustAuditLogger(t *testing.T, events SystemEventRecorder, downlinks DownlinkLookup, stations bssci.StationDirectory) *DownlinkAuditLog {
+func mustAuditLogger(t *testing.T, events SystemEventRecorder, downlinks DownlinkLookup, stations bssci.StationSight) *DownlinkAuditLog {
 	t.Helper()
 	audit, err := NewAuditLogger(AuditLogDeps{
 		Events: events, Downlinks: downlinks, Stations: stations, Clock: testutil.NewFakeClock(auditTestNow), Logger: logger.NewNop(),
@@ -136,7 +126,7 @@ func TestRecordDLResult_SentNamesStationPayloadAndTransmission(t *testing.T) {
 func TestRecordQueueAck_ForeignStationIsNotNamed(t *testing.T) {
 	events := &mockEventStore{}
 	downlinks := queuedDownlinks{downlink: &storage.DownlinkMessage{Payload: []byte{0x33}}}
-	audit := mustAuditLogger(t, events, downlinks, ownerStations{})
+	audit := mustAuditLogger(t, events, downlinks, stationtest.Directory(stationtest.Named{}))
 
 	require.NoError(t, audit.RecordQueueAck(testutil.TestContext(), auditOwnerTenant, auditSession(), auditEndpointEUI, auditQueueID, auditOpID))
 

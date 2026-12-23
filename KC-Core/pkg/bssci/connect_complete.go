@@ -111,7 +111,7 @@ func (s *Server) activateSession(ctx context.Context, session *Session, baseStat
 	}
 
 	if err := s.publishLiveSession(ctx, session); err != nil {
-		s.logger.WarnContext(ctx, LogBSSCIConnectRefusedApprovalChanged,
+		s.logger.WarnContext(ctx, LogBSSCIConnectRefusedAdmissionChanged,
 			logger.FieldEui, session.BaseStationEUI,
 			logger.FieldSessionID, session.ID)
 		s.takeStationOffline(ctx, session)

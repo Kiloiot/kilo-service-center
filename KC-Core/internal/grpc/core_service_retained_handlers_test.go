@@ -326,7 +326,7 @@ func (s *retainedStatsStore) GetBaseStationMessageStats(_ context.Context, tenan
 
 func newRetainedService(t *testing.T, f *retainedFakes) *CoreService {
 	t.Helper()
-	svc, err := NewCoreService(withSnapshotOnlyOff(CoreServiceDeps{
+	svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 		Log:          logger.NewNop(),
 		Audit:        &captureAuditRecorder{},
 		Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
@@ -652,7 +652,7 @@ func TestRetained_GetBaseStationStats(t *testing.T) {
 	assert.Equal(t, int64(12), resp.TotalMessages)
 
 	_, err = svc.GetBaseStationStats(foreignCtx(), &pb.GetBaseStationStatsRequest{BsEui: retainedBsEUIHex})
-	assertCode(t, err, grpcerrors.ErrTokenGetBaseStationStatsFailed)
+	assertCode(t, err, grpcerrors.ErrTokenBaseStationNotFound)
 
 	_, err = svc.GetBaseStationStats(ownerCtx(), &pb.GetBaseStationStatsRequest{BsEui: "zz"})
 	assertCode(t, err, grpcerrors.ErrTokenInvalidBasestationEUIFormat)

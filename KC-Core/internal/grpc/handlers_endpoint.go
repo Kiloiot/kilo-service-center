@@ -18,6 +18,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/google/uuid"
 
 	"google.golang.org/grpc/status"
@@ -47,6 +48,7 @@ type EndpointHandlers struct {
 	endpointActivityWindow time.Duration
 	clock                  clock.Clock
 	servingStations        ServingStationLocator
+	stationView            StationSight
 	modes                  SnapshotOnlyModeLookup
 	log                    logger.Logger
 }
@@ -70,6 +72,8 @@ type EndpointHandlerDeps struct {
 	Clock clock.Clock
 	// ServingStations names the station an endpoint's downlinks go to, shown on its detail.
 	ServingStations ServingStationLocator
+	// StationView hides the base stations the caller may not know; required.
+	StationView StationSight
 	// Modes reads the owner's snapshot-only decoding; required.
 	Modes SnapshotOnlyModeLookup
 }
@@ -94,6 +98,9 @@ func NewEndpointHandlers(d EndpointHandlerDeps, recorder AuditRecorder, log logg
 	if d.Modes == nil {
 		return nil, errors.New(errMsgSnapshotOnlyModesCannotBeNil)
 	}
+	if d.StationView == nil {
+		return nil, errors.New(errMsgStationViewCannotBeNil)
+	}
 	window := d.ActivityWindow
 	if window <= 0 {
 		window = time.Duration(config.DefaultEndpointActivityWindowHours) * time.Hour
@@ -110,6 +117,7 @@ func NewEndpointHandlers(d EndpointHandlerDeps, recorder AuditRecorder, log logg
 		endpointActivityWindow: window,
 		clock:                  d.Clock,
 		servingStations:        d.ServingStations,
+		stationView:            d.StationView,
 		modes:                  d.Modes,
 		log:                    log,
 	}, nil
@@ -169,10 +177,15 @@ func (s *EndpointHandlers) GetEndPointStats(ctx context.Context, req *pb.GetEndP
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenGetEndpointFailed))
 	}
 
+	sight, err := callerSight(ctx, s.stationView, s.log, grpcerrors.ErrTokenGetEndpointStatsFailed, tenantID, stats.BaseStations...)
+	if err != nil {
+		return nil, err
+	}
+
 	resp := &pb.GetEndPointStatsResponse{
 		EpEui:           req.EpEui,
 		TotalCount:      stats.TotalCount,
-		UniqueEndpoints: stats.UniqueEndpoints,
+		UniqueEndpoints: sight.Count(stats.BaseStations),
 		AvgRssi:         stats.AvgRSSI,
 		AvgSnr:          stats.AvgSNR,
 		AttachStatus:    endpoint.EpStatus,
@@ -482,7 +495,8 @@ func (s *EndpointHandlers) GetEndPoint(ctx context.Context, req *pb.GetEndPointR
 }
 
 // servingStationEUI names the station a downlink queued now would go to;
-// empty when none serves the endpoint or the lookup fails, which is logged.
+// empty when none serves the endpoint, the caller may not know the station
+// or a lookup fails, which is logged.
 func (s *EndpointHandlers) servingStationEUI(ctx context.Context, tenantID int64, eui models.EUI) string {
 	if s.servingStations == nil {
 		return ""
@@ -495,7 +509,12 @@ func (s *EndpointHandlers) servingStationEUI(ctx context.Context, tenantID int64
 	if !known {
 		return ""
 	}
-	return mioty.FormatEUI64(bsEUI)
+	sight, err := s.stationView.Sight(ctx, stationview.Caller(ctx, tenantID), bsEUI)
+	if err != nil {
+		s.log.WarnContext(ctx, LogServingStationLookupFailed, logger.FieldEui, eui.String(), logger.FieldError, err)
+		return ""
+	}
+	return baseStationEUI(sight.Station(bsEUI, stationview.NoStation))
 }
 
 // supportedEndpointUpdateMaskPaths enumerates every field path UpdateEndPoint

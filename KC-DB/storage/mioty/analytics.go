@@ -9,12 +9,16 @@ type ULDataMessageFilter struct {
 	BsEui      *uint64
 	StartTime  *time.Time
 	EndTime    *time.Time
-	SearchTerm *string // Optional search term for ep_eui, bs_eui, or user_data
+	SearchTerm *string // Optional search term for ep_eui or user_data
 	Direction  *string // Filter by direction: "uplink" | "downlink" | nil (all)
 	Duplicate  *bool   // SCACI §3.8.1 multi-base-station reception flag
-	DlOpen     *bool   // SCACI §3.8.1 dlOpen
-	Profile    *string // SCACI §3.8.1 profile
-	Mode       *string // SCACI §3.8.1 mode
+	// DuplicateSeenBy answers Duplicate as the tenant sees the uplink, not as
+	// stored: a tenant counts its own stations' receptions and, together, those
+	// of every other station as one.
+	DuplicateSeenBy *int64
+	DlOpen          *bool   // SCACI §3.8.1 dlOpen
+	Profile         *string // SCACI §3.8.1 profile
+	Mode            *string // SCACI §3.8.1 mode
 	// StoredSince keeps the uplinks the database stored at or after it.
 	StoredSince *time.Time
 	Limit       int
@@ -34,17 +38,19 @@ type MessageStats struct {
 	FirstSeen       *time.Time `json:"first_seen,omitempty"`
 	LastSeen        *time.Time `json:"last_seen,omitempty"`
 	ActiveDays      *int       `json:"active_days,omitempty"`
+	// BaseStations are the primary receivers of one endpoint's uplinks.
+	BaseStations []uint64 `json:"-"`
 }
 
 // AnalyticsOverviewStats provides overview analytics
 type AnalyticsOverviewStats struct {
-	TotalMessages      int64      `db:"total_messages"`
-	ActiveEndpoints    int64      `db:"active_endpoints"`
-	ActiveBaseStations int64      `db:"active_basestations"`
-	AvgRSSI            *float64   `db:"avg_rssi"`
-	AvgSNR             *float64   `db:"avg_snr"`
-	FirstMessage       *time.Time `db:"first_message"`
-	LastMessage        *time.Time `db:"last_message"`
+	TotalMessages   int64      `db:"total_messages"`
+	ActiveEndpoints int64      `db:"active_endpoints"`
+	BaseStations    []uint64   // stations that were primary receivers in the window
+	AvgRSSI         *float64   `db:"avg_rssi"`
+	AvgSNR          *float64   `db:"avg_snr"`
+	FirstMessage    *time.Time `db:"first_message"`
+	LastMessage     *time.Time `db:"last_message"`
 }
 
 // SignalQualityStats represents overall signal quality statistics

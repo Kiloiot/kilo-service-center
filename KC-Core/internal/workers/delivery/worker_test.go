@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
@@ -131,10 +132,12 @@ type mqttCall struct {
 type fakeMQTT struct {
 	err   error
 	calls []mqttCall
+	msgs  []*mioty.ULDataMessage
 }
 
 func (m *fakeMQTT) PublishUplink(_ context.Context, orgUUID string, msg *mioty.ULDataMessage) error {
 	m.calls = append(m.calls, mqttCall{orgUUID: orgUUID, epEUI: msg.EpEui, bsEUI: msg.BsEui, payload: msg.UserData})
+	m.msgs = append(m.msgs, msg)
 	return m.err
 }
 
@@ -239,6 +242,7 @@ func newWorkerFixture(t *testing.T, rows ...models.MessageDeliveryRecord) *worke
 		Messages:  f.messages,
 		Downlinks: f.downlinks,
 		Channels:  Channels{SCACI: f.scaci, MQTT: f.mqtt, DownlinkAcks: f.acks},
+		Stations:  stationtest.Directory(stationtest.Everyone{}),
 		Events:    f.events,
 		Clock:     testutil.NewFakeClock(workerTestNow),
 		Logger:    logger.NewNop(),
@@ -306,7 +310,11 @@ func TestWorker_SCACIDeliveryLeavesTheStoredMessageUnchanged(t *testing.T) {
 	f.worker.DrainOnce(testutil.TestContext())
 
 	require.Len(t, f.scaci.msgs, 1)
-	assert.Same(t, stored, f.scaci.msgs[0])
+	delivered := *f.scaci.msgs[0]
+	require.NotNil(t, delivered.Duplicate)
+	assert.False(t, *delivered.Duplicate, "the tenant sees the receptions of its own stations, none here")
+	delivered.Duplicate = stored.Duplicate
+	assert.Equal(t, stored, &delivered)
 	require.NotNil(t, stored.Duplicate)
 	assert.True(t, *stored.Duplicate, "the stored message keeps its own duplicate flag")
 	assert.Equal(t, []uuid.UUID{id}, f.outbox.delivered)

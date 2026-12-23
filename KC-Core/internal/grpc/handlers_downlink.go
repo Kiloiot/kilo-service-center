@@ -13,22 +13,25 @@ import (
 	grpcerrors "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/grpc"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/common/validation"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 )
 
 // DownlinkHandlers serves the downlink RPCs: queue, edit and revoke, and the
 // queue and results listings.
 type DownlinkHandlers struct {
-	commands DownlinkCommands
-	queue    DownlinkQueueLister
-	results  DownlinkResultsReader
-	log      logger.Logger
+	commands    DownlinkCommands
+	queue       DownlinkQueueLister
+	results     DownlinkResultsReader
+	stationView StationSight
+	log         logger.Logger
 }
 
 // DownlinkHandlerDeps wires DownlinkHandlers; every entry is required.
 type DownlinkHandlerDeps struct {
-	Commands DownlinkCommands
-	Queue    DownlinkQueueLister
-	Results  DownlinkResultsReader
+	Commands    DownlinkCommands
+	Queue       DownlinkQueueLister
+	Results     DownlinkResultsReader
+	StationView StationSight
 }
 
 // NewDownlinkHandlers validates the group and builds it.
@@ -36,7 +39,10 @@ func NewDownlinkHandlers(d DownlinkHandlerDeps, log logger.Logger) (*DownlinkHan
 	if d.Commands == nil || d.Queue == nil || d.Results == nil {
 		return nil, errors.New(errMsgDownlinkDepsCannotBeNil)
 	}
-	return &DownlinkHandlers{commands: d.Commands, queue: d.Queue, results: d.Results, log: log}, nil
+	if d.StationView == nil {
+		return nil, errors.New(errMsgStationViewCannotBeNil)
+	}
+	return &DownlinkHandlers{commands: d.Commands, queue: d.Queue, results: d.Results, stationView: d.StationView, log: log}, nil
 }
 
 // SendDownlink queues a downlink for an endpoint through the SCACI handler
@@ -69,7 +75,11 @@ func (s *DownlinkHandlers) UpdatePendingDownlink(ctx context.Context, req *pb.Up
 	if err != nil {
 		return nil, s.downlinkStatus(ctx, err, commandFailure{log: LogUpdatePendingDownlinkFailed, token: grpcerrors.ErrTokenDownlinkUpdateFailed})
 	}
-	return downlinkQueueEntryToProto(updated), nil
+	sight, _, err := s.downlinkSight(ctx, owner.TenantID, grpcerrors.ErrTokenDownlinkUpdateFailed, nil, []*storage.DownlinkMessage{updated})
+	if err != nil {
+		return nil, err
+	}
+	return downlinkQueueEntryToProto(updated, sight), nil
 }
 
 // RevokeDownlink revokes a queued downlink. The queue id must name a

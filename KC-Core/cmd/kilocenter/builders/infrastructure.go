@@ -20,6 +20,7 @@ import (
 	pkgconfig "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/org"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/interfaces"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/postgres"
@@ -55,6 +56,11 @@ type Infrastructure struct {
 	CanonicalSCURL         string
 	IdentityInternalClient pb.IdentityInternalServiceClient
 	Cleanups               []func()
+}
+
+// StationView answers which base stations a tenant may know.
+func (i *Infrastructure) StationView() *stationview.Directory {
+	return stationview.NewDirectory(i.Repos.BaseStations)
 }
 
 // Archival scheduler health messages.

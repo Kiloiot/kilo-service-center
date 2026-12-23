@@ -1206,7 +1206,7 @@ export const BASE_STATION_DETAILS = {
   ACTION_REGENERATE_CERTS: "Regenerate Certificates",
   REGENERATE_CERTS_CONFIRM_TITLE: "Regenerate Certificates?",
   REGENERATE_CERTS_CONFIRM_TEXT:
-    "This issues a new certificate and key and binds the station to them, replacing its current certificate, including one issued outside the service center. The service center refuses the station until it is loaded with the new files, so install them on the station right after you download them. A station approved for the shared network loses that approval until an administrator approves it again.",
+    "This issues a new certificate and key and binds the station to them, replacing its current certificate, including one issued outside the service center. The service center refuses the station until it is loaded with the new files, so install them on the station right after you download them.",
   REGENERATE_CERTS_SUCCESS: "Certificates regenerated",
   REGENERATE_CERTS_INSTALL_HINT:
     "The service center refuses the station until it has the new files: download them now and install them on the station.",
@@ -2180,27 +2180,6 @@ export const BS_OPERATIONS = {
   DOWNLOAD_CLIENT: "Download client certificate",
   ERR_DOWNLOAD: "Failed to download the certificate",
   ERR_DOWNLOAD_CLIENT_NOT_STORED: `This service center holds no copy of this base station's client certificate. Use "${BASE_STATION_DETAILS.ACTION_REGENERATE_CERTS}" in its Edit dialog to issue new ones.`,
-} as const;
-
-export const BS_NETWORK_APPROVAL = {
-  TITLE: "Shared network",
-  LABEL: "Shared network",
-  APPROVED: "Approved",
-  NOT_APPROVED: "Not approved",
-  HINT_APPROVED:
-    "Serves the endpoints of every organization on this service center.",
-  HINT_NOT_APPROVED: "Serves only the endpoints of its own organization.",
-  ACTION_APPROVE: "Approve",
-  ACTION_WITHDRAW: "Withdraw approval",
-  APPROVE_CONFIRM_TITLE: "Approve for the shared network?",
-  APPROVE_CONFIRM_TEXT:
-    "The base station will receive the session keys of every organization's endpoints and serve them, and so will anyone holding its certificate. Approve only a station you trust with them. It disconnects now and reconnects with the new access.",
-  WITHDRAW_CONFIRM_TITLE: "Withdraw shared network approval?",
-  WITHDRAW_CONFIRM_TEXT:
-    "The base station will serve only its own organization's endpoints. It disconnects now and reconnects with the new access.",
-  APPROVED_DONE: "Base station approved for the shared network",
-  WITHDRAWN_DONE: "Shared network approval withdrawn",
-  ERR_CHANGE: "Failed to change the shared network approval",
 } as const;
 
 export const BRAND = {

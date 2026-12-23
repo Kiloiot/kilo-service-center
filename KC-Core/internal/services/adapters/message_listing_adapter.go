@@ -21,7 +21,6 @@ type messageListingStore interface {
 }
 
 // MessageListingStoreAdapter adapts the KC-DB message repository to messagesservice.MessageStore.
-// Implements Export with domain-only constants.
 type MessageListingStoreAdapter struct {
 	repo messageListingStore
 }
@@ -48,7 +47,9 @@ func (a *MessageListingStoreAdapter) ListByBaseStation(ctx context.Context, tena
 // bsEui is given, newest stored first.
 func (a *MessageListingStoreAdapter) ListStored(ctx context.Context, tenantID int64, bsEui []byte, filters *grpcservices.MessageFilters, since *time.Time, limit, offset int) ([]*mioty.ULDataMessage, error) {
 	dbFilter := convertMessageFilter(tenantID, filters, limit, offset)
-	dbFilter.BsEui = mioty.OptionalEUI64FromBytes(bsEui)
+	if bsEui != nil {
+		dbFilter.BsEui = mioty.OptionalEUI64FromBytes(bsEui)
+	}
 	dbFilter.StoredSince = since
 	return a.repo.ListStoredULData(ctx, dbFilter)
 }
@@ -76,29 +77,6 @@ func (a *MessageListingStoreAdapter) Search(ctx context.Context, tenantID int64,
 	return a.repo.ListULDataMessages(ctx, dbFilter)
 }
 
-// Export exports messages in the specified format.
-// Returns domain error for unsupported format; handler maps to gRPC token.
-func (a *MessageListingStoreAdapter) Export(ctx context.Context, tenantID int64, bsEui []byte, filters *grpcservices.MessageFilters, format string) ([]byte, error) {
-	// Fetch messages (limited for export using domain constant)
-	dbFilter := convertMessageFilter(tenantID, filters, messagesservice.ExportMaxLimit, 0)
-	dbFilter.BsEui = mioty.OptionalEUI64FromBytes(bsEui)
-
-	msgs, _, err := a.repo.ListULDataMessages(ctx, dbFilter)
-	if err != nil {
-		return nil, err
-	}
-
-	switch format {
-	case messagesservice.ExportFormatJSON:
-		return exportJSON(msgs)
-	case messagesservice.ExportFormatCSV:
-		return exportCSV(msgs)
-	default:
-		// Return domain error (not literal string)
-		return nil, messagesservice.ErrExportUnsupportedFormat
-	}
-}
-
 // convertMessageFilter renders the service filter as the repository's.
 // Direction stays unfiltered here: the service answers a downlink direction
 // itself because stored messages are uplinks only.
@@ -115,6 +93,7 @@ func convertMessageFilter(tenantID int64, filter *grpcservices.MessageFilters, l
 		dbFilter.Direction = &filter.Direction
 	}
 	dbFilter.Duplicate = filter.Duplicate
+	dbFilter.DuplicateSeenBy = filter.DuplicateSeenBy
 	dbFilter.DlOpen = filter.DlOpen
 	if filter.Profile != "" {
 		dbFilter.Profile = &filter.Profile

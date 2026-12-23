@@ -13,25 +13,6 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
-// sessionTable names the session table in a query that reads it unaliased.
-const sessionTable = "basestation_sessions"
-
-// sessionAlias is the alias the resume lookup gives the session table.
-const sessionAlias = "s"
-
-const (
-	sessionNetworkWideCondition = ".is_network_wide = (SELECT b.is_network_approved FROM basestations b WHERE b.id = "
-	sessionBaseStationIDClose   = ".basestation_id)"
-	sessionCanResumeAndOpen     = "(can_resume AND "
-)
-
-// sessionReachStands is the condition that a session row, named by its table
-// or alias, began under its station's current network approval: a resumed
-// station keeps the attachments it held, so only such a session is resumed.
-func sessionReachStands(session string) string {
-	return session + sessionNetworkWideCondition + session + sessionBaseStationIDClose
-}
-
 // ActivateSessionIfResumable applies the resume activation only while the row
 // is still disconnected and resumable. Two connections that both found the same
 // row through FindResumableSession reach this update, and only the first one
@@ -56,7 +37,7 @@ func (r *BaseStationSessionRepository) ActivateSessionIfResumable(ctx context.Co
 		UPDATE basestation_sessions
 		SET %s
 		WHERE id = $%d AND tenant_id = $%d
-		  AND status = $%d AND can_resume = true AND `+sessionReachStands(sessionTable),
+		  AND status = $%d AND can_resume = true AND is_network_wide`,
 		strings.Join(builder.clauses, ", "),
 		len(builder.args)-2, len(builder.args)-1, len(builder.args))
 
@@ -96,8 +77,7 @@ func (r *BaseStationSessionRepository) MarkDisconnected(ctx context.Context, ten
 
 // FindResumableSession finds the resumable session for a base station,
 // scoped by tenant, base station EUI, and snBsUuid, requiring
-// status=disconnected, can_resume=true and a session begun under the
-// station's current network approval (BSSCI §5.3.1)
+// status=disconnected, can_resume=true and is_network_wide (BSSCI §5.3.1)
 func (r *BaseStationSessionRepository) FindResumableSession(ctx context.Context, tenantID int64, bsEUI []byte, snBsUUID [16]byte) (*models.BaseStationSession, error) {
 	query := `
 		SELECT s.id, s.basestation_id, s.tenant_id, s.sn_bs_uuid, s.sn_sc_uuid,
@@ -111,7 +91,7 @@ func (r *BaseStationSessionRepository) FindResumableSession(ctx context.Context,
 		  AND s.sn_bs_uuid = $3
 		  AND s.status = $4
 		  AND s.can_resume = true
-		  AND ` + sessionReachStands(sessionAlias) + `
+		  AND s.is_network_wide
 		ORDER BY s.started_at DESC
 		LIMIT 1`
 
