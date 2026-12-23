@@ -228,6 +228,30 @@ station and download its certificate, so a completed handshake proves little.
 - On Kubernetes, give the LoadBalancer Service exposing BSSCI and SCACI
   `externalTrafficPolicy: Local` so the logs show the real source addresses.
 
+## What do tenants see of each other's base stations?
+
+Every tenant's base stations form one radio network: a base station receives the uplinks of every
+endpoint in range, whoever registered the station, and the endpoint's owner receives them. An
+endpoint's owner never learns which of another tenant's base stations served it, nor how many there
+are. System administrators see every base station.
+
+- **Receptions keep their radio values.** A reception by another tenant's base station has no base
+  station EUI but keeps its `snr`, `rssi` and subpackets. When such a station received an uplink
+  and one of your own stations received it too, the uplink is reported with your station's
+  strongest reception.
+- **KC-Web and the API** leave another tenant's base station unnamed (an empty `bs_eui`) in
+  messages and their exports, the downlink queue and downlink results, DL RX status, an endpoint's
+  serving base station, and events. Base station counts (dashboard, analytics, statistics, endpoint
+  statistics) and signal quality per base station include only your own stations, and attach or
+  detach events do not count the base stations they are sent to.
+- **Filters and search.** A filter on a base station EUI that is not yours finds nothing, exactly
+  like an EUI no station has. Searching messages does not match base station EUIs.
+- **MQTT** leaves `bsEui` out for such a station on `event/up` (at the top level and in
+  `baseStations`), `event/attach`, `event/detach` and `event/downlink_result`.
+- **SCACI** requires a base station EUI in every `ulData` reception and in a `sent` `dlDataRes`,
+  so another tenant's station is named `FFFFFFFFFFFFFFFF` there. Its group bit marks it as the EUI
+  of no single station, and no base station can be registered or renamed to it.
+
 ## Hardening Checklist
 
 - [ ] Rotate all default credentials listed above
