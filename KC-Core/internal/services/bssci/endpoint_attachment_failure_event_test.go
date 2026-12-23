@@ -2,8 +2,11 @@ package bssciservices
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -164,5 +167,50 @@ func TestEndpointAttachmentFailureEventNamesNoSessionOrStation(t *testing.T) {
 	for _, leaked := range []string{failureEventForeignSession, failureEventForeignStation} {
 		assert.NotContains(t, event.Description, leaked)
 		assert.NotContains(t, string(event.Details), leaked)
+	}
+}
+
+// networkWidePropagateSender fails a propagation sent to every station of a
+// radio network that other tenants' stations are part of.
+type networkWidePropagateSender struct{ gatedPropagateSender }
+
+func (*networkWidePropagateSender) PropagationTargetCount() int { return 3 }
+
+// allPropagationEvents keeps every event of a propagation.
+type allPropagationEvents struct {
+	mu     sync.Mutex
+	events []*models.SystemEvent
+}
+
+func (a *allPropagationEvents) CreateEvent(_ context.Context, event *models.SystemEvent) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.events = append(a.events, event)
+	return nil
+}
+
+// The owner's propagation events never count the stations of the shared
+// radio network: how many there are tells of other tenants' stations.
+func TestPropagationEvents_NeverCountTheNetworksStations(t *testing.T) {
+	events := &allPropagationEvents{}
+	sender := &networkWidePropagateSender{gatedPropagateSender{release: make(chan struct{})}}
+	close(sender.release)
+	f := newAttachmentFixture(t, failureEventEndpointLookup{}, noEndpointCreation{}, sender, fixedSessionKeys{}, events)
+
+	_, err := f.svc.AttachEndPoint(testutil.TestContext(), failureEventTestEUI, failureEventTestTenant)
+	require.NoError(t, err)
+	_, err = f.svc.DetachEndPoint(testutil.TestContext(), failureEventTestEUI, failureEventTestTenant)
+	require.NoError(t, err)
+	f.wait(t)
+
+	require.Len(t, events.events, 4, "both operations record their start and their failure")
+	for _, event := range events.events {
+		assert.NotRegexp(t, `(^|\W)3(\W|$)`, event.Description, event.EventType)
+		var details map[string]any
+		require.NoError(t, json.Unmarshal(event.Details, &details))
+		for key, value := range details {
+			assert.NotContains(t, strings.ToLower(key), "targetbs", event.EventType)
+			assert.NotEqual(t, float64(3), value, "%s detail %s", event.EventType, key)
+		}
 	}
 }

@@ -21,7 +21,7 @@ type AttachPropagateSender interface {
 	SendAttachPropagateToAll(p bssci.AttachPropagate) []error
 	SendDetachPropagateToAll(endpoint bssci.PropagatedEndpoint) []error
 	// PropagationTargetCount counts the stations an endpoint is propagated to,
-	// which the operation events report.
+	// which the operation logs report.
 	PropagationTargetCount() int
 }
 
@@ -165,19 +165,21 @@ func (p *AttachmentPropagation) start(ctx context.Context, idPrefix, operationTy
 		epEUI:      ep.EUI.ToUint64(),
 		stations:   p.stations.PropagationTargetCount(),
 	}
+	p.logger.InfoContext(ctx, LogAttachmentPropagationStarted,
+		logger.FieldOperationIDSnake, op.id,
+		logger.FieldEpEui, mioty.FormatEUI64(op.epEUI),
+		logger.FieldBaseStationCount, op.stations)
 	p.recordStart(ctx, op, operationType)
 	return op
 }
 
 // eventDetails describe the operation to the endpoint's owner; the stations
-// of the radio network may serve other tenants, so they are only counted.
+// of the radio network may be other tenants', so not even their count is told.
 func (p *AttachmentPropagation) eventDetails(op propagationOperation) map[string]interface{} {
 	return map[string]interface{}{
-		bssci.EventKeyOperationID:   op.id,
-		bssci.EventKeyEndpointID:    op.endpointID,
-		bssci.EventKeyEpEui:         mioty.FormatEUI64(op.epEUI),
-		bssci.EventKeyTargetBS:      describeTargetBaseStations(op.stations),
-		bssci.EventKeyTargetBSCount: op.stations,
+		bssci.EventKeyOperationID: op.id,
+		bssci.EventKeyEndpointID:  op.endpointID,
+		bssci.EventKeyEpEui:       mioty.FormatEUI64(op.epEUI),
 	}
 }
 
@@ -188,12 +190,13 @@ func (p *AttachmentPropagation) recordFailure(ctx context.Context, op propagatio
 	p.logger.WarnContext(ctx, LogAttachmentPropagationFailed,
 		logger.FieldOperationIDSnake, op.id,
 		logger.FieldEpEui, mioty.FormatEUI64(op.epEUI),
+		logger.FieldBaseStationCount, op.stations,
 		logger.FieldError, cause)
 	reason := bssci.ResolveErrorMessage(bssci.ErrPropagationBroadcastFailure)
 	details := p.eventDetails(op)
 	details[bssci.EventKeyError] = reason
 	if err := p.storeEvent(ctx, op, eventType, models.EventSeverityError, bssci.TitleOperationFailed,
-		fmt.Sprintf(bssci.DescriptionOperationFailedFormat, describeTargetBaseStations(op.stations), reason), details); err != nil {
+		fmt.Sprintf(bssci.DescriptionOperationFailedFormat, reason), details); err != nil {
 		p.logger.ErrorContext(ctx, LogFailedToLogFailureEvent, logger.FieldError, err)
 	}
 }
@@ -233,12 +236,4 @@ func (p *AttachmentPropagation) storeEvent(ctx context.Context, op propagationOp
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	})
-}
-
-// describeTargetBaseStations describes how many base stations an operation targets.
-func describeTargetBaseStations(count int) string {
-	if count == 0 {
-		return descNoBaseStations
-	}
-	return fmt.Sprintf(descFmtBaseStationCount, count)
 }

@@ -496,9 +496,6 @@ const (
 	EventDetailKeySuccess         = "success"
 	EventDetailKeyFailureCode     = "failureCode"
 	EventDetailKeyTenantID        = "tenantID"
-	EventDetailKeyTargetBS        = "targetBs"
-	EventDetailKeyTargetBSList    = "targetBsList"
-	EventDetailKeyTargetBSCount   = "targetBsCount"
 	EventDetailKeyIsOnline        = "isOnline"
 	EventDetailKeyConnectionType  = "connectionType"
 )

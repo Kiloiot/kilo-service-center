@@ -158,8 +158,6 @@ const (
 	EventKeyEndpointID    = models.EventDetailKeyEndpointID
 	EventKeyEpEui         = models.EventDetailKeyEpEui
 	EventKeyQueID         = models.EventDetailKeyQueID
-	EventKeyTargetBS      = models.EventDetailKeyTargetBS
-	EventKeyTargetBSCount = models.EventDetailKeyTargetBSCount
 	EventKeyError         = models.EventDetailKeyError
 	EventKeyBsEui         = models.EventDetailKeyBsEui
 )
@@ -285,9 +283,8 @@ const (
 	// DescriptionDetachPropagateEndpoint is the description for detach propagate initiated events
 	DescriptionDetachPropagateEndpoint = "Detach propagate initiated"
 
-	// DescriptionOperationFailedFormat is the format string for operation failure descriptions
-	// Use with fmt.Sprintf(DescriptionOperationFailedFormat, targetBS, err)
-	DescriptionOperationFailedFormat = "Failed to propagate to %s: %v"
+	// DescriptionOperationFailedFormat describes a failed propagation by its catalog reason.
+	DescriptionOperationFailedFormat = "Failed to propagate to the base stations: %v"
 )
 
 // DL Data Revoke Operation Constants (BSSCI §5.13)
