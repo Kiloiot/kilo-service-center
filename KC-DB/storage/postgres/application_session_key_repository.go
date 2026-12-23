@@ -18,7 +18,8 @@ const sqlGetApplicationSessionKey = `
 	WHERE endpoint_id = $1 AND tenant_id = $2`
 
 // sqlSaveApplicationSessionKey never moves a key chain back: the stored key is
-// replaced by a later session's key or by a chain from another application key.
+// replaced, under its own tenant only, by a later session's key or by a chain
+// from another application key.
 const sqlSaveApplicationSessionKey = `
 	INSERT INTO application_session_keys (endpoint_id, tenant_id, app_key_check, attach_cnt, session_key)
 	VALUES ($1, $2, $3, $4, $5)
@@ -27,8 +28,9 @@ const sqlSaveApplicationSessionKey = `
 	    attach_cnt = EXCLUDED.attach_cnt,
 	    session_key = EXCLUDED.session_key,
 	    updated_at = NOW()
-	WHERE application_session_keys.app_key_check <> EXCLUDED.app_key_check
-	   OR application_session_keys.attach_cnt < EXCLUDED.attach_cnt`
+	WHERE application_session_keys.tenant_id = EXCLUDED.tenant_id
+	  AND (application_session_keys.app_key_check <> EXCLUDED.app_key_check
+	   OR application_session_keys.attach_cnt < EXCLUDED.attach_cnt)`
 
 // ApplicationSessionKeyRepository stores the forward secret application
 // session key of each endpoint as a keycrypto envelope. The table postdates

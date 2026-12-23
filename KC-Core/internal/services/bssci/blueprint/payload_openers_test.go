@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"math"
 	"strconv"
 	"sync"
 	"testing"
@@ -465,4 +466,12 @@ func TestDecode_ARefusedSignatureDoesNotAdvanceTheNetworkCounter(t *testing.T) {
 	assertRefused(t, decodeProtected(t, newTestDecoder(t, annexKeys(t), counters), 0x11, annexFormat, "e4fcf860e6cc93",
 		annexUplink(4, testRxTime)), pkgblueprint.ErrApplicationSignatureMismatch)
 	assert.Nil(t, counters.counterOf(models.PacketCounterNetwork))
+}
+
+func TestCounterLedger_ReceptionTimesAtTheEndsOfTheRangeAreNotOneTelegram(t *testing.T) {
+	ledger := counterLedger{window: time.Minute}
+	stored := &models.ApplicationPacketCounter{Counter: 7, PacketCnt: 7, RxTime: math.MinInt64}
+
+	assert.False(t, ledger.sameTelegram(stored, 7, &pkgblueprint.Uplink{PacketCnt: 7, RxTime: math.MaxInt64}))
+	assert.True(t, ledger.sameTelegram(stored, 7, &pkgblueprint.Uplink{PacketCnt: 7, RxTime: math.MinInt64 + time.Minute.Nanoseconds()}))
 }

@@ -268,11 +268,12 @@ func (l counterLedger) last(
 
 // sameTelegram tells another reception of the telegram that carried the recorded counter, as the uplink store does.
 func (l counterLedger) sameTelegram(stored *models.ApplicationPacketCounter, counter uint32, uplink *blueprint.Uplink) bool {
-	spread := stored.RxTime - uplink.RxTime
-	if spread < 0 {
-		spread = -spread
+	// The difference of two int64 times always fits a uint64; a station reports the time, so it may be any value.
+	spread := uint64(stored.RxTime) - uint64(uplink.RxTime)
+	if uplink.RxTime > stored.RxTime {
+		spread = uint64(uplink.RxTime) - uint64(stored.RxTime)
 	}
-	return stored.Counter == counter && stored.PacketCnt == uplink.PacketCnt && spread <= l.window.Nanoseconds()
+	return stored.Counter == counter && stored.PacketCnt == uplink.PacketCnt && spread <= uint64(l.window.Nanoseconds())
 }
 
 func verifyCounted(session *blueprint.ApplicationSession, uplink *blueprint.Uplink, counter uint32, fields applayer.CountedPayload) error {

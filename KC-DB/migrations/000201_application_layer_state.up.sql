@@ -22,7 +22,8 @@
 -- base stations are still decoded.
 --
 -- Both tables reference the endpoint by (tenant_id, endpoint_id), so the
--- database refuses a row whose tenant is not the endpoint's tenant.
+-- database refuses a new row whose tenant is not the endpoint's tenant; the
+-- repositories' upserts update a row only under its own tenant.
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_endpoints_tenant_id_id ON endpoints (tenant_id, id);
 

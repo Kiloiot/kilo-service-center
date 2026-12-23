@@ -181,3 +181,34 @@ func TestApplicationLayerState_GoesWithTheEndpoint(t *testing.T) {
 		assert.Zero(t, rows, table)
 	}
 }
+
+func TestApplicationLayerState_AnotherTenantDoesNotOverwriteIt(t *testing.T) {
+	db, endpointID := setupApplicationLayerEndpoint(t)
+	keys := NewApplicationSessionKeyRepository(db, testsupport.TestCipher())
+	counters := NewApplicationPacketCounterRepository(db)
+	ctx := testutil.TestContext()
+	session := func(tenantID int64, check byte, attachCnt uint32, key byte) *models.ApplicationSessionKey {
+		return &models.ApplicationSessionKey{EndpointID: endpointID, TenantID: tenantID,
+			AppKeyCheck: checkValue(check), AttachCnt: attachCnt, SessionKey: bytes.Repeat([]byte{key}, 16)}
+	}
+	counter := func(tenantID int64, check byte, value uint32) *models.ApplicationPacketCounter {
+		return &models.ApplicationPacketCounter{EndpointID: endpointID, TenantID: tenantID, Kind: models.PacketCounterNetwork,
+			KeyCheck: checkValue(check), Counter: value, PacketCnt: value, RxTime: int64(value)}
+	}
+	require.NoError(t, keys.Save(ctx, session(applicationLayerTenant, 0x01, 5, 0xA1)))
+	advanced, err := counters.Advance(ctx, counter(applicationLayerTenant, 0x01, 10))
+	require.NoError(t, err)
+	require.True(t, advanced)
+
+	require.NoError(t, keys.Save(ctx, session(applicationLayerOtherTenant, 0x02, 9, 0xB2)))
+	advanced, err = counters.Advance(ctx, counter(applicationLayerOtherTenant, 0x02, 99))
+	require.NoError(t, err)
+	assert.False(t, advanced, "another tenant's counter does not replace the endpoint's")
+
+	key, err := keys.Get(ctx, applicationLayerTenant, endpointID)
+	require.NoError(t, err)
+	assert.Equal(t, *session(applicationLayerTenant, 0x01, 5, 0xA1), *key, "another tenant's session does not replace the endpoint's")
+	count, err := counters.Get(ctx, applicationLayerTenant, endpointID, models.PacketCounterNetwork)
+	require.NoError(t, err)
+	assert.Equal(t, *counter(applicationLayerTenant, 0x01, 10), *count)
+}

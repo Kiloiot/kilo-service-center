@@ -17,7 +17,8 @@ const sqlGetApplicationPacketCounter = `
 	WHERE endpoint_id = $1 AND tenant_id = $2 AND counter_kind = $3`
 
 // sqlAdvanceApplicationPacketCounter records a counter only above the stored
-// one of the same application key, so concurrent receptions advance it once.
+// one of the same key, so concurrent receptions advance it once; the foreign
+// key checks an inserted row's tenant, the WHERE an updated row's.
 const sqlAdvanceApplicationPacketCounter = `
 	INSERT INTO application_packet_counters (endpoint_id, tenant_id, counter_kind, key_check, counter, packet_cnt, rx_time)
 	VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -27,8 +28,9 @@ const sqlAdvanceApplicationPacketCounter = `
 	    packet_cnt = EXCLUDED.packet_cnt,
 	    rx_time = EXCLUDED.rx_time,
 	    updated_at = NOW()
-	WHERE application_packet_counters.key_check <> EXCLUDED.key_check
-	   OR application_packet_counters.counter < EXCLUDED.counter`
+	WHERE application_packet_counters.tenant_id = EXCLUDED.tenant_id
+	  AND (application_packet_counters.key_check <> EXCLUDED.key_check
+	   OR application_packet_counters.counter < EXCLUDED.counter)`
 
 // ApplicationPacketCounterRepository stores the last packet counter of each
 // kind accepted from each endpoint.
