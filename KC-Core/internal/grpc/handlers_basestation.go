@@ -916,6 +916,11 @@ func (s *BaseStationHandlers) GetBaseStationStats(ctx context.Context, req *pb.G
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidBasestationEUIFormat))
 	}
 
+	bs, err := s.resolveBaseStationForMetrics(ctx, eui, tenantID, grpcerrors.ErrTokenGetBaseStationStatsFailed)
+	if err != nil {
+		return nil, err
+	}
+
 	// Get message stats from storage
 	stats, err := s.statsStore.GetBaseStationMessageStats(ctx, tenantID, eui[:],
 		timestampToTime(req.StartTime), timestampToTime(req.EndTime))
@@ -940,17 +945,9 @@ func (s *BaseStationHandlers) GetBaseStationStats(ctx context.Context, req *pb.G
 		s.log.ErrorContext(ctx, LogFailedToGetLastSeenTimestamp, logger.FieldError, err)
 	}
 
-	// Get base station status from storage
-	bs, err := s.basestationSvc.GetByEUI(ctx, eui[:], tenantID)
-	var bsStatus string
-	if err == nil && bs != nil {
-		if bs.IsOnline {
-			bsStatus = grpcerrors.StatusOnline
-		} else {
-			bsStatus = grpcerrors.StatusOffline
-		}
-	} else {
-		bsStatus = grpcerrors.StatusOffline
+	bsStatus := grpcerrors.StatusOffline
+	if bs.IsOnline {
+		bsStatus = grpcerrors.StatusOnline
 	}
 
 	// Convert to protobuf response
