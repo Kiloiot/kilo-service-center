@@ -93,6 +93,7 @@ func convertMessageFilter(tenantID int64, filter *grpcservices.MessageFilters, l
 		dbFilter.Direction = &filter.Direction
 	}
 	dbFilter.Duplicate = filter.Duplicate
+	dbFilter.DuplicateSeenBy = filter.DuplicateSeenBy
 	dbFilter.DlOpen = filter.DlOpen
 	if filter.Profile != "" {
 		dbFilter.Profile = &filter.Profile

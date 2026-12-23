@@ -242,3 +242,82 @@ func TestSight_OwnIsTheViewersRecordOfItsOwnStationOnly(t *testing.T) {
 	_, ok = sight.Own(NoStation)
 	assert.False(t, ok)
 }
+
+func storedDuplicate(primary uint64, opID int64, stations ...uint64) *mioty.ULDataMessage {
+	duplicate := len(stations) > 1
+	msg := &mioty.ULDataMessage{ID: "d1", BsEui: primary, OpId: opID, Duplicate: &duplicate}
+	for i, station := range stations {
+		msg.BaseStations = append(msg.BaseStations, mioty.BaseStationReception{BsEui: station, RxTime: int64(i), Snr: float64(i)})
+	}
+	return msg
+}
+
+func seenDuplicate(t *testing.T, owned []uint64, stored *mioty.ULDataMessage) *mioty.ULDataMessage {
+	t.Helper()
+	r := &registry{owned: map[int64][]uint64{viewTenant: owned}}
+	sight, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant), UplinkStations(stored)...)
+	require.NoError(t, err)
+	return sight.Uplink(stored, NoStation)
+}
+
+func TestUplink_TwoForeignReceptionsAreNotADuplicateToTheViewer(t *testing.T) {
+	stored := storedDuplicate(otherStation, 41, otherStation, otherStation2)
+
+	seen := seenDuplicate(t, nil, stored)
+
+	require.NotNil(t, seen.Duplicate)
+	assert.False(t, *seen.Duplicate)
+	assert.True(t, *stored.Duplicate, "the stored uplink is untouched")
+}
+
+func TestUplink_OneOwnAndOneForeignReceptionAreADuplicate(t *testing.T) {
+	stored := storedDuplicate(otherStation, 41, otherStation, ownStation)
+
+	seen := seenDuplicate(t, []uint64{ownStation}, stored)
+
+	assert.True(t, *seen.Duplicate)
+}
+
+func TestUplink_OneOwnAndTwoForeignReceptionsAreADuplicate(t *testing.T) {
+	stored := storedDuplicate(otherStation, 41, otherStation, ownStation, otherStation2)
+
+	seen := seenDuplicate(t, []uint64{ownStation}, stored)
+
+	assert.True(t, *seen.Duplicate)
+	assert.Len(t, seen.BaseStations, 2)
+}
+
+func TestUplink_TwoOwnReceptionsAreADuplicate(t *testing.T) {
+	stored := storedDuplicate(ownStation, 41, ownStation, ownStation2)
+
+	seen := seenDuplicate(t, []uint64{ownStation, ownStation2}, stored)
+
+	assert.True(t, *seen.Duplicate)
+}
+
+func TestUplink_ADuplicateWithoutListedReceptionsIsNotShownAsOne(t *testing.T) {
+	stored := storedDuplicate(otherStation, 41)
+	duplicate := true
+	stored.Duplicate = &duplicate
+
+	seen := seenDuplicate(t, nil, stored)
+
+	assert.False(t, *seen.Duplicate)
+}
+
+func TestUplink_TheOperationIdOfAForeignPrimaryIsNotShown(t *testing.T) {
+	foreign := seenDuplicate(t, []uint64{ownStation}, storedDuplicate(otherStation, 41, otherStation, ownStation))
+	own := seenDuplicate(t, []uint64{ownStation}, storedDuplicate(ownStation, 42, ownStation, otherStation))
+
+	assert.Zero(t, foreign.OpId)
+	assert.Equal(t, int64(42), own.OpId)
+}
+
+func TestUplink_ThePacketCounterReuseStaysForEveryViewer(t *testing.T) {
+	stored := storedDuplicate(otherStation, 41, otherStation)
+	stored.PacketCntReused = true
+
+	seen := seenDuplicate(t, nil, stored)
+
+	assert.True(t, seen.PacketCntReused)
+}

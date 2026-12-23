@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,39 +16,103 @@ import (
 	_ "github.com/Kiloiot/kilo-service-center/KC-Core/api/gen/kilocenter/v1"
 )
 
+// The federation package (kilocenter.federation.v1) is left out of the scan:
+// it is the CE-to-ECE relay stream, which KC-Core only dials
+// (internal/adapters/federation) and never serves to a tenant, and its bs_eui
+// is internal to that link; TestFederationService_IsNeverServedToATenant keeps it so.
 const (
 	publicAPIPackage = "kilocenter.api.v1"
 	moduleRoot       = "../.."
 )
 
-var stationFieldName = regexp.MustCompile(`(?i)(bs_?eui|base_?stations?|serving_bs)`)
+// stationFieldName finds answer fields by name, booleans and counts included;
+// receptionDerivedFields names the fields that carry no such name yet derive
+// from how many or which stations received something.
+var stationFieldName = regexp.MustCompile(`(?i)(bs_?eui|base_?stations?|serving_bs|station|gateway|heard|(^|_)bs(_|$)|_bs$)`)
 
 // stationFieldProof says why an answer field that names or counts base
 // stations cannot reveal another tenant's: either the named test shows it is
 // hidden through stationview, or the reason says why the field only ever
 // carries the caller's own stations.
 type stationFieldProof struct {
-	test   string
+	tests  []string
 	reason string
 }
+
+func proven(tests ...string) stationFieldProof { return stationFieldProof{tests: tests} }
+
+var receptionDerivedFields = []protoreflect.FullName{
+	"kilocenter.api.v1.Message.duplicate",
+	"kilocenter.api.v1.BaseStationMessage.duplicate",
+	"kilocenter.api.v1.Message.op_id",
+	"kilocenter.api.v1.BaseStationMessage.op_id",
+	"kilocenter.api.v1.Event.source_name",
+	"kilocenter.api.v1.Event.title",
+	"kilocenter.api.v1.Event.description",
+	"kilocenter.api.v1.Event.data",
+	"kilocenter.api.v1.Alert.source_name",
+	"kilocenter.api.v1.Alert.title",
+	"kilocenter.api.v1.Alert.description",
+	"kilocenter.api.v1.ErrorGroup.source_name",
+	"kilocenter.api.v1.ErrorGroup.message",
+}
+
+// eventWrites prove that an event is written under a tenant without naming a
+// station of another tenant: the writers file their events masked, and the
+// events service reads only what is filed under the tenant.
+var eventWrites = proven(
+	"TestEvents_AnotherTenantsStationFindsNothing",
+	"TestRecordQueueAck_ForeignStationIsNotNamed",
+	"TestPropagationEvents_NeverCountTheNetworksStations",
+	"TestEndpointAttachmentFailureEventNamesNoSessionOrStation",
+	"TestADropEvictingAnotherTenantsPairFilesItsFinalReportUnderThatTenant",
+)
 
 const ownStationEndpoint = "admin or own-station endpoint, scoped by tenant: "
 
 var stationFieldProofs = map[protoreflect.FullName]stationFieldProof{
-	"kilocenter.api.v1.Message.bsEui":                          {test: "TestUplinks_NeverNameAnotherTenantsStation"},
-	"kilocenter.api.v1.Message.base_stations":                  {test: "TestUplinks_NeverNameAnotherTenantsStation"},
-	"kilocenter.api.v1.BaseStationReceptionInfo.bs_eui":        {test: "TestUplinks_NeverNameAnotherTenantsStation"},
-	"kilocenter.api.v1.BaseStationMessage.bs_eui":              {test: "TestUplinks_StreamsNeverNameAnotherTenantsStation"},
-	"kilocenter.api.v1.BaseStationMessage.base_stations":       {test: "TestUplinks_StreamsNeverNameAnotherTenantsStation"},
-	"kilocenter.api.v1.BaseStationMessageStats.bs_eui":         {test: "TestUplinks_AnotherTenantsStationAnswersLikeAnUnknownOne"},
-	"kilocenter.api.v1.DownlinkMessage.bs_eui":                 {test: "TestDownlinks_NeverNameAnotherTenantsStation"},
-	"kilocenter.api.v1.DLRXStatus.bs_eui":                      {test: "TestDLRXStatus_NeverNamesAnotherTenantsStation"},
-	"kilocenter.api.v1.DLRXStatusQuery.bs_eui":                 {test: "TestDLRXStatus_NeverNamesAnotherTenantsStation"},
-	"kilocenter.api.v1.EndPoint.serving_bs_eui":                {test: "TestEndpoint_NeverNamesOrCountsAnotherTenantsStation"},
-	"kilocenter.api.v1.AnalyticsOverview.active_base_stations": {test: "TestAnalytics_LeaveOutAnotherTenantsStations"},
-	"kilocenter.api.v1.ActivityAnalytics.unique_base_stations": {test: "TestAnalytics_LeaveOutAnotherTenantsStations"},
-	"kilocenter.api.v1.SignalQualityAnalytics.by_base_station": {test: "TestAnalytics_LeaveOutAnotherTenantsStations"},
-	"kilocenter.api.v1.Statistics.basestation_message_counts":  {test: "TestGetStatistics_CountsOnlyTheTenantsOwnStations"},
+	"kilocenter.api.v1.Message.bsEui":                          proven("TestUplinks_NeverNameAnotherTenantsStation"),
+	"kilocenter.api.v1.Message.base_stations":                  proven("TestUplinks_NeverNameAnotherTenantsStation"),
+	"kilocenter.api.v1.BaseStationReceptionInfo.bs_eui":        proven("TestUplinks_NeverNameAnotherTenantsStation"),
+	"kilocenter.api.v1.BaseStationMessage.bs_eui":              proven("TestUplinks_StreamsNeverNameAnotherTenantsStation"),
+	"kilocenter.api.v1.BaseStationMessage.base_stations":       proven("TestUplinks_StreamsNeverNameAnotherTenantsStation"),
+	"kilocenter.api.v1.BaseStationMessageStats.bs_eui":         proven("TestUplinks_AnotherTenantsStationAnswersLikeAnUnknownOne"),
+	"kilocenter.api.v1.DownlinkMessage.bs_eui":                 proven("TestDownlinks_NeverNameAnotherTenantsStation"),
+	"kilocenter.api.v1.DLRXStatus.bs_eui":                      proven("TestDLRXStatus_NeverNamesAnotherTenantsStation"),
+	"kilocenter.api.v1.DLRXStatusQuery.bs_eui":                 proven("TestDLRXStatus_NeverNamesAnotherTenantsStation"),
+	"kilocenter.api.v1.EndPoint.serving_bs_eui":                proven("TestEndpoint_NeverNamesOrCountsAnotherTenantsStation"),
+	"kilocenter.api.v1.AnalyticsOverview.active_base_stations": proven("TestAnalytics_LeaveOutAnotherTenantsStations"),
+	"kilocenter.api.v1.ActivityAnalytics.unique_base_stations": proven("TestAnalytics_LeaveOutAnotherTenantsStations"),
+	"kilocenter.api.v1.SignalQualityAnalytics.by_base_station": proven("TestAnalytics_LeaveOutAnotherTenantsStations"),
+	"kilocenter.api.v1.Statistics.basestation_message_counts":  proven("TestGetStatistics_CountsOnlyTheTenantsOwnStations"),
+	"kilocenter.api.v1.Message.duplicate":                      proven("TestUplinks_DuplicateFlagCountsOnlyWhatTheTenantSees", "TestUplink_TwoForeignReceptionsAreNotADuplicateToTheViewer"),
+	"kilocenter.api.v1.BaseStationMessage.duplicate":           proven("TestUplinks_DuplicateFlagCountsOnlyWhatTheTenantSees", "TestUplink_TwoForeignReceptionsAreNotADuplicateToTheViewer"),
+	"kilocenter.api.v1.Message.op_id":                          proven("TestUplinks_DuplicateFlagCountsOnlyWhatTheTenantSees", "TestUplink_TheOperationIdOfAForeignPrimaryIsNotShown"),
+	"kilocenter.api.v1.BaseStationMessage.op_id":               proven("TestUplinks_DuplicateFlagCountsOnlyWhatTheTenantSees", "TestUplink_TheOperationIdOfAForeignPrimaryIsNotShown"),
+	"kilocenter.api.v1.Event.source_name":                      eventWrites,
+	"kilocenter.api.v1.Event.title":                            eventWrites,
+	"kilocenter.api.v1.Event.description":                      eventWrites,
+	"kilocenter.api.v1.Event.data":                             eventWrites,
+	"kilocenter.api.v1.Alert.source_name":                      eventWrites,
+	"kilocenter.api.v1.Alert.title":                            eventWrites,
+	"kilocenter.api.v1.Alert.description":                      eventWrites,
+	"kilocenter.api.v1.ErrorGroup.source_name":                 eventWrites,
+	"kilocenter.api.v1.ErrorGroup.message":                     eventWrites,
+	"kilocenter.api.v1.BaseStation.bs_config": {
+		reason: ownStationEndpoint + "the configuration of a station the tenant registered",
+	},
+	"kilocenter.api.v1.OrganizationUser.is_base_station_admin": {
+		reason: "a role flag of the user in the tenant, not a station",
+	},
+	"kilocenter.api.v1.UserMembership.is_base_station_admin": {
+		reason: "a role flag of the user in the tenant, not a station",
+	},
+	"kilocenter.api.v1.User.is_base_station_manager": {
+		reason: "a role flag of the user in the tenant, not a station",
+	},
+	"kilocenter.api.v1.UserRoles.base_station_manager": {
+		reason: "a role flag of the user in the tenant, not a station",
+	},
 	"kilocenter.api.v1.Statistics.total_basestations": {
 		reason: ownStationEndpoint + "counts the tenant's registered stations (BaseStationRepository.GetStatistics filters by tenant_id)",
 	},
@@ -80,6 +145,10 @@ var stationFieldProofs = map[protoreflect.FullName]stationFieldProof{
 	},
 }
 
+func isReceptionDerived(name protoreflect.FullName) bool {
+	return slices.Contains(receptionDerivedFields, name)
+}
+
 func publicAnswerStationFields(t *testing.T) []protoreflect.FullName {
 	t.Helper()
 	var found []protoreflect.FullName
@@ -92,7 +161,7 @@ func publicAnswerStationFields(t *testing.T) []protoreflect.FullName {
 		seen[message.FullName()] = true
 		for i := 0; i < message.Fields().Len(); i++ {
 			field := message.Fields().Get(i)
-			if stationFieldName.MatchString(string(field.Name())) && field.Kind() != protoreflect.BoolKind {
+			if stationFieldName.MatchString(string(field.Name())) || isReceptionDerived(field.FullName()) {
 				found = append(found, field.FullName())
 			}
 			if field.Message() != nil {
@@ -140,7 +209,7 @@ func TestPublicAnswers_EveryStationFieldIsProvenHidden(t *testing.T) {
 		proof, listed := stationFieldProofs[name]
 		assert.True(t, listed, "%s names or counts base stations: hide it through stationview (pkg/stationview) and list it in stationFieldProofs with the test that proves it", name)
 		if listed {
-			assert.NotEqual(t, proof.test == "", proof.reason == "", "%s needs exactly one of a test or a reason", name)
+			assert.NotEqual(t, len(proof.tests) == 0, proof.reason == "", "%s needs exactly one of tests or a reason", name)
 		}
 	}
 }
@@ -152,8 +221,24 @@ func TestPublicAnswers_StationFieldProofsAreCurrent(t *testing.T) {
 	}
 	for name, proof := range stationFieldProofs {
 		assert.True(t, found[name], "%s is listed but no public answer carries it any more: remove the entry", name)
-		if proof.test != "" {
-			assert.True(t, testExists(t, proof.test), "%s names the test %s, which does not exist", name, proof.test)
+		for _, test := range proof.tests {
+			assert.True(t, testExists(t, test), "%s names the test %s, which does not exist", name, test)
 		}
 	}
+}
+
+func TestFederationService_IsNeverServedToATenant(t *testing.T) {
+	var servers []string
+	err := fs.WalkDir(os.DirFS(moduleRoot), ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.HasPrefix(path, "api/gen/") {
+			return err
+		}
+		source, err := fs.ReadFile(os.DirFS(moduleRoot), path)
+		if strings.Contains(string(source), "RegisterFederationServiceServer") {
+			servers = append(servers, path)
+		}
+		return err
+	})
+	require.NoError(t, err)
+	assert.Empty(t, servers, "a server for the federation stream makes its station fields reach a caller: scan the package in the guard instead")
 }

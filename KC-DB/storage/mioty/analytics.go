@@ -12,9 +12,13 @@ type ULDataMessageFilter struct {
 	SearchTerm *string // Optional search term for ep_eui or user_data
 	Direction  *string // Filter by direction: "uplink" | "downlink" | nil (all)
 	Duplicate  *bool   // SCACI §3.8.1 multi-base-station reception flag
-	DlOpen     *bool   // SCACI §3.8.1 dlOpen
-	Profile    *string // SCACI §3.8.1 profile
-	Mode       *string // SCACI §3.8.1 mode
+	// DuplicateSeenBy answers Duplicate as the tenant sees the uplink, not as
+	// stored: a tenant counts its own stations' receptions and, together, those
+	// of every other station as one.
+	DuplicateSeenBy *int64
+	DlOpen          *bool   // SCACI §3.8.1 dlOpen
+	Profile         *string // SCACI §3.8.1 profile
+	Mode            *string // SCACI §3.8.1 mode
 	// StoredSince keeps the uplinks the database stored at or after it.
 	StoredSince *time.Time
 	Limit       int

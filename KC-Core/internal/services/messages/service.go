@@ -120,6 +120,18 @@ func (s *Service) knowsFilter(ctx context.Context, tenantID int64, filters *grpc
 	return s.knows(ctx, tenantID, filters.BsEui)
 }
 
+// asked is the filter with its duplicate flag asked as the caller sees the
+// uplink: the stored flag counts every station's reception, which a tenant
+// must not learn.
+func (s *Service) asked(ctx context.Context, tenantID int64, filters *grpcservices.MessageFilters) *grpcservices.MessageFilters {
+	if filters == nil || filters.Duplicate == nil || stationview.Caller(ctx, tenantID).Admin {
+		return filters
+	}
+	scoped := *filters
+	scoped.DuplicateSeenBy = &tenantID
+	return &scoped
+}
+
 // ListMessages returns messages for the given tenant with optional filters.
 func (s *Service) ListMessages(ctx context.Context, tenantID int64, filters *grpcservices.MessageFilters, limit, offset int) ([]*mioty.ULDataMessage, int64, error) {
 	// Direction guard: base station messages are uplink-only in storage
@@ -136,7 +148,7 @@ func (s *Service) ListMessages(ctx context.Context, tenantID int64, filters *grp
 		return []*mioty.ULDataMessage{}, 0, err
 	}
 
-	messages, total, err := s.messageStore.List(ctx, tenantID, filter, limit, offset)
+	messages, total, err := s.messageStore.List(ctx, tenantID, s.asked(ctx, tenantID, filter), limit, offset)
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogMessageListFailed, logger.FieldTenantID, tenantID, logger.FieldError, err)
 		return nil, 0, fmt.Errorf("%w: %w", ErrListMessages, err)
@@ -181,7 +193,7 @@ func (s *Service) ListBaseStationMessages(ctx context.Context, tenantID int64, b
 		return []*mioty.ULDataMessage{}, 0, err
 	}
 
-	messages, total, err := s.messageStore.ListByBaseStation(ctx, tenantID, bsEui, filters, limit, offset)
+	messages, total, err := s.messageStore.ListByBaseStation(ctx, tenantID, bsEui, s.asked(ctx, tenantID, filters), limit, offset)
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogMessageListBaseStationFailed, logger.FieldTenantID, tenantID, logger.FieldError, err)
 		return nil, 0, fmt.Errorf("%w: %w", ErrListBaseStationMessages, err)
@@ -295,6 +307,7 @@ func (s *Service) streamUplinks(ctx context.Context, tenantID int64, bsEui []byt
 		close(ch)
 		return ch
 	}
+	filters = s.asked(ctx, tenantID, filters)
 	return streampoll.Stream(ctx, s.streamPollInterval, s.streamBatchSize, streampoll.Source[*mioty.ULDataMessage]{
 		Fetch: func(ctx context.Context, since *time.Time, offset int) ([]*mioty.ULDataMessage, error) {
 			stored, err := s.messageStore.ListStored(ctx, tenantID, bsEui, filters, since, s.streamBatchSize, offset)

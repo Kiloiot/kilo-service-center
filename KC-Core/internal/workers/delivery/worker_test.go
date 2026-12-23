@@ -310,7 +310,11 @@ func TestWorker_SCACIDeliveryLeavesTheStoredMessageUnchanged(t *testing.T) {
 	f.worker.DrainOnce(testutil.TestContext())
 
 	require.Len(t, f.scaci.msgs, 1)
-	assert.Equal(t, stored, f.scaci.msgs[0])
+	delivered := *f.scaci.msgs[0]
+	require.NotNil(t, delivered.Duplicate)
+	assert.False(t, *delivered.Duplicate, "the tenant sees the receptions of its own stations, none here")
+	delivered.Duplicate = stored.Duplicate
+	assert.Equal(t, stored, &delivered)
 	require.NotNil(t, stored.Duplicate)
 	assert.True(t, *stored.Duplicate, "the stored message keeps its own duplicate flag")
 	assert.Equal(t, []uuid.UUID{id}, f.outbox.delivered)

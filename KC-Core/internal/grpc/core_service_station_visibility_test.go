@@ -162,8 +162,12 @@ func (everRegistered) Start(_ context.Context, _ int64, _ []byte, requested *tim
 // sharedNetworkService serves the uplinks through the real listing service
 // and storage adapter; each tenant owns one station.
 func sharedNetworkService() *CoreService {
+	return serviceOver(newSharedNetwork())
+}
+
+func serviceOver(network *sharedNetwork) *CoreService {
 	owners := stationtest.Owners{sharedTenant: {sharedOwnBS}, sharedOtherTenant: {sharedOtherBS, sharedOtherBS2}}
-	listing := messagesservice.New(adapters.NewMessageListingStoreAdapter(newSharedNetwork()), everRegistered{},
+	listing := messagesservice.New(adapters.NewMessageListingStoreAdapter(network), everRegistered{},
 		stationtest.Directory(owners), sharedPoll, time.Second, streamwake.NewSignal(), 0, logger.NewNop())
 	return testCoreService(coreFields{
 		log: testLogger{}, msgListingSvc: listing, activitySvc: activity.New(noEvents{}, listing, logger.NewNop()),
@@ -367,4 +371,64 @@ func TestUplinks_AnAdministratorSeesEveryStation(t *testing.T) {
 	listed, err := svc.ListBaseStationMessages(ctx, &pb.ListBaseStationMessagesRequest{BsEui: other, PageSize: sharedPageSize})
 	require.NoError(t, err)
 	assert.Len(t, listed.Messages, 1)
+}
+
+const sharedForeignOnlyID = "6a0f4d1e-2b3c-4d5e-8f60-718293a4b5c7"
+
+// networkWithAForeignOnlyDouble adds an uplink of the tenant's endpoint that
+// two other tenants' stations heard and the tenant's own did not: the stored
+// uplink is a duplicate, the tenant's view of it a single reception.
+func networkWithAForeignOnlyDouble() *sharedNetwork {
+	network := newSharedNetwork()
+	stored := true
+	network.uplinks[0].Duplicate = &stored
+	network.uplinks = append(network.uplinks, &mioty.ULDataMessage{
+		ID: sharedForeignOnlyID, CommandType: mioty.CmdULData, TenantID: sharedTenant, EpEui: sharedEndpoint,
+		BsEui: sharedOtherBS, OpId: 41, RxTime: time.Now().UnixNano(), StoredAt: time.Now().Add(time.Hour),
+		RSSI: sharedOtherRssi, SNR: sharedOtherSnr, UserData: []byte{0x43}, Duplicate: &stored,
+		BaseStations: []mioty.BaseStationReception{
+			{BsEui: sharedOtherBS, Rssi: sharedOtherRssi, Snr: sharedOtherSnr},
+			{BsEui: sharedOtherBS2, Rssi: sharedWeakRssi, Snr: sharedWeakSnr},
+		},
+	})
+	return network
+}
+
+func TestUplinks_DuplicateFlagCountsOnlyWhatTheTenantSees(t *testing.T) {
+	svc := serviceOver(networkWithAForeignOnlyDouble())
+	ctx := sharedTenantCtx()
+	own := mioty.FormatEUI64(sharedOwnBS)
+
+	foreignOnly, err := svc.GetMessage(ctx, &pb.GetMessageRequest{Id: sharedForeignOnlyID})
+	require.NoError(t, err)
+	assert.False(t, foreignOnly.Duplicate, "two foreign receptions read as one")
+	assert.Zero(t, foreignOnly.OpId, "the operation id of another tenant's station stays hidden")
+
+	shared, err := svc.GetMessage(ctx, &pb.GetMessageRequest{Id: sharedUplinkID})
+	require.NoError(t, err)
+	assert.True(t, shared.Duplicate, "the tenant's own reception and the foreign ones are two")
+
+	listed, err := svc.ListMessages(ctx, &pb.ListMessagesRequest{PageSize: sharedPageSize})
+	require.NoError(t, err)
+	flags := map[string]bool{}
+	for _, message := range listed.Messages {
+		flags[message.Id] = message.Duplicate
+	}
+	assert.Equal(t, map[string]bool{sharedUplinkID: true, sharedForeignOnlyID: false}, flags)
+
+	station, err := svc.ListBaseStationMessages(ctx, &pb.ListBaseStationMessagesRequest{BsEui: own, PageSize: sharedPageSize})
+	require.NoError(t, err)
+	require.Len(t, station.Messages, 1)
+	assert.True(t, station.Messages[0].Duplicate)
+
+	feed := receiveUntil(t, func(stream *collectingStream[pb.Message]) error {
+		return serviceOver(networkWithAForeignOnlyDouble()).StreamMessages(&pb.StreamMessagesRequest{}, stream)
+	})
+	for _, message := range feed {
+		assert.Equal(t, message.Id == sharedUplinkID, message.Duplicate, message.Id)
+	}
+
+	admin, err := svc.GetMessage(sharedAdminCtx(), &pb.GetMessageRequest{Id: sharedForeignOnlyID})
+	require.NoError(t, err)
+	assert.True(t, admin.Duplicate, "an administrator sees the stored flag")
 }

@@ -64,16 +64,22 @@ func (s Sight) Uplinks(msgs []*mioty.ULDataMessage, standIn uint64) []*mioty.ULD
 // reception by another tenant's station names standIn instead; when such a
 // station is the primary receiver, the strongest reception by a station the
 // viewer may know takes its place, and without one the uplink keeps its
-// radio values under standIn.
+// radio values under standIn. What the stored uplink derives from how many
+// stations heard it, its duplicate flag, is counted again over the receptions
+// the viewer sees, and the operation id of a station the viewer may not know
+// is dropped.
 func (s Sight) Uplink(msg *mioty.ULDataMessage, standIn uint64) *mioty.ULDataMessage {
 	if msg == nil || s.everything {
 		return msg
 	}
 	seen := *msg
 	seen.BaseStations = s.receptions(msg.BaseStations, standIn)
+	duplicate := len(seen.BaseStations) > 1
+	seen.Duplicate = &duplicate
 	if s.Shows(msg.BsEui) {
 		return &seen
 	}
+	seen.OpId = 0
 	if own, ok := s.strongestOwn(msg.BaseStations); ok {
 		seen.BsEui, seen.RxTime, seen.RxDuration = own.BsEui, own.RxTime, own.RxDuration
 		seen.SNR, seen.RSSI, seen.EqSnr, seen.Subpackets = own.Snr, own.Rssi, own.EqSnr, own.Subpackets

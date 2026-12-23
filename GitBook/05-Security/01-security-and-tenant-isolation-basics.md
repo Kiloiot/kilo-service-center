@@ -239,7 +239,9 @@ are. System administrators see every base station.
   unnamed reception with the strongest signal (its `snr`, `rssi` and subpackets) of them, so the
   number of such stations stays hidden. Your own stations' receptions are listed as they are. When
   another tenant's station received an uplink first and one of your own stations received it too,
-  the uplink is reported with your station's strongest reception.
+  the uplink is reported with your station's strongest reception. The `duplicate` flag and its
+  filter are true only when you see more than one reception, so two receptions by other tenants'
+  stations read as one, and the `op_id` of another tenant's station is left empty.
 - **KC-Web and the API** leave another tenant's base station unnamed (an empty `bs_eui`) in
   messages and their exports, the downlink queue and downlink results, DL RX status, an endpoint's
   serving base station, and events. Base station counts (dashboard, analytics, statistics, endpoint

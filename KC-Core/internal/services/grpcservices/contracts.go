@@ -617,9 +617,11 @@ type MessageFilters struct {
 	EndTime   *time.Time
 	Direction string // Filter by direction: DirectionUplink | DirectionDownlink | "" (all)
 	Duplicate *bool  // SCACI §3.8.1 multi-base-station reception flag
-	DlOpen    *bool  // SCACI §3.8.1 dlOpen
-	Profile   string // SCACI §3.8.1 profile
-	Mode      string // SCACI §3.8.1 mode
+	// DuplicateSeenBy is the tenant whose view answers Duplicate; nil asks the stored flag.
+	DuplicateSeenBy *int64
+	DlOpen          *bool  // SCACI §3.8.1 dlOpen
+	Profile         string // SCACI §3.8.1 profile
+	Mode            string // SCACI §3.8.1 mode
 }
 
 // IntegrationCreateRequest contains fields for creating an integration
