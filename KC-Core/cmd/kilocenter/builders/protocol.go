@@ -64,6 +64,7 @@ type ProtocolServers struct {
 	EndpointOwners      bssci.EndpointOwnerResolver
 	DownlinkReclaimer   *bssciservices.DownlinkReclaimer
 	BlueprintResolver   *blueprintresolver.ResolverService // decodes uplinks; also finds what pinning pins
+	BlueprintDecoder    *blueprintresolver.DecoderService  // the one payload decoder; the decode preview uses it too
 }
 
 // BuildProtocolServers constructs and starts BSSCI and (optionally) SCACI servers.
@@ -547,6 +548,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		EndpointOwners:      endpointOwners,
 		DownlinkReclaimer:   downlinkReclaimer,
 		BlueprintResolver:   resolverSvc,
+		BlueprintDecoder:    decoderSvc,
 	}, nil
 }
 
