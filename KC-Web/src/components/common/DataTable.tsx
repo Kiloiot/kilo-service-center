@@ -49,7 +49,7 @@ export interface DataTablePaging {
 interface DataTableProps<T> {
   columns: readonly DataTableColumn<T>[];
   rows: readonly T[];
-  rowKey: (row: T) => string;
+  rowKey: (row: T, index: number) => string;
   emptyMessage: string;
   isLoading?: boolean;
   error?: Error | null;
@@ -165,8 +165,8 @@ export function DataTable<T>({
             </TableRow>
           </TableHead>
           <TableBody>
-            {rows.map((row) => {
-              const key = rowKey(row);
+            {rows.map((row, index) => {
+              const key = rowKey(row, index);
               const open = expanded.has(key);
               return (
                 <Fragment key={key}>
