@@ -315,9 +315,6 @@ export class BaseStation extends jspb.Message {
   getSessionStartedAt(): google_protobuf_timestamp_pb.Timestamp | undefined;
   setSessionStartedAt(value?: google_protobuf_timestamp_pb.Timestamp): void;
 
-  getIsNetworkApproved(): boolean;
-  setIsNetworkApproved(value: boolean): void;
-
   serializeBinary(): Uint8Array;
   toObject(includeInstance?: boolean): BaseStation.AsObject;
   static toObject(includeInstance: boolean, msg: BaseStation): BaseStation.AsObject;
@@ -356,7 +353,6 @@ export namespace BaseStation {
     certificateExpiresAt?: google_protobuf_timestamp_pb.Timestamp.AsObject,
     tlsCertFingerprint: string,
     sessionStartedAt?: google_protobuf_timestamp_pb.Timestamp.AsObject,
-    isNetworkApproved: boolean,
   }
 }
 
@@ -983,30 +979,6 @@ export namespace UpdateBaseStationEuiRequest {
   export type AsObject = {
     bsEui: string,
     newBsEui: string,
-  }
-}
-
-export class SetBaseStationNetworkApprovalRequest extends jspb.Message {
-  getBsEui(): string;
-  setBsEui(value: string): void;
-
-  getApproved(): boolean;
-  setApproved(value: boolean): void;
-
-  serializeBinary(): Uint8Array;
-  toObject(includeInstance?: boolean): SetBaseStationNetworkApprovalRequest.AsObject;
-  static toObject(includeInstance: boolean, msg: SetBaseStationNetworkApprovalRequest): SetBaseStationNetworkApprovalRequest.AsObject;
-  static extensions: {[key: number]: jspb.ExtensionFieldInfo<jspb.Message>};
-  static extensionsBinary: {[key: number]: jspb.ExtensionFieldBinaryInfo<jspb.Message>};
-  static serializeBinaryToWriter(message: SetBaseStationNetworkApprovalRequest, writer: jspb.BinaryWriter): void;
-  static deserializeBinary(bytes: Uint8Array): SetBaseStationNetworkApprovalRequest;
-  static deserializeBinaryFromReader(message: SetBaseStationNetworkApprovalRequest, reader: jspb.BinaryReader): SetBaseStationNetworkApprovalRequest;
-}
-
-export namespace SetBaseStationNetworkApprovalRequest {
-  export type AsObject = {
-    bsEui: string,
-    approved: boolean,
   }
 }
 
