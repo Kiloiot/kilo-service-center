@@ -432,6 +432,7 @@ const (
 	eventDescResumeRefused           = "The base station refused the offered session resume; the session was retired and its next connect starts a new session"
 	eventDescEndpointAttached        = "Endpoint successfully attached to network"
 	eventDescEndpointDetached        = "Endpoint successfully detached from network"
+	eventDescEndpointDetachRefused   = "The endpoint stays attached: only a base station of its own tenant can detach it"
 	eventReasonNoConnectedBS         = "No connected base stations available"
 	eventDescNoBSForAttachPropagate  = "No connected base stations available to propagate attach"
 	eventDescNoBSForDetachPropagate  = "No connected base stations available to propagate detach"

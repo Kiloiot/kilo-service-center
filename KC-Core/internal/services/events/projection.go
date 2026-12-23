@@ -164,6 +164,7 @@ var detailProjection = map[string][]string{
 	models.EventTypeSCACIConnectRefused:        {detailKeySessionID, detailKeyAcEui, detailKeyRemoteAddr, detailKeyErrorToken, detailKeyMessage, detailKeyCount, detailKeyFirstSeen, detailKeyLastSeen},
 	models.EventTypeEndpointAttached:           radioAttachKeys,
 	models.EventTypeEndpointDetached:           radioAttachKeys,
+	models.EventTypeEndpointDetachRefused:      {detailKeyEpEui, detailKeyOperation},
 	models.EventTypeDetachPropagateCompleted:   propagateKeys,
 	models.EventTypeBaseStationOnline:          connectivityKeys,
 	models.EventTypeBaseStationOffline:         connectivityKeys,

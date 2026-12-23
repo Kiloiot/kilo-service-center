@@ -211,8 +211,10 @@ const (
 // Realtime event types (category: endpoint, basestation, bssci)
 // NOTE: Underscore format preserved for backward compatibility with existing DB rows
 const (
-	EventTypeEndpointAttached         = "endpoint_attached"
-	EventTypeEndpointDetached         = "endpoint_detached"
+	EventTypeEndpointAttached = "endpoint_attached"
+	EventTypeEndpointDetached = "endpoint_detached"
+	// EventTypeEndpointDetachRefused records a detach a base station of another tenant reported, which leaves the endpoint attached.
+	EventTypeEndpointDetachRefused    = "endpoint_detach_refused"
 	EventTypeBaseStationOnline        = "basestation_online"
 	EventTypeBaseStationOffline       = "basestation_offline"
 	EventTypeDetachPropagateCompleted = "detach_propagate_completed"
@@ -303,8 +305,8 @@ const (
 	EventTitleEndpointDetachedViaBS = "Endpoint %s detached via BS %s"
 	// EventTitleEndpointAttachedViaForeignBS titles an endpoint attach heard by a base station of another tenant.
 	EventTitleEndpointAttachedViaForeignBS = "Endpoint %s attached via a base station of another tenant"
-	// EventTitleEndpointDetachedViaForeignBS titles an endpoint detach heard by a base station of another tenant.
-	EventTitleEndpointDetachedViaForeignBS = "Endpoint %s detached via a base station of another tenant"
+	// EventTitleEndpointDetachRefused titles a detach a base station of another tenant reported.
+	EventTitleEndpointDetachRefused = "Detach of endpoint %s via a base station of another tenant ignored"
 	// EventTitlePendingOperationDropped is the title format for a pending
 	// operation skipped during session resume (operation type, operation ID).
 	EventTitlePendingOperationDropped = "Pending operation %s %d dropped during session resume"

@@ -408,6 +408,7 @@ export const EVENT_OPERATION_TYPES = {
   epStat: [
     "endpoint_attached",
     "endpoint_detached",
+    "endpoint_detach_refused",
     "endpoint_attach_failed",
     "endpoint_detach_failed",
     "attach_operation_failed",

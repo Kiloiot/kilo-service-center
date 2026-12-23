@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **A base station of another organization cannot detach your endpoint.** It still relays the
+  endpoint's uplinks, but a detach it reports leaves the endpoint attached and is recorded on the
+  endpoint as `endpoint_detach_refused`; your own base stations detach it as before.
+
 - **Base stations never receive the pre-shared key of an endpoint that attached over the air.**
   When that key is edited after the attach, every base station keeps receiving the session key the
   endpoint attached with, until it attaches again; before, they received the new pre-shared key.
