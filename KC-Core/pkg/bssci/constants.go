@@ -396,13 +396,9 @@ const (
 // Attach-signature CMAC IV layout (MIOTY radio spec §3.7.1.3, Fig. 3-15):
 // [EUI64 (8) | 0xFF | 0x00 | attach counter (4, big-endian) | 0xFF 0xFF].
 const (
-	attachIVPadFF         = 0xFF
-	attachIVPad00         = 0x00
-	attachIVSize          = 16
-	attachIVPadFFOffset   = 8
-	attachIVPad00Offset   = 9
-	attachIVCounterOffset = 10
-	attachIVTrailerOffset = 14
+	attachIVMarker  = 0xFF
+	attachIVFlags   = 0x00
+	attachIVTrailer = 0xFFFF
 )
 
 // MessagePack map markers used for encoding detection (fixmap range and the

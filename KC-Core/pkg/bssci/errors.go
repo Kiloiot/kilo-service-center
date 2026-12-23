@@ -61,9 +61,7 @@ func catalogErrorOf(err error) *CatalogError {
 // Sentinel errors returned by this package; callers match them with errors.Is.
 var (
 	errCryptoSignatureMismatch      = errors.New("signature mismatch")
-	errKeyMustBeExactly16           = errors.New("key must be exactly 16 bytes")
 	errSignatureMustBeExactly4Bytes = errors.New("signature must be exactly 4 bytes")
-	errNonceMustBeExactly4Bytes     = errors.New("nonce must be exactly 4 bytes")
 	errNoValidSubpacketArraysFound  = errors.New("no valid subpacket arrays found")
 )
 
