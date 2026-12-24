@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-24
+
 > **Upgrade note:** migration 000198 builds an index on the event log in its default order. It
 > builds without blocking writes, and on a large events table it takes a while. If the build fails,
 > the migration is left marked as failed with an unusable index: drop the index with
@@ -1355,6 +1357,8 @@ device management, payload blueprints, downlinks, and MQTT integration.
 
 - Container images are built and published automatically for every release.
 
+[2.2.0]: https://github.com/Kiloiot/kilo-service-center/compare/v2.1.0...v2.2.0
+[2.1.0]: https://github.com/Kiloiot/kilo-service-center/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Kiloiot/kilo-service-center/compare/v1.3.0...v2.0.0
 [1.3.0]: https://github.com/Kiloiot/kilo-service-center/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Kiloiot/kilo-service-center/compare/v1.1.2...v1.2.0
