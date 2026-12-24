@@ -39,6 +39,7 @@ export const EndpointTextField: React.FC<EndpointTextFieldProps> = ({
   label,
   helper,
   size = HALF_WIDTH,
+  placeholder,
   ...textFieldProps
 }) => (
   <Grid size={size}>
@@ -53,6 +54,9 @@ export const EndpointTextField: React.FC<EndpointTextFieldProps> = ({
       required={
         ENDPOINT_REQUIRED_FIELDS.has(field) && !form.storedKeys.has(field)
       }
+      placeholder={placeholder}
+      // MUI hides a placeholder under a resting label.
+      slotProps={placeholder ? { inputLabel: { shrink: true } } : undefined}
       {...textFieldProps}
     />
   </Grid>
