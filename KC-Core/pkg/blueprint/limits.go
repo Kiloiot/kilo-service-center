@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/jsonb"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/jsonb"
 )
 
 // Every uplink interprets its blueprint again, so these limits bound what one uplink can cost.
