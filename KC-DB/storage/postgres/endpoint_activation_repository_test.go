@@ -178,7 +178,7 @@ func TestEndpointSetup_ANewNetworkKeyOfAPreAttachedEndpointEndsItsOldSession(t *
 			}))
 
 			const heard, proven = int64(900), int64(890)
-			_, err := f.db.Exec(`UPDATE endpoints SET packet_cnt = $2 WHERE id = $1`, f.endpoint.ID, heard)
+			_, err := f.db.Exec(`UPDATE endpoints SET packet_cnt = $2, ep_status = 'attached' WHERE id = $1`, f.endpoint.ID, heard)
 			require.NoError(t, err)
 			_, err = f.db.Exec(`INSERT INTO application_packet_counters (endpoint_id, tenant_id, counter_kind, key_check, counter, packet_cnt, rx_time)
 				VALUES ($1, $2, 'network', $3, $4, $4, 1)`, f.endpoint.ID, activationTestTenant, bytes.Repeat([]byte{7}, 32), proven)
@@ -190,6 +190,14 @@ func TestEndpointSetup_ANewNetworkKeyOfAPreAttachedEndpointEndsItsOldSession(t *
 			require.NoError(t, f.endpoints.Update(ctx, endpoint))
 			assert.Equal(t, !c.ended, endpoint.HasSession, "the saved endpoint tells whether it still has a session")
 			assert.Equal(t, !c.ended, f.stored(t).HasSession)
+			candidates, err := f.endpoints.ListStationCandidates(ctx, 0, false, 0, listingPageSize)
+			require.NoError(t, err)
+			for _, candidate := range candidates.Endpoints {
+				if candidate.ID == f.endpoint.ID {
+					assert.Equal(t, !c.ended, candidate.HasSession, "the list for base stations tells the same")
+				}
+			}
+			assert.Contains(t, endpointIDs(candidates.Endpoints), f.endpoint.ID)
 
 			_, err = sessions.GetActive(ctx, itoa(f.endpoint.ID))
 			var known struct {
