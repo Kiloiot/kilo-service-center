@@ -70,6 +70,9 @@ func (s *Server) reconstitueAttachPropagateMessage(sanitizedMsg, metadata map[st
 // attachment decision (BSSCI §5.8).
 func (s *Server) SendAttachPropagateBySessionID(ctx context.Context, sessionID string, endpoint *models.EndPoint) error {
 	nwkSnKey, err := s.sessionKeys.NetworkSessionKey(ctx, endpoint)
+	if errors.Is(err, ErrAwaitingJoin) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("%s: %w", ResolveErrorMessage(errNetworkSessionKeyUnavailable), err)
 	}
@@ -172,13 +175,17 @@ func (s *Server) propagationSession(sessionID string) (*Session, error) {
 // its owner when known and the decision the propagate distributes.
 func propagateRecordMetadata(endpoint PropagatedEndpoint) map[string]interface{} {
 	metadata := map[string]interface{}{models.EventDetailKeyEpEui: mioty.FormatEUI64(endpoint.EUI)}
-	if endpoint.hasOwner() {
+	if endpoint.TenantID > 0 {
 		metadata[metadataKeyTenantID] = endpoint.TenantID
+	}
+	if endpoint.ID > 0 {
 		metadata[metadataKeyEndpointID] = endpoint.ID
 	}
 	if endpoint.DecidedAt != nil {
 		metadata[metadataKeyAttachmentDecidedAt] = endpoint.DecidedAt.UnixNano()
 	}
+	metadata[metadataKeySetupNumber] = endpoint.SetupNumber
+	metadata[metadataKeySessionNumber] = endpoint.SessionNumber
 	return metadata
 }
 
@@ -211,6 +218,7 @@ func (s *Server) persistAndSendPropagate(session *Session, opID int64, command s
 	euiBytes := storedEUI(endpointEUI)
 	if err := s.pendingOps.persist(s.safeCtx(), session, opID, command, record, euiBytes[:], metadata); err != nil {
 		s.logger.ErrorContext(s.safeCtx(), LogBSSCIFailedToPersistPendingOperation, logger.FieldError, err)
+		s.propagateFailed(session)
 		return err
 	}
 	err := s.sendMessage(session, frame)
@@ -221,6 +229,7 @@ func (s *Server) persistAndSendPropagate(session *Session, opID int64, command s
 		s.closeTransportAfterWriteFailure(session, opID, err)
 		return err
 	}
+	s.propagateFailed(session)
 	if cleanupErr := s.pendingOps.remove(s.sessionContext(session), session, opID); cleanupErr != nil {
 		s.logger.ErrorContext(s.safeCtx(), LogBSSCIFailedToClearPersistedPendingOperation,
 			logger.FieldSessionID, session.DbSessionID,
@@ -251,7 +260,7 @@ func (s *Server) handleAttachPropagateResponse(session *Session, msg *Message, d
 
 // handleDetachPropagateResponse answers a detPrpRsp (BSSCI §5.9.2) for a
 // detPrp in flight on this session; the detachment was recorded before it
-// was sent, so completion records nothing.
+// was sent, so completion records only the station's answer.
 func (s *Server) handleDetachPropagateResponse(session *Session, msg *Message, data map[string]interface{}) error {
 	op := s.propagateInFlight(session, msg, mioty.CmdDetachPropagate)
 	if op == nil {
@@ -264,7 +273,7 @@ func (s *Server) handleDetachPropagateResponse(session *Session, msg *Message, d
 		LogBSSCIDetachPropagateAcceptedByBaseStation, LogBSSCIFailedToSendDetachPropagateComplete); err != nil {
 		return err
 	}
-	s.removeOperationRecord(session, op.OperationID)
+	s.settleDetachPropagate(session, op)
 	return nil
 }
 
@@ -306,20 +315,38 @@ func (s *Server) completePropagate(session *Session, opID int64, completeCommand
 	return nil
 }
 
-// settleAttachPropagate settles an attach propagate after attPrpCmp: the
-// station discarded the downlinks it held for the endpoint, and the decision
-// it carried is recorded as propagated while it stands. Only a station of the
-// owner's tenant may become the station the unheard endpoint's downlinks wait
-// at; a station of another tenant serves it only once it hears it.
+// settleAttachPropagate settles an attach propagate after attPrpCmp. The
+// station discarded the downlinks it held for the endpoint, so they return to
+// pending, and the decision is recorded as propagated, before the answer is
+// recorded: a step that fails leaves the endpoint unconfirmed and it is
+// worked again, and both steps are bound to the propagate's time and so safe
+// to repeat. Only a station of the owner's tenant may become the station the
+// unheard endpoint's downlinks wait at. An answer for a decision that no
+// longer stands confirms nothing, but the station now holds a key it must not
+// hold, so a detach follows.
 func (s *Server) settleAttachPropagate(session *Session, op *PendingOperation) {
 	s.removeOperationRecord(session, op.OperationID)
-	record, ok := attachPropagateRecordOf(op.Metadata)
+	record, ok := propagateRecordOf(op.Metadata)
 	if !ok {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCIMissingTenantInMetadata, logger.FieldOpID, op.OperationID)
 		return
 	}
 	ownerCtx := pkgcontext.WithTenantID(s.safeCtx(), record.TenantID)
-	s.reclaimEndpointQueue(ownerCtx, session, record.TenantID, record.EUI, op.CreatedAt)
+	s.synchronizeAgainWhileStateUnknown(ownerCtx, session)
+	stands, err := s.propagatedAttachments.AttachmentStands(ownerCtx, record.TenantID, record.ID, record.DecidedAt)
+	if err != nil {
+		s.logger.WarnContext(ownerCtx, LogBSSCIFailedToCheckAttachmentStands, logger.FieldEpEui, record.EUI, logger.FieldError, err)
+		s.propagateFailed(session)
+		return
+	}
+	if !stands {
+		s.holdUntilDetached(ownerCtx, session, record)
+		return
+	}
+	if err := s.reclaimEndpointQueue(ownerCtx, session, record.TenantID, record.EUI, op.CreatedAt); err != nil {
+		s.propagateFailed(session)
+		return
+	}
 	var serving *uint64
 	if session.ownedBy(record.TenantID) {
 		station := session.BaseStationEUI
@@ -330,7 +357,26 @@ func (s *Server) settleAttachPropagate(session *Session, op *PendingOperation) {
 			logger.FieldEpEui, record.EUI,
 			logger.FieldOpID, op.OperationID,
 			logger.FieldError, err)
+		s.propagateFailed(session)
+		return
 	}
+	s.confirmStationDecision(ownerCtx, session, record, models.DecisionAttached)
+}
+
+// settleDetachPropagate settles a detach propagate after detPrpCmp: the
+// station's answer is recorded for the decision it carried.
+func (s *Server) settleDetachPropagate(session *Session, op *PendingOperation) {
+	s.removeOperationRecord(session, op.OperationID)
+	record, ok := propagateRecordOf(op.Metadata)
+	if !ok {
+		return
+	}
+	ownerCtx := pkgcontext.WithTenantID(s.safeCtx(), record.TenantID)
+	s.synchronizeAgainWhileStateUnknown(ownerCtx, session)
+	if s.confirmStationDecision(ownerCtx, session, record, models.DecisionDetached) {
+		return
+	}
+	s.forgetRemovedEndpoint(ownerCtx, session, record)
 }
 
 // removeOperationRecord removes a resolved operation's recovery record, so a
@@ -344,16 +390,19 @@ func (s *Server) removeOperationRecord(session *Session, opID int64) {
 	}
 }
 
-// attachPropagateRecordOf reads the endpoint, owner and decision an attach
-// propagate recovery record carries; ok is false without the endpoint or its
-// owner. The decision is nil for an attachment recorded before decisions
-// were timed.
-func attachPropagateRecordOf(metadata map[string]interface{}) (PropagatedEndpoint, bool) {
+// propagateRecordOf reads the endpoint, owner and decision a propagate
+// recovery record carries; ok is false without the endpoint or its owner. The
+// decision is nil for an attachment recorded before decisions were timed, and
+// the setup and session are zero for a record written before they were kept,
+// which no decision can match.
+func propagateRecordOf(metadata map[string]interface{}) (PropagatedEndpoint, bool) {
 	eui, hasEUI := parseMetadataEUI(metadata[models.EventDetailKeyEpEui])
 	tenantID, hasTenant := getNumericField(metadata, metadataKeyTenantID)
 	endpointID, hasID := getNumericField(metadata, metadataKeyEndpointID)
-	endpoint := PropagatedEndpoint{EUI: eui, TenantID: tenantID, ID: endpointID}
-	if !hasEUI || !hasTenant || !hasID || !endpoint.hasOwner() {
+	setupNumber, _ := getNumericField(metadata, metadataKeySetupNumber)
+	sessionNumber, _ := getNumericField(metadata, metadataKeySessionNumber)
+	endpoint := PropagatedEndpoint{EUI: eui, TenantID: tenantID, ID: endpointID, SetupNumber: setupNumber, SessionNumber: sessionNumber}
+	if !hasEUI || !hasTenant || tenantID <= 0 || (hasID && endpointID < 0) {
 		return PropagatedEndpoint{}, false
 	}
 	if decidedAt, ok := getNumericField(metadata, metadataKeyAttachmentDecidedAt); ok {
@@ -365,7 +414,7 @@ func attachPropagateRecordOf(metadata map[string]interface{}) (PropagatedEndpoin
 
 // SendDetachPropagate sends one session an endpoint's detachment (BSSCI
 // §5.9.1), waiting for the station's propagate turn at most
-// propagateStationTimeout.
+// propagateStationTimeout. ErrDetachSuperseded says that there was nothing to send.
 func (s *Server) SendDetachPropagate(sessionID string, endpoint PropagatedEndpoint) error {
 	ctx, cancel := context.WithTimeout(s.safeCtx(), propagateStationTimeout)
 	defer cancel()
@@ -396,7 +445,7 @@ func (s *Server) sendDetachPropagate(ctx context.Context, sessionID string, endp
 		s.logger.InfoContext(ctx, LogBSSCIDetachPropagateSuperseded,
 			logger.FieldSessionID, sessionID,
 			logger.FieldEpEui, endpoint.EUI)
-		return nil
+		return ErrDetachSuperseded
 	}
 
 	// Durable order (BSSCI rev1 §5.2): allocate the ID, persist
@@ -468,6 +517,7 @@ func (s *Server) rejectPropagate(session *Session, op *PendingOperation, result 
 		logger.FieldOpID, op.OperationID,
 		logger.FieldResult, result)
 	s.removeOperationRecord(session, op.OperationID)
+	s.propagateFailed(session)
 	s.recordPropagateRejection(session, op, result, kind)
 	if err := s.sendError(session, op.OperationID, POSIX_EPROTO, ResolveErrorMessage(kind.failureErrToken)); err != nil {
 		s.logger.ErrorContext(s.safeCtx(), LogBSSCIFailedToSendErrorMessageToBaseStation,
@@ -483,6 +533,9 @@ func (s *Server) recordPropagateRejection(session *Session, op *PendingOperation
 	ownerTenantID, hasOwner := getNumericField(op.Metadata, metadataKeyTenantID)
 	if !hasOwner || ownerTenantID <= 0 {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCIMissingTenantInMetadata, logger.FieldOpID, op.OperationID)
+		return
+	}
+	if record, ok := propagateRecordOf(op.Metadata); ok && !session.retry.firstRefusal(refusalKey(kind, record)) {
 		return
 	}
 	ownerCtx, _ := s.endpointOwnerContext(ownerTenantID)

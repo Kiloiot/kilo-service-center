@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci/blueprint"
-	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/applayer"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/testdevice"
 	pkgblueprint "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -88,7 +88,7 @@ func ingestWithSnapshot(t *testing.T, spec string, payload *bssci.UplinkPayload,
 	keys, err := NewApplicationSessionKeySource(repo, sessionKeySessions{}, &memoryChain{})
 	require.NoError(t, err)
 	decoder, err := blueprint.NewDecoderService(logger.NewNop(), blueprint.ApplicationLayer{
-		Keys: keys, Counters: &uplinkPacketCounters{}, DuplicateWindow: testUplinkWindows.Duplicate,
+		Keys: keys, Counters: &uplinkPacketCounters{}, Heard: blueprint.NewReadingCounters(), DuplicateWindow: testUplinkWindows.Duplicate,
 	})
 	require.NoError(t, err)
 	svc, err := NewUplinkIngestService(store, testUplinkWindows, allChannels(), nil,
@@ -123,11 +123,9 @@ const protectedSpec = `{"version":"2.1","typeEui":"70B3D59CD00000A1",
 func signedUplink(t *testing.T, appKey, plaintext []byte) *bssci.UplinkPayload {
 	t.Helper()
 	payload := buildUplinkPayload()
-	ciphertext, err := applayer.CryptUplink(appKey, payload.EpEUI, payload.PacketCnt, plaintext)
+	sealed, err := testdevice.New(payload.EpEUI, appKey).SealUplink(testdevice.ModeAuthenticity, payload.PacketCnt, plaintext)
 	require.NoError(t, err)
-	signature, err := applayer.UplinkSignature(appKey, payload.EpEUI, payload.PacketCnt, ciphertext)
-	require.NoError(t, err)
-	payload.UserData = append(ciphertext, signature...)
+	payload.UserData = sealed
 	return payload
 }
 

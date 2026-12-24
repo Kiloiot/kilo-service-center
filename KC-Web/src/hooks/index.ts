@@ -33,7 +33,6 @@ export {
   useEndpoint,
   useEndpointActivity,
   useEndpoints,
-  useRevealEndpointKey,
   useUpdateEndpoint,
 } from "./useEndpoints";
 

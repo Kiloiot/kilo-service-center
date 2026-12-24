@@ -1,5 +1,7 @@
 package postgres
 
+import "github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
+
 // Repositories is the eager set of every repository built over one
 // connection. Composition roots hand out its fields; nothing is constructed
 // lazily and nothing is looked up by name.
@@ -9,9 +11,13 @@ type Repositories struct {
 	BaseStationStatus   *BaseStationStatusRepository
 	BaseStationMetrics  *BaseStationMetricsRepository
 	Endpoints           *EndPointRepository
+	EndpointActivations *EndpointActivationRepository
+	CommandSources      *CommandSourceRepository
+	CommandDecisions    *CommandSourceDecisions
 	EndpointSessions    *EndPointSessionRepository
 	ApplicationKeys     *ApplicationSessionKeyRepository
 	ApplicationCounters *ApplicationPacketCounterRepository
+	HeardNumbers        *HeardPacketNumbers
 	Organizations       *OrganizationRepository
 	Tenants             *TenantRepository
 	Users               *UserRepository
@@ -28,6 +34,7 @@ type Repositories struct {
 	Messages            *MessageRepository
 	MessageAnalytics    *MessageAnalyticsRepository
 	UplinkStore         *UplinkStore
+	UplinkTransmissions *UplinkTransmissionStore
 	DeliveryOutbox      *MessageDeliveryOutboxRepository
 	DLRXStatus          *DLRXStatusRepository
 	PendingOperations   *PendingOperationRepository
@@ -40,20 +47,32 @@ type Repositories struct {
 	CEInstallations     *CEInstallationRepository
 }
 
+// UseKeyNaming sets how the counter of an application key is named, for everything that switches an
+// endpoint or decides who protects its commands.
+func (r *Repositories) UseKeyNaming(naming KeyNaming) {
+	r.EndpointActivations.UseKeyNaming(naming)
+	r.CommandDecisions.UseKeyNaming(naming)
+}
+
 // NewRepositories builds every repository over the connection's handles,
 // cipher and clock.
 func NewRepositories(db *DB) *Repositories {
 	queueReader := NewDownlinkQueueReader(db.sqlxDB, db.log)
 	systemEvents := NewSystemEventStore(db.conn, db.clock, db.log)
+	endpoints := NewEndPointRepository(db.sqlxDB, db.cipher, db.clock, db.log).StartingOn(db.newEndpointRules)
 	return &Repositories{
 		BaseStations:        NewBaseStationRepository(db.sqlxDB, db.clock, db.log),
 		BaseStationSessions: NewBaseStationSessionRepository(db.sqlxDB, db.clock, db.log),
 		BaseStationStatus:   NewBaseStationStatusRepository(db.sqlxDB, db.clock),
 		BaseStationMetrics:  NewBaseStationMetricsRepository(db.sqlxDB),
-		Endpoints:           NewEndPointRepository(db.sqlxDB, db.cipher, db.clock, db.log),
+		Endpoints:           endpoints,
+		EndpointActivations: NewEndpointActivationRepository(db.sqlxDB, endpoints, db.clock),
+		CommandSources:      NewCommandSourceRepository(db.sqlxDB),
+		CommandDecisions:    NewCommandSourceDecisions(db.sqlxDB, endpoints),
 		EndpointSessions:    NewEndPointSessionRepository(db.sqlxDB, db.cipher, db.log),
 		ApplicationKeys:     NewApplicationSessionKeyRepository(db.sqlxDB, db.cipher),
 		ApplicationCounters: NewApplicationPacketCounterRepository(db.sqlxDB),
+		HeardNumbers:        NewHeardPacketNumbers(db.sqlxDB),
 		Organizations:       NewOrganizationRepository(db.sqlxDB, db.log),
 		Tenants:             NewTenantRepository(db.sqlxDB),
 		Users:               NewUserRepository(db.sqlxDB, db.clock),
@@ -70,6 +89,7 @@ func NewRepositories(db *DB) *Repositories {
 		Messages:            NewMessageRepository(db.sqlxDB, db.clock, db.log),
 		MessageAnalytics:    NewMessageAnalyticsRepository(db.sqlxDB),
 		UplinkStore:         NewUplinkStore(db.sqlxDB, db.clock, db.log),
+		UplinkTransmissions: NewUplinkTransmissionStore(db.sqlxDB, db.clock, db.log, models.ArrivalOrder{}),
 		DeliveryOutbox:      NewMessageDeliveryOutboxRepository(db.sqlxDB, db.clock),
 		DLRXStatus:          NewDLRXStatusRepository(db.sqlxDB, db.log),
 		PendingOperations:   NewPendingOperationRepository(db.sqlxDB, db.log),

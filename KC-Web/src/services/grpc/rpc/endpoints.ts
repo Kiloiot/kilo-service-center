@@ -2,16 +2,13 @@
  * Endpoint RPCs (CoreService): inventory, attach/detach and activity feed.
  */
 
+import type { EndpointKeyOutcome } from "@api-types/api";
 import { Empty } from "google-protobuf/google/protobuf/empty_pb";
 import { FieldMask } from "google-protobuf/google/protobuf/field_mask_pb";
 
 import * as corePb from "@services/grpc/core_pb";
 import { bytesToHex, hexToBytes } from "@utils/formatters";
-import {
-  ENDPOINT_KEY,
-  ENDPOINT_UPDATE_MASK_PATHS,
-  type EndpointKeyName,
-} from "@constants/app";
+import { ENDPOINT_UPDATE_MASK_PATHS } from "@constants/app";
 
 import { applyPaginationAndTimeRange, tagsMapToRecord } from "../codec";
 import { GrpcApiError } from "../errors";
@@ -45,6 +42,7 @@ export interface GrpcEndpointResult {
   typeEui?: string;
   nwkSnKeySet: boolean;
   appKeySet: boolean;
+  keyOutcomes: EndpointKeyOutcome[];
   tags: Record<string, string>;
   createdAt?: Date;
   updatedAt?: Date;
@@ -52,7 +50,27 @@ export interface GrpcEndpointResult {
   lastRssi?: number;
   lastSnr?: number;
   lastEqSnr?: number;
+  lastSignalAt?: Date;
   servingBsEui?: string;
+}
+
+const KEY_OUTCOME_NAMES = {
+  [corePb.KeyOutcome.KEY_OUTCOME_SAVED]: "saved",
+  [corePb.KeyOutcome.KEY_OUTCOME_UNCHANGED]: "unchanged",
+  [corePb.KeyOutcome.KEY_OUTCOME_CLEARED]: "cleared",
+} as const;
+
+const KEY_NAMES = {
+  [corePb.EndpointKey.ENDPOINT_KEY_NWK_SN_KEY]: "network",
+  [corePb.EndpointKey.ENDPOINT_KEY_APP_KEY]: "application",
+} as const;
+
+/** One key outcome of a create or update; an outcome the UI does not know is left out. */
+function mapKeyOutcome(entry: corePb.EndpointKeyOutcome): EndpointKeyOutcome[] {
+  const key = KEY_NAMES[entry.getKey() as keyof typeof KEY_NAMES];
+  const outcome =
+    KEY_OUTCOME_NAMES[entry.getOutcome() as keyof typeof KEY_OUTCOME_NAMES];
+  return key && outcome ? [{ key, outcome }] : [];
 }
 
 /**
@@ -84,6 +102,7 @@ export function mapEndpointProto(ep: corePb.EndPoint): GrpcEndpointResult {
     })(),
     nwkSnKeySet: ep.getNwkSnKeySet(),
     appKeySet: ep.getAppKeySet(),
+    keyOutcomes: ep.getKeyOutcomesList().flatMap(mapKeyOutcome),
     tags: tagsMapToRecord(ep.getTagsMap()),
     createdAt: ep.getCreatedAt()?.toDate(),
     updatedAt: ep.getUpdatedAt()?.toDate(),
@@ -91,6 +110,7 @@ export function mapEndpointProto(ep: corePb.EndPoint): GrpcEndpointResult {
     lastRssi: ep.getLastRssi()?.getValue(),
     lastSnr: ep.getLastSnr()?.getValue(),
     lastEqSnr: ep.getLastEqSnr()?.getValue(),
+    lastSignalAt: ep.getLastSignalAt()?.toDate(),
     servingBsEui: ep.getServingBsEui() || undefined,
   };
 }
@@ -124,7 +144,8 @@ export interface UpdateEndpointInput {
   status?: string;
   shAddr?: number;
   nwkSnKey?: string;
-  appKey?: string | null;
+  appKey?: string;
+  clearApplicationKey?: boolean;
   preAttach?: boolean;
   dualChan?: boolean;
   repetition?: boolean;
@@ -170,9 +191,10 @@ export function buildCreateEndpointRequest(
 
 /**
  * Sets each declared field on the nested EndPoint message and returns the
- * FieldMask paths corresponding to the fields that were set. appKey, typeEui
- * and deviceModelId support an explicit clear ({null} clears, missing leaves
- * unchanged).
+ * FieldMask paths corresponding to the fields that were set. typeEui and
+ * deviceModelId support an explicit clear ({null} clears, missing leaves
+ * unchanged); a stored application key is removed with clearApplicationKey,
+ * and an untouched key sends nothing.
  */
 export function applyEndpointUpdateFields(
   endpoint: corePb.EndPoint,
@@ -203,11 +225,8 @@ export function applyEndpointUpdateFields(
     endpoint.setNwkSnKey(hexToBytes(data.nwkSnKey));
     paths.push(ENDPOINT_UPDATE_MASK_PATHS.NWK_SN_KEY);
   }
-  // appKey: null removes the stored key (empty bytes), string sets, missing leaves
-  if (data.appKey !== undefined) {
-    if (data.appKey) {
-      endpoint.setAppKey(hexToBytes(data.appKey));
-    }
+  if (data.appKey) {
+    endpoint.setAppKey(hexToBytes(data.appKey));
     paths.push(ENDPOINT_UPDATE_MASK_PATHS.APP_KEY);
   }
   if (data.attachCnt !== undefined) {
@@ -281,6 +300,9 @@ export function buildUpdateEndpointRequest(
   if (data.newEpEui !== undefined) {
     request.setNewEpEui(data.newEpEui);
   }
+  if (data.clearApplicationKey) {
+    request.setClearKeysList([corePb.EndpointKey.ENDPOINT_KEY_APP_KEY]);
+  }
   const mask = buildEndpointUpdateMask(paths);
   if (mask) {
     request.setUpdateMask(mask);
@@ -324,38 +346,6 @@ export async function getEndpoint(
     }
     throw error;
   }
-}
-
-const PROTO_ENDPOINT_KEYS: Record<
-  EndpointKeyName,
-  corePb.EndpointKeyMap[keyof corePb.EndpointKeyMap]
-> = {
-  [ENDPOINT_KEY.NETWORK]: corePb.EndpointKey.ENDPOINT_KEY_NWK_SN_KEY,
-  [ENDPOINT_KEY.APPLICATION]: corePb.EndpointKey.ENDPOINT_KEY_APP_KEY,
-};
-
-/**
- * Reveals one stored key of an endpoint in hex; the service records the
- * reveal. Undefined when the key is not stored.
- */
-export async function revealEndpointKey(
-  epEui: string,
-  key: EndpointKeyName,
-): Promise<string | undefined> {
-  const request = new corePb.GetEndPointRequest();
-  request.setEpeui(epEui);
-  request.setRevealKeysList([PROTO_ENDPOINT_KEYS[key]]);
-
-  const response = await grpcTransport.callCore<
-    corePb.GetEndPointRequest,
-    corePb.EndPoint
-  >((c) => c.getEndPoint, request);
-
-  const revealed =
-    key === ENDPOINT_KEY.NETWORK
-      ? response.getNwkSnKey_asU8()
-      : response.getAppKey_asU8();
-  return revealed.length > 0 ? bytesToHex(revealed) : undefined;
 }
 
 /**

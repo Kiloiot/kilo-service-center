@@ -86,8 +86,19 @@ const (
 	ErrTokenDiagnosticsTooLarge        = "KC-GRPC-ERR-323"
 	ErrTokenDiagnosticsFailed          = "KC-GRPC-ERR-324"
 	ErrTokenInsufficientRole           = "KC-GRPC-ERR-325"
-	ErrTokenInvalidEndpointKeyReveal   = "KC-GRPC-ERR-326"
+	ErrTokenInvalidEndpointKey         = "KC-GRPC-ERR-326"
 	ErrTokenInvalidDownlinkResult      = "KC-GRPC-ERR-327"
+	ErrTokenEndpointDraining           = "KC-GRPC-ERR-328"
+	ErrTokenEndpointNotDraining        = "KC-GRPC-ERR-329"
+	ErrTokenSendOnlyNeedsPermanentKey  = "KC-GRPC-ERR-330"
+	ErrTokenRollingAndFixedKey         = "KC-GRPC-ERR-331"
+	ErrTokenEndpointActive             = "KC-GRPC-ERR-32A"
+	ErrTokenActivationStale            = "KC-GRPC-ERR-32B"
+	ErrTokenActivationBlocked          = "KC-GRPC-ERR-32C"
+	ErrTokenActivationFailed           = "KC-GRPC-ERR-32D"
+	ErrTokenCommandSourceInvalid       = "KC-GRPC-ERR-32E"
+	ErrTokenCounterBelowLast           = "KC-GRPC-ERR-32F"
+	ErrTokenCommandSourceNeedsKey      = "KC-GRPC-ERR-332"
 
 	// API Key errors (KC-GRPC-ERR-021 to KC-GRPC-ERR-030)
 	//revive:disable-next-line:var-naming
@@ -435,6 +446,12 @@ const (
 	ErrTokenBlueprintInputTypeEUIInvalid = "KC-GRPC-ERR-0AE" // blueprint_input typeEui is not 16 hex digits
 	ErrTokenBlueprintTooLarge            = "KC-GRPC-ERR-0B5" // Blueprint over the size that can be saved
 
+	// Base station registration errors
+	ErrTokenBaseStationNameRequired    = "KC-GRPC-ERR-340" // Base station name is missing or has no visible character
+	ErrTokenBaseStationEUIUnavailable  = "KC-GRPC-ERR-341" // The EUI cannot be registered; no other company is named
+	ErrTokenBaseStationEUIOtherCompany = "KC-GRPC-ERR-342" // The EUI is registered to another company (system administrator only)
+	ErrTokenBaseStationLimitReached    = "KC-GRPC-ERR-343" // The company holds as many base stations as its limit allows
+
 	// Snapshot-only decoding errors
 	ErrTokenSnapshotRequired             = "KC-GRPC-ERR-0AF" // Snapshot-only tenant: nothing to pin a snapshot from
 	ErrTokenBlueprintNotOfRequestedModel = "KC-GRPC-ERR-0B0" // Snapshot-only tenant: blueprint_id of another model
@@ -652,10 +669,65 @@ var errorCatalog = map[string]ErrorDefinition{
 		Message: "your roles do not permit this operation; ask an administrator for access",
 		Code:    codes.PermissionDenied,
 	},
-	ErrTokenInvalidEndpointKeyReveal: {
-		Token:   ErrTokenInvalidEndpointKeyReveal,
-		Message: "reveal_keys names an unknown endpoint key",
+	ErrTokenInvalidEndpointKey: {
+		Token:   ErrTokenInvalidEndpointKey,
+		Message: "clear_keys names an unknown endpoint key or one this update sets",
 		Code:    codes.InvalidArgument,
+	},
+	ErrTokenEndpointDraining: {
+		Token:   ErrTokenEndpointDraining,
+		Message: "the endpoint is moving to the new rules; its keys and way of attaching can change afterwards",
+		Code:    codes.FailedPrecondition,
+	},
+	ErrTokenEndpointNotDraining: {
+		Token:   ErrTokenEndpointNotDraining,
+		Message: "the switch to the new rules was not approved for this endpoint",
+		Code:    codes.FailedPrecondition,
+	},
+	ErrTokenRollingAndFixedKey: {
+		Token:   ErrTokenRollingAndFixedKey,
+		Message: "one application key cannot serve both a rolling key format and a fixed key format on the new rules",
+		Code:    codes.FailedPrecondition,
+	},
+	ErrTokenSendOnlyNeedsPermanentKey: {
+		Token:   ErrTokenSendOnlyNeedsPermanentKey,
+		Message: "a send-only endpoint on the new rules needs a permanent network key",
+		Code:    codes.FailedPrecondition,
+	},
+	ErrTokenEndpointActive: {
+		Token:   ErrTokenEndpointActive,
+		Message: "the endpoint already follows the new rules",
+		Code:    codes.FailedPrecondition,
+	},
+	ErrTokenActivationStale: {
+		Token:   ErrTokenActivationStale,
+		Message: "the endpoint changed since it was assessed; assess and approve it again",
+		Code:    codes.Aborted,
+	},
+	ErrTokenActivationBlocked: {
+		Token:   ErrTokenActivationBlocked,
+		Message: "the endpoint does not fit the new rules yet; its assessment names what to change",
+		Code:    codes.FailedPrecondition,
+	},
+	ErrTokenActivationFailed: {
+		Token:   ErrTokenActivationFailed,
+		Message: "failed to change the rules of the endpoint",
+		Code:    codes.Internal,
+	},
+	ErrTokenCommandSourceInvalid: {
+		Token:   ErrTokenCommandSourceInvalid,
+		Message: "the command source needs a type, and an application center needs its EUI while KiloCenter takes none",
+		Code:    codes.InvalidArgument,
+	},
+	ErrTokenCounterBelowLast: {
+		Token:   ErrTokenCounterBelowLast,
+		Message: "the last used number is below one already known for this key",
+		Code:    codes.FailedPrecondition,
+	},
+	ErrTokenCommandSourceNeedsKey: {
+		Token:   ErrTokenCommandSourceNeedsKey,
+		Message: "the endpoint has no application key stored; set the key before deciding who protects its commands",
+		Code:    codes.FailedPrecondition,
 	},
 	ErrTokenUpdateMaskRequired: {
 		Token:   ErrTokenUpdateMaskRequired,
@@ -1529,7 +1601,7 @@ var errorCatalog = map[string]ErrorDefinition{
 	},
 	ErrTokenDownlinkPayloadTooLarge: {
 		Token:   ErrTokenDownlinkPayloadTooLarge,
-		Message: "downlink payload exceeds maximum size",
+		Message: "downlink payload exceeds 200 bytes, less the protection fields of the endpoint's mode",
 		Code:    codes.InvalidArgument,
 	},
 	ErrTokenDownlinkFormatInvalid: {
@@ -1809,6 +1881,26 @@ var errorCatalog = map[string]ErrorDefinition{
 		Token:   ErrTokenBaseStationEUIExists,
 		Message: "base station EUI already exists",
 		Code:    codes.AlreadyExists,
+	},
+	ErrTokenBaseStationNameRequired: {
+		Token:   ErrTokenBaseStationNameRequired,
+		Message: "base station name is required and must contain a visible character",
+		Code:    codes.InvalidArgument,
+	},
+	ErrTokenBaseStationEUIUnavailable: {
+		Token:   ErrTokenBaseStationEUIUnavailable,
+		Message: "base station EUI is not available",
+		Code:    codes.AlreadyExists,
+	},
+	ErrTokenBaseStationEUIOtherCompany: {
+		Token:   ErrTokenBaseStationEUIOtherCompany,
+		Message: "base station EUI is registered to another company; delete it there first",
+		Code:    codes.AlreadyExists,
+	},
+	ErrTokenBaseStationLimitReached: {
+		Token:   ErrTokenBaseStationLimitReached,
+		Message: "the company has reached its base station limit",
+		Code:    codes.ResourceExhausted,
 	},
 	ErrTokenUpdateBaseStationEUIFailed: {
 		Token:   ErrTokenUpdateBaseStationEUIFailed,

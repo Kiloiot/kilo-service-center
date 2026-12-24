@@ -78,6 +78,22 @@ func (m *mockEndpointRepo) DetachmentStands(context.Context, uint64, *time.Time)
 	return true, nil
 }
 
+func (m *mockEndpointRepo) ConfirmStationAttachment(context.Context, models.StationConfirmation) (bool, error) {
+	return true, nil
+}
+
+func (m *mockEndpointRepo) ForgetRemovedEndpoint(context.Context, int64, models.EUI) error {
+	return nil
+}
+
+func (m *mockEndpointRepo) RecordStationMayHold(context.Context, models.StationMayHold) error {
+	return nil
+}
+
+func (m *mockEndpointRepo) StationStateKnown(context.Context, int64) (bool, error) {
+	return true, nil
+}
+
 func (m *mockEndpointRepo) MarkAttachmentPropagated(_ context.Context, _, _ int64, _ *time.Time, _ *uint64) error {
 	return m.updateErr
 }

@@ -3,6 +3,7 @@ package bssci
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 
@@ -14,7 +15,7 @@ import (
 // SendAttachPropagateToAll sends an endpoint's attachment to every
 // propagation target (BSSCI §5.8, BSSCI-R1-5.3-03).
 func (s *Server) SendAttachPropagateToAll(p AttachPropagate) []error {
-	sessionIDs := s.propagationTargetIDs(noExcludedSession)
+	sessionIDs := s.admittedTargetIDs(noExcludedSession, p.Stations)
 	if len(sessionIDs) == 0 {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCINoConnectedBaseStationsForAttachPropagate,
 			logger.FieldEndpointEUI, p.Endpoint.EUI)
@@ -35,6 +36,9 @@ func (s *Server) SendAttachPropagateToAll(p AttachPropagate) []error {
 // to the given sessions at once (BSSCI §5.8).
 func (s *Server) SendAttachPropagateToSessions(ctx context.Context, sessionIDs []string, endpoint *models.EndPoint) []error {
 	nwkSnKey, err := s.sessionKeys.NetworkSessionKey(ctx, endpoint)
+	if errors.Is(err, ErrAwaitingJoin) {
+		return nil
+	}
 	if err != nil {
 		return []error{fmt.Errorf("%s: %w", ResolveErrorMessage(errNetworkSessionKeyUnavailable), err)}
 	}
@@ -88,10 +92,18 @@ func (s *Server) propagationTargets(excluded string) []*Session {
 
 // propagationTargetIDs lists the ids of the propagation targets.
 func (s *Server) propagationTargetIDs(excluded string) []string {
+	return s.admittedTargetIDs(excluded, nil)
+}
+
+// admittedTargetIDs lists the ids of the propagation targets whose tenant the
+// filter admits; a nil filter admits every station.
+func (s *Server) admittedTargetIDs(excluded string, admit StationFilter) []string {
 	targets := s.propagationTargets(excluded)
 	sessionIDs := make([]string, 0, len(targets))
 	for _, session := range targets {
-		sessionIDs = append(sessionIDs, session.ID)
+		if admit == nil || admit(resolvedTenant(session, s.tenantID)) {
+			sessionIDs = append(sessionIDs, session.ID)
+		}
 	}
 	return sessionIDs
 }
@@ -99,7 +111,10 @@ func (s *Server) propagationTargetIDs(excluded string) []string {
 // sendDetachPropagateTo sends the detPrp to each session.
 func (s *Server) sendDetachPropagateTo(sessionIDs []string, endpoint PropagatedEndpoint) []error {
 	return s.fanOut(sessionIDs, func(ctx context.Context, sessionID string) error {
-		return s.sendDetachPropagate(ctx, sessionID, endpoint)
+		if err := s.sendDetachPropagate(ctx, sessionID, endpoint); !errors.Is(err, ErrDetachSuperseded) {
+			return err
+		}
+		return nil
 	})
 }
 

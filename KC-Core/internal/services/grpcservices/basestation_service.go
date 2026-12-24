@@ -26,6 +26,8 @@ type BaseStationServiceDeps struct {
 	Protocol  *config.ProtocolConfig
 	Sessions  StationSessions
 	Downlinks StationDownlinks
+	// StationLimit is the most base stations a company may hold; zero or less allows any number.
+	StationLimit int
 }
 
 type basestationService struct {
@@ -33,6 +35,7 @@ type basestationService struct {
 	protocolConfig *config.ProtocolConfig
 	sessions       StationSessions
 	downlinks      StationDownlinks
+	stationLimit   int
 }
 
 // NewBaseStationService creates a new basestation service for gRPC layer
@@ -42,6 +45,7 @@ func NewBaseStationService(deps BaseStationServiceDeps) BaseStationService {
 		protocolConfig: deps.Protocol,
 		sessions:       deps.Sessions,
 		downlinks:      deps.Downlinks,
+		stationLimit:   deps.StationLimit,
 	}
 }
 
@@ -57,7 +61,7 @@ func (s *basestationService) Create(ctx context.Context, bs *models.BaseStation)
 		bs.ServiceCenterURL = config.StoredServiceCenterURL(config.GetServiceCenterURL(s.protocolConfig))
 	}
 
-	if err := s.storage.Create(ctx, bs); err != nil {
+	if err := s.storage.CreateWithinLimit(ctx, bs, s.stationLimit); err != nil {
 		return nil, err
 	}
 	return bs, nil
@@ -106,12 +110,8 @@ func (s *basestationService) Delete(ctx context.Context, eui []byte, tenantID in
 }
 
 // List lists base stations for a tenant
-func (s *basestationService) List(ctx context.Context, tenantID int64, limit, offset int) ([]*models.BaseStation, error) {
-	stations, _, err := s.storage.List(ctx, &models.BaseStationFilter{TenantID: tenantID, Limit: limit, Offset: offset})
-	if err != nil {
-		return nil, err
-	}
-	return stations, nil
+func (s *basestationService) List(ctx context.Context, tenantID int64, limit, offset int) ([]*models.BaseStation, int64, error) {
+	return s.storage.List(ctx, &models.BaseStationFilter{TenantID: tenantID, Limit: limit, Offset: offset})
 }
 
 // ListAllLocations returns all base stations with coordinates across all tenants.

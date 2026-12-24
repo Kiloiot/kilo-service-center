@@ -19,7 +19,7 @@ const ulDataColumns = `id, tenant_id, org_uuid, command_type, op_id, ep_eui, bs_
 	rx_duration, eq_snr, profile, mode, format, subpackets,
 	base_stations, duplicate, packet_cnt_reused,
 	received_at, processed_at,
-	decoded_payload, blueprint_type_eui, blueprint_version_id, decode_status, decode_error_code,
+	COALESCE(decoded_payload_exact, decoded_payload::text)::bytea, blueprint_type_eui, blueprint_version_id, decode_status, decode_error_code,
 	created_at`
 
 // Predicates of the ulData listing.
@@ -39,15 +39,22 @@ const (
 		WHERE seen_by.tenant_id = %[1]s
 		AND (reception->>'bsEui')::numeric = ('x' || encode(seen_by.bs_eui, 'hex'))::bit(64)::bigint::numeric
 			+ CASE WHEN get_byte(seen_by.bs_eui, 0) >= 128 THEN 18446744073709551616 ELSE 0 END)) = %[2]s)`
+	// sqlHeardByTenantFmt matches an uplink a station of the tenant %s
+	// received, as the primary receiver or in its list of receptions.
+	sqlHeardByTenantFmt = `EXISTS (SELECT 1 FROM basestations heard_by WHERE heard_by.tenant_id = %[1]s
+		AND (heard_by.bs_eui = messages.bs_eui OR EXISTS (
+			SELECT 1 FROM jsonb_array_elements(COALESCE(messages.base_stations, '[]'::jsonb)) heard_rx
+			WHERE (heard_rx->>'bsEui')::numeric = ` + `%[2]s` + `)))`
 	// sqlUplinkSearchFmt matches the search pattern in the hex of the
 	// endpoint or the payload, ignoring case; never in a station EUI, which
 	// may be another tenant's.
 	sqlUplinkSearchFmt = "(encode(ep_eui, 'hex') ILIKE %[1]s OR encode(user_data, 'hex') ILIKE %[1]s)"
 	// sqlContainsPatternFmt is the LIKE pattern matching the term anywhere.
 	sqlContainsPatternFmt = "%%%s%%"
-	// sqlULDataOrder lists newest first; uplinks sharing a reception time
-	// follow their id, so every read pages them in the same order.
-	sqlULDataOrder = " ORDER BY rx_time DESC, id DESC"
+	// sqlULDataOrder lists newest first by when KiloCenter first received the
+	// reading, which no station clock moves; readings received at the same
+	// instant follow their id, so every read pages them in the same order.
+	sqlULDataOrder = " ORDER BY received_at DESC, id DESC"
 	// sqlULDataStoredOrder lists the newest stored first, ties by id.
 	sqlULDataStoredOrder = " ORDER BY created_at DESC, id DESC"
 )
@@ -202,6 +209,9 @@ func ulDataWhere(filter mioty.ULDataMessageFilter) *sqlScope {
 	if filter.BsEui != nil {
 		scope.and(fmt.Sprintf(sqlReceivedByStationFmt, scope.bind(mioty.EUI64Bytes(*filter.BsEui)),
 			scope.bind(fmt.Sprintf(bsContainmentFmt, *filter.BsEui))))
+	}
+	if filter.HeardByTenant != nil {
+		scope.and(fmt.Sprintf(sqlHeardByTenantFmt, scope.bind(*filter.HeardByTenant), fmt.Sprintf(unsignedStationFmt, colHeardByStation)))
 	}
 	if filter.StartTime != nil {
 		scope.atLeast(colRxTime, filter.StartTime.UnixNano())

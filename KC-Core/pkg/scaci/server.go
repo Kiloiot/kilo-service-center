@@ -53,6 +53,8 @@ type Server struct {
 	sessionEvents      SessionEventStore  // Session lifecycle events (§1, §3.3)
 
 	// Organization resolution
+	stationSight StationSight // which recorded stations the session tenant may know
+
 	orgResolver OrganizationDirectory // Default organization lookup for propagation context
 
 	// BSSCI propagation (§5.8-5.8.3)
@@ -97,6 +99,8 @@ type Dependencies struct {
 	Propagation  EndpointPropagator
 	Errors       ErrorRecorder
 	Clock        clock.Clock
+	// Stations tells which base stations a recorded answer may still name.
+	Stations StationSight
 	// SessionEvents files session opens, resumes, losses and refused connects.
 	SessionEvents SessionEventStore
 }
@@ -140,6 +144,7 @@ func NewServer(cfg *Config, log logger.Logger, deps Dependencies) (*Server, erro
 		errorRecorder:           deps.Errors,
 		sessionEvents:           deps.SessionEvents,
 		orgResolver:             deps.OrgDirectory,
+		stationSight:            deps.Stations,
 		sessionSnapshotProvider: deps.Snapshots,
 		propagationSvc:          deps.Propagation,
 		sublayerHandlers:        make(map[string]SublayerHandler), // §4: empty until an edition registers handlers
@@ -171,6 +176,7 @@ func requireDependencies(cfg *Config, log logger.Logger, deps Dependencies) erro
 		{deps.Propagation != nil, depMsgPropagationSvcRequired},
 		{deps.Errors != nil, depMsgErrorRecorderRequired},
 		{deps.Clock != nil, depMsgClockRequired},
+		{deps.Stations != nil, depMsgStationSightRequired},
 		{deps.SessionEvents != nil, depMsgSessionEventsRequired},
 	}
 	for _, dep := range presence {

@@ -5,6 +5,8 @@ import (
 	"net"
 	"testing"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -43,6 +45,7 @@ func newOwnershipServer(repo *recordingOperationRepo) *Server {
 	sessions := &mockSessionRepository{}
 	sessions.On("UpdateOperationIDs", mock.Anything, ownershipTestTenantID, ownershipTestSessionID, mock.Anything, mock.Anything).Return(nil)
 	return &Server{
+		stationSight:       stationview.NewDirectory(ownsAllAsked{}),
 		registry:           newTestRegistry(nil, newHolderFake()),
 		codec:              testFrameCodec,
 		commands:           mustTestCommandRegistry(),

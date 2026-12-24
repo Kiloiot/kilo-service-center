@@ -30,6 +30,8 @@ const (
 	inputSpecDuplicateFormatID  = `{"version":"2.1","typeEui":"70B3D59CD00000A1",
 		"uplink":[{"id":3,"payload":[{"name":"a","size":8,"type":"uint"}]},
 		          {"id":3,"payload":[{"name":"b","size":8,"type":"uint"}]}]}`
+	inputSpecNeverCalculated = `{"version":"2.1","typeEui":"70B3D59CD00000A1",
+		"uplink":[{"id":4,"payload":[{"name":"t","size":8,"type":"uint","func":"$+"}]}]}`
 	inputSpecUnknownFieldType = `{"version":"2.1","typeEui":"70B3D59CD00000A1",
 		"uplink":[{"id":0,"payload":[{"name":"t","size":8,"type":"bitmap"}]}]}`
 	inputSpecBadTypeEUI = `{"version":"2.1","typeEui":"zz",
@@ -177,6 +179,8 @@ func blueprintInputRefusals() []blueprintInputRefusal {
 			wantDetail: pkgblueprint.ResolveErrorMessage(pkgblueprint.ErrInvalidFieldType)},
 		{name: "duplicate format id", spec: inputSpecDuplicateFormatID, wantToken: grpcerrors.ErrTokenBlueprintInputSpecInvalid,
 			wantDetail: pkgblueprint.ResolveErrorMessage(pkgblueprint.ErrDuplicateFormatID)},
+		{name: "formula that can never be calculated", spec: inputSpecNeverCalculated, wantToken: grpcerrors.ErrTokenBlueprintInputSpecInvalid,
+			wantDetail: "format 4"},
 		{name: "too large", spec: inputSpec + strings.Repeat(" ", pkgblueprint.MaxSpecBytes), wantToken: grpcerrors.ErrTokenBlueprintTooLarge},
 		{name: "far too large", spec: strings.Repeat("[", 5*pkgblueprint.MaxSpecBytes), wantToken: grpcerrors.ErrTokenBlueprintTooLarge},
 		{name: "typeEui not 16 hex", spec: inputSpecBadTypeEUI, wantToken: grpcerrors.ErrTokenBlueprintInputTypeEUIInvalid},

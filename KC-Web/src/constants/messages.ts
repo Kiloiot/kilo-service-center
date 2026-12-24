@@ -181,6 +181,37 @@ export const LABEL_DL_LAST_PACKET_CNT =
   "Last packet counter reported by the endpoint:";
 export const MSG_DL_AWAITING_ACCEPTANCE = "Awaiting acceptance";
 export const MSG_DL_NO_PACKET_CNT = "none yet";
+export const LABEL_DL_WAITING = "Waiting:";
+export const LABEL_DL_SOURCE = "Source";
+export const DL_SOURCE_TEXT: Record<string, string> = {
+  kilocenter: "KiloCenter",
+  application_center: "Application center",
+};
+// Why a pending command waits, by the reason code the API returns.
+export const DL_HOLD_REASON_TEXT: Record<string, string> = {
+  draining:
+    "The endpoint's rules are changing; commands wait until that is done",
+  no_definition:
+    "The endpoint has no command definition to check this command against",
+  unknown_format: "The command's data format is not defined for this endpoint",
+  invalid_mode: "The endpoint's protection mode is not valid for commands",
+  protection_withheld:
+    "The endpoint's protection settings do not allow this command to be sent",
+  source_unverified:
+    "Nobody decided who protects this device's commands, or KiloCenter cannot verify the application center that does",
+  source_changed:
+    "The command source of the endpoint changed after this command was queued",
+  counter_unproven:
+    "The last used packet number is not proven, so no number can be taken yet",
+  needs_new_key: "The application key is used up; a new key is needed",
+  key_not_ready: "The application key is not ready yet",
+  window_not_provable:
+    "The time of the next downlink window cannot be proven yet",
+  size_exceeded: "The command is too large once protected",
+  station_unclear: "The result at the first base station is not known yet",
+  counter_bound:
+    "This command is bound to packet numbers chosen outside KiloCenter, which cannot be kept",
+};
 // Downlink - Helper text
 export const HELPER_DL_FORMAT = "Payload format identifier (0-255)";
 export const HELPER_DL_CNT_DEPEND =
@@ -862,11 +893,8 @@ export const ENDPOINT_FORM = {
   ACTION_SHOW_KEY: "Show key",
   ACTION_HIDE_KEY: "Hide key",
   ACTION_COPY_KEY: "Copy key",
-  ACTION_REVEAL_KEY: "Reveal key (recorded in the Audit Log)",
   LABEL_KEY_COPIED: "Key copied",
-  PLACEHOLDER_KEY_STORED:
-    "Stored and hidden. Reveal it, or enter a new key to replace it",
-  ERROR_REVEAL_KEY: "The key could not be revealed",
+  PLACEHOLDER_KEY_STORED: "Stored and hidden. Enter a new key to replace it",
   ACTION_REMOVE_KEY: "Remove key",
   PLACEHOLDER_KEY_REMOVED: "Removed when you save",
   DIALOG_REMOVE_KEY_TITLE: "Remove Application Key",
@@ -895,6 +923,11 @@ export const ENDPOINT_FORM = {
 
   // Success Messages
   MSG_ENDPOINT_UPDATED: "End point updated",
+  LABEL_NETWORK_KEY_NAME: "Network key",
+  LABEL_APP_KEY_NAME: "Application key",
+  MSG_KEY_SAVED: "saved",
+  MSG_KEY_UNCHANGED: "unchanged, it is the key already in use",
+  MSG_KEY_CLEARED: "removed",
   MSG_ENDPOINT_CREATED: "End point created",
   MSG_ENDPOINT_DELETED: "End point deleted",
   MSG_ENDPOINT_ATTACHED: "End point attached",
@@ -921,6 +954,7 @@ export const ENDPOINT_CONFIG = {
   LABEL_LAST_RSSI: "Last RSSI",
   LABEL_LAST_SNR: "Last SNR",
   LABEL_LAST_EQ_SNR: "Last eqSNR",
+  LABEL_LAST_SIGNAL_AT: "Last signal heard",
   VALUE_YES: "Yes",
   VALUE_NO: "No",
   VALUE_KEY_SET: "Set",
@@ -1148,6 +1182,8 @@ export const BASE_STATIONS_PAGE = {
   SEARCH_PLACEHOLDER: "Search base stations...",
   // Card labels
   TOTAL_BASE_STATIONS: "Total Base Stations",
+  STATION_COUNT_OF_LIMIT: "base stations of",
+  STATION_COUNT_ONLY: "base stations",
   ONLINE: "Online",
   OFFLINE: "Offline",
   EXPIRING_CERTIFICATES: "Expiring Certificates",

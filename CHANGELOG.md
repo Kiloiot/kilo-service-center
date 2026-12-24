@@ -11,21 +11,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > builds without blocking writes, and on a large events table it takes a while. If the build fails,
 > the migration is left marked as failed with an unusable index: drop the index with
 > `DROP INDEX CONCURRENTLY IF EXISTS idx_system_events_tenant_order;`, run
-> `migrate -command=force -force=197`, then start the services again.
+> `migrate -command=force -force=197`, then start the services again. Migration 000207 builds an
+> index on the messages table the same way: its index is `idx_messages_endpoint_received`, and the
+> version to force is 206.
+>
+> Migrations 000202, 000203, 000205, 000206 and 000208 add columns to the endpoints, messages, base station
+> session and downlink queue tables. Each needs its table for itself for a moment and waits for open database
+> sessions to finish, while everything after it waits too: end long-running queries and backups before the
+> upgrade.
+>
+> **Endpoints that are already registered keep their present behavior.** The new rules for keys,
+> joins, readings and commands apply to an endpoint only after a system administrator moved it; see
+> *Moving endpoints to the new rules* in the operations guide. Before the first endpoint moves,
+> make sure no older instance runs: from then on an older version must not be started again.
+>
+> After the update every base station that resumes its session is sent all attachments once, and
+> downlinks a base station held are sent again once.
 
 ### Security
 
+- **No saved key is ever returned.** `reveal_keys` is gone from the API, for administrators as well,
+  and the web interface has no Reveal any more. Keys can be replaced or removed; the audit log names
+  the changed field, never a value.
+- **Only your own base stations' signal is shown.** An uplink heard by your base stations carries
+  their signal; one heard only by others shows its data with the signal marked as unavailable. The
+  endpoint list shows the last signal of your own base stations together with its date. System
+  administrators still see every reception.
+- **Commands can be encrypted and signed.** Where the definition of an endpoint asks for it, the
+  service center protects a command with the application key before it goes to a base station and
+  verifies its size first. A command that cannot be protected as defined waits with a visible
+  reason and is never sent in plain. Applies to endpoints on the new rules.
+- **The original application key of a rolling endpoint is erased after its first completed join**
+  on the new rules. If the key can no longer follow the endpoint, the endpoint shows "needs a new
+  key" instead of starting over with an old one; the join itself still completes. One key can no longer
+  serve formats that roll it and formats that do not.
 - **Nothing names or counts another organization's base stations.** Every organization's base
   stations form one radio network, so another organization's station often receives your endpoints'
   uplinks. KC-Web, the API, MQTT and SCACI no longer show its EUI or name in messages and exports,
   downlinks and their results, DL RX status, an endpoint's serving station and events, and base
   station counts and signal quality per station include only your own. Receptions by other
-  organizations' stations appear as one unnamed reception with the strongest signal, so their number
-  stays hidden too, and the duplicate flag and its filter count only the receptions you see. SCACI names such a station `FFFFFFFFFFFFFFFF`, which no base station can be
+  organizations' stations appear as one unnamed reception without signal values, so their number and
+  distance stay hidden too, and the duplicate flag and its filter count only the receptions you see. SCACI names such a station `FFFFFFFFFFFFFFFF`, which no base station can be
   registered under. A filter on another organization's station finds nothing, searching messages no
   longer matches base station EUIs, and an endpoint's operations no longer include other
-  organizations' events. System administrators still see every station.
-
+  organizations' events. Events stored before the update follow the same rule in the event list and
+  its search, in alerts, in the error overview and in an endpoint's operations. System administrators
+  still see every station.
 - **A base station of another organization cannot detach your endpoint.** It still relays the
   endpoint's uplinks, but a detach it reports leaves the endpoint attached and is recorded on the
   endpoint as `endpoint_detach_refused`; your own base stations detach it as before.
@@ -33,6 +64,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Base stations never receive the pre-shared key of an endpoint that attached over the air.**
   When that key is edited after the attach, every base station keeps receiving the session key the
   endpoint attached with, until it attaches again; before, they received the new pre-shared key.
+  An endpoint that is meant to attach over the air and has not yet is served by its own
+  organization's base stations only. The network key of a pre-attached endpoint is its session key:
+  a new one takes effect at once.
+- **A pre-attached endpoint attaches over the air only through its own organization's base
+  stations.** On the new rules it does not attach over the air at all.
 
 - **Signing in with a provider to an account linked before the provider was recorded passes the
   same checks as a new link.** Such an account is refused while it has a password and an email
@@ -108,10 +144,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A station frame holds memory only for the bytes that arrived.** A frame that declares a large
   payload and sends nothing holds at most 64 KiB, no longer the declared size.
 
+### Added
+
+- **`SetCommandSource` decides who protects an endpoint's commands.** Commands of an application center
+  wait until an administrator decides whether KiloCenter or the application center protects them for the
+  endpoint's application key; a change of the decision holds the commands queued before it. On the new
+  rules a command longer than its protection leaves room for is refused when it is queued.
+- **Moving endpoints to the new rules, one at a time.** `AssessEndpointActivation`,
+  `StartEndpointDraining`, `ActivateEndpoint` and `CancelEndpointDraining` report what the switch
+  means for an endpoint, record the approval, ask the base stations for the commands they still hold, let new
+  commands wait until open work is finished and apply the switch in one step. An endpoint that would fall silent or whose data is unprotected is
+  named before anything changes. `protocol.new_endpoint_rules` decides what new endpoints start on.
+- **Every reading has an ID and one time.** The MQTT uplink event carries `readingId` and
+  `receivedAtUs`: the moment the reading first reached the service center, the same for every retry
+  and every base station that heard it. An uplink that was waiting for delivery before the update
+  keeps its old form.
+- **`mioty-report`** turns a read-only export of the database into a private report about every
+  endpoint: protection, joins, contradictions, open commands and what needs a decision.
+- **Exports of messages carry the time a reading first arrived** (`receivedAt`).
+- **An endpoint tells why it waits**, for example for its first join, whether its readings are
+  protected, and the state of its application key.
+- **A limit for base stations per company and a traffic budget per base station**
+  (`general.station_limit_per_company`, `protocol.traffic_limit`). Both only count until a number
+  is set.
+- **`protocol.permanent_network_key_scope`** says which base stations are given the permanent
+  network key of a pre-attached endpoint on the new rules.
+
 ### Changed
 
 - **Every base station of every organization serves every device of the shared radio network,
   with no approval.**
+- **On the new rules an over-the-air join takes effect when it is confirmed.** One base station
+  answers a join; it counts once that station reports it finished or a reading proves it. An
+  endpoint that joins over the air is served only with the key of its last join. Records of ended joins
+  are removed after 30 days.
+- **On the new rules a command leaves after the next reading**, early enough for the window that
+  reading opens, or it waits for the following one. The command list shows why a command waits and
+  who protects it. A command that has to wait for a reason of its own does not hold back the ones behind it.
+- **On the new rules a reconnect sends only what still holds.** A command written before the connection of a
+  base station broke is taken back instead of sent again when its window has passed, or when the endpoint
+  joined again, got a new key or changed who protects its commands meanwhile.
+- **An acknowledgment of the endpoint is matched to its command also when the base station reports the
+  command late.** It is delivered once.
+- **An application packet counter belongs to its key**, on the new rules, not to the registration: an
+  endpoint removed and registered again with the same key goes on counting where it stopped, for
+  readings and for commands.
+- **A network number used before can no longer hide a reading**, and the reception of one
+  transmission by several base stations is one reading, decided half a second after the first copy
+  arrived. A copy that cannot be read or verified no longer takes the place of a good one.
+- **`migrate -command=down` needs `-to=<version>` or `-steps=<n>`**, stops exactly there and refuses
+  before the first change when the older version could not keep something. `down-check` runs the
+  checks alone, and the operations guide has the order to follow. `-command=up -to` and `-command=force`
+  refuse a version that does not exist.
+- **A base station needs a visible name**, and registering an EUI that is taken elsewhere is answered
+  neutrally.
 - **Blueprints are read as the MIOTY Application Layer Specification 1.1.0 defines them.** Virtual
   values, 16-bit floats, `size: -1`, hidden components, the full set of operators and functions,
   hexadecimal, octal and exponent literals, the constants `pi` and `e`, the variable `size` and
@@ -141,10 +227,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whose endpoint has no application key is reported as not decoded with its own code, for example
   `blueprint.error.application_signature_mismatch`; a decode preview has no endpoint and reports
   `blueprint.error.application_key_missing`. Because another organization's base station can
-  replay a captured telegram, the modes that count with the network packet counter refuse one that
-  is not ahead of the last accepted in the endpoint's current session (a new over-the-air attach restarts the count), with
-  `blueprint.error.network_counter_reused`; the receptions of one telegram by several stations
-  still decode. Use the authenticity or agnosticity modes on a shared network: the
+  replay a captured telegram, the modes that count with the network packet counter refuse a used
+  number with `blueprint.error.network_counter_reused`: the signed ones a number that is not ahead of
+  the last accepted, the confidentiality-only ones a number heard before, so a number nobody signed
+  never stops the ones after it. An over-the-air attach or a new key restarts the count; the
+  receptions of one telegram by several stations still decode. Use the authenticity or agnosticity modes on a shared network: the
   confidentiality-only modes have no signature and cannot detect a wrong key.
 - **An uplink can carry up to 245 bytes of payload** instead of 200. A longer one is refused whichever
   service center the endpoint belongs to.
@@ -169,6 +256,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Text values keep every character**, also inside, through storage, archive and restore. A payload
+  whose text is not valid UTF-8 is reported as not decoded.
+- **Calibration values are used for live readings**, as in the decode preview.
+- **A definition that is refused on save leaves the stored version in use**, on every way of saving. A
+  function or condition that can never be calculated is refused on save.
+- **What a base station was told survives a lost connection.** Attachments a station did not confirm
+  are sent again when it returns, and removed endpoints are detached there.
 - **An application center can resume with one operation counter.** SCACI §3.3.1 makes `snAcOpId` and
   `snScOpId` optional separately; a `con` that carried only one of them was refused.
 - **A detach without `eqSnr` is stored without one.** The `snr` was copied into it and shown as if

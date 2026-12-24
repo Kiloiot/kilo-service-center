@@ -329,7 +329,7 @@ func newRetainedService(t *testing.T, f *retainedFakes) *CoreService {
 	svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 		Log:          logger.NewNop(),
 		Audit:        &captureAuditRecorder{},
-		Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
+		Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}},
 		BaseStations: BaseStationHandlerDeps{BaseStations: &retainedBasestationSvc{f: f}, Stats: &retainedStatsStore{f: f}, StatusReq: retainedStatusReq{}, Ping: retainedPingCmd{f: f}, Sessions: &retainedSessionDir{f: f}},
 		Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: &fakeEndpointSvc{}, messages: &fakeMessageSvc{}}),
 		ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},

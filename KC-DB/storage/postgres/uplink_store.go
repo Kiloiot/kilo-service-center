@@ -76,6 +76,15 @@ const (
 		UPDATE mioty_message_deduplication
 		SET duplicate_count = duplicate_count + 1, last_received_at = $4
 		WHERE owner_tenant_id = $1 AND ep_eui = $2 AND packet_cnt = $3`
+	// sqlCountOnNewRules counts the number of a reading that ends on the previous path after its endpoint was switched.
+	sqlCountOnNewRules = `
+		UPDATE packet_counter_states s
+		SET history_status = 'known', highest_counter = GREATEST(s.highest_counter, $3),
+		    floor_counter = GREATEST(s.floor_counter, $3), updated_at = $4
+		FROM endpoints e
+		WHERE e.owner_tenant_id = $1 AND e.ep_eui = $2 AND e.rules_status = 'active'
+		  AND s.tenant_id = e.tenant_id AND s.endpoint_id = e.id AND s.counter_kind = 'network'
+		  AND s.setup_number = e.setup_number AND s.session_number = e.session_number`
 	sqlLockMessageReceptions = `
 		SELECT base_stations FROM messages WHERE id = $1 AND owner_tenant_id = $2 FOR UPDATE`
 	sqlMergeMessageReceptions = `
@@ -222,6 +231,9 @@ func (s *UplinkStore) persistNew(ctx context.Context, tx *sqlx.Tx, req models.Up
 	}
 	if err := updateEndpointFromULData(ctx, tx, msg); err != nil {
 		return models.UplinkPersistOutcome{}, err
+	}
+	if _, err := tx.ExecContext(ctx, sqlCountOnNewRules, msg.TenantID, mioty.EUI64Bytes(msg.EpEui), int64(msg.PacketCnt), storedAt); err != nil {
+		return models.UplinkPersistOutcome{}, fmt.Errorf("%s: %w", errWrapCountOnNewRules, err)
 	}
 	if err := insertDeliveryRows(ctx, tx, msg.ID, msg.TenantID, req.Channels, storedAt, storedAt.Add(req.ReceptionWindow)); err != nil {
 		return models.UplinkPersistOutcome{}, err

@@ -15,7 +15,7 @@ import { deriveAttachState } from "@mappers/endpoint.mapper";
 
 import { GrpcApiError } from "@services/grpc/errors";
 import * as endpointsRpc from "@services/grpc/rpc/endpoints";
-import { ENDPOINT_EP_CLASS, type EndpointKeyName } from "@constants/app";
+import { ENDPOINT_EP_CLASS } from "@constants/app";
 
 import { mapActivityPage } from "./activity";
 
@@ -48,11 +48,13 @@ export function mapGrpcEndpointToUI(ep: GrpcEndpoint): EndpointUI {
     longBlkDist: ep.longBlkDist,
     nwkSnKeySet: ep.nwkSnKeySet,
     appKeySet: ep.appKeySet,
+    keyOutcomes: ep.keyOutcomes,
     typeEui: ep.typeEui,
     deviceModelId: ep.deviceModelId,
     lastRssi: ep.lastRssi,
     lastSnr: ep.lastSnr,
     lastEqSnr: ep.lastEqSnr,
+    lastSignalAt: ep.lastSignalAt,
     servingBsEui: ep.servingBsEui,
   });
 }
@@ -61,14 +63,6 @@ export const endpointsApi = {
   async getEndpoints(): Promise<EndpointUI[]> {
     const response = await endpointsRpc.listEndpoints();
     return response.map(mapGrpcEndpointToUI);
-  },
-
-  /** One stored key of an endpoint in hex; the service records the reveal. */
-  revealEndpointKey(
-    epEui: string,
-    key: EndpointKeyName,
-  ): Promise<string | undefined> {
-    return endpointsRpc.revealEndpointKey(epEui, key);
   },
 
   async getEndpointById(id: string): Promise<EndpointUI | null> {
@@ -125,6 +119,7 @@ export const endpointsApi = {
       shAddr: data.shAddr,
       nwkSnKey: data.nwkSnKey,
       appKey: data.appKey,
+      clearApplicationKey: data.clearApplicationKey,
       preAttach: data.preAttach,
       dualChan: data.dualChan,
       repetition: data.repetition,

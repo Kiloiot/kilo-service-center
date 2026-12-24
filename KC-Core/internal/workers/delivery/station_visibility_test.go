@@ -57,11 +57,11 @@ func TestWorker_UplinksNeverNameAnotherTenantsStation(t *testing.T) {
 	f := sharedNetworkWorker(t, stored, stationtest.Owners{workerTestTenantID: {ownStation}})
 
 	require.Len(t, f.scaci.msgs, 1)
-	assert.Equal(t, []uint64{stationview.StandInStation, ownStation}, receptionStations(f.scaci.msgs[0]))
-	assert.Equal(t, 12.0, f.scaci.msgs[0].BaseStations[0].Snr, "the other station's signal is kept")
+	assert.Equal(t, []uint64{ownStation}, receptionStations(f.scaci.msgs[0]), "a reception of another company's station is dropped")
+	assert.Equal(t, 4.0, f.scaci.msgs[0].SNR, "the own reception's signal stands in for the other station's")
 	require.Len(t, f.mqtt.msgs, 1)
 	assert.Equal(t, ownStation, f.mqtt.msgs[0].BsEui, "the tenant's own reception takes the other station's place")
-	assert.Equal(t, []uint64{stationview.NoStation, ownStation}, receptionStations(f.mqtt.msgs[0]))
+	assert.Equal(t, []uint64{ownStation}, receptionStations(f.mqtt.msgs[0]))
 	assert.Equal(t, otherStation, stored.BsEui, "the stored uplink is untouched")
 	assert.Len(t, f.outbox.delivered, 2)
 }
@@ -72,11 +72,15 @@ func TestWorker_AnUplinkHeardOnlyByAnotherTenantsStationStillArrives(t *testing.
 	f := sharedNetworkWorker(t, stored, stationtest.Owners{workerTestTenantID: {ownStation}})
 
 	require.Len(t, f.scaci.msgs, 1)
-	assert.Equal(t, []uint64{stationview.StandInStation}, receptionStations(f.scaci.msgs[0]))
+	assert.Empty(t, receptionStations(f.scaci.msgs[0]), "no own station heard it: an empty station list")
+	assert.NotNil(t, f.scaci.msgs[0].BaseStations, "the list is empty, not missing")
 	assert.Equal(t, stationview.StandInStation, f.scaci.msgs[0].BsEui)
+	assert.Zero(t, f.scaci.msgs[0].SNR)
+	assert.Zero(t, f.scaci.msgs[0].RSSI)
 	require.Len(t, f.mqtt.msgs, 1)
 	assert.Equal(t, stationview.NoStation, f.mqtt.msgs[0].BsEui)
-	assert.Equal(t, 12.0, f.mqtt.msgs[0].SNR)
+	assert.Zero(t, f.mqtt.msgs[0].SNR)
+	assert.Zero(t, f.mqtt.msgs[0].RSSI)
 }
 
 // unreachableOwners cannot tell which stations a tenant registered.

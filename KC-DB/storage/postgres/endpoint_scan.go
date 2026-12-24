@@ -176,6 +176,14 @@ func assignUplinkFields(ep *models.EndPoint, n uplinkNullables) {
 	}
 }
 
+// endpointSetupColumns name the setup and session an endpoint is in and the
+// rules it follows; every endpoint query ends with them.
+const endpointSetupColumns = `setup_number, session_number, application_key_status, rules_status, session_first_reading_at`
+
+// endpointPolicyColumn is the answer the endpoint's approved activation gave for unprotected data; NULL before one.
+const endpointPolicyColumn = `(SELECT a.unprotected_policy FROM endpoint_activations a
+		WHERE a.tenant_id = endpoints.tenant_id AND a.endpoint_id = endpoints.id)`
+
 // endpointBaseSelectColumns defines the standard column list for endpoint queries.
 // Column order MUST match scanEndpointBaseRow field order.
 const endpointBaseSelectColumns = `
@@ -186,7 +194,7 @@ const endpointBaseSelectColumns = `
 	last_attached_bs_eui, last_propagate_time, last_detach_time,
 	last_detach_sign, last_detach_packet_cnt, propagate_status,
 	ep_status, device_model_id,
-	blueprint_snapshot, attachment_changed_at`
+	blueprint_snapshot, attachment_changed_at, ` + endpointSetupColumns + `, ` + endpointPolicyColumn
 
 // endpointListSelectColumns defines columns for paginated list queries (no key material).
 // Column order MUST match scanEndpointListRow field order.
@@ -202,7 +210,7 @@ const endpointListSelectColumns = `
 	ep_status, endpoint_class, device_model_id,
 	bidi, pre_attach, type_eui, attach_cnt, last_packet_cnt,
 	dual_chan, repetition, wide_carr_off, long_blk_dist,
-	profile_changed_at`
+	profile_changed_at, ` + endpointSetupColumns + `, ` + endpointPolicyColumn
 
 // applyEndpointPostScan converts hstore tags and nullable detach fields
 // onto the endpoint struct after scanning. Shared by base-row and list-row scanners.
@@ -278,6 +286,7 @@ func scanEndpointBaseRow(scanner interface {
 		&endpoint.DeviceModelID,
 		&endpoint.BlueprintSnapshot,
 		&endpoint.AttachmentChangedAt,
+		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.UnprotectedPolicy,
 	)
 	if err != nil {
 		return nil, err
@@ -341,6 +350,7 @@ func scanEndpointListRow(scanner interface {
 		&endpoint.WideCarrOff,
 		&endpoint.LongBlkDist,
 		&endpoint.ProfileChangedAt,
+		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.UnprotectedPolicy,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errWrapScanEndpoint, err)
@@ -407,7 +417,7 @@ const endpointTenantLookupColumns = `
 	last_snr, last_rssi, last_eq_snr, last_profile, last_attach_subpackets,
 	ep_status, device_model_id,
 	propagated_at, profile_changed_at,
-	blueprint_snapshot, attachment_changed_at`
+	blueprint_snapshot, attachment_changed_at, ` + endpointSetupColumns + `, ` + endpointPolicyColumn
 
 // scanEndpointTenantLookupRow scans a row produced by endpointTenantLookupColumns
 // into *models.EndPoint with full nullable resolution. Returns the raw scan
@@ -463,6 +473,7 @@ func scanEndpointTenantLookupRow(scanner interface {
 		&endpoint.DeviceModelID,
 		&detach.PropagatedAt, &endpoint.ProfileChangedAt,
 		&endpoint.BlueprintSnapshot, &endpoint.AttachmentChangedAt,
+		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.UnprotectedPolicy,
 	)
 	if err != nil {
 		return nil, err
@@ -501,6 +512,9 @@ func scanEndpointPropagationRow(scanner interface {
 		&endpoint.WideCarrOff,
 		&endpoint.LongBlkDist,
 		&endpoint.AttachmentChangedAt,
+		&endpoint.PreAttach,
+		&endpoint.EpStatus,
+		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt,
 	); err != nil {
 		return nil, err
 	}
@@ -532,7 +546,7 @@ const endpointDetailColumns = `
 	last_dl_open, last_response_exp, last_dl_ack,
 	endpoint_class,
 	device_model_id,
-	blueprint_snapshot, attachment_changed_at`
+	blueprint_snapshot, attachment_changed_at, ` + endpointSetupColumns + `, ` + endpointPolicyColumn
 
 // scanEndpointDetailRow scans a row produced by endpointDetailColumns into
 // *models.EndPoint with full nullable resolution. Returns the raw scan error.
@@ -602,6 +616,7 @@ func scanEndpointDetailRow(scanner interface {
 		&endpoint.DeviceModelID,
 		&endpoint.BlueprintSnapshot,
 		&endpoint.AttachmentChangedAt,
+		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.UnprotectedPolicy,
 	)
 	if err != nil {
 		return nil, err

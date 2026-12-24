@@ -46,6 +46,8 @@ func seedTraffic(t *testing.T) *trafficFixture {
 		detach:             trafficNow.Add(-30 * time.Minute),
 	}
 	f.repo = NewMessageRepository(f.db, f.clock, logger.Get())
+	duplicateViewStation(t, f.uplinkStoreFixture, uplinkStoreBsEuiOne, uplinkStoreTenantA, "one")
+	duplicateViewStation(t, f.uplinkStoreFixture, uplinkStoreBsEuiTwo, uplinkStoreTenantA, "two")
 	f.persistUplink(t, 1, uplinkStoreBsEuiOne, f.today, trafficStationOneRssi)
 	f.persistUplink(t, 1, uplinkStoreBsEuiTwo, f.today.Add(trafficRadioSkew), trafficStationTwoRssi)
 	f.persistUplink(t, 2, uplinkStoreBsEuiOne, f.thisWeek, trafficStationOneRssi)

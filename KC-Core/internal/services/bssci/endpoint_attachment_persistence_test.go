@@ -31,6 +31,8 @@ type persistEndpointRepo struct {
 	updateErr        error
 	restarts         []persistRestart
 	restartErr       error
+	advances         []persistRestart
+	advanceErr       error
 	storedAttachCnt  *uint32
 	lockErr          error
 }
@@ -92,6 +94,21 @@ func (t *persistTx) EndpointAttachmentStateUpdate(ctx context.Context, tenantID,
 
 func (t *persistTx) RestartPacketCounter(ctx context.Context, tenantID, endpointID int64) error {
 	return t.endpoints.RestartPacketCounter(ctx, tenantID, endpointID)
+}
+
+func (t *persistTx) AdvanceSession(ctx context.Context, tenantID, endpointID int64) (int64, error) {
+	return t.endpoints.AdvanceSession(ctx, tenantID, endpointID)
+}
+
+func (r *persistEndpointRepo) MarkApplicationKeyNeedsNew(context.Context, int64, int64) error {
+	return nil
+}
+
+func (r *persistEndpointRepo) EraseApplicationKey(context.Context, int64, int64) error { return nil }
+
+func (r *persistEndpointRepo) AdvanceSession(_ context.Context, tenantID, endpointID int64) (int64, error) {
+	r.advances = append(r.advances, persistRestart{tenantID: tenantID, endpointID: endpointID})
+	return int64(len(r.advances)), r.advanceErr
 }
 
 func (t *persistTx) LockAttachCounter(ctx context.Context, tenantID, endpointID int64) (*uint32, error) {
@@ -271,4 +288,24 @@ func TestPersistAttachSession_UpdateFailureRollsBack(t *testing.T) {
 	require.ErrorIs(t, err, updateErr)
 	assert.Error(t, st.callbackErr, "the transactional work must fail so the adapter rolls back")
 	assert.Nil(t, tx.sessions.created, "no session row after a failed endpoint update")
+}
+
+func TestPersistAttachSession_CountsTheCompletedAttachment(t *testing.T) {
+	st, tx := newPersistFixture()
+	p := newTestAttachmentPersistence(t, st)
+
+	require.NoError(t, p.PersistAttachSession(testutil.TestContext(), bssci.AttachSessionRecord{TenantID: 7, EndpointID: 42}))
+
+	assert.Equal(t, []persistRestart{{tenantID: 7, endpointID: 42}}, tx.endpoints.advances)
+}
+
+func TestPersistAttachSession_SessionCountFailureRollsBack(t *testing.T) {
+	st, tx := newPersistFixture()
+	tx.endpoints.advanceErr = errTestUpdateFailed
+	p := newTestAttachmentPersistence(t, st)
+
+	err := p.PersistAttachSession(testutil.TestContext(), bssci.AttachSessionRecord{TenantID: 7, EndpointID: 42})
+
+	require.ErrorIs(t, err, errTestUpdateFailed)
+	assert.Nil(t, tx.sessions.created)
 }

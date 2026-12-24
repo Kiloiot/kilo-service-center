@@ -43,6 +43,10 @@ func (s *countingStation) SendAttachPropagateToSessions(_ context.Context, sessi
 
 func (s *countingStation) SendDetachPropagate(string, pkgbssci.PropagatedEndpoint) error { return nil }
 
+func (s *countingStation) OpenPropagations(context.Context, string) ([]pkgbssci.OpenPropagation, error) {
+	return nil, nil
+}
+
 // The reconcile of a station that connects with a new session reads every
 // attachment from Postgres a page at a time; several stations reconnecting at
 // once, as after a service center restart, read at most
@@ -70,7 +74,7 @@ func TestReconcileLoadOnPostgres(t *testing.T) {
 	require.NoError(t, err)
 
 	station := &countingStation{}
-	svc := NewPropagationService(endpoints, station, logger.NewNop())
+	svc := NewPropagationService(endpoints, endpoints, station, NewStationReach(models.NetworkKeyAllStations), logger.NewNop())
 	fresh := func(id string) propagation.BaseStationSession {
 		return propagation.BaseStationSession{ID: id, TenantID: reconcileLoadTenant}
 	}

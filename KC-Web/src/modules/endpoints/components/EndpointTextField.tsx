@@ -31,8 +31,6 @@ export interface EndpointTextFieldProps {
   type?: string;
   placeholder?: string;
   disabled?: boolean;
-  /** Shown instead of the form value, e.g. a revealed stored key. */
-  value?: string;
 }
 
 export const EndpointTextField: React.FC<EndpointTextFieldProps> = ({

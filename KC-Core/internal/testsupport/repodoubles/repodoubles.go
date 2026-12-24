@@ -19,9 +19,6 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
-// testBaseStationName is the name every double reports for its station.
-const testBaseStationName = "Test BS"
-
 // BaseStationSessionRepo implements the services' BaseStationSessionStore
 // contract with in-memory session tracking.
 type BaseStationSessionRepo struct {
@@ -309,45 +306,6 @@ type DownlinkLookup struct{}
 // GetDownlinkByQueueID reports every queue id missing.
 func (DownlinkLookup) GetDownlinkByQueueID(context.Context, uint64, string) (*storage.DownlinkMessage, error) {
 	return nil, storage.ErrNotFound
-}
-
-// BaseStationRepo is an in-memory double for the services' BaseStationStore
-// contract.
-type BaseStationRepo struct{}
-
-// GetByEUI implements the corresponding repository method for the double.
-func (m *BaseStationRepo) GetByEUI(_ context.Context, tenantID int64, euiBytes []byte) (*models.BaseStation, error) {
-	// Convert []byte to models.EUI [8]byte
-	var eui models.EUI
-	if len(euiBytes) == 8 {
-		copy(eui[:], euiBytes)
-	}
-
-	return &models.BaseStation{
-		ID:       1,
-		TenantID: tenantID,
-		EUI:      eui,
-		Name:     testBaseStationName,
-	}, nil
-}
-
-// GetByEUIGlobal implements the corresponding repository method for the double.
-func (m *BaseStationRepo) GetByEUIGlobal(_ context.Context, euiBytes []byte) (*models.BaseStation, error) {
-	var eui models.EUI
-	if len(euiBytes) == 8 {
-		copy(eui[:], euiBytes)
-	}
-	return &models.BaseStation{ID: 1, TenantID: 1, EUI: eui, Name: testBaseStationName}, nil
-}
-
-// UpdateTLSFingerprintIfBlank implements the corresponding repository method for the double.
-func (m *BaseStationRepo) UpdateTLSFingerprintIfBlank(_ context.Context, _, _ int64, _ string) (bool, error) {
-	return true, nil
-}
-
-// UpdateTLSCertExpiryIfBlank implements the corresponding repository method for the double.
-func (m *BaseStationRepo) UpdateTLSCertExpiryIfBlank(_ context.Context, _, _ int64, _ time.Time) (bool, error) {
-	return true, nil
 }
 
 // PendingOperationRepository implements the services' PendingOperationStore

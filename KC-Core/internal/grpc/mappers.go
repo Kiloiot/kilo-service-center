@@ -15,9 +15,11 @@ import (
 
 	pb "github.com/Kiloiot/kilo-service-center/KC-Core/api/gen/kilocenter/v1"
 	grpcservices "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
 	endpointpkg "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/endpoint"
 	grpcerrors "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/grpc"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/protection"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
@@ -45,6 +47,38 @@ func snapshotSourceID(raw json.RawMessage) string {
 		return ""
 	}
 	return snap.SourceBlueprintID
+}
+
+// snapshotSpec is the definition a snapshot holds; nil when it holds none or an unreadable one.
+func snapshotSpec(raw json.RawMessage) *blueprint.Spec {
+	if len(raw) == 0 {
+		return nil
+	}
+	var snap models.BlueprintSnapshot
+	if err := json.Unmarshal(raw, &snap); err != nil || len(snap.SpecJSON) == 0 {
+		return nil
+	}
+	spec, err := blueprint.ParseSpec(snap.SpecJSON)
+	if err != nil {
+		return nil
+	}
+	return spec
+}
+
+// unprotectedPolicyOf is the policy the endpoint's data follows: under the previous rules nothing is withheld.
+func unprotectedPolicyOf(endpoint *models.EndPoint) *models.UnprotectedPolicy {
+	if !endpoint.RulesStatus.New() {
+		deliver := models.UnprotectedDeliver
+		return &deliver
+	}
+	return endpoint.UnprotectedPolicy
+}
+
+var protectionStateProto = map[protection.State]pb.ProtectionState{
+	protection.StateUnspecified: pb.ProtectionState_PROTECTION_STATE_UNSPECIFIED,
+	protection.StateProtected:   pb.ProtectionState_PROTECTION_STATE_PROTECTED,
+	protection.StateUnprotected: pb.ProtectionState_PROTECTION_STATE_UNPROTECTED,
+	protection.StateWithheld:    pb.ProtectionState_PROTECTION_STATE_WITHHELD,
 }
 
 func snapshotTypeEUI(raw json.RawMessage) *models.EUI {
@@ -173,7 +207,7 @@ func endpointToProto(endpoint *models.EndPoint, activityWindow time.Duration, no
 		Description:  endpoint.Description,
 		EpClass:      endpoint.EPClass,
 		NwkSnKeySet:  len(endpoint.NwkSnKey) > 0,
-		AppKeySet:    len(endpoint.AppKey) > 0,
+		AppKeySet:    len(endpoint.AppKey) > 0 || endpoint.ApplicationKeyStatus == models.ApplicationKeyReady,
 		Status:       status,
 		AttachStatus: endpoint.EpStatus,
 		Tags:         endpoint.Tags,
@@ -191,6 +225,13 @@ func endpointToProto(endpoint *models.EndPoint, activityWindow time.Duration, no
 		TypeEui:         typeEui,
 		CarrierOffset:   int32(endpoint.CarrierOffset), //nolint:gosec // G115: CarrierOffset per BSSCI spec is small integer
 		ReattachPending: endpointpkg.ReattachPending(endpoint),
+
+		JoinState:           joinStateProto(endpoint),
+		ApplicationKeyState: applicationKeyStateProto[endpoint.ApplicationKeyStatus],
+		RulesState:          rulesStateProto[endpoint.RulesStatus],
+		SetupNumber:         endpoint.SetupNumber,
+		SessionNumber:       endpoint.SessionNumber,
+		ProtectionState:     protectionStateProto[protection.Summarize(snapshotSpec(endpoint.BlueprintSnapshot), unprotectedPolicyOf(endpoint))],
 	}
 
 	if endpoint.DeviceModelID != nil {
@@ -206,11 +247,34 @@ func endpointToProto(endpoint *models.EndPoint, activityWindow time.Duration, no
 	if endpoint.LastSeenAt != nil {
 		result.LastSeenAt = timestamppb.New(*endpoint.LastSeenAt)
 	}
-	result.LastRssi = optionalDouble(endpoint.LastRSSI)
-	result.LastSnr = optionalDouble(endpoint.LastSNR)
-	result.LastEqSnr = optionalDouble(endpoint.LastEqSNR)
 
 	return result
+}
+
+var applicationKeyStateProto = map[models.ApplicationKeyStatus]pb.ApplicationKeyState{
+	models.ApplicationKeyReady:       pb.ApplicationKeyState_APPLICATION_KEY_STATE_READY,
+	models.ApplicationKeyNotSet:      pb.ApplicationKeyState_APPLICATION_KEY_STATE_NOT_SET,
+	models.ApplicationKeyNeedsNewKey: pb.ApplicationKeyState_APPLICATION_KEY_STATE_NEEDS_NEW_KEY,
+}
+
+var rulesStateProto = map[models.RulesStatus]pb.EndpointRulesState{
+	models.RulesPrevious: pb.EndpointRulesState_ENDPOINT_RULES_STATE_PREVIOUS,
+	models.RulesDraining: pb.EndpointRulesState_ENDPOINT_RULES_STATE_DRAINING,
+	models.RulesActive:   pb.EndpointRulesState_ENDPOINT_RULES_STATE_ACTIVE,
+}
+
+// joinStateProto tells what the endpoint's network session waits for.
+func joinStateProto(endpoint *models.EndPoint) pb.EndpointJoinState {
+	switch {
+	case endpoint.PreAttach:
+		return pb.EndpointJoinState_ENDPOINT_JOIN_STATE_NOT_REQUIRED
+	case endpoint.SessionNumber > 0 && endpoint.RulesStatus.New() && endpoint.SessionFirstReadingAt == nil:
+		return pb.EndpointJoinState_ENDPOINT_JOIN_STATE_WAITING_FOR_FIRST_READING
+	case endpoint.SessionNumber > 0:
+		return pb.EndpointJoinState_ENDPOINT_JOIN_STATE_JOINED
+	default:
+		return pb.EndpointJoinState_ENDPOINT_JOIN_STATE_WAITING_FOR_JOIN
+	}
 }
 
 // optionalDouble renders a stored measurement; nil, never measured, stays absent.

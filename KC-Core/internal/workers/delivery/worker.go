@@ -191,6 +191,7 @@ func (w *Worker) deliverUplink(ctx context.Context, row models.MessageDeliveryRe
 	if err != nil {
 		return fmt.Errorf("%w: %w", errLoadMessage, err)
 	}
+	msg.IsReadingIdentity = row.IsReadingIdentity
 	sight, err := w.deps.Stations.Sight(ctx, stationview.Tenant(row.OwnerTenantID), stationview.UplinkStations(msg)...)
 	if err != nil {
 		return fmt.Errorf("%w: %w", errStationView, err)

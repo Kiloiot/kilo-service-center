@@ -114,12 +114,22 @@ func (r *BaseStationSessionRepository) FindResumableSession(ctx context.Context,
 	return session, nil
 }
 
+// sqlForgetRetiredFmt removes, in the statement that retires sessions, what is kept for them only while they can
+// resume: what the station confirmed holding and the answers of its open operations. Sessions themselves are never deleted.
+const sqlForgetRetiredFmt = `
+	WITH retired AS (%s),
+	attachments AS (DELETE FROM station_attachments WHERE basestation_session_id IN (SELECT id FROM retired)),
+	answers AS (DELETE FROM station_operation_results WHERE station_session_id IN (SELECT id FROM retired))
+	SELECT id FROM retired`
+
+func forgettingRetired(retire string) string { return fmt.Sprintf(sqlForgetRetiredFmt, retire) }
+
 // TerminateResumableSessions retires the leftover resumable sessions of a base
 // station so a fresh session starts from discarded state (BSSCI §3), returning
 // the retired session ids for pending-operation cleanup. Zero matches is not an
 // error.
 func (r *BaseStationSessionRepository) TerminateResumableSessions(ctx context.Context, tenantID, baseStationID int64) ([]int64, error) {
-	query := `
+	query := forgettingRetired(`
 		UPDATE basestation_sessions
 		SET status = $1,
 		    can_resume = false,
@@ -129,7 +139,7 @@ func (r *BaseStationSessionRepository) TerminateResumableSessions(ctx context.Co
 		  AND tenant_id = $4
 		  AND status = $5
 		  AND can_resume = true
-		RETURNING id`
+		RETURNING id`)
 
 	now := r.clock.Now()
 	rows, err := r.db.QueryContext(ctx, query, models.SessionStatusTerminated, now, baseStationID, tenantID, models.SessionStatusDisconnected)

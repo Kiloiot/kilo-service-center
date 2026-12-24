@@ -38,6 +38,7 @@ type AttachmentPropagation struct {
 	stations    AttachPropagateSender
 	endpoints   DecidedEndpointReader
 	sessionKeys bssci.NetworkSessionKeySource
+	reach       StationReach
 	events      SystemEventRecorder
 	runner      BackgroundRunner
 	clock       clock.Clock
@@ -49,6 +50,7 @@ func NewAttachmentPropagation(
 	stations AttachPropagateSender,
 	endpoints DecidedEndpointReader,
 	sessionKeys bssci.NetworkSessionKeySource,
+	reach StationReach,
 	events SystemEventRecorder,
 	runner BackgroundRunner,
 	clk clock.Clock,
@@ -70,7 +72,7 @@ func NewAttachmentPropagation(
 	case log == nil:
 		return nil, errNilAttachmentLogger
 	}
-	return &AttachmentPropagation{stations: stations, endpoints: endpoints, sessionKeys: sessionKeys, events: events, runner: runner, clock: clk, logger: log}, nil
+	return &AttachmentPropagation{stations: stations, endpoints: endpoints, sessionKeys: sessionKeys, reach: reach, events: events, runner: runner, clock: clk, logger: log}, nil
 }
 
 // PropagateAttach sends every connected base station the attPrp of the
@@ -129,6 +131,9 @@ func (p *AttachmentPropagation) sendAttach(ctx context.Context, op propagationOp
 		return err
 	}
 	nwkSnKey, err := p.sessionKeys.NetworkSessionKey(ctx, ep)
+	if errors.Is(err, bssci.ErrAwaitingJoin) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -138,7 +143,9 @@ func (p *AttachmentPropagation) sendAttach(ctx context.Context, op propagationOp
 			logger.FieldEpEui, mioty.FormatEUI64(ep.EUI.ToUint64()))
 		return fmt.Errorf(errFmtNetworkKeyLength, len(nwkSnKey))
 	}
-	if errs := p.stations.SendAttachPropagateToAll(bssci.AttachPropagateOf(ep, nwkSnKey)); len(errs) > 0 {
+	propagate := bssci.AttachPropagateOf(ep, nwkSnKey)
+	propagate.Stations = p.reach.For(ep)
+	if errs := p.stations.SendAttachPropagateToAll(propagate); len(errs) > 0 {
 		return errors.Join(errs...)
 	}
 	return nil

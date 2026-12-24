@@ -205,7 +205,7 @@ func TestResumeDegradesWhenReconstructionFails(t *testing.T) {
 				BaseStationEUI: TestBsEui01,
 				SessionUUID:    prevUUID,
 				DbSessionID:    7,
-				LastScOpId:     -1,
+				LastScOpId:     -2,
 			}}
 			sessionSvc.StoreSessionByUUID(prev)
 

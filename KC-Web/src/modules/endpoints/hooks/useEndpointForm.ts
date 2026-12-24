@@ -65,7 +65,6 @@ export function useEndpointForm() {
   const [generalError, setGeneralError] = useState("");
   const [storedKeys, setStoredKeys] =
     useState<ReadonlySet<EndpointField>>(storedKeyFields());
-  const [storedEpEui, setStoredEpEui] = useState<string>();
 
   const errors = useMemo<Record<string, string>>(
     () => ({
@@ -118,7 +117,6 @@ export function useEndpointForm() {
     setValues(next);
     setOriginal(endpoint ? next : null);
     setStoredKeys(storedKeyFields(endpoint));
-    setStoredEpEui(endpoint?.epEui);
     setTouched(new Set());
     setGeneralError("");
   }, []);
@@ -176,7 +174,6 @@ export function useEndpointForm() {
     validate,
     isDirty,
     storedKeys,
-    storedEpEui,
     generateNetworkKey,
     generateApplicationKey,
     removeApplicationKey,

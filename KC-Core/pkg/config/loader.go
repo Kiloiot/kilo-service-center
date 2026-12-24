@@ -166,6 +166,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("general.org_cache_ttl_minutes", DefaultGeneralOrgCacheTTLMinutes)
 	v.SetDefault("general.org_cache_max_entries", DefaultGeneralOrgCacheMaxEntries)
 	v.SetDefault("general.activity_window_hours", DefaultEndpointActivityWindowHours)
+	v.SetDefault("general.station_limit_per_company", DefaultStationLimitPerCompany)
 
 	// Protocol defaults - BSSCI
 	v.SetDefault("protocol.bsci_host", DefaultProtocolBSCIHost)
@@ -184,6 +185,11 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("protocol.scaci_log_ping_operations", DefaultProtocolSCACILogPingOps)
 	v.SetDefault("protocol.scaci_log_status_operations", DefaultProtocolSCACILogStatusOps)
 	v.SetDefault("protocol.scaci_resume_max_pending_operations", DefaultProtocolSCACIResumeMaxPendingOperations)
+	v.SetDefault("protocol.downlink_window.transport", DefaultProtocolDownlinkWindowTransport)
+	v.SetDefault("protocol.downlink_window.lead", DefaultProtocolDownlinkWindowLead)
+	v.SetDefault("protocol.downlink_window.max_clock_sample_age", DefaultProtocolDownlinkWindowMaxClockSampleAge)
+	v.SetDefault("protocol.new_endpoint_rules", string(DefaultProtocolNewEndpointRules))
+	v.SetDefault("protocol.permanent_network_key_scope", string(DefaultProtocolPermanentNetworkKeyScope))
 	// Service Center Identity
 	v.SetDefault("protocol.sc_vendor", DefaultProtocolSCVendor)
 	v.SetDefault("protocol.sc_model", DefaultProtocolSCModel)
@@ -191,6 +197,13 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("protocol.connection_establishment_timeout", DefaultProtocolConnectionEstablishmentTimeout)
 	v.SetDefault("protocol.socket_write_timeout", DefaultProtocolSocketWriteTimeout)
 	v.SetDefault("protocol.max_pending_connections", DefaultProtocolMaxPendingConnections)
+	v.SetDefault("protocol.traffic_limit.enforce", DefaultProtocolTrafficLimitEnforce)
+	v.SetDefault("protocol.traffic_limit.uplink.per_second", DefaultProtocolTrafficLimitPerSecond)
+	v.SetDefault("protocol.traffic_limit.uplink.burst", DefaultProtocolTrafficLimitBurst)
+	v.SetDefault("protocol.traffic_limit.attach.per_second", DefaultProtocolTrafficLimitPerSecond)
+	v.SetDefault("protocol.traffic_limit.attach.burst", DefaultProtocolTrafficLimitBurst)
+	v.SetDefault("protocol.traffic_limit.report.per_second", DefaultProtocolTrafficLimitPerSecond)
+	v.SetDefault("protocol.traffic_limit.report.burst", DefaultProtocolTrafficLimitBurst)
 	v.SetDefault("protocol.tls_handshake_timeout", DefaultProtocolTLSHandshakeTimeout)
 	v.SetDefault("protocol.max_pending_per_source", DefaultProtocolMaxPendingPerSource)
 	v.SetDefault("protocol.proxy_trusted_proxies", []string{})

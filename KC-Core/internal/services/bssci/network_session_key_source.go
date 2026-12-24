@@ -17,9 +17,22 @@ type ActiveEndpointSessionReader interface {
 }
 
 // networkSessionKeySource resolves the network session key base stations are
-// sent for an endpoint.
+// sent for an endpoint on the previous rules.
 type networkSessionKeySource struct {
 	sessions ActiveEndpointSessionReader
+}
+
+// joinedNetworkSessionKeySource resolves it on the new rules: a joined
+// endpoint's session key, the provisioned key only for a pre-attached one.
+type joinedNetworkSessionKeySource struct {
+	sessions ActiveEndpointSessionReader
+}
+
+// rulesNetworkSessionKeySource picks the source by the endpoint's rules.
+type rulesNetworkSessionKeySource models.ByRules[bssci.NetworkSessionKeySource]
+
+func (r rulesNetworkSessionKeySource) NetworkSessionKey(ctx context.Context, endpoint *models.EndPoint) ([]byte, error) {
+	return models.ByRules[bssci.NetworkSessionKeySource](r).For(endpoint.RulesStatus).NetworkSessionKey(ctx, endpoint)
 }
 
 // NewNetworkSessionKeySource creates the source attach propagation draws the
@@ -28,7 +41,10 @@ func NewNetworkSessionKeySource(sessions ActiveEndpointSessionReader) (bssci.Net
 	if sessions == nil {
 		return nil, errNilActiveSessionReader
 	}
-	return &networkSessionKeySource{sessions: sessions}, nil
+	return rulesNetworkSessionKeySource{
+		Previous: &networkSessionKeySource{sessions: sessions},
+		Active:   &joinedNetworkSessionKeySource{sessions: sessions},
+	}, nil
 }
 
 // NetworkSessionKey returns the session key a base station needs (radio spec
@@ -37,9 +53,36 @@ func NewNetworkSessionKeySource(sessions ActiveEndpointSessionReader) (bssci.Net
 // pre-attached endpoint (§3.7.1.3). The pre-shared key of an endpoint that
 // attached over the air stays in the service center, even after it is edited.
 func (k *networkSessionKeySource) NetworkSessionKey(ctx context.Context, endpoint *models.EndPoint) ([]byte, error) {
-	session, err := k.sessions.GetActive(ctx, strconv.FormatInt(endpoint.ID, 10))
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && session == nil) {
+	session, err := activeSessionOf(ctx, k.sessions, endpoint)
+	if err != nil {
+		return nil, err
+	}
+	if session == nil {
 		return endpoint.NwkSnKey, nil
+	}
+	return session.SessionKey, nil
+}
+
+// NetworkSessionKey never falls back to the provisioned key of an endpoint that joins over the air.
+func (k *joinedNetworkSessionKeySource) NetworkSessionKey(ctx context.Context, endpoint *models.EndPoint) ([]byte, error) {
+	if endpoint.PreAttach {
+		return endpoint.NwkSnKey, nil
+	}
+	session, err := activeSessionOf(ctx, k.sessions, endpoint)
+	if err != nil {
+		return nil, err
+	}
+	if session == nil {
+		return nil, bssci.ErrAwaitingJoin
+	}
+	return session.SessionKey, nil
+}
+
+// activeSessionOf returns the endpoint's session in force with a valid key; nil when it has none.
+func activeSessionOf(ctx context.Context, sessions ActiveEndpointSessionReader, endpoint *models.EndPoint) (*models.EndPointSession, error) {
+	session, err := sessions.GetActive(ctx, strconv.FormatInt(endpoint.ID, 10))
+	if errors.Is(err, storage.ErrNotFound) || (err == nil && session == nil) {
+		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errLoadEndpointSession, err)
@@ -47,5 +90,5 @@ func (k *networkSessionKeySource) NetworkSessionKey(ctx context.Context, endpoin
 	if len(session.SessionKey) != endpointKeyLength {
 		return nil, errInvalidActiveSessionKey
 	}
-	return session.SessionKey, nil
+	return session, nil
 }

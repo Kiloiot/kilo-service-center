@@ -1,6 +1,7 @@
 package blueprint
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/jsonb"
@@ -27,6 +28,26 @@ func CheckSpecSize(specJSON []byte) error {
 		return ErrSpecTooLarge
 	}
 	return nil
+}
+
+// ErrSpecRefused is the failure of a check for saving: the decoder would refuse the specification.
+var ErrSpecRefused = errors.New("blueprint specification refused")
+
+// CheckStructure is the part of the check for saving that needs no formula
+// compiler; a path that stores a specification runs the bssci blueprint
+// package's CheckForSave, which adds the formulas, and not this.
+func CheckStructure(specJSON []byte) (*Spec, error) {
+	if err := CheckSpecSize(specJSON); err != nil {
+		return nil, err
+	}
+	parsed, err := ParseAndValidate(specJSON)
+	if err == nil {
+		err = parsed.CheckDefinition()
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrSpecRefused, err)
+	}
+	return parsed, nil
 }
 
 // checkExpressionLength bounds the work of calculating one payload.

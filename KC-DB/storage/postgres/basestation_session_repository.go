@@ -54,9 +54,9 @@ func (r *BaseStationSessionRepository) CreateSession(ctx context.Context, req *m
 			basestation_id, tenant_id, sn_bs_uuid, sn_sc_uuid,
 			sn_bs_op_id, sn_sc_op_id, status,
 			connection_id, remote_addr, can_resume,
-			organization_id, encoding, protocol_version, connect_info, sc_eui, is_network_wide, started_at, created_at, updated_at
+			organization_id, encoding, protocol_version, connect_info, sc_eui, is_network_wide, synchronized_at, started_at, created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14, '{}'::jsonb), $15, true, NOW(), NOW(), NOW()
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14, '{}'::jsonb), $15, true, NOW(), NOW(), NOW(), NOW()
 		)
 		RETURNING id, started_at, created_at, updated_at`
 
@@ -313,13 +313,14 @@ func (r *BaseStationSessionRepository) UpdateEncoding(ctx context.Context, tenan
 
 // TerminateSession marks a session as terminated
 func (r *BaseStationSessionRepository) TerminateSession(ctx context.Context, tenantID, sessionID int64) error {
-	query := `
+	query := forgettingRetired(`
 		UPDATE basestation_sessions
 		SET status = $1,
 		    can_resume = false,
 		    ended_at = $2,
 		    updated_at = $2
-		WHERE id = $3 AND tenant_id = $4`
+		WHERE id = $3 AND tenant_id = $4
+		RETURNING id`)
 
 	now := r.clock.Now()
 	result, err := r.db.ExecContext(ctx, query, models.SessionStatusTerminated, now, sessionID, tenantID)

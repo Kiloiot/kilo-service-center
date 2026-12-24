@@ -140,3 +140,33 @@ func TestListErrorGroups_BucketsGroupAndIsolate(t *testing.T) {
 	require.Len(t, foreign, 1)
 	assert.Equal(t, "foreign", foreign[0].Message, "another tenant sees only its own failures")
 }
+
+// Failures at stations of other companies are one group for a company, so their number stays hidden; its own station keeps its name.
+func TestListErrorGroups_StationsOfOtherCompaniesAreOneGroup(t *testing.T) {
+	const secondForeignStation, rejected = "70B3D59CD00009E7", "attach_propagate_failed"
+	store, _ := storeSearchedEvents(t)
+	for _, source := range []string{searchForeignStation, secondForeignStation, searchOwnStation} {
+		_, err := store.db.Exec(`INSERT INTO system_events (tenant_id, event_type, event_category, severity, source_type,
+			source_name, title, description, data, status, occurred_at, recorded_at)
+			VALUES (321, $1, 'endpoint', 'error', 'basestation', $2, 'Rejected', 'Rejected', '{}', 'new', NOW(), NOW())`, rejected, source)
+		require.NoError(t, err)
+	}
+	counted := func(wholeTypes []string) map[string]int64 {
+		groups, total, err := store.ListErrorGroups(t.Context(), models.ErrorGroupFilter{
+			TenantID: 321, Categories: []string{models.EventCategoryEndpoint}, Severities: []string{models.EventSeverityError},
+			EventTypePrefixes: []string{rejected}, WholeTypes: wholeTypes,
+			From: time.Now().Add(-time.Hour), To: time.Now().Add(time.Hour), Limit: errorGroupPageLimit,
+		})
+		require.NoError(t, err)
+		assert.EqualValues(t, len(groups), total)
+		seen := map[string]int64{}
+		for _, group := range groups {
+			seen[group.SourceName] = group.Count
+		}
+		return seen
+	}
+
+	assert.Equal(t, map[string]int64{"": 2, searchOwnStation: 1}, counted([]string{searchAboutStation}))
+	assert.Equal(t, map[string]int64{searchForeignStation: 1, secondForeignStation: 1, searchOwnStation: 1}, counted(nil), "an administrator sees every station")
+	assert.Equal(t, map[string]int64{searchForeignStation: 1, secondForeignStation: 1, searchOwnStation: 1}, counted([]string{rejected}), "an event about the station itself names it")
+}

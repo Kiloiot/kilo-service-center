@@ -10,6 +10,7 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 )
 
 const (
@@ -33,7 +34,7 @@ func identityDirectory() StationSight {
 }
 
 func TestIdentifyStation_NamesTheTenantsOwnStation(t *testing.T) {
-	station := IdentifyStation(context.Background(), identityDirectory(), identityTenant, identityStation)
+	station := IdentifyStation(testutil.TestContext(), identityDirectory(), identityTenant, identityStation)
 
 	require.False(t, station.Foreign())
 	assert.Equal(t, "70B3D59CD0000A01", station.EUI)
@@ -43,7 +44,7 @@ func TestIdentifyStation_NamesTheTenantsOwnStation(t *testing.T) {
 }
 
 func TestIdentifyStation_AnotherTenantsStationStaysForeign(t *testing.T) {
-	station := IdentifyStation(context.Background(), identityDirectory(), identityOtherTenant, identityStation)
+	station := IdentifyStation(testutil.TestContext(), identityDirectory(), identityOtherTenant, identityStation)
 
 	assert.True(t, station.Foreign())
 	assert.Nil(t, station.ID)
@@ -51,11 +52,11 @@ func TestIdentifyStation_AnotherTenantsStationStaysForeign(t *testing.T) {
 }
 
 func TestIdentifyStation_AFailedLookupStaysForeign(t *testing.T) {
-	station := IdentifyStation(context.Background(), failingSight{}, identityTenant, identityStation)
+	station := IdentifyStation(testutil.TestContext(), failingSight{}, identityTenant, identityStation)
 
 	assert.True(t, station.Foreign())
 }
 
 func TestIdentifyStation_NoStationIsForeign(t *testing.T) {
-	assert.True(t, IdentifyStation(context.Background(), identityDirectory(), identityTenant, stationview.NoStation).Foreign())
+	assert.True(t, IdentifyStation(testutil.TestContext(), identityDirectory(), identityTenant, stationview.NoStation).Foreign())
 }

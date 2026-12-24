@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net"
 	"time"
+
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // ProtocolConfig contains MIOTY protocol settings
@@ -36,6 +38,15 @@ type ProtocolConfig struct {
 	// disconnected Application Center session holds for its resume (SCACI §1).
 	SCACIResumeMaxPendingOperations int `mapstructure:"scaci_resume_max_pending_operations"`
 
+	// NewEndpointRules are the rules a newly registered endpoint starts on:
+	// "previous" or, once an administrator opened the new rules, "active".
+	NewEndpointRules models.RulesStatus `mapstructure:"new_endpoint_rules"`
+
+	// PermanentNetworkKeyScope says which base stations are given the permanent
+	// network key of a pre-attached endpoint on the new rules: "all_stations" or
+	// "owner_stations", the stations of the endpoint's own company.
+	PermanentNetworkKeyScope models.NetworkKeyScope `mapstructure:"permanent_network_key_scope"`
+
 	// Protocol Parameters
 	AckTimeout                     int `mapstructure:"ack_timeout"`                      // milliseconds
 	ConnectionEstablishmentTimeout int `mapstructure:"connection_establishment_timeout"` // milliseconds
@@ -66,8 +77,13 @@ type ProtocolConfig struct {
 	// Delivery bounds the outbox worker that fans stored uplinks out to SCACI and MQTT.
 	Delivery DeliveryConfig `mapstructure:"delivery"`
 
+	// TrafficLimit budgets the frames a base station may open; it counts them and refuses none unless enforce is on and a class has a rate.
+	TrafficLimit TrafficLimitConfig `mapstructure:"traffic_limit"`
+
 	// DownlinkExpiry bounds how long a downlink waits in the queue and how its expiry is swept.
 	DownlinkExpiry DownlinkExpiryConfig `mapstructure:"downlink_expiry"`
+	// DownlinkWindow is the time budget of a command that must reach a base station before an endpoint's reception window.
+	DownlinkWindow DownlinkWindowConfig `mapstructure:"downlink_window"`
 
 	// Federation controls CE↔ECE cooperative roaming relay
 	Federation FederationConfig `mapstructure:"federation"`
@@ -96,6 +112,26 @@ type RoamingConfig struct {
 	EnableAuditTrail bool          `mapstructure:"enable_audit_trail"` // Record roaming events (default: true)
 }
 
+// TrafficLimitConfig budgets, per base station and frame class, the frames the
+// station opens. Acknowledgments and completions of operations already open
+// are never counted against a budget.
+type TrafficLimitConfig struct {
+	// Enforce refuses frames over budget with an error and does not handle them: a refused ulData is answered with an error and that reading is not stored. Off, frames are let through and counted as would-be refusals.
+	Enforce bool `mapstructure:"enforce"`
+	// Uplink budgets ulData frames.
+	Uplink FrameRateConfig `mapstructure:"uplink"`
+	// Attach budgets attach and detach frames.
+	Attach FrameRateConfig `mapstructure:"attach"`
+	// Report budgets the other frames a station opens: ping, downlink results and downlink reception status.
+	Report FrameRateConfig `mapstructure:"report"`
+}
+
+// FrameRateConfig is the budget of one frame class; zero frames per second sets no threshold.
+type FrameRateConfig struct {
+	PerSecond float64 `mapstructure:"per_second"` // frames refilled per second per station (default: 0, no threshold)
+	Burst     int     `mapstructure:"burst"`      // frames a station may send at once (default: 0)
+}
+
 // DeliveryConfig tunes the message delivery outbox worker.
 type DeliveryConfig struct {
 	PollInterval time.Duration `mapstructure:"poll_interval"` // how often due rows are claimed (default: 1s)
@@ -105,6 +141,14 @@ type DeliveryConfig struct {
 	// ReceptionWindow is how long a new uplink waits for the receptions of the
 	// other base stations before it is delivered (default: 500ms).
 	ReceptionWindow time.Duration `mapstructure:"reception_window"`
+}
+
+// DownlinkWindowConfig is what a command's handover to a base station is held to before the reception window opens.
+type DownlinkWindowConfig struct {
+	Transport time.Duration `mapstructure:"transport"` // time to carry a command to the station (default: 500ms)
+	Lead      time.Duration `mapstructure:"lead"`      // margin the station needs to schedule it (default: 500ms)
+	// MaxClockSampleAge is the oldest station clock sample that still counts; zero means none does (default: 2m).
+	MaxClockSampleAge time.Duration `mapstructure:"max_clock_sample_age"`
 }
 
 // DownlinkExpiryConfig tunes the downlink lifetime and the sweep that expires overdue downlinks.

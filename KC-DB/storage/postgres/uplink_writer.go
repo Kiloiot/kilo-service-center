@@ -23,7 +23,8 @@ const sqlInsertULData = `
 		rx_duration, eq_snr, profile, mode, format, subpackets,
 		base_stations, duplicate, packet_cnt_reused,
 		received_at, processed_at,
-		decoded_payload, blueprint_type_eui, blueprint_version_id, decode_status, decode_error_code
+		decoded_payload, blueprint_type_eui, blueprint_version_id, decode_status, decode_error_code,
+		decoded_payload_exact, session_number
 	) VALUES (
 		$1, $2, $2, $3, $4, $5, $6, $7,
 		$8, $9, $10, $11, $12,
@@ -31,7 +32,8 @@ const sqlInsertULData = `
 		$16, $17, $18, $19, $20, $21,
 		$22, $23, $24,
 		$25, $26,
-		$27, $28, $29, $30, $31
+		$27, $28, $29, $30, $31,
+		$32, $33
 	)`
 
 // decodedPayloadPrefixBytes bounds the bytes of an undecodable decoded payload logged for diagnosis.
@@ -74,6 +76,7 @@ func insertULDataMessage(ctx context.Context, exec uplinkExecutor, log logger.Lo
 		baseStations, duplicate, msg.PacketCntReused,
 		msg.ReceivedAt, msg.ProcessedAt,
 		decoded.payload, blueprintTypeEUI, msg.BlueprintVersionID, decoded.status, decoded.errorCode,
+		nullableText(msg.DecodedPayloadExact), msg.SessionNumber,
 	)
 	if err != nil {
 		return fmt.Errorf("%s: %w", errWrapInsertULDataMessage, err)

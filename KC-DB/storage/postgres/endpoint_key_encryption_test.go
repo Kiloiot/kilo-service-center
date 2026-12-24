@@ -81,7 +81,7 @@ func TestEndpointKeys_EncryptedAtRest(t *testing.T) {
 	// update only changes the key.
 	newNwkKey := []byte{0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
 		0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00}
-	endpoint.NwkSnKey = append([]byte(nil), newNwkKey...)
+	endpoint.NwkSnKey, endpoint.NwkSnKeyEdit = append([]byte(nil), newNwkKey...), models.KeyReplaced
 	require.NoError(t, repo.Update(ctx, endpoint))
 
 	rawNwk2, _ := selectRawEndpointKeys(t, db, eui)

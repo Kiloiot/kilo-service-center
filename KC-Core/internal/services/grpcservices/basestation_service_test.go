@@ -20,7 +20,7 @@ type createdStations struct {
 	created *models.BaseStation
 }
 
-func (s *createdStations) Create(_ context.Context, bs *models.BaseStation) error {
+func (s *createdStations) CreateWithinLimit(_ context.Context, bs *models.BaseStation, _ int) error {
 	s.created = bs
 	return nil
 }

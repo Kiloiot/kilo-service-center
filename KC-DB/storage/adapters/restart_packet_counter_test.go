@@ -56,6 +56,10 @@ func (t *restartTx) UplinkClassifier() interfaces.UplinkClassifierReset { return
 
 func (t *restartTx) EndPointSessions() interfaces.EndPointSessionRepository { return nil }
 
+func (t *restartTx) PendingJoins() interfaces.PendingJoinTxRepository { return nil }
+
+func (t *restartTx) ApplicationSessionKeys() interfaces.ApplicationSessionKeyRepository { return nil }
+
 func newRestartTx(restartErr error) (*restartTx, *[]string) {
 	calls := &[]string{}
 	return &restartTx{

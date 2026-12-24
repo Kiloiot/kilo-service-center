@@ -31,6 +31,7 @@ import {
   BASE_STATION_DETAILS,
   VAL_BS_EUI_FORMAT,
   VAL_BS_EUI_REQUIRED,
+  VAL_BS_NAME_REQUIRED,
 } from "@constants/messages";
 
 import { useCertificateRegeneration } from "../hooks";
@@ -43,6 +44,7 @@ import {
   updateFailure,
   validateLocationForm,
 } from "../utils/base-station-edit-form";
+import { hasVisibleName } from "../utils/commissioning-form";
 import { stationLocationState } from "../utils/location-state";
 import BaseStationCertRegenDialog from "./BaseStationCertRegenDialog";
 import BaseStationCertSection from "./BaseStationCertSection";
@@ -138,6 +140,11 @@ const BaseStationEditDialog: React.FC<BaseStationEditDialogProps> = ({
     const cleanedNewEui = normalizeEui(editFormData.eui);
     const euiChanged = cleanedNewEui !== normalizeEui(baseStation.eui);
     const nameChanged = editFormData.name !== (baseStation.name || "");
+
+    if (nameChanged && !hasVisibleName(editFormData.name)) {
+      setEditError(VAL_BS_NAME_REQUIRED);
+      return;
+    }
 
     if (euiChanged) {
       if (!editFormData.eui.trim()) {

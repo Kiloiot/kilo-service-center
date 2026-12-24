@@ -190,3 +190,43 @@ func TestAttachEndPointPropagatesTheCurrentSessionKey(t *testing.T) {
 		t.Fatal("no attach propagation was sent")
 	}
 }
+
+func TestNetworkSessionKeySource_NewRules(t *testing.T) {
+	endpoint, sessionKey := overTheAirEndpoint(t)
+	endpoint.RulesStatus = models.RulesActive
+
+	t.Run("pre-attached endpoint is served its provisioned key", func(t *testing.T) {
+		preAttached := *endpoint
+		preAttached.PreAttach = true
+		source := newSessionKeySource(t, sessionKeySessions{})
+		key, err := source.NetworkSessionKey(testutil.TestContext(), &preAttached)
+		require.NoError(t, err)
+		assert.Equal(t, preAttached.NwkSnKey, key)
+	})
+
+	t.Run("a joined endpoint is served its session key", func(t *testing.T) {
+		source := newSessionKeySource(t, sessionKeySessions{session: activeSession(sessionKey)})
+		key, err := source.NetworkSessionKey(testutil.TestContext(), endpoint)
+		require.NoError(t, err)
+		assert.Equal(t, sessionKey, key)
+	})
+
+	t.Run("an endpoint that has not joined is never served its provisioned key", func(t *testing.T) {
+		source := newSessionKeySource(t, sessionKeySessions{})
+		key, err := source.NetworkSessionKey(testutil.TestContext(), endpoint)
+		require.ErrorIs(t, err, bssci.ErrAwaitingJoin)
+		assert.Nil(t, key)
+	})
+
+	t.Run("session store failure", func(t *testing.T) {
+		source := newSessionKeySource(t, sessionKeySessions{err: errSessionKeyTestStore})
+		_, err := source.NetworkSessionKey(testutil.TestContext(), endpoint)
+		require.ErrorIs(t, err, errLoadEndpointSession)
+	})
+
+	t.Run("stored session key is not 16 bytes", func(t *testing.T) {
+		source := newSessionKeySource(t, sessionKeySessions{session: activeSession(sessionKey[:8])})
+		_, err := source.NetworkSessionKey(testutil.TestContext(), endpoint)
+		require.ErrorIs(t, err, errInvalidActiveSessionKey)
+	})
+}

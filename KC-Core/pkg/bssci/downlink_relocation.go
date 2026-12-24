@@ -22,16 +22,34 @@ func (s *Server) relocateHeldDownlinks(ctx context.Context, ownerTenantID int64,
 	if err != nil {
 		return
 	}
-	held, err := s.pendingDownlinks.ListHeldElsewhere(ctx, ownerTenantID, epEUI, serving.BaseStationEUI)
+	s.relocateHeldAwayFrom(ctx, ownerTenantID, epEUI, serving.BaseStationEUI)
+}
+
+// noServingStation is the station no held command is excluded for: every holder is asked.
+const noServingStation = uint64(0)
+
+// TakeBackHeldCommands asks every connected station that holds a command of the endpoint to give it up. A
+// command given up waits again and is not reported to its sender as revoked; the answer of a station that
+// had already sent it settles it as sent. A holder that is not connected keeps its commands, and is named.
+func (s *Server) TakeBackHeldCommands(ctx context.Context, ownerTenantID int64, epEUI uint64) {
+	s.relocateHeldAwayFrom(ctx, ownerTenantID, epEUI, noServingStation)
+}
+
+// relocateHeldAwayFrom sends each holder other than keep the relocation dlDataRev of the commands it holds.
+func (s *Server) relocateHeldAwayFrom(ctx context.Context, ownerTenantID int64, epEUI, keep uint64) {
+	held, err := s.pendingDownlinks.ListHeldElsewhere(ctx, ownerTenantID, epEUI, keep)
 	if err != nil {
 		s.logger.WarnContext(ctx, LogBSSCIRelocationListFailed, logger.FieldEpEui, epEUI, logger.FieldError, err)
 		return
 	}
 	for _, downlink := range held {
 		holder := s.sessions.byEUI(downlink.BsEUI, func(session *Session) bool { return session.HandshakeComplete })
-		if holder != nil {
-			s.relocateHeldDownlink(ctx, holder, ownerTenantID, epEUI, downlink)
+		if holder == nil {
+			s.logger.WarnContext(ctx, LogBSSCIHeldCommandHolderOffline,
+				logger.FieldQueID, downlink.QueID, logger.FieldEpEui, epEUI, logger.FieldBsEui, downlink.BsEUI)
+			continue
 		}
+		s.relocateHeldDownlink(ctx, holder, ownerTenantID, epEUI, downlink)
 	}
 }
 

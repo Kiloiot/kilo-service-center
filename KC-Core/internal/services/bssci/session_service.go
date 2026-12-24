@@ -221,7 +221,6 @@ func (s *sessionService) hydrateSessionFromDB(dbSession *models.BaseStationSessi
 			ResolvedTenantID:  dbSession.TenantID,    // int64 → int64
 			BaseStationEUI:    bsEUI,                 // From parameter (validated by caller)
 			IsResumed:         true,                  // Mark as resumed session (BSSCI §5.3.2)
-			DisconnectedAt:    dbSession.EndedAt,
 		},
 		// Transport fields (Conn, Connected, LastSeen, etc.) initialized by caller (handleConnect)
 	}

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 
 	"github.com/Kiloiot/kilo-service-center/pkg/logger"
@@ -19,17 +20,19 @@ import (
 // site so the persistence layer stays independent of any app config package.
 type Options struct {
 	// Clock stamps rows; nil means the system clock.
-	Clock           clock.Clock
-	Host            string
-	Port            int
-	Database        string
-	Username        string
-	Password        string
-	SSLMode         string
-	MaxOpenConns    int
-	MaxIdleConns    int
-	ConnMaxLifetime time.Duration
-	ConnMaxIdleTime time.Duration
+	Clock clock.Clock
+	// NewEndpointRules are the rules a new endpoint starts on; empty means the previous ones.
+	NewEndpointRules models.RulesStatus
+	Host             string
+	Port             int
+	Database         string
+	Username         string
+	Password         string
+	SSLMode          string
+	MaxOpenConns     int
+	MaxIdleConns     int
+	ConnMaxLifetime  time.Duration
+	ConnMaxIdleTime  time.Duration
 }
 
 // DSN is the connection string of the database the options name.

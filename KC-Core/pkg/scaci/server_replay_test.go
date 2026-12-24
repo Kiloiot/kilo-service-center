@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
+
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 
 	bsscitest "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci/testutil"
@@ -186,11 +188,12 @@ func TestReplayULData_CorruptedUserData_ReturnsError(t *testing.T) {
 
 	// Create server with nop logger
 	s := &Server{
-		registry: newTestRegistry(nil, nil),
-		codec:    testFrameCodec,
-		commands: mustTestCommandRegistry(),
-		clock:    clock.SystemClock{},
-		logger:   logger.NewNop(),
+		stationSight: stationview.NewDirectory(ownsAllAsked{}),
+		registry:     newTestRegistry(nil, nil),
+		codec:        testFrameCodec,
+		commands:     mustTestCommandRegistry(),
+		clock:        clock.SystemClock{},
+		logger:       logger.NewNop(),
 	}
 
 	// Create net.Pipe for connection (won't actually be used due to early error)
@@ -271,6 +274,7 @@ func TestReplayPendingOperations_CrossTenantRejected(t *testing.T) {
 	}
 
 	s := &Server{
+		stationSight:  stationview.NewDirectory(ownsAllAsked{}),
 		registry:      newTestRegistry(nil, nil),
 		codec:         testFrameCodec,
 		commands:      mustTestCommandRegistry(),
@@ -339,11 +343,12 @@ func TestReplayULData_HappyPath_PreservesOpId(t *testing.T) {
 	}
 
 	s := &Server{
-		registry: newTestRegistry(nil, nil),
-		codec:    testFrameCodec,
-		commands: mustTestCommandRegistry(),
-		clock:    clock.SystemClock{},
-		logger:   logger.NewNop(),
+		stationSight: stationview.NewDirectory(ownsAllAsked{}),
+		registry:     newTestRegistry(nil, nil),
+		codec:        testFrameCodec,
+		commands:     mustTestCommandRegistry(),
+		clock:        clock.SystemClock{},
+		logger:       logger.NewNop(),
 	}
 
 	// Setup net.Pipe to capture wire output
@@ -455,11 +460,12 @@ func TestReplayDLDataResult_HappyPath_PreservesOpId(t *testing.T) {
 	}
 
 	s := &Server{
-		registry: newTestRegistry(nil, nil),
-		codec:    testFrameCodec,
-		commands: mustTestCommandRegistry(),
-		clock:    clock.SystemClock{},
-		logger:   logger.NewNop(),
+		stationSight: stationview.NewDirectory(ownsAllAsked{}),
+		registry:     newTestRegistry(nil, nil),
+		codec:        testFrameCodec,
+		commands:     mustTestCommandRegistry(),
+		clock:        clock.SystemClock{},
+		logger:       logger.NewNop(),
 	}
 
 	// Setup net.Pipe to capture wire output
@@ -563,6 +569,7 @@ func TestReplayPendingOperations_PositivePath_MatchingTenant(t *testing.T) {
 	testLogger := observedLogs
 
 	s := &Server{
+		stationSight:  stationview.NewDirectory(ownsAllAsked{}),
 		registry:      newTestRegistry(nil, nil),
 		codec:         testFrameCodec,
 		commands:      mustTestCommandRegistry(),
@@ -629,11 +636,12 @@ func TestReplayULData_CorruptedUserData_LogsCorrectToken(t *testing.T) {
 	testLogger := observedLogs
 
 	s := &Server{
-		registry: newTestRegistry(nil, nil),
-		codec:    testFrameCodec,
-		commands: mustTestCommandRegistry(),
-		clock:    clock.SystemClock{},
-		logger:   testLogger,
+		stationSight: stationview.NewDirectory(ownsAllAsked{}),
+		registry:     newTestRegistry(nil, nil),
+		codec:        testFrameCodec,
+		commands:     mustTestCommandRegistry(),
+		clock:        clock.SystemClock{},
+		logger:       testLogger,
 	}
 
 	// Create net.Pipe for connection
@@ -691,6 +699,7 @@ func TestHandleConnect_VersionMismatch_SendsPOSIXEnotsup(t *testing.T) {
 
 	// Create server with required dependencies
 	s := &Server{
+		stationSight:     stationview.NewDirectory(ownsAllAsked{}),
 		registry:         newTestRegistry(nil, nil),
 		codec:            testFrameCodec,
 		commands:         mustTestCommandRegistry(),

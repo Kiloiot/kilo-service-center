@@ -30,6 +30,7 @@ func NewSCACIServices(
 	baseStationRepo BaseStationStore,
 	downlinks DownlinkStore,
 	downlinkEvents EnqueueRecorder,
+	commandIntake CommandIntake,
 	eventStore scaci.ErrorEventStore,
 	bssciServer interface {
 		scaci.ULTransmitScheduler
@@ -99,6 +100,7 @@ func NewSCACIServices(
 		queueIDs,
 		downlinkLifetime,
 		downlinkEvents,
+		commandIntake,
 		log,
 	)
 	if err != nil {

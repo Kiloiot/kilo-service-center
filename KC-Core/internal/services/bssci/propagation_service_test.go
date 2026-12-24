@@ -140,7 +140,7 @@ func newPropagationTestEnv(t *testing.T, endpoints ...*models.EndPoint) *propaga
 	sender := &mockAttachPropagateSender{}
 	logger := logger.NewNop()
 
-	service := NewPropagationService(repo, sender, logger).(*propagationService)
+	service := NewPropagationService(repo, repo, sender, NewStationReach(models.NetworkKeyAllStations), logger).(*propagationService)
 
 	return &propagationTestEnv{
 		service: service,
@@ -153,6 +153,16 @@ func newPropagationTestEnv(t *testing.T, endpoints ...*models.EndPoint) *propaga
 type mockAttachPropagateSender struct {
 	calls    []propagateCall
 	detaches []detachCall
+	refused  map[int64]error
+	open     []pkgbssci.OpenPropagation
+	answered func(sessionID string, endpoint *models.EndPoint)
+	// refusedDetach lists the endpoint EUIs whose detach the station refuses; detachAnswered sees the ones it takes.
+	refusedDetach  map[uint64]error
+	detachAnswered func(sessionID string, eui uint64)
+}
+
+func (m *mockAttachPropagateSender) OpenPropagations(context.Context, string) ([]pkgbssci.OpenPropagation, error) {
+	return m.open, nil
 }
 
 type detachCall struct {
@@ -167,7 +177,13 @@ type propagateCall struct {
 }
 
 func (m *mockAttachPropagateSender) SendAttachPropagateBySessionID(_ context.Context, sessionID string, endpoint *models.EndPoint) error {
+	if err := m.refused[endpoint.ID]; err != nil {
+		return err
+	}
 	m.calls = append(m.calls, propagateCall{sessionID: sessionID, endpoint: endpoint})
+	if m.answered != nil {
+		m.answered(sessionID, endpoint)
+	}
 	return nil
 }
 
@@ -182,25 +198,31 @@ func (m *mockAttachPropagateSender) SendAttachPropagateToSessions(ctx context.Co
 }
 
 func (m *mockAttachPropagateSender) SendDetachPropagate(sessionID string, endpoint pkgbssci.PropagatedEndpoint) error {
+	if err := m.refusedDetach[endpoint.EUI]; err != nil {
+		return err
+	}
 	m.detaches = append(m.detaches, detachCall{sessionID: sessionID, endpointEUI: endpoint.EUI, owner: endpoint.TenantID})
+	if m.detachAnswered != nil {
+		m.detachAnswered(sessionID, endpoint.EUI)
+	}
 	return nil
 }
 
 // fakeEndpointRepo provides the endpoints of every tenant without a database,
 // a page at a time in ascending id like the repository.
 type fakeEndpointRepo struct {
-	endpoints           []*models.EndPoint
-	attachmentChangedAt map[int64]time.Time
-	pageSizes           []int
-}
-
-// attachmentChanged records when the service center last changed an endpoint's attachment.
-func (f *fakeEndpointRepo) attachmentChanged(endpointID int64, at time.Time) {
-	f.attachmentChangedAt[endpointID] = at
+	endpoints   []*models.EndPoint
+	held        map[int64]map[int64]models.StationAttachment
+	pageSizes   []int
+	failListing error
+	onPage      func(afterID int64)
+	// synchronized marks the sessions whose state is known.
+	synchronized map[int64]bool
+	removed      map[int64][]models.RemovedStationEndpoint
 }
 
 func newFakeEndpointRepo(endpoints ...*models.EndPoint) *fakeEndpointRepo {
-	return &fakeEndpointRepo{endpoints: endpoints, attachmentChangedAt: make(map[int64]time.Time)}
+	return &fakeEndpointRepo{endpoints: endpoints}
 }
 
 // listed returns a page of clones of the endpoints keep selects, so tests
@@ -221,18 +243,69 @@ func (f *fakeEndpointRepo) listed(afterID int64, limit int, keep func(*models.En
 		}
 	}
 	f.pageSizes = append(f.pageSizes, len(page.Endpoints))
+	if f.onPage != nil {
+		f.onPage(afterID)
+	}
 	return page
 }
 
-func (f *fakeEndpointRepo) ListByStatus(_ context.Context, status string, afterID int64, limit int) (models.EndpointPage, error) {
-	return f.listed(afterID, limit, func(ep *models.EndPoint) bool { return ep.EpStatus == status }), nil
+// stationHolds records what a station session confirmed and that its state is known.
+func (f *fakeEndpointRepo) stationHolds(sessionID int64, confirmed ...models.StationAttachment) {
+	f.confirmedBy(sessionID, confirmed...)
+	if f.synchronized == nil {
+		f.synchronized = make(map[int64]bool)
+	}
+	f.synchronized[sessionID] = true
 }
 
-func (f *fakeEndpointRepo) ListAttachmentChangedSince(_ context.Context, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error) {
+// confirmedBy records the answers of a station session, as the station_attachments rows do; they do not make its state known.
+func (f *fakeEndpointRepo) confirmedBy(sessionID int64, confirmed ...models.StationAttachment) {
+	if f.held == nil {
+		f.held = make(map[int64]map[int64]models.StationAttachment)
+	}
+	if f.held[sessionID] == nil {
+		f.held[sessionID] = make(map[int64]models.StationAttachment)
+	}
+	for _, attachment := range confirmed {
+		f.held[sessionID][*attachment.EndpointID] = attachment
+	}
+}
+
+// ListStationCandidates mirrors the repository: attached endpoints, the ones the session holds, and every detached one while its state is unknown.
+func (f *fakeEndpointRepo) ListStationCandidates(_ context.Context, sessionID int64, stateUnknown bool, afterID int64, limit int) (models.EndpointPage, error) {
+	if f.failListing != nil {
+		return models.EndpointPage{}, f.failListing
+	}
 	return f.listed(afterID, limit, func(ep *models.EndPoint) bool {
-		at, recorded := f.attachmentChangedAt[ep.ID]
-		return ep.EpStatus == status && recorded && (since == nil || at.After(*since))
+		_, held := f.held[sessionID][ep.ID]
+		return ep.EpStatus == models.EndpointStatusAttached || held || (stateUnknown && ep.EpStatus == models.EndpointStatusDetached)
 	}), nil
+}
+
+func (f *fakeEndpointRepo) StationAttachmentsOf(_ context.Context, sessionID int64, endpointIDs []int64) ([]models.StationAttachment, error) {
+	var found []models.StationAttachment
+	for _, id := range endpointIDs {
+		if attachment, ok := f.held[sessionID][id]; ok {
+			found = append(found, attachment)
+		}
+	}
+	return found, nil
+}
+
+func (f *fakeEndpointRepo) StationStateKnown(_ context.Context, sessionID int64) (bool, error) {
+	return f.synchronized[sessionID], nil
+}
+
+func (f *fakeEndpointRepo) MarkStationSynchronized(_ context.Context, sessionID int64) error {
+	if f.synchronized == nil {
+		f.synchronized = make(map[int64]bool)
+	}
+	f.synchronized[sessionID] = true
+	return nil
+}
+
+func (f *fakeEndpointRepo) StationRemovedEndpoints(_ context.Context, sessionID int64) ([]models.RemovedStationEndpoint, error) {
+	return f.removed[sessionID], nil
 }
 
 func (f *fakeEndpointRepo) GetByID(_ context.Context, id int64, tenantID int64) (*models.EndPoint, error) {
@@ -282,6 +355,18 @@ func (f *fakeEndpointRepo) AttachmentStands(context.Context, int64, int64, *time
 
 func (f *fakeEndpointRepo) DetachmentStands(context.Context, uint64, *time.Time) (bool, error) {
 	return true, nil
+}
+
+func (f *fakeEndpointRepo) ConfirmStationAttachment(context.Context, models.StationConfirmation) (bool, error) {
+	return true, nil
+}
+
+func (f *fakeEndpointRepo) ForgetRemovedEndpoint(context.Context, int64, models.EUI) error {
+	return nil
+}
+
+func (f *fakeEndpointRepo) RecordStationMayHold(context.Context, models.StationMayHold) error {
+	return nil
 }
 
 func (f *fakeEndpointRepo) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
@@ -344,7 +429,7 @@ func TestReconcileSendsEveryAttachmentAPageAtATime(t *testing.T) {
 	const endpoints = 5_000
 	stored := make([]*models.EndPoint, 0, endpoints)
 	for id := int64(1); id <= endpoints; id++ {
-		stored = append(stored, &models.EndPoint{ID: id, TenantID: 1 + id%3, EpStatus: pkgbssci.EndpointStatusAttached, AttachmentChangedAt: &attachmentDecidedAt})
+		stored = append(stored, &models.EndPoint{ID: id, TenantID: 1 + id%3, SessionNumber: 1, EpStatus: pkgbssci.EndpointStatusAttached, AttachmentChangedAt: &attachmentDecidedAt})
 	}
 	env := newPropagationTestEnv(t, stored...)
 
@@ -360,4 +445,52 @@ func TestReconcileSendsEveryAttachmentAPageAtATime(t *testing.T) {
 	}
 	assert.Equal(t, reconcilePageSize, maxPage, "no page holds more than the page size")
 	assert.Len(t, env.repo.pageSizes, endpoints/reconcilePageSize+1, "the last full page is followed by one empty read")
+}
+
+var errStationRefusesEndpoint = errors.New("station refuses the endpoint")
+
+func attachedEndpoints(count int64) []*models.EndPoint {
+	stored := make([]*models.EndPoint, 0, count)
+	for id := int64(1); id <= count; id++ {
+		stored = append(stored, &models.EndPoint{ID: id, TenantID: 1, SessionNumber: 1, EpStatus: pkgbssci.EndpointStatusAttached, AttachmentChangedAt: &attachmentDecidedAt})
+	}
+	return stored
+}
+
+func TestReconcileSendsTheFirstEndpointOfTheSecondPage(t *testing.T) {
+	env := newPropagationTestEnv(t, attachedEndpoints(reconcilePageSize+1)...)
+
+	require.NoError(t, env.service.ReconcileBaseStation(testutil.TestContext(), propagation.BaseStationSession{ID: "station"}, nil))
+
+	require.Len(t, env.sender.calls, reconcilePageSize+1)
+	assert.Equal(t, int64(reconcilePageSize+1), env.sender.calls[reconcilePageSize].endpoint.ID)
+}
+
+func TestReconcileGoesOnPastAnEndpointTheStationRefuses(t *testing.T) {
+	env := newPropagationTestEnv(t, attachedEndpoints(reconcilePageSize+2)...)
+	env.sender.refused = map[int64]error{3: errStationRefusesEndpoint, reconcilePageSize: errStationRefusesEndpoint}
+
+	err := env.service.ReconcileBaseStation(testutil.TestContext(), propagation.BaseStationSession{ID: "station"}, nil)
+
+	require.ErrorIs(t, err, errStationRefusesEndpoint)
+	assert.Len(t, env.sender.calls, reconcilePageSize, "every other endpoint is still sent")
+	sent := map[int64]bool{}
+	for _, call := range env.sender.calls {
+		sent[call.endpoint.ID] = true
+	}
+	assert.True(t, sent[reconcilePageSize+2], "the last endpoint after the refusals is sent")
+}
+
+func TestASecondReconcileOfASessionSaysThatOneIsInProgress(t *testing.T) {
+	env := newPropagationTestEnv(t, attachedEndpoints(1)...)
+	station := propagation.BaseStationSession{ID: "station"}
+	var second error
+	env.sender.answered = func(string, *models.EndPoint) {
+		second = env.service.ReconcileBaseStation(testutil.TestContext(), station, nil)
+	}
+
+	require.NoError(t, env.service.ReconcileBaseStation(testutil.TestContext(), station, nil))
+
+	require.ErrorIs(t, second, propagation.ErrReconcileInProgress)
+	assert.Len(t, env.sender.calls, 1)
 }

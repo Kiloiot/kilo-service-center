@@ -74,7 +74,7 @@ var auditTestOrg = uuid.MustParse("6aa6b3db-ceaa-4a71-8ece-59cc2263f019")
 func TestNewCoreService_RequiresAnAuditRecorder(t *testing.T) {
 	_, err := NewCoreService(CoreServiceDeps{
 		Log:       logger.NewNop(),
-		Endpoints: EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
+		Endpoints: EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}},
 	})
 	require.ErrorIs(t, err, audit.ErrNilRecorder, "a core service that could drop every audit event unreported is not built")
 }
@@ -85,7 +85,7 @@ func TestSendDownlink_RecordsQueuedAudit(t *testing.T) {
 	svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 		Log:          logger.NewNop(),
 		Audit:        recorder,
-		Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
+		Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}},
 		BaseStations: BaseStationHandlerDeps{BaseStations: &fakeBasestationSvc{}, Stats: &fakeLegacyStorage{}, StatusReq: &fakeStatusReq{}, Ping: &fakePingCmd{}, Sessions: &fakeSessionDirectory{}},
 		Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: &fakeEndpointSvc{}, messages: &fakeMessageSvc{}, queuer: scaciQueuer, audit: recorder}),
 		ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},

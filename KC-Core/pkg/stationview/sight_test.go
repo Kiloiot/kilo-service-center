@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/authz"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
@@ -60,12 +61,14 @@ func directory(t *testing.T, r *registry) *Directory {
 
 func uplinkHeardByBoth() *mioty.ULDataMessage {
 	eqSnr := 2.5
+	foreignProfile, foreignMode := "us1", "foreign-mode"
+	ownProfile, ownMode := "eu1", "own-mode"
 	return &mioty.ULDataMessage{
-		ID: "u1", BsEui: otherStation, RxTime: 100, SNR: 9, RSSI: -70, EqSnr: &eqSnr,
+		ID: "u1", BsEui: otherStation, RxTime: 100, SNR: 9, RSSI: -70, EqSnr: &eqSnr, Profile: &foreignProfile, Mode: &foreignMode,
 		BaseStations: []mioty.BaseStationReception{
 			{BsEui: otherStation, RxTime: 100, Snr: 9, Rssi: -70, EqSnr: &eqSnr},
 			{BsEui: ownStation, RxTime: 101, Snr: 3, Rssi: -95},
-			{BsEui: ownStation2, RxTime: 102, Snr: 4, Rssi: -99},
+			{BsEui: ownStation2, RxTime: 102, Snr: 4, Rssi: -99, Profile: &ownProfile, Mode: &ownMode},
 		},
 	}
 }
@@ -73,7 +76,7 @@ func uplinkHeardByBoth() *mioty.ULDataMessage {
 func TestSight_OneLookupForEveryStationAsked(t *testing.T) {
 	r := &registry{owned: map[int64][]uint64{viewTenant: {ownStation}}}
 
-	sight, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant), ownStation, otherStation, ownStation, NoStation)
+	sight, err := directory(t, r).Sight(testutil.TestContext(), Tenant(viewTenant), ownStation, otherStation, ownStation, NoStation)
 
 	require.NoError(t, err)
 	assert.Equal(t, 1, r.lookups)
@@ -85,7 +88,7 @@ func TestSight_OneLookupForEveryStationAsked(t *testing.T) {
 
 func TestSight_AnAdministratorSeesEveryStationWithoutALookup(t *testing.T) {
 	r := &registry{}
-	ctx := authz.WithRoles(context.Background(), authz.AllRoles)
+	ctx := authz.WithRoles(testutil.TestContext(), authz.AllRoles)
 
 	sight, err := directory(t, r).Sight(ctx, Caller(ctx, viewTenant), otherStation)
 
@@ -96,14 +99,14 @@ func TestSight_AnAdministratorSeesEveryStationWithoutALookup(t *testing.T) {
 }
 
 func TestSight_ARequestWithoutTheAdministratorRoleIsTheTenant(t *testing.T) {
-	ctx := authz.WithRoles(context.Background(), authz.Roles{TenantManager: true, BaseStationManager: true})
+	ctx := authz.WithRoles(testutil.TestContext(), authz.Roles{TenantManager: true, BaseStationManager: true})
 	assert.Equal(t, Tenant(viewTenant), Caller(ctx, viewTenant))
 }
 
 func TestSight_NothingAskedNeedsNoLookup(t *testing.T) {
 	r := &registry{}
 
-	sight, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant))
+	sight, err := directory(t, r).Sight(testutil.TestContext(), Tenant(viewTenant))
 
 	require.NoError(t, err)
 	assert.Zero(t, r.lookups)
@@ -113,14 +116,14 @@ func TestSight_NothingAskedNeedsNoLookup(t *testing.T) {
 func TestSight_AFailedLookupIsAnError(t *testing.T) {
 	r := &registry{err: errors.New("down")}
 
-	_, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant), ownStation)
+	_, err := directory(t, r).Sight(testutil.TestContext(), Tenant(viewTenant), ownStation)
 
 	assert.Error(t, err)
 }
 
 func TestSight_StationAndCount(t *testing.T) {
 	r := &registry{owned: map[int64][]uint64{viewTenant: {ownStation, ownStation2}}}
-	sight, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant), ownStation, ownStation2, otherStation, otherStation2)
+	sight, err := directory(t, r).Sight(testutil.TestContext(), Tenant(viewTenant), ownStation, ownStation2, otherStation, otherStation2)
 	require.NoError(t, err)
 
 	assert.Equal(t, ownStation, sight.Station(ownStation, viewStandIn))
@@ -130,10 +133,10 @@ func TestSight_StationAndCount(t *testing.T) {
 	assert.Equal(t, int64(2), sight.Count([]uint64{ownStation, otherStation, ownStation2, ownStation, otherStation2}))
 }
 
-func TestUplink_AForeignPrimaryGivesWayToTheStrongestOwnReception(t *testing.T) {
+func TestUplink_AForeignPrimaryGivesWayToTheStrongestOwnReceptionAndShowsNoForeignSignal(t *testing.T) {
 	r := &registry{owned: map[int64][]uint64{viewTenant: {ownStation, ownStation2}}}
 	stored := uplinkHeardByBoth()
-	sight, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant), UplinkStations(stored)...)
+	sight, err := directory(t, r).Sight(testutil.TestContext(), Tenant(viewTenant), UplinkStations(stored)...)
 	require.NoError(t, err)
 
 	seen := sight.Uplink(stored, NoStation)
@@ -143,40 +146,53 @@ func TestUplink_AForeignPrimaryGivesWayToTheStrongestOwnReception(t *testing.T) 
 	assert.Equal(t, -99.0, seen.RSSI)
 	assert.Nil(t, seen.EqSnr)
 	assert.Equal(t, int64(102), seen.RxTime)
-	require.Len(t, seen.BaseStations, 3)
-	assert.Equal(t, NoStation, seen.BaseStations[0].BsEui)
-	assert.Equal(t, 9.0, seen.BaseStations[0].Snr, "the signal of a foreign reception stays")
-	assert.Equal(t, ownStation, seen.BaseStations[1].BsEui)
+	require.NotNil(t, seen.Profile)
+	assert.Equal(t, "eu1", *seen.Profile, "profile and mode come from the reception that takes over")
+	assert.Equal(t, "own-mode", *seen.Mode)
+	assert.False(t, seen.ReceptionHidden)
+	assert.Equal(t, []uint64{ownStation, ownStation2}, UplinkStations(seen)[1:], "no foreign reception is listed")
+	for _, reception := range seen.BaseStations {
+		assert.NotEqual(t, 9.0, reception.Snr, "the signal of a foreign reception is never shown")
+	}
 	assert.Equal(t, otherStation, stored.BsEui, "the stored uplink is untouched")
-	assert.Equal(t, otherStation, stored.BaseStations[0].BsEui)
+	assert.Len(t, stored.BaseStations, 3)
 }
 
-func TestUplink_WithoutAnOwnReceptionTheSignalStaysUnderTheStandIn(t *testing.T) {
+func TestUplink_AReadingOnlyForeignStationsHeardHasNoStationSignalOrStationTime(t *testing.T) {
 	r := &registry{}
 	stored := uplinkHeardByBoth()
 	stored.BaseStations = stored.BaseStations[:1]
-	sight, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant), UplinkStations(stored)...)
+	stored.Subpackets = &mioty.Subpackets{}
+	sight, err := directory(t, r).Sight(testutil.TestContext(), Tenant(viewTenant), UplinkStations(stored)...)
 	require.NoError(t, err)
 
 	seen := sight.Uplink(stored, viewStandIn)
 
+	assert.True(t, seen.ReceptionHidden)
 	assert.Equal(t, viewStandIn, seen.BsEui)
-	assert.Equal(t, 9.0, seen.SNR)
-	assert.Equal(t, -70.0, seen.RSSI)
-	assert.Equal(t, []mioty.BaseStationReception{{BsEui: viewStandIn, RxTime: 100, Snr: 9, Rssi: -70, EqSnr: stored.EqSnr}}, seen.BaseStations)
+	assert.Zero(t, seen.RxTime)
+	assert.Nil(t, seen.RxDuration)
+	assert.Nil(t, seen.EqSnr)
+	assert.Nil(t, seen.Subpackets)
+	assert.Zero(t, seen.SNR)
+	assert.Zero(t, seen.RSSI)
+	assert.NotNil(t, seen.BaseStations)
+	assert.Empty(t, seen.BaseStations)
+	assert.False(t, stored.ReceptionHidden, "the stored uplink is untouched")
+	assert.Equal(t, 9.0, stored.SNR)
 }
 
-func TestUplink_AnOwnPrimaryStaysAndOnlyForeignReceptionsAreUnnamed(t *testing.T) {
+func TestUplink_AnOwnPrimaryStaysAndForeignReceptionsAreLeftOut(t *testing.T) {
 	r := &registry{owned: map[int64][]uint64{viewTenant: {otherStation}}}
 	stored := uplinkHeardByBoth()
-	sight, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant), UplinkStations(stored)...)
+	sight, err := directory(t, r).Sight(testutil.TestContext(), Tenant(viewTenant), UplinkStations(stored)...)
 	require.NoError(t, err)
 
 	seen := sight.Uplink(stored, NoStation)
 
 	assert.Equal(t, otherStation, seen.BsEui)
 	assert.Equal(t, 9.0, seen.SNR)
-	assert.Equal(t, []uint64{otherStation, NoStation}, UplinkStations(seen)[1:])
+	assert.Equal(t, []uint64{otherStation}, UplinkStations(seen)[1:])
 }
 
 func TestUplink_AnAdministratorSeesTheStoredUplink(t *testing.T) {
@@ -194,10 +210,11 @@ func TestUplinks_RendersEveryMessage(t *testing.T) {
 
 	require.Len(t, seen, 2)
 	assert.Equal(t, viewStandIn, seen[0].BsEui)
+	assert.True(t, seen[0].ReceptionHidden)
 	assert.Nil(t, seen[1])
 }
 
-func TestUplink_ReceptionsByForeignStationsCollapseIntoTheStrongestOne(t *testing.T) {
+func TestUplink_ReceptionsByForeignStationsAreLeftOutWhateverTheirNumber(t *testing.T) {
 	r := &registry{owned: map[int64][]uint64{viewTenant: {ownStation}}}
 	stored := &mioty.ULDataMessage{ID: "u2", BsEui: ownStation, BaseStations: []mioty.BaseStationReception{
 		{BsEui: otherStation, RxTime: 1, Snr: 2, Rssi: -90},
@@ -205,32 +222,34 @@ func TestUplink_ReceptionsByForeignStationsCollapseIntoTheStrongestOne(t *testin
 		{BsEui: otherStation2, RxTime: 3, Snr: 8, Rssi: -70},
 		{BsEui: otherStation, RxTime: 4, Snr: 5, Rssi: -80},
 	}}
-	sight, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant), UplinkStations(stored)...)
+	sight, err := directory(t, r).Sight(testutil.TestContext(), Tenant(viewTenant), UplinkStations(stored)...)
 	require.NoError(t, err)
 
 	seen := sight.Uplink(stored, viewStandIn)
 
-	require.Len(t, seen.BaseStations, 2)
-	assert.Equal(t, mioty.BaseStationReception{BsEui: viewStandIn, RxTime: 3, Snr: 8, Rssi: -70}, seen.BaseStations[0])
-	assert.Equal(t, ownStation, seen.BaseStations[1].BsEui)
+	require.Len(t, seen.BaseStations, 1)
+	assert.Equal(t, mioty.BaseStationReception{BsEui: ownStation, RxTime: 2, Snr: 3, Rssi: -95}, seen.BaseStations[0])
 	assert.Len(t, stored.BaseStations, 4, "the stored uplink is untouched")
 }
 
-func TestUplink_AForeignTieKeepsTheFirstReception(t *testing.T) {
-	stored := &mioty.ULDataMessage{ID: "u3", BsEui: otherStation, BaseStations: []mioty.BaseStationReception{
-		{BsEui: otherStation, RxTime: 1, Snr: 4, Rssi: -90},
-		{BsEui: otherStation2, RxTime: 2, Snr: 4, Rssi: -60},
+func TestUplink_ARealZeroSignalOfAnOwnStationStaysZero(t *testing.T) {
+	r := &registry{owned: map[int64][]uint64{viewTenant: {ownStation}}}
+	stored := &mioty.ULDataMessage{ID: "u4", BsEui: ownStation, RxTime: 5, SNR: 0, RSSI: 0, BaseStations: []mioty.BaseStationReception{
+		{BsEui: ownStation, RxTime: 5, Snr: 0, Rssi: 0},
 	}}
+	sight, err := directory(t, r).Sight(testutil.TestContext(), Tenant(viewTenant), UplinkStations(stored)...)
+	require.NoError(t, err)
 
-	seen := Sight{own: map[uint64]models.OwnedStation{}}.Uplink(stored, viewStandIn)
+	seen := sight.Uplink(stored, NoStation)
 
-	require.Len(t, seen.BaseStations, 1)
-	assert.Equal(t, int64(1), seen.BaseStations[0].RxTime)
+	assert.False(t, seen.ReceptionHidden)
+	assert.Equal(t, ownStation, seen.BsEui)
+	assert.Equal(t, int64(5), seen.RxTime)
 }
 
 func TestSight_OwnIsTheViewersRecordOfItsOwnStationOnly(t *testing.T) {
 	r := &registry{owned: map[int64][]uint64{viewTenant: {ownStation}}}
-	sight, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant), ownStation, otherStation)
+	sight, err := directory(t, r).Sight(testutil.TestContext(), Tenant(viewTenant), ownStation, otherStation)
 	require.NoError(t, err)
 
 	own, ok := sight.Own(ownStation)
@@ -255,7 +274,7 @@ func storedDuplicate(primary uint64, opID int64, stations ...uint64) *mioty.ULDa
 func seenDuplicate(t *testing.T, owned []uint64, stored *mioty.ULDataMessage) *mioty.ULDataMessage {
 	t.Helper()
 	r := &registry{owned: map[int64][]uint64{viewTenant: owned}}
-	sight, err := directory(t, r).Sight(context.Background(), Tenant(viewTenant), UplinkStations(stored)...)
+	sight, err := directory(t, r).Sight(testutil.TestContext(), Tenant(viewTenant), UplinkStations(stored)...)
 	require.NoError(t, err)
 	return sight.Uplink(stored, NoStation)
 }
@@ -284,7 +303,7 @@ func TestUplink_OneOwnAndTwoForeignReceptionsAreADuplicate(t *testing.T) {
 	seen := seenDuplicate(t, []uint64{ownStation}, stored)
 
 	assert.True(t, *seen.Duplicate)
-	assert.Len(t, seen.BaseStations, 2)
+	assert.Len(t, seen.BaseStations, 1)
 }
 
 func TestUplink_TwoOwnReceptionsAreADuplicate(t *testing.T) {
@@ -320,4 +339,13 @@ func TestUplink_ThePacketCounterReuseStaysForEveryViewer(t *testing.T) {
 	seen := seenDuplicate(t, nil, stored)
 
 	assert.True(t, seen.PacketCntReused)
+}
+
+func TestSignalScope_OnlyAnAdministratorsFiguresCountEveryReception(t *testing.T) {
+	tenantCtx := authz.WithRoles(testutil.TestContext(), authz.Roles{TenantManager: true})
+	adminCtx := authz.WithRoles(testutil.TestContext(), authz.Roles{Admin: true})
+
+	assert.False(t, mioty.EveryReception(SignalScope(tenantCtx, viewTenant)), "a company's figures count its own stations' receptions")
+	assert.False(t, mioty.EveryReception(SignalScope(testutil.TestContext(), viewTenant)))
+	assert.True(t, mioty.EveryReception(SignalScope(adminCtx, viewTenant)))
 }

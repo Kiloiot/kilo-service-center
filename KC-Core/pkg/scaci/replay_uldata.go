@@ -5,6 +5,7 @@ import (
 	"net"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/common/encoding"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -30,13 +31,18 @@ func (s *Server) replayULData(conn net.Conn, session *Session, op *models.SCACIO
 	dlAck, _ := data["dlAck"].(bool)
 	duplicate, _ := data["duplicate"].(bool)
 
+	receptions, err := s.replayReceptions(session, op.OpId, data)
+	if err != nil {
+		return err
+	}
+
 	msg := ULData{
 		BaseMessage: BaseMessage{
 			Command: CmdULData,
 			OpId:    op.OpId, // Preserve original opId for replay
 		},
 		EpEui:        epEui,
-		BaseStations: s.replayReceptions(session, op.OpId, data),
+		BaseStations: receptions,
 		PacketCnt:    uint32(packetCnt), // #nosec G115 - SCACI §3.8 defines PacketCnt as 32-bit
 		UserData:     userData,
 		DlOpen:       dlOpen,
@@ -70,16 +76,42 @@ func (s *Server) replayUserData(session *Session, op *models.SCACIOperation) ([]
 	return wireUserData(userData), nil
 }
 
-// replayReceptions restores the base station receptions of an ulData record.
-func (s *Server) replayReceptions(session *Session, opId int64, data map[string]interface{}) []mioty.BaseStationReception {
+// replayReceptions restores the base station receptions of an ulData record,
+// an empty list when none is recorded or the record holds none that can be
+// read. A record made before the receiver's view carried only its own stations
+// may name another tenant's station, by its number or by the stand-in; only
+// the stations the session's tenant registered are reissued, with their signal.
+// A station lookup that fails fails the replay.
+func (s *Server) replayReceptions(session *Session, opId int64, data map[string]interface{}) ([]mioty.BaseStationReception, error) {
 	recorded, _ := data["baseStations"].([]interface{})
-	var baseStations []mioty.BaseStationReception
+	restored := []mioty.BaseStationReception{}
+	var euis []uint64
 	for _, item := range recorded {
-		if reception, ok := item.(map[string]interface{}); ok {
-			baseStations = append(baseStations, s.replayReception(session, opId, reception))
+		reception, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		one := s.replayReception(session, opId, reception)
+		if one.BsEui == stationview.StandInStation {
+			continue
+		}
+		restored = append(restored, one)
+		euis = append(euis, one.BsEui)
+	}
+	if len(restored) == 0 {
+		return restored, nil
+	}
+	sight, err := s.stationSight.Sight(s.sessionContext(session), stationview.Tenant(session.TenantID), euis...)
+	if err != nil {
+		return nil, fmt.Errorf(errFmtReplayStationSight, err)
+	}
+	own := restored[:0]
+	for _, reception := range restored {
+		if sight.Shows(reception.BsEui) {
+			own = append(own, reception)
 		}
 	}
-	return baseStations
+	return own, nil
 }
 
 // replayReception restores one base station reception as

@@ -12,12 +12,15 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/health"
 	bssciservices "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci"
 	blueprintresolver "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci/blueprint"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci/receiving"
 	federationservices "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/federation"
 	grpcservices "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	scaciservices "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/scaci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/sessionreconcile"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/workers/attemptrecovery"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/workers/delivery"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/workers/downlinkexpiry"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/applayer"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	pkgconfig "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
 	pkgfederation "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/federation"
@@ -33,6 +36,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/interfaces"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/postgres"
 	"github.com/Kiloiot/kilo-service-center/KC-MQTT/pkg/mqtt"
 	pkgversion "github.com/Kiloiot/kilo-service-center/pkg/version"
 )
@@ -168,6 +172,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		infra.StationView(),
 		backgroundWork,
 		cfg.Protocol.DownlinkExpiry.RevokeNotHeldCodes,
+		infra.Repos.UplinkTransmissions,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
@@ -260,6 +265,19 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		return nil, err
 	}
 
+	// Each endpoint follows the rules it was switched to: the previous
+	// pipeline persists at arrival, the new one decides one reading per transmission.
+	uplinkOwners, err := bssciservices.NewUplinkOwnerResolver(roamingSvc, endpointOwners, bssciInfra.OrgResolver, infra.LoggerIface, infra.TenantID)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
+	}
+	readingChecker, err := newReadingChecker(infra)
+	if err != nil {
+		return nil, err
+	}
+	readingCollector := bssciservices.NewReadingCollector(infra.Repos.UplinkTransmissions, readingChecker, resolverSvc, infra.Repos.DLRXStatus, infra.LoggerIface)
+	routedIngest := bssciservices.NewRoutedUplinkIngest(uplinkOwners, bssciInfra.EndpointRepo, infra.Repos.UplinkTransmissions, uplinkIngestSvc, readingCollector)
+
 	// Detach signature validation is disabled by default: the MIOTY spec does
 	// not define the detach CMAC construction, so no authoritative validator
 	// ships with the community edition. Enabling the flag requires injecting a
@@ -298,6 +316,26 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
 	}
 
+	keyUse, err := bssciservices.NewDefinitionKeyUse(resolverSvc, infra.Repos.Endpoints)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
+	}
+
+	joins, err := bssciservices.NewJoinReservations(
+		joinTxBridge{run: adapters.NewEndpointSessionTransactionAdapter(infra.Storage).Run}, bssciInfra.BasestationRepo, keyUse, infra.Clock, log,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
+	}
+
+	joinedChecker, err := newJoinedReadingChecker(infra)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
+	}
+	readingCollector.WithJoinProof(joins, joinedChecker)
+	infra.Repos.UplinkTransmissions.UseCounterFingerprint(applayer.CounterFingerprint)
+	infra.Repos.UplinkTransmissions.UseJoinCompletion(settlementJoins{db: infra.Storage, joins: joins})
+
 	stationCertificates, err := bssci.NewStationCertificateBinder(
 		bssciservices.NewRegisteredBaseStationDirectory(bssciInfra.BasestationRepo), infra.LoggerIface)
 	if err != nil {
@@ -327,6 +365,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 			Endpoints:         bssciInfra.EndpointRepo,
 			EndpointOwners:    endpointOwners,
 			AttachPersistence: attachPersistence,
+			Joins:             grpcservices.NewReadingAwareJoins(joins, infra.Repos.UplinkTransmissions),
 			SessionKeys:       sessionKeys,
 			Attachments:       bssciInfra.EndpointRepo,
 			ProtocolMessages:  infra.Repos.Messages,
@@ -335,6 +374,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 			DownlinkQueue:     infra.Repos.Downlinks,
 			DownlinkRevoke:    infra.Repos.Downlinks,
 			PendingDownlinks:  infra.Repos.Downlinks,
+			ResumedDownlinks:  postgres.NewDownlinkAttemptRepository(infra.Storage.Sqlx()),
 		},
 		Identity: bssci.IdentityResolvers{
 			OrgDirectory: bssciInfra.OrgResolver,
@@ -350,7 +390,8 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 			Cipher:              infra.Cipher,
 		},
 		Ingest: bssci.IngestPipeline{
-			Uplink:            uplinkIngestSvc,
+			Uplink:            routedIngest,
+			StationAnswers:    infra.Repos.UplinkTransmissions,
 			Disposition:       dispositionResolver,
 			BlueprintDecoder:  decoderSvc,
 			BlueprintResolver: resolverSvc,
@@ -360,6 +401,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 			RelayOutbox:     relayOutboxWriter,
 			DetachValidator: detachValidator,
 			MQTT:            mqttAdapter,
+			Traffic:         buildTrafficLimiter(cfg.Protocol.TrafficLimit, infra.Clock, log),
 		},
 		TenantID:        infra.TenantID,
 		DefaultTenantID: bssciInfra.FallbackTenantID,
@@ -370,7 +412,8 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 
 	// Circular dependencies constructed against the live server, injected once
 	// before Start
-	attachmentPropagation, err := bssciservices.NewAttachmentPropagation(bssciServer, bssciInfra.EndpointRepo, sessionKeys,
+	stationReach := bssciservices.NewStationReach(infra.Config.Protocol.PermanentNetworkKeyScope)
+	attachmentPropagation, err := bssciservices.NewAttachmentPropagation(bssciServer, bssciInfra.EndpointRepo, sessionKeys, stationReach,
 		infra.Repos.SystemEvents, backgroundWork, infra.Clock, infra.LoggerIface)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
@@ -378,10 +421,12 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 
 	propagationSvc := bssciservices.NewPropagationService(
 		bssciInfra.EndpointRepo,
+		bssciInfra.EndpointRepo,
 		bssciServer,
+		stationReach,
 		infra.LoggerIface,
 	)
-	downlinkDispatcher, err := bssciservices.NewDownlinkDispatcher(
+	previousDispatcher, err := bssciservices.NewDownlinkDispatcher(
 		infra.LoggerIface,
 		adapters.NewDownlinkReservationAdapter(infra.Storage),
 		infra.Repos.Downlinks,
@@ -389,6 +434,10 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 		bssciServer.SendDLDataQueue,
 		infra.Clock,
 	)
+	if err != nil {
+		return nil, err
+	}
+	downlinkDispatcher, err := newRulesDownlinkDispatcher(infra, bssciServer, resolverSvc, previousDispatcher)
 	if err != nil {
 		return nil, err
 	}
@@ -434,7 +483,7 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 	// The SCACI server is always constructed: it carries the transport-neutral
 	// downlink queueing core that gRPC and MQTT delegate to. scaci_enabled
 	// gates only the external SCACI socket listener inside buildSCACIServer.
-	scaciServer, scaciErr := buildSCACIServer(ctx, infra, bssciServer, bssciSvcBundle, bssciInfra, propagationSvc, attachments.decider, serviceCenterEUI)
+	scaciServer, scaciErr := buildSCACIServer(ctx, infra, bssciServer, bssciSvcBundle, bssciInfra, propagationSvc, attachments.decider, resolverSvc, serviceCenterEUI)
 	if scaciErr != nil {
 		return nil, scaciErr
 	}
@@ -448,6 +497,15 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 			log.Error(LogFailedStopSCACIServer, logger.Err(err))
 		}
 	})
+
+	// Reading worker: decides each transmission when its collection time ends
+	// and offers the endpoint's reception window to the station that heard it.
+	readingWorker, err := bssciservices.NewReadingWorker(infra.Repos.UplinkTransmissions, receiving.NewSettler(deliveryChannels(infra)), endpointAckChannels(infra),
+		bssciServer, readingWorkerInterval, infra.LoggerIface)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
+	}
+	cleanups = append(cleanups, readingWorker.Start(ctx))
 
 	// Delivery worker: drains the outbox rows the ingest service enqueues,
 	// fanning each stored uplink out to SCACI sessions and MQTT and publishing
@@ -468,6 +526,12 @@ func BuildProtocolServers(ctx context.Context, infra *Infrastructure) (*Protocol
 	}
 	cleanups = append(cleanups, expiryWorker.Start(ctx))
 	log.Info(LogDownlinkExpiryWorkerStarted)
+
+	recoveryWorker, err := attemptrecovery.NewWorker(postgres.NewDownlinkAttemptRepository(infra.Storage.Sqlx()), infra.LoggerIface, infra.Clock.Now)
+	if err != nil {
+		return nil, err
+	}
+	cleanups = append(cleanups, recoveryWorker.Start(ctx))
 
 	// Wire MQTT command/down subscriber if enabled
 	if infra.MQTTClient != nil && cfg.MQTT.EnableCommandSubscriptions {
@@ -619,6 +683,7 @@ func buildSCACIServer(
 	bssciInfra *BSSCIInfrastructure,
 	propagationSvc propagation.Service,
 	attachmentDecider bssci.AttachmentDecider,
+	definitions bssciservices.CommandDefinitions,
 	serviceCenterEUI uint64,
 ) (*scaci.Server, error) {
 	log := logger.Get()
@@ -654,6 +719,11 @@ func buildSCACIServer(
 		return nil, err
 	}
 
+	commandIntake, err := bssciservices.NewCommandIntake(infra.Repos.Endpoints, definitions, infra.Repos.CommandSources, infra.Repos.ApplicationKeys)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errMsgFailedToBuildBSSCIServices, err)
+	}
+
 	scaciSvcBundle, err := scaciservices.NewSCACIServices(
 		scaciSessionRepo,
 		infra.Repos.SCACIOperations,
@@ -661,6 +731,7 @@ func buildSCACIServer(
 		infra.Repos.BaseStations,
 		infra.Repos.Downlinks,
 		bssciSvcBundle.AuditLogger,
+		commandIntake,
 		infra.Repos.SCACIEvents,
 		bssciServer,
 		attachmentDecider,
@@ -702,6 +773,7 @@ func buildSCACIServer(
 		Propagation:  propagationSvc, // BSSCI §5.8-5.8.3
 		Errors:       scaciSvcBundle.ErrorRecorder,
 		Clock:        infra.Clock,
+		Stations:     infra.StationView(),
 
 		SessionEvents: infra.Repos.SCACIEvents,
 	})
@@ -850,6 +922,24 @@ func BuildFederationIngestDeps(_ context.Context, infra *Infrastructure) (*bssci
 	)
 }
 
+// readingWorkerInterval is how often the reading worker looks for a transmission whose collection time has ended.
+const readingWorkerInterval = 100 * time.Millisecond
+
+// newReadingChecker builds the decoder the new pipeline checks each copy with: it reads the counters and writes none.
+func newReadingChecker(infra *Infrastructure) (*blueprintresolver.DecoderService, error) {
+	keys, err := bssciservices.NewApplicationSessionKeySource(infra.Repos.Endpoints, infra.Repos.EndpointSessions,
+		infra.Repos.ApplicationKeys)
+	if err != nil {
+		return nil, err
+	}
+	counters := blueprintresolver.NewReadingCounters()
+	return blueprintresolver.NewDecoderService(infra.LoggerIface, blueprintresolver.ApplicationLayer{
+		Keys:     keys,
+		Counters: counters,
+		Heard:    counters,
+	})
+}
+
 // newBlueprintDecoder builds the payload decoder every caller shares: uplink
 // ingest, federation ingest and the decode preview.
 func newBlueprintDecoder(infra *Infrastructure) (*blueprintresolver.DecoderService, error) {
@@ -861,6 +951,7 @@ func newBlueprintDecoder(infra *Infrastructure) (*blueprintresolver.DecoderServi
 	return blueprintresolver.NewDecoderService(infra.LoggerIface, blueprintresolver.ApplicationLayer{
 		Keys:            keys,
 		Counters:        infra.Repos.ApplicationCounters,
+		Heard:           infra.Repos.HeardNumbers,
 		DuplicateWindow: uplinkWindows(infra.Config).Duplicate,
 	})
 }

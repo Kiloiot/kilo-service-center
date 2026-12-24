@@ -167,7 +167,7 @@ func TestAL_2_2_9_2_DataTypes(t *testing.T) {
 		{"string off a byte boundary",
 			`"payload":[{"name":"n","size":4,"type":"uint"},{"name":"s","size":8,"type":"string"},{"name":"p","size":4,"type":"uint"}]`,
 			"1410", `{"n":1,"s":"A","p":0}`},
-		{"zero bytes in a string", one("string", "40"), "4100420000", `{"v":"A\ufffdB"}`},
+		{"zero bytes in a string", one("string", "40"), "4100420000", `{"v":"A\u0000B"}`},
 	})
 	res := decodeHex(t, uplinkSpec(one("uint", "64")), "fffffffffffffffe", 0, nil)
 	if res.DecodedData["v"] != uint64(math.MaxUint64-1) {
@@ -419,5 +419,16 @@ func TestDecode_ReadsTheSameBitsOnlySoOften(t *testing.T) {
 				t.Fatalf("error code = %q (%s), want %q", res.ErrorCode, res.ErrorDetail, tc.wantErrorCode)
 			}
 		})
+	}
+}
+
+func TestAL_2_2_10_TextThatIsNotUTF8FailsTheDecode(t *testing.T) {
+	res := decodeHex(t, uplinkSpec(`"payload":[{"name":"v","size":16,"type":"string"}]`), "ff41", 0, nil)
+
+	if res.Success {
+		t.Fatalf("decoded %v, want a failure", res.DecodedData)
+	}
+	if res.ErrorCode != pkgblueprint.ErrTypeConversionFailed {
+		t.Fatalf("error code = %s, want %s", res.ErrorCode, pkgblueprint.ErrTypeConversionFailed)
 	}
 }

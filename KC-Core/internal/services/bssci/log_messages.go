@@ -4,6 +4,26 @@ package bssciservices
 // operators can grep the log stream by exact string; protocol-level messages
 // live in the KC-Core/pkg/bssci catalog and are reused directly.
 const (
+	// LogCommandPrepareFailed is logged when a command could not be prepared for a downlink window.
+	LogCommandPrepareFailed = "command not sent: it could not be prepared for the downlink window"
+	// LogCommandWindowMissed is logged when a prepared command could no longer reach its window and was burned.
+	LogCommandWindowMissed = "command not sent: its downlink window can no longer be reached, the attempt is burned"
+	// LogCommandEndpointChanged is logged when the endpoint changed between preparing and handing over, so the attempt is burned.
+	LogCommandEndpointChanged = "command not sent: the endpoint changed since it was prepared, the attempt is burned"
+	// LogCommandNotWritten is logged when nothing could be written for a command, so its attempt is withdrawn.
+	LogCommandNotWritten = "command not sent: nothing was written, the attempt is withdrawn"
+	// LogCommandHandoverFailed is logged when the handover of an attempt could not be recorded, so nothing was written.
+	LogCommandHandoverFailed = "command not sent: the handover could not be recorded"
+	// LogCommandWriteUncertain is logged when the write of a command failed or may be on the wire, so its attempt stays uncertain.
+	LogCommandWriteUncertain = "command write failed: the attempt stays uncertain until the station answers"
+	// LogCommandOperationNotRecorded is logged when the station operation of an attempt could not be recorded.
+	LogCommandOperationNotRecorded = "the station operation of a command attempt could not be recorded"
+	// LogRulesLookupFailed is logged when the rules of an endpoint cannot be read, so no downlink is dispatched.
+	LogRulesLookupFailed = "downlink not dispatched: the rules of the endpoint could not be read"
+	// LogDrainingHoldFailed is logged when the waiting commands of a draining endpoint could not be marked.
+	LogDrainingHoldFailed = "commands of a draining endpoint could not be marked as waiting"
+	// logJoinKeyUseUnreadable is logged when the definition of a joining endpoint cannot be read, so its original key stays.
+	logJoinKeyUseUnreadable                = "join completed without erasing the original key: the endpoint definition could not be read"
 	LogInvalidNetworkKeyBypassedValidation = "invalid network key bypassed synchronous validation"
 	LogFailedToLogFailureEvent             = "failed to log failure event"
 	LogFailedToLogStartEvent               = "failed to log start event"

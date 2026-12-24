@@ -51,6 +51,20 @@ func buildFallbackBaseStationReception(data *mioty.ULDataMessage) []mioty.BaseSt
 	return []mioty.BaseStationReception{bs}
 }
 
+// receptionsToSend is the list of receptions the ulData carries: the stored
+// ones, or the one the message's own fields describe when none is listed. A
+// reading no station of the receiver heard carries an empty list, never a
+// reception rebuilt from fields that were cleared for the receiver.
+func receptionsToSend(data *mioty.ULDataMessage) []mioty.BaseStationReception {
+	if data.ReceptionHidden {
+		return []mioty.BaseStationReception{}
+	}
+	if len(data.BaseStations) == 0 {
+		return buildFallbackBaseStationReception(data)
+	}
+	return data.BaseStations
+}
+
 // wireUserData returns the userData to put on the wire. SCACI §3.8.1 makes
 // userData mandatory and allows it to be empty (control-only telegrams are
 // empty data, §3.8), so an absent payload is sent as an empty one.
@@ -74,10 +88,7 @@ func (s *Server) BroadcastULData(ctx context.Context, tenantID int64, data *miot
 		return errULDataMessageNotStored
 	}
 
-	baseStations := data.BaseStations
-	if len(baseStations) == 0 {
-		baseStations = buildFallbackBaseStationReception(data)
-	}
+	baseStations := receptionsToSend(data)
 	// Force responseExp=false when dlOpen=false per SCACI §3.8.1 semantics
 	responseExp := data.ResponseExp && data.DlOpen
 	userData := wireUserData(data.UserData)

@@ -68,6 +68,51 @@ type CoreServiceDetachEndPoint = {
   readonly responseType: typeof core_pb.DetachEndPointResponse;
 };
 
+type CoreServiceAssessEndpointActivation = {
+  readonly methodName: string;
+  readonly service: typeof CoreService;
+  readonly requestStream: false;
+  readonly responseStream: false;
+  readonly requestType: typeof core_pb.AssessEndpointActivationRequest;
+  readonly responseType: typeof core_pb.EndpointActivation;
+};
+
+type CoreServiceStartEndpointDraining = {
+  readonly methodName: string;
+  readonly service: typeof CoreService;
+  readonly requestStream: false;
+  readonly responseStream: false;
+  readonly requestType: typeof core_pb.StartEndpointDrainingRequest;
+  readonly responseType: typeof core_pb.EndpointActivation;
+};
+
+type CoreServiceCancelEndpointDraining = {
+  readonly methodName: string;
+  readonly service: typeof CoreService;
+  readonly requestStream: false;
+  readonly responseStream: false;
+  readonly requestType: typeof core_pb.CancelEndpointDrainingRequest;
+  readonly responseType: typeof core_pb.EndpointActivation;
+};
+
+type CoreServiceActivateEndpoint = {
+  readonly methodName: string;
+  readonly service: typeof CoreService;
+  readonly requestStream: false;
+  readonly responseStream: false;
+  readonly requestType: typeof core_pb.ActivateEndpointRequest;
+  readonly responseType: typeof core_pb.EndpointActivation;
+};
+
+type CoreServiceSetCommandSource = {
+  readonly methodName: string;
+  readonly service: typeof CoreService;
+  readonly requestStream: false;
+  readonly responseStream: false;
+  readonly requestType: typeof core_pb.SetCommandSourceRequest;
+  readonly responseType: typeof core_pb.CommandSource;
+};
+
 type CoreServiceCreateBaseStation = {
   readonly methodName: string;
   readonly service: typeof CoreService;
@@ -905,6 +950,11 @@ export class CoreService {
   static readonly ListEndPoints: CoreServiceListEndPoints;
   static readonly AttachEndPoint: CoreServiceAttachEndPoint;
   static readonly DetachEndPoint: CoreServiceDetachEndPoint;
+  static readonly AssessEndpointActivation: CoreServiceAssessEndpointActivation;
+  static readonly StartEndpointDraining: CoreServiceStartEndpointDraining;
+  static readonly CancelEndpointDraining: CoreServiceCancelEndpointDraining;
+  static readonly ActivateEndpoint: CoreServiceActivateEndpoint;
+  static readonly SetCommandSource: CoreServiceSetCommandSource;
   static readonly CreateBaseStation: CoreServiceCreateBaseStation;
   static readonly GetBaseStation: CoreServiceGetBaseStation;
   static readonly UpdateBaseStation: CoreServiceUpdateBaseStation;
@@ -1093,6 +1143,51 @@ export class CoreServiceClient {
   detachEndPoint(
     requestMessage: core_pb.DetachEndPointRequest,
     callback: (error: ServiceError|null, responseMessage: core_pb.DetachEndPointResponse|null) => void
+  ): UnaryResponse;
+  assessEndpointActivation(
+    requestMessage: core_pb.AssessEndpointActivationRequest,
+    metadata: grpc.Metadata,
+    callback: (error: ServiceError|null, responseMessage: core_pb.EndpointActivation|null) => void
+  ): UnaryResponse;
+  assessEndpointActivation(
+    requestMessage: core_pb.AssessEndpointActivationRequest,
+    callback: (error: ServiceError|null, responseMessage: core_pb.EndpointActivation|null) => void
+  ): UnaryResponse;
+  startEndpointDraining(
+    requestMessage: core_pb.StartEndpointDrainingRequest,
+    metadata: grpc.Metadata,
+    callback: (error: ServiceError|null, responseMessage: core_pb.EndpointActivation|null) => void
+  ): UnaryResponse;
+  startEndpointDraining(
+    requestMessage: core_pb.StartEndpointDrainingRequest,
+    callback: (error: ServiceError|null, responseMessage: core_pb.EndpointActivation|null) => void
+  ): UnaryResponse;
+  cancelEndpointDraining(
+    requestMessage: core_pb.CancelEndpointDrainingRequest,
+    metadata: grpc.Metadata,
+    callback: (error: ServiceError|null, responseMessage: core_pb.EndpointActivation|null) => void
+  ): UnaryResponse;
+  cancelEndpointDraining(
+    requestMessage: core_pb.CancelEndpointDrainingRequest,
+    callback: (error: ServiceError|null, responseMessage: core_pb.EndpointActivation|null) => void
+  ): UnaryResponse;
+  activateEndpoint(
+    requestMessage: core_pb.ActivateEndpointRequest,
+    metadata: grpc.Metadata,
+    callback: (error: ServiceError|null, responseMessage: core_pb.EndpointActivation|null) => void
+  ): UnaryResponse;
+  activateEndpoint(
+    requestMessage: core_pb.ActivateEndpointRequest,
+    callback: (error: ServiceError|null, responseMessage: core_pb.EndpointActivation|null) => void
+  ): UnaryResponse;
+  setCommandSource(
+    requestMessage: core_pb.SetCommandSourceRequest,
+    metadata: grpc.Metadata,
+    callback: (error: ServiceError|null, responseMessage: core_pb.CommandSource|null) => void
+  ): UnaryResponse;
+  setCommandSource(
+    requestMessage: core_pb.SetCommandSourceRequest,
+    callback: (error: ServiceError|null, responseMessage: core_pb.CommandSource|null) => void
   ): UnaryResponse;
   createBaseStation(
     requestMessage: core_pb.CreateBaseStationRequest,

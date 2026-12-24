@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/common/validation"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/applayer"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -44,20 +46,17 @@ type EndpointHandlers struct {
 	registrationWindow     grpcservices.RegistrationWindow
 	opStatusAdapter        OperationStatusAdapter
 	audit                  AuditRecorder
-	keyReveals             RequiredAuditRecorder
 	endpointActivityWindow time.Duration
 	clock                  clock.Clock
 	servingStations        ServingStationLocator
 	stationView            StationSight
+	lastReadings           EndpointLastReadings
 	modes                  SnapshotOnlyModeLookup
 	log                    logger.Logger
 }
 
-// EndpointHandlerDeps wires EndpointHandlers; Endpoints, Attachment, Clock
-// and KeyReveals are required.
+// EndpointHandlerDeps wires EndpointHandlers; Endpoints, Attachment and Clock are required.
 type EndpointHandlerDeps struct {
-	// KeyReveals records every key reveal before the keys leave, refusing a reveal it cannot record.
-	KeyReveals RequiredAuditRecorder
 	Endpoints  grpcservices.EndpointService
 	Blueprints grpcservices.BlueprintService
 	Attachment grpcservices.EndpointAttachmentService
@@ -74,6 +73,8 @@ type EndpointHandlerDeps struct {
 	ServingStations ServingStationLocator
 	// StationView hides the base stations the caller may not know; required.
 	StationView StationSight
+	// LastReadings tells the newest reading the caller's own stations heard of each endpoint; without it no endpoint shows a last signal.
+	LastReadings EndpointLastReadings
 	// Modes reads the owner's snapshot-only decoding; required.
 	Modes SnapshotOnlyModeLookup
 }
@@ -91,9 +92,6 @@ func NewEndpointHandlers(d EndpointHandlerDeps, recorder AuditRecorder, log logg
 	}
 	if d.Stats != nil && d.Registrations == nil {
 		return nil, errors.New(errMsgEndpointStatsWindowCannotBeNil)
-	}
-	if d.KeyReveals == nil {
-		return nil, audit.ErrNilRecorder
 	}
 	if d.Modes == nil {
 		return nil, errors.New(errMsgSnapshotOnlyModesCannotBeNil)
@@ -113,11 +111,11 @@ func NewEndpointHandlers(d EndpointHandlerDeps, recorder AuditRecorder, log logg
 		registrationWindow:     d.Registrations,
 		opStatusAdapter:        d.Operations,
 		audit:                  recorder,
-		keyReveals:             d.KeyReveals,
 		endpointActivityWindow: window,
 		clock:                  d.Clock,
 		servingStations:        d.ServingStations,
 		stationView:            d.StationView,
+		lastReadings:           d.LastReadings,
 		modes:                  d.Modes,
 		log:                    log,
 	}, nil
@@ -163,7 +161,7 @@ func (s *EndpointHandlers) GetEndPointStats(ctx context.Context, req *pb.GetEndP
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenEndpointNotFound))
 	}
 
-	stats, err := s.endpointStatsStore.GetMessageStatsByEndpointSince(ctx, epEui, tenantID, *since)
+	stats, err := s.endpointStatsStore.GetMessageStatsByEndpointSince(stationview.SignalScope(ctx, tenantID), epEui, tenantID, *since)
 	if err != nil {
 		s.log.ErrorContext(ctx, LogGetEndpointStatsFailed, logger.FieldEpEuiSnake, req.EpEui, logger.FieldError, err)
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenGetEndpointStatsFailed),
@@ -440,8 +438,9 @@ func (s *EndpointHandlers) CreateEndPoint(ctx context.Context, req *pb.CreateEnd
 		Details:     map[string]any{bssci.EventKeyEpEui: createdEui},
 	})
 
-	// Convert back to proto
-	return endpointToProto(created, s.endpointActivityWindow, s.clock.Now()), nil
+	resp := endpointToProto(created, s.endpointActivityWindow, s.clock.Now())
+	resp.KeyOutcomes = keyOutcomes(created)
+	return resp, nil
 }
 
 // GetEndPoint retrieves an endpoint by EUI
@@ -479,18 +478,8 @@ func (s *EndpointHandlers) GetEndPoint(ctx context.Context, req *pb.GetEndPointR
 	}
 
 	resp := endpointToProto(endpoint, s.endpointActivityWindow, s.clock.Now())
+	s.showLastSignal(ctx, tenantID, resp)
 	resp.ServingBsEui = s.servingStationEUI(ctx, tenantID, eui)
-	revealed, err := revealEndpointKeys(resp, endpoint, req.GetRevealKeys())
-	if err != nil {
-		return nil, err
-	}
-	if len(revealed) == 0 {
-		return resp, nil
-	}
-	if err := s.emitKeysRevealedEvent(ctx, tenantID, endpoint, revealed); err != nil {
-		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInternalError),
-			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInternalError))
-	}
 	return resp, nil
 }
 
@@ -542,9 +531,9 @@ var supportedEndpointUpdateMaskPaths = map[string]struct{}{
 	fieldMaskBlueprintInput: {},
 }
 
-// fieldInMask delegates to the shared package for cross-service use.
+// fieldInMask reports whether the update names field; an absent mask names none.
 func fieldInMask(mask *fieldmaskpb.FieldMask, field string) bool {
-	return grpcerrors.FieldInMask(mask, field)
+	return slices.Contains(mask.GetPaths(), field)
 }
 
 // UpdateEndPoint updates an endpoint
@@ -568,25 +557,30 @@ func (s *EndpointHandlers) UpdateEndPoint(ctx context.Context, req *pb.UpdateEnd
 	if endpoint, err = s.saveEndpointUpdate(ctx, tenantID, endpoint, req); err != nil {
 		return nil, err
 	}
+	outcomes := keyOutcomes(endpoint)
+	changedKeys := changedEndpointKeys(endpoint)
 	if statusDecision != "" {
 		if endpoint, err = s.decideEndpointStatus(ctx, tenantID, endpoint.EUI, statusDecision); err != nil {
 			return nil, err
 		}
 	}
 
-	s.emitEndpointUpdatedEvent(ctx, tenantID, endpoint)
+	s.emitEndpointUpdatedEvent(ctx, tenantID, endpoint, changedKeys)
 	if removed := removedEndpointKeys(priorKeys, endpoint); len(removed) > 0 {
 		s.emitKeysRemovedEvent(ctx, tenantID, endpoint, removed)
 	}
 
-	return endpointToProto(endpoint, s.endpointActivityWindow, s.clock.Now()), nil
+	resp := endpointToProto(endpoint, s.endpointActivityWindow, s.clock.Now())
+	resp.KeyOutcomes = outcomes
+	s.showLastSignal(ctx, tenantID, resp)
+	return resp, nil
 }
 
 // requireEndpointUpdateMask returns the request's field mask, which a partial
 // update requires and which must name only supported paths, once each.
 func requireEndpointUpdateMask(req *pb.UpdateEndPointRequest) (*fieldmaskpb.FieldMask, error) {
 	mask := req.GetUpdateMask()
-	if mask == nil || len(mask.GetPaths()) == 0 {
+	if len(mask.GetPaths()) == 0 && len(req.GetClearKeys()) == 0 {
 		return nil, status.Error(
 			grpcerrors.GetGRPCCode(grpcerrors.ErrTokenUpdateMaskRequired),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenUpdateMaskRequired),
@@ -746,14 +740,14 @@ func applyMaskedIdentityFields(endpoint *models.EndPoint, req *pb.UpdateEndPoint
 		if err := networkKeyError(req.Endpoint.NwkSnKey); err != nil {
 			return err
 		}
-		endpoint.NwkSnKey = req.Endpoint.NwkSnKey
+		endpoint.NwkSnKey, endpoint.NwkSnKeyEdit = req.Endpoint.NwkSnKey, models.KeyReplaced
 	}
 	if fieldInMask(mask, fieldMaskAppKey) {
 		switch len(req.Endpoint.AppKey) {
 		case 0:
-			endpoint.AppKey = nil
 		case endpointKeyLen:
-			endpoint.AppKey = req.Endpoint.AppKey
+			endpoint.AppKey, endpoint.AppKeyEdit = req.Endpoint.AppKey, models.KeyReplaced
+			endpoint.AppKeyCheck = applayer.KeyCheckValue(req.Endpoint.AppKey)
 		default:
 			return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenAppKeyLength),
 				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenAppKeyLength))
@@ -783,6 +777,9 @@ func applyMaskedTypeEUI(endpoint *models.EndPoint, req *pb.UpdateEndPointRequest
 // Proto attach_status is UNMAPPED per spec — no model field exists.
 func applyEndpointMaskedFields(endpoint *models.EndPoint, req *pb.UpdateEndPointRequest, mask *fieldmaskpb.FieldMask) error {
 	if err := applyMaskedIdentityFields(endpoint, req, mask); err != nil {
+		return err
+	}
+	if err := applyClearedKeys(endpoint, req.GetClearKeys()); err != nil {
 		return err
 	}
 	if fieldInMask(mask, fieldMaskShAddr) {
@@ -873,6 +870,15 @@ func mapEndpointPersistError(err error) error {
 	case errors.Is(err, storage.ErrAlreadyExists):
 		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenEndpointExists),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenEndpointExists))
+	case errors.Is(err, storage.ErrEndpointDraining):
+		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenEndpointDraining),
+			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenEndpointDraining))
+	case errors.Is(err, storage.ErrSendOnlyNeedsPermanentKey):
+		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenSendOnlyNeedsPermanentKey),
+			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenSendOnlyNeedsPermanentKey))
+	case errors.Is(err, grpcservices.ErrRollingAndFixedKey):
+		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenRollingAndFixedKey),
+			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenRollingAndFixedKey))
 	case errors.Is(err, storage.ErrForeignKeyViolation):
 		return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenDeviceModelNotFound),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenDeviceModelNotFound))
@@ -942,8 +948,12 @@ func (s *EndpointHandlers) persistEndpointUpdate(ctx context.Context, endpoint *
 	return updated, nil
 }
 
-func (s *EndpointHandlers) emitEndpointUpdatedEvent(ctx context.Context, tenantID int64, endpoint *models.EndPoint) {
+func (s *EndpointHandlers) emitEndpointUpdatedEvent(ctx context.Context, tenantID int64, endpoint *models.EndPoint, changedKeys []string) {
 	epEui := endpoint.EUI.String()
+	details := map[string]any{bssci.EventKeyEpEui: epEui}
+	if len(changedKeys) > 0 {
+		details[models.EventDetailKeyChangedKeys] = changedKeys
+	}
 	s.audit.Record(ctx, audit.Event{
 		TenantID:    tenantID,
 		Category:    models.EventCategoryEndpoint,
@@ -953,7 +963,7 @@ func (s *EndpointHandlers) emitEndpointUpdatedEvent(ctx context.Context, tenantI
 		SourceType:  models.SourceTypeEndpoint,
 		SourceName:  epEui,
 		EndpointID:  &endpoint.ID,
-		Details:     map[string]any{bssci.EventKeyEpEui: epEui},
+		Details:     details,
 	})
 }
 
@@ -1053,6 +1063,7 @@ func (s *EndpointHandlers) ListEndPoints(ctx context.Context, req *pb.ListEndPoi
 	for i, endpoint := range endpoints {
 		pbEndPoints[i] = endpointToProto(endpoint, s.endpointActivityWindow, now)
 	}
+	s.showLastSignal(ctx, tenantID, pbEndPoints...)
 
 	// Generate next page token (model-filtered path is unpaginated)
 	nextPageToken := ""

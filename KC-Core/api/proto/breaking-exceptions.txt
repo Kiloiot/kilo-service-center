@@ -2,3 +2,4 @@
 # One buf finding per line, as "<file>:<finding>" without its line:column
 # position; delete the lines once the release that
 # carries the change is tagged.
+core.proto:Previously present field "3" with name "reveal_keys" on message "GetEndPointRequest" was deleted.

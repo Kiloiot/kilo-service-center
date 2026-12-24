@@ -636,7 +636,7 @@ var errorDefinitions = map[string]ErrorDefinition{
 	},
 	errDLPayloadTooLarge: {
 		Token:       "scaci.error.dl_payload_too_large",
-		Message:     "Downlink payload exceeds 200-byte maximum (MIOTY radio protocol §3.6.6.3)",
+		Message:     "Downlink payload exceeds 200-byte maximum, less the protection fields of the endpoint's mode (MIOTY radio protocol §3.6.6.3)",
 		SpecSection: "§3.10.1",
 		Severity:    "error",
 		POSIXCode:   POSIX_EINVAL,

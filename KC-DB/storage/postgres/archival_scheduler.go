@@ -14,6 +14,7 @@ import (
 type messageArchiver interface {
 	ArchiveOldMessages(ctx context.Context, olderThan time.Duration) (int64, error)
 	PurgeArchivedMessages(ctx context.Context, archivedBefore time.Time) (int64, error)
+	PurgeEndedJoins(ctx context.Context, endedBefore time.Time) (int64, error)
 }
 
 // ArchivalScheduler manages scheduled archival operations. A single loop
@@ -63,6 +64,9 @@ const (
 // purgeRetentionFactor keeps archived messages this multiple of the live
 // retention before purging.
 const purgeRetentionFactor = 2
+
+// endedJoinRetentionDays is how long a completed, cancelled or replaced join is kept.
+const endedJoinRetentionDays = 30
 
 // DefaultArchivalConfig returns default archival configuration
 // Archival job names used for last-run bookkeeping.
@@ -212,10 +216,15 @@ func (s *ArchivalScheduler) runMessageArchival(ctx context.Context) {
 		s.logger.Error(logMsgPurgeOldArchivedMessages, logger.FieldError, err)
 	}
 
+	joinsPurged, err := s.archiver.PurgeEndedJoins(ctx, s.clock.Now().Add(-endedJoinRetentionDays*dayDuration))
+	if err != nil {
+		s.logger.Error(logMsgPurgeEndedJoins, logger.FieldError, err)
+	}
+
 	duration := s.clock.Now().Sub(startTime)
 	s.logger.Info(logMsgMessageArchivalCompleted,
 		logger.FieldArchivedCount, count,
-		logger.FieldPurgedCount, purgeCount,
+		logger.FieldPurgedCount, purgeCount+joinsPurged,
 		logger.FieldDuration, duration)
 
 	s.markArchivalRun(archivalJobMessages)

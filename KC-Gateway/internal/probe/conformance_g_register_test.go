@@ -5,7 +5,6 @@ package probe
 import (
 	"testing"
 
-	pb "github.com/Kiloiot/kilo-service-center/KC-Core/api/gen/kilocenter/v1"
 	"github.com/stretchr/testify/require"
 )
 
@@ -40,10 +39,8 @@ func TestConformanceG1_RegisterFieldsStored(t *testing.T) {
 	requireRsp(t, ac.request(t, regMsg(ep, false)), cmdReg)
 	got := getEndpoint(t, ep)
 	require.Equal(t, epClassBidirectional, got.GetEpClass(), "bidi")
-	require.Empty(t, got.GetNwkSnKey(), "an ordinary read masks nwkKey")
-	require.True(t, got.GetNwkSnKeySet(), "nwkKey stored")
-	revealed := revealEndpoint(t, ep, pb.EndpointKey_ENDPOINT_KEY_NWK_SN_KEY)
-	require.Equal(t, ep.key, revealed.GetNwkSnKey(), "nwkKey")
+	require.Empty(t, got.GetNwkSnKey(), "no read returns nwkKey")
+	require.True(t, got.GetNwkSnKeySet(), "nwkKey stored; G2 sees its value reach a station")
 	require.EqualValues(t, registerShAddr, got.GetShAddr(), "shAddr")
 	require.EqualValues(t, registerAttachCnt, got.GetAttachCnt(), "attachCnt")
 	require.EqualValues(t, registerPacketCnt, got.GetLastPacketCnt(), "packetCnt")

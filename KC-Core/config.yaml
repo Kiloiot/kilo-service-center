@@ -45,6 +45,10 @@ protocol:
     ca_file: "certificates/ca.crt"
     min_version: "1.2"  # BSSCI sets no TLS floor; "1.3" if every base station supports it
 
+  # Which base stations get the permanent network key of a pre-attached endpoint on the new rules:
+  # all_stations (default) or owner_stations (the owner's own stations only)
+  permanent_network_key_scope: all_stations
+
   # BSSCI Security Settings
   detach_signature_validation_enabled: false # Requires an injected authoritative validator; detaches are recorded as unverified while disabled
 

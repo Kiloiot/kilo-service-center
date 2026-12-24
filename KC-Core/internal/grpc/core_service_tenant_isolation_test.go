@@ -34,6 +34,7 @@ type mockEndpointSvcIsolation struct {
 	getByEUIFunc      func(ctx context.Context, eui []byte, tenantID int64) (*models.EndPoint, error)
 	createFunc        func(ctx context.Context, ep *models.EndPoint) (*models.EndPoint, error)
 	deleteFunc        func(ctx context.Context, eui []byte, tenantID int64) (int64, error)
+	updateFunc        func(ctx context.Context, ep *models.EndPoint) (*models.EndPoint, error)
 }
 
 func (m *mockEndpointSvcIsolation) Create(ctx context.Context, ep *models.EndPoint) (*models.EndPoint, error) {
@@ -52,7 +53,10 @@ func (m *mockEndpointSvcIsolation) GetByEUI(ctx context.Context, eui []byte, ten
 	return nil, storage.ErrNotFound
 }
 
-func (m *mockEndpointSvcIsolation) Update(_ context.Context, ep *models.EndPoint) (*models.EndPoint, error) {
+func (m *mockEndpointSvcIsolation) Update(ctx context.Context, ep *models.EndPoint) (*models.EndPoint, error) {
+	if m.updateFunc != nil {
+		return m.updateFunc(ctx, ep)
+	}
 	return ep, nil
 }
 
@@ -117,12 +121,13 @@ func (m *mockBasestationSvcIsolation) Delete(_ context.Context, _ []byte, tenant
 	return &models.BaseStation{TenantID: tenantID}, nil
 }
 
-func (m *mockBasestationSvcIsolation) List(ctx context.Context, tenantID int64, limit, offset int) ([]*models.BaseStation, error) {
+func (m *mockBasestationSvcIsolation) List(ctx context.Context, tenantID int64, limit, offset int) ([]*models.BaseStation, int64, error) {
 	m.capturedTenantIDs = append(m.capturedTenantIDs, tenantID)
 	if m.listFunc != nil {
-		return m.listFunc(ctx, tenantID, limit, offset)
+		stations, err := m.listFunc(ctx, tenantID, limit, offset)
+		return stations, int64(len(stations)), err
 	}
-	return []*models.BaseStation{}, nil
+	return []*models.BaseStation{}, 0, nil
 }
 
 func (m *mockBasestationSvcIsolation) UpdateEUI(_ context.Context, _ int64, _, _ []byte) (*models.BaseStation, error) {

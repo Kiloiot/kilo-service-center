@@ -110,16 +110,11 @@ func (s *Server) startNewSession(session *Session) {
 // offerResume restores the authoritative persisted state of the previous
 // session, not the constraint values the connect reported. Until conCmp
 // claims the prior row it is read through the offer and never bound to this
-// connection (DbSessionID stays 0).
+// connection (DbSessionID stays 0). Operations the session records as open
+// that its own counters never issued mean the two sides disagree about which
+// operations are open; the session is then retired and a new one starts
+// instead of guessing (BSSCI §3, §5.2).
 func (s *Server) offerResume(ctx context.Context, session *Session, previous *Session) *CatalogError {
-	session.IsResumed = true
-	session.DisconnectedAt = previous.DisconnectedAt
-	session.SessionUUID = previous.SessionUUID
-	session.LastBsOpId = previous.LastBsOpId
-	session.LastScOpId = previous.LastScOpId
-	session.OrganizationID = previous.OrganizationID
-	session.ResolvedTenantID = previous.ResolvedTenantID
-
 	// Load failures reject the connect before conRsp instead of silently
 	// losing protocol state; an operation that cannot be rebuilt is dropped
 	// alone so one bad row never loops the station through failed resumes.
@@ -130,9 +125,19 @@ func (s *Server) offerResume(ctx context.Context, session *Session, previous *Se
 			logger.FieldSessionID, previous.DbSessionID)
 		return NewCatalogError(errSessionResumeUnavailable, POSIX_EAGAIN)
 	}
+	if recordsServiceCenterOperationBeyondCounter(previous, pendingOps) {
+		return s.startNewSessionInstead(ctx, session, previous)
+	}
+	raiseStationCounter(previous, pendingOps)
 	pendingOps = s.reconstituteResumeOperations(ctx, previous, pendingOps)
+
+	session.IsResumed = true
+	session.SessionUUID = previous.SessionUUID
+	session.LastBsOpId = previous.LastBsOpId
+	session.LastScOpId = previous.LastScOpId
+	session.OrganizationID = previous.OrganizationID
+	session.ResolvedTenantID = previous.ResolvedTenantID
 	session.resume = &resumeOffer{previous: previous, pendingOps: pendingOps}
-	floorServiceCenterCounter(session, pendingOps)
 
 	s.logger.InfoContext(s.safeCtx(), LogBSSCIResumingPreviousSession,
 		logger.FieldEui, session.BaseStationEUI,
@@ -144,14 +149,44 @@ func (s *Server) offerResume(ctx context.Context, session *Session, previous *Se
 	return nil
 }
 
-// floorServiceCenterCounter keeps the SC counter at or below every persisted
-// negative operation ID, so reissued IDs are never re-allocated.
-func floorServiceCenterCounter(session *Session, pendingOps []*PendingOperation) {
+// recordsServiceCenterOperationBeyondCounter reports whether the session
+// records an open service center operation its counter never issued; that
+// counter is written before the operation, so such a record means the two
+// sides disagree.
+func recordsServiceCenterOperationBeyondCounter(previous *Session, pendingOps []*PendingOperation) bool {
 	for _, op := range pendingOps {
-		if op.OperationID < 0 && op.OperationID < session.LastScOpId {
-			session.LastScOpId = op.OperationID
+		if op.OperationID < 0 && op.OperationID < previous.LastScOpId {
+			return true
 		}
 	}
+	return false
+}
+
+// raiseStationCounter lifts the station operation counter to the highest
+// stored station operation: the counter is written after the operation, so a
+// crash in between leaves it behind without any disagreement.
+func raiseStationCounter(previous *Session, pendingOps []*PendingOperation) {
+	for _, op := range pendingOps {
+		if op.OperationID > previous.LastBsOpId {
+			previous.LastBsOpId = op.OperationID
+		}
+	}
+}
+
+// startNewSessionInstead retires the previous session whose open operations
+// disagree with its counters and gives the connect a new session.
+func (s *Server) startNewSessionInstead(ctx context.Context, session *Session, previous *Session) *CatalogError {
+	s.logger.WarnContext(ctx, LogBSSCIResumeOperationsDisagree,
+		logger.FieldEui, session.BaseStationEUI,
+		logger.FieldDbSessionIDCamel, previous.DbSessionID)
+	if err := s.terminateInconsistentResume(ctx, previous); err != nil {
+		s.logger.ErrorContext(ctx, LogBSSCIFailedToTerminateSession,
+			logger.FieldError, err,
+			logger.FieldEui, session.BaseStationEUI)
+		return NewCatalogError(errSessionResumeUnavailable, POSIX_EAGAIN)
+	}
+	s.startNewSession(session)
+	return nil
 }
 
 // reopenResumedBaseStationOperations lets a resumed base station complete or

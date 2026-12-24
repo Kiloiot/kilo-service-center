@@ -387,7 +387,7 @@ func (m *BSSCIManager) handleDetachPropagate(w http.ResponseWriter, r *http.Requ
 	if err == nil {
 		err = m.server.SendDetachPropagate(sessionID, endpoint)
 	}
-	if err != nil {
+	if err != nil && !errors.Is(err, bssci.ErrDetachSuperseded) {
 		http.Error(w, bssci.ResolveErrorMessage(bssci.ErrMgmtDetachPropagateFailed), http.StatusInternalServerError)
 		return
 	}

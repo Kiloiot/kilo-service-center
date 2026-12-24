@@ -27,10 +27,14 @@ import { DOWNLINK_QUEUE_STATUS, DOWNLINK_RESULT } from "@constants/app";
 import {
   ACTION_REVOKE,
   DATA_TABLE,
+  DL_HOLD_REASON_TEXT,
+  DL_SOURCE_TEXT,
   DOWNLINK_TABLE,
   LABEL_DL_ACCEPTED,
   LABEL_DL_ENDPOINT_ACK,
   LABEL_DL_PAYLOAD_COUNTER,
+  LABEL_DL_SOURCE,
+  LABEL_DL_WAITING,
   MSG_DL_AWAITING_ACCEPTANCE,
   SCACI_FIELD,
   TABLE_HEADERS,
@@ -115,7 +119,16 @@ const QUEUE_STATUS: DataTableColumn<Downlink> = {
   header: TABLE_HEADERS.COL_STATUS,
   render: (d) => {
     const status = formatDownlinkQueueStatus(d.status ?? "");
-    return <Chip label={status.label} color={status.color} size="small" />;
+    return (
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+        <Chip label={status.label} color={status.color} size="small" />
+        {d.holdReason && (
+          <Typography variant="caption" color="text.secondary">
+            {`${LABEL_DL_WAITING} ${DL_HOLD_REASON_TEXT[d.holdReason] ?? d.holdReason}`}
+          </Typography>
+        )}
+      </Box>
+    );
   },
 };
 
@@ -156,6 +169,15 @@ const FLAGS: DataTableColumn<Downlink> = {
   ),
 };
 
+const SOURCE: DataTableColumn<Downlink> = {
+  id: "source",
+  header: LABEL_DL_SOURCE,
+  render: (d) =>
+    d.sourceType
+      ? (DL_SOURCE_TEXT[d.sourceType] ?? d.sourceType)
+      : DATA_TABLE.NO_VALUE,
+};
+
 const rowActionsCell = (d: Downlink, actions: DownlinkRowActions) => (
   <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
     {isEditable(d) && (
@@ -191,6 +213,7 @@ export function downlinkQueueColumns(
     QUE_ID,
     EP_EUI,
     QUEUE_STATUS,
+    SOURCE,
     QUEUED_AT,
     PRIO,
     CNT_DEPEND,

@@ -24,6 +24,9 @@ const (
 	ErrStorageHostRequired = "storage host is required"
 	// ErrInvalidStoragePortFmt formats storage port range errors.
 	ErrInvalidStoragePortFmt = "invalid storage port: %d"
+	// ErrStationLimitNegativeFmt formats a negative base station limit per company.
+	ErrStationLimitNegativeFmt = "general.station_limit_per_company must be at least 0, got %d"
+
 	// ErrInvalidGRPCPortFmt formats gRPC port range errors.
 	ErrInvalidGRPCPortFmt = "invalid gRPC port: %d"
 	// ErrInternalTrustWithGRPCWeb indicates internal_trust_enabled=true is incompatible with grpc.web.enabled=true.

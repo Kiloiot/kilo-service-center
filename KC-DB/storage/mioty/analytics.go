@@ -16,9 +16,12 @@ type ULDataMessageFilter struct {
 	// stored: a tenant counts its own stations' receptions and, together, those
 	// of every other station as one.
 	DuplicateSeenBy *int64
-	DlOpen          *bool   // SCACI §3.8.1 dlOpen
-	Profile         *string // SCACI §3.8.1 profile
-	Mode            *string // SCACI §3.8.1 mode
+	// HeardByTenant keeps the uplinks a station of the tenant received, as
+	// the primary receiver or as one of the receptions.
+	HeardByTenant *int64
+	DlOpen        *bool   // SCACI §3.8.1 dlOpen
+	Profile       *string // SCACI §3.8.1 profile
+	Mode          *string // SCACI §3.8.1 mode
 	// StoredSince keeps the uplinks the database stored at or after it.
 	StoredSince *time.Time
 	Limit       int

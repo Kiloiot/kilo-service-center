@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/basestation"
@@ -375,6 +376,9 @@ type OverTheAirReport struct {
 // whether it changed the endpoint's status.
 type AttachmentDecider interface {
 	Decide(ctx context.Context, decision AttachmentDecision) (bool, error)
+	// Announce tells the owner's subscribers about an over-the-air attach whose decision a join already
+	// recorded in its own transaction; it records nothing.
+	Announce(ctx context.Context, decision AttachmentDecision)
 }
 
 // EPStatusData mirrors scaci.EPStatusData to avoid import cycle
@@ -629,6 +633,42 @@ type UplinkIngestOptions struct {
 	// ServingTenantID is the tenant resolved for the serving connection (BSSCI session or federation source).
 	// Zero falls back to the ingest service's instance tenant (single-tenant CE default).
 	ServingTenantID int64
+	// StationSessionID is the database id of the station session that carried the uplink; zero for federation.
+	StationSessionID int64
+}
+
+// DecidedReading is a reading whose transmission has been decided.
+type DecidedReading struct {
+	OwnerTenantID    int64
+	OwnerOrgUUID     uuid.UUID
+	EpEUI            uint64
+	ReadingID        string
+	StationSessionID int64
+	DlOpen           bool
+	ResponseExp      bool
+	// Join is set when the reading completed the join it proved.
+	Join *ProvedJoin
+}
+
+// ProvedJoin names the join a reading completed, for the announcements after its commit.
+type ProvedJoin struct {
+	EndpointID int64
+	AttachCnt  uint32
+	RxTime     int64
+	// CarriedBy is the database id of the station session that answered the join; its confirmation was recorded
+	// with the join.
+	CarriedBy int64
+}
+
+// ReadingDecisionSink is told about each accepted reading right after the
+// decision commits, so the reception window of the endpoint can be used.
+type ReadingDecisionSink interface {
+	ReadingDecided(ctx context.Context, reading DecidedReading)
+}
+
+// StationAnswers drops the answer a station was given for an operation once that operation is complete.
+type StationAnswers interface {
+	DeleteAnswer(ctx context.Context, stationSessionID, opID int64) error
 }
 
 // UplinkPayload is the canonical input to UplinkIngestService.
@@ -660,6 +700,8 @@ type UplinkPayload struct {
 type IngestResult struct {
 	// IsDuplicate reports whether this reception was merged into an existing message row.
 	IsDuplicate bool
+	// IsPending is true when the reading is decided later: the downlink window is then offered at the decision, not at arrival.
+	IsPending bool
 	// OwnerTenantID is the resolved tenant that owns this endpoint.
 	OwnerTenantID int64
 	// OwnerOrgUUID is the organization UUID of the owning tenant (uuid.Nil if unresolved).
@@ -1020,7 +1062,7 @@ type AttachSessionRecord struct {
 	BSLookupTenantID int64
 	EndpointID       int64
 	EndpointUpdates  models.EndpointAttachmentStateParams
-	EncryptedKey     []byte
+	EncryptedKey     []byte `json:"-"`
 	// AttachCnt is handler-validated to fit 24 bits before persistence.
 	AttachCnt      uint32
 	ShAddr         uint16
@@ -1035,20 +1077,63 @@ type EndpointAttachmentPersistence interface {
 	PersistAttachSession(ctx context.Context, rec AttachSessionRecord) error
 }
 
+// ErrJoinInProgress refuses a join while another base station holds the endpoint's reservation.
+var ErrJoinInProgress = errors.New("another join is in progress")
+
+// JoinReservation is a join an endpoint on the new rules asks for through one base station session.
+type JoinReservation struct {
+	Record               AttachSessionRecord
+	BaseStationSessionID int64
+	OperationID          int64
+}
+
+// JoinCompletion names the join a base station confirmed.
+type JoinCompletion struct {
+	TenantID             int64
+	EndpointID           int64
+	BaseStationSessionID int64
+	OperationID          int64
+}
+
+// JoinReservations holds the joins of endpoints on the new rules between the answer to a
+// base station and its confirmation; nothing changes for the endpoint before that.
+type JoinReservations interface {
+	// ReserveJoin makes the join the endpoint's one reservation, ErrJoinInProgress when another station holds it.
+	ReserveJoin(ctx context.Context, join JoinReservation) error
+	// CompleteJoin writes the join the station confirmed, once; false when it no longer stands.
+	CompleteJoin(ctx context.Context, join JoinCompletion) (bool, error)
+}
+
 // PropagatedAttachmentStore keeps a propagate from outliving the attachment
 // decision it carries: an attPrp stands while exactly its decision stands, a
 // detPrp while no endpoint with the EUI is attached by a later decision.
 type PropagatedAttachmentStore interface {
 	AttachmentStands(ctx context.Context, tenantID, endpointID int64, decidedAt *time.Time) (bool, error)
 	DetachmentStands(ctx context.Context, epEUI uint64, decidedAt *time.Time) (bool, error)
+	// RecordStationMayHold notes that a base station session took an attach that no longer stands.
+	RecordStationMayHold(ctx context.Context, held models.StationMayHold) error
+	// StationStateKnown reports whether the service center knows what the base station session holds.
+	StationStateKnown(ctx context.Context, sessionID int64) (bool, error)
+	// ForgetRemovedEndpoint drops the record of a removed endpoint once the station answered its detach.
+	ForgetRemovedEndpoint(ctx context.Context, sessionID int64, eui models.EUI) error
+	// ConfirmStationAttachment records a station session's answer to the propagate of one decision and
+	// reports whether it is new and for the decision that stands.
+	ConfirmStationAttachment(ctx context.Context, confirmation models.StationConfirmation) (bool, error)
 	// MarkAttachmentPropagated records a completed attPrp of the decision made at decidedAt while it
 	// stands; a non-nil servingEUI names the station the endpoint's downlinks go to until one hears it.
 	MarkAttachmentPropagated(ctx context.Context, tenantID, endpointID int64, decidedAt *time.Time, servingEUI *uint64) error
 }
 
+// ErrAwaitingJoin marks an endpoint that has no network session key before its first completed join.
+var ErrAwaitingJoin = errors.New("endpoint awaits its first join")
+
+// ErrDetachSuperseded says that no detach propagate was sent, because a later decision attached the endpoint.
+var ErrDetachSuperseded = errors.New("endpoint was attached by a later decision")
+
 // NetworkSessionKeySource yields the network session key an endpoint currently
 // operates on, the key an attach propagate hands to the base stations
 // (radio protocol §3.7.1.2-§3.7.1.3).
 type NetworkSessionKeySource interface {
+	// NetworkSessionKey fails with ErrAwaitingJoin for an endpoint that has no session key yet.
 	NetworkSessionKey(ctx context.Context, endpoint *models.EndPoint) ([]byte, error)
 }

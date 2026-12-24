@@ -46,6 +46,9 @@ func (c *Config) validateService() error {
 	if c.GRPC.Enabled && (c.GRPC.Port <= 0 || c.GRPC.Port > MaxPortNumber) {
 		return fmt.Errorf(ErrInvalidGRPCPortFmt, c.GRPC.Port)
 	}
+	if c.General.StationLimitPerCompany < 0 {
+		return fmt.Errorf(ErrStationLimitNegativeFmt, c.General.StationLimitPerCompany)
+	}
 	if c.GRPC.InternalTrustEnabled && c.GRPC.Web.Enabled {
 		return errors.New(ErrInternalTrustWithGRPCWeb)
 	}

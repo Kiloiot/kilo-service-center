@@ -205,27 +205,28 @@ const (
 	// DL Queue Operations
 	// ========================================================================
 
-	LogSCACIUnmarshalDLDataQueueFailed       = "Failed to unmarshal DLDataQueue"
-	LogSCACICntDependLengthMismatch          = "Counter-dependent length mismatch" // Alias
-	LogSCACINonCntDependMultiPayload         = "Non-counter-dependent downlink has multiple userData entries"
-	LogSCACIDuplicateQueIDDetected           = "Duplicate queue ID detected" // Alias
-	LogSCACIInvalidDownlinkPayload           = "Invalid downlink payload"
-	LogSCACIDownlinkCommandRefQueued         = "MQTT command ref already queued a downlink for the endpoint; nothing is queued"
-	LogSCACIDownlinkDeadlineElapsed          = "MQTT command deadline elapsed before its downlink could be queued"
-	LogSCACIDownlinkPayloadTooLarge          = "Downlink payload exceeds maximum size"
-	LogSCACIInvalidAcUUIDLength              = "Invalid AC UUID length"
-	LogSCACIInvalidQueueIDFromDB             = "Invalid negative queue ID from database"
-	LogSCACIEnqueueDownlinkFailed            = "Failed to enqueue downlink"
-	LogSCACIRecordEnqueuedEventFailed        = "Downlink queued without its event: the event could not be recorded"
-	LogSCACIPersistDrainTimedOut             = "Session persistence drain timed out during shutdown"
-	LogSCACIDownlinkOrgResolutionFailed      = "Failed to resolve downlink organization for tenant"
-	LogSCACIDLDataQueueProcessed             = "DLDataQueue processed"
-	LogSCACIDLDataQueueDeferred              = "DLDataQueue deferred to the endpoint's next downlink window: no connected bidirectional station serves it"
-	LogSCACIDLDataQueueDispatchFailed        = "DLDataQueue persisted but not dispatched; it waits for the next downlink window"
-	LogSCACIDLDataQueueFailed                = "DLDataQueue failed" // Internal path error logging
-	LogSCACIDownlinkEndpointNotBidirectional = "DLDataQueue refused: the endpoint is not bidirectional"
-	LogSCACIDLDataQueueHandshakeComplete     = "DLDataQueue handshake complete" // Alias
-	LogSCACIDLQueueServiceInvoked            = "DL queue service invoked"
+	LogSCACIUnmarshalDLDataQueueFailed            = "Failed to unmarshal DLDataQueue"
+	LogSCACICntDependLengthMismatch               = "Counter-dependent length mismatch" // Alias
+	LogSCACINonCntDependMultiPayload              = "Non-counter-dependent downlink has multiple userData entries"
+	LogSCACIDuplicateQueIDDetected                = "Duplicate queue ID detected" // Alias
+	LogSCACIInvalidDownlinkPayload                = "Invalid downlink payload"
+	LogSCACIDownlinkCommandRefQueued              = "MQTT command ref already queued a downlink for the endpoint; nothing is queued"
+	LogSCACIDownlinkDeadlineElapsed               = "MQTT command deadline elapsed before its downlink could be queued"
+	LogSCACIDownlinkPayloadTooLarge               = "Downlink payload exceeds maximum size"
+	LogSCACIDownlinkPayloadExceedsProtectionLimit = "Downlink payload exceeds the size its protection leaves room for"
+	LogSCACIInvalidAcUUIDLength                   = "Invalid AC UUID length"
+	LogSCACIInvalidQueueIDFromDB                  = "Invalid negative queue ID from database"
+	LogSCACIEnqueueDownlinkFailed                 = "Failed to enqueue downlink"
+	LogSCACIRecordEnqueuedEventFailed             = "Downlink queued without its event: the event could not be recorded"
+	LogSCACIPersistDrainTimedOut                  = "Session persistence drain timed out during shutdown"
+	LogSCACIDownlinkOrgResolutionFailed           = "Failed to resolve downlink organization for tenant"
+	LogSCACIDLDataQueueProcessed                  = "DLDataQueue processed"
+	LogSCACIDLDataQueueDeferred                   = "DLDataQueue deferred to the endpoint's next downlink window: no connected bidirectional station serves it"
+	LogSCACIDLDataQueueDispatchFailed             = "DLDataQueue persisted but not dispatched; it waits for the next downlink window"
+	LogSCACIDLDataQueueFailed                     = "DLDataQueue failed" // Internal path error logging
+	LogSCACIDownlinkEndpointNotBidirectional      = "DLDataQueue refused: the endpoint is not bidirectional"
+	LogSCACIDLDataQueueHandshakeComplete          = "DLDataQueue handshake complete" // Alias
+	LogSCACIDLQueueServiceInvoked                 = "DL queue service invoked"
 
 	// ========================================================================
 	// DL Revoke Operations
