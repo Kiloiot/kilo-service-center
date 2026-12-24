@@ -185,8 +185,11 @@ func TestEndpointSetup_ANewNetworkKeyOfAPreAttachedEndpointEndsItsOldSession(t *
 			require.NoError(t, err)
 
 			endpoint = f.stored(t)
+			assert.True(t, endpoint.HasSession)
 			c.edit(endpoint)
 			require.NoError(t, f.endpoints.Update(ctx, endpoint))
+			assert.Equal(t, !c.ended, endpoint.HasSession, "the saved endpoint tells whether it still has a session")
+			assert.Equal(t, !c.ended, f.stored(t).HasSession)
 
 			_, err = sessions.GetActive(ctx, itoa(f.endpoint.ID))
 			var known struct {

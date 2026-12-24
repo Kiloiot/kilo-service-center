@@ -51,11 +51,15 @@ func NewNetworkSessionKeySource(sessions ActiveEndpointSessionReader) (bssci.Net
 // §3.7.1.2): the key of the endpoint's over-the-air session while one is
 // recorded, otherwise its pre-shared key, which is the session key of a
 // pre-attached endpoint (§3.7.1.3). The pre-shared key of an endpoint that
-// attached over the air stays in the service center, even after it is edited.
+// attached over the air stays in the service center, even after it is edited,
+// and also when the session it was read with has ended since.
 func (k *networkSessionKeySource) NetworkSessionKey(ctx context.Context, endpoint *models.EndPoint) ([]byte, error) {
 	session, err := activeSessionOf(ctx, k.sessions, endpoint)
 	if err != nil {
 		return nil, err
+	}
+	if session == nil && endpoint.HasSession && !endpoint.PreAttach {
+		return nil, bssci.ErrAwaitingJoin
 	}
 	if session == nil {
 		return endpoint.NwkSnKey, nil

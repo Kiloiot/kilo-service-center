@@ -136,6 +136,7 @@ func (r *EndPointRepository) changeEndpointSetup(
 		if err := restartSession(ctx, q, r.clock.Now(), tenantID, endpointID); err != nil {
 			return nil, err
 		}
+		next.HasSession = false
 	}
 	if next.SetupNumber != stored.SetupNumber {
 		if err := cancelPendingJoins(ctx, q, r.clock.Now(), tenantID, endpointID); err != nil {

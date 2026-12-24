@@ -184,6 +184,9 @@ type EndPoint struct {
 	SessionNumber        int64                `db:"session_number" json:"sessionNumber"`
 	ApplicationKeyStatus ApplicationKeyStatus `db:"application_key_status" json:"applicationKeyStatus"`
 	RulesStatus          RulesStatus          `db:"rules_status" json:"rulesStatus"`
+	// HasSession tells that a session is in force: a new network key of a pre-attached endpoint ends the session an
+	// earlier join left behind, and SessionNumber keeps counting.
+	HasSession bool `db:"has_session" json:"-"`
 	// SessionFirstReadingAt is when the first reading proved the present session; nil while the endpoint has joined and not been heard since.
 	SessionFirstReadingAt *time.Time `db:"session_first_reading_at" json:"-"`
 	// UnprotectedPolicy is what the approved activation decided for unprotected data; read-only, nil before one.

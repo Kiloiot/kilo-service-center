@@ -52,7 +52,8 @@ func newDecisionRoute(t *testing.T) decisionRoute {
 		NwkSnKey: make([]byte, 16), EPClass: mioty.EndpointClassBidirectional}
 	binary.BigEndian.PutUint64(endpoint.EUI[:], decisionEUI)
 	require.NoError(t, repos.Endpoints.Create(ctx, endpoint))
-	_, err := db.Exec(ctx, `UPDATE endpoints SET session_number = 1 WHERE id = $1`, endpoint.ID)
+	_, err := db.Exec(ctx, `INSERT INTO endpoint_sessions (endpoint_id, tenant_id, session_id, attach_cnt, status)
+		VALUES ($1, $2, gen_random_uuid(), 1, 'active')`, endpoint.ID, decisionOwnerTenant)
 	require.NoError(t, err)
 
 	sessionSvc, downlinkSvc, statusSvc, connectionSvc, broadcaster, queueSerializer, auditLogger, tenantResolver, _ := bssci.CreateTestServices(logger.NewNop(), nil)

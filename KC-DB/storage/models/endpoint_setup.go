@@ -87,6 +87,7 @@ type EndpointSetup struct {
 	ApplicationKeyStatus  ApplicationKeyStatus `db:"application_key_status"`
 	RulesStatus           RulesStatus          `db:"rules_status"`
 	SessionFirstReadingAt *time.Time           `db:"session_first_reading_at"`
+	HasSession            bool                 `db:"has_session"`
 	NwkSnKeyOutcome       KeyOutcome           `db:"-"`
 	AppKeyOutcome         KeyOutcome           `db:"-"`
 }

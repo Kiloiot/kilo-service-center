@@ -178,7 +178,8 @@ func assignUplinkFields(ep *models.EndPoint, n uplinkNullables) {
 
 // endpointSetupColumns name the setup and session an endpoint is in and the
 // rules it follows; every endpoint query ends with them.
-const endpointSetupColumns = `setup_number, session_number, application_key_status, rules_status, session_first_reading_at`
+const endpointSetupColumns = `setup_number, session_number, application_key_status, rules_status, session_first_reading_at,
+	EXISTS (SELECT 1 FROM endpoint_sessions s WHERE s.endpoint_id = endpoints.id AND s.status = 'active') AS has_session`
 
 // endpointPolicyColumn is the answer the endpoint's approved activation gave for unprotected data; NULL before one.
 const endpointPolicyColumn = `(SELECT a.unprotected_policy FROM endpoint_activations a
@@ -286,7 +287,7 @@ func scanEndpointBaseRow(scanner interface {
 		&endpoint.DeviceModelID,
 		&endpoint.BlueprintSnapshot,
 		&endpoint.AttachmentChangedAt,
-		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.UnprotectedPolicy,
+		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.HasSession, &endpoint.UnprotectedPolicy,
 	)
 	if err != nil {
 		return nil, err
@@ -350,7 +351,7 @@ func scanEndpointListRow(scanner interface {
 		&endpoint.WideCarrOff,
 		&endpoint.LongBlkDist,
 		&endpoint.ProfileChangedAt,
-		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.UnprotectedPolicy,
+		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.HasSession, &endpoint.UnprotectedPolicy,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errWrapScanEndpoint, err)
@@ -473,7 +474,7 @@ func scanEndpointTenantLookupRow(scanner interface {
 		&endpoint.DeviceModelID,
 		&detach.PropagatedAt, &endpoint.ProfileChangedAt,
 		&endpoint.BlueprintSnapshot, &endpoint.AttachmentChangedAt,
-		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.UnprotectedPolicy,
+		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.HasSession, &endpoint.UnprotectedPolicy,
 	)
 	if err != nil {
 		return nil, err
@@ -514,7 +515,7 @@ func scanEndpointPropagationRow(scanner interface {
 		&endpoint.AttachmentChangedAt,
 		&endpoint.PreAttach,
 		&endpoint.EpStatus,
-		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt,
+		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.HasSession,
 	); err != nil {
 		return nil, err
 	}
@@ -616,7 +617,7 @@ func scanEndpointDetailRow(scanner interface {
 		&endpoint.DeviceModelID,
 		&endpoint.BlueprintSnapshot,
 		&endpoint.AttachmentChangedAt,
-		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.UnprotectedPolicy,
+		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus, &endpoint.SessionFirstReadingAt, &endpoint.HasSession, &endpoint.UnprotectedPolicy,
 	)
 	if err != nil {
 		return nil, err

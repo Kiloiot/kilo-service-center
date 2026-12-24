@@ -98,6 +98,15 @@ func TestNetworkSessionKeySource(t *testing.T) {
 		assert.Equal(t, endpoint.NwkSnKey, key)
 	})
 
+	t.Run("session ended after the endpoint was read", func(t *testing.T) {
+		read := *endpoint
+		read.HasSession = true
+		source := newSessionKeySource(t, sessionKeySessions{})
+		key, err := source.NetworkSessionKey(testutil.TestContext(), &read)
+		require.ErrorIs(t, err, bssci.ErrAwaitingJoin)
+		assert.Nil(t, key, "the stations were chosen for a session key")
+	})
+
 	t.Run("pre-attached session", func(t *testing.T) {
 		source := newSessionKeySource(t, sessionKeySessions{session: activeSession(endpoint.NwkSnKey)})
 		key, err := source.NetworkSessionKey(testutil.TestContext(), endpoint)

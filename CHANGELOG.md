@@ -256,6 +256,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An endpoint whose session has ended waits for its join again.** After a new network key it could still
+  count as joined. It is now shown as waiting, and its own organization's base stations serve it until then.
 - **Text values keep every character**, also inside, through storage, archive and restore. A payload
   whose text is not valid UTF-8 is reported as not decoded.
 - **Calibration values are used for live readings**, as in the decode preview.

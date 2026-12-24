@@ -136,10 +136,13 @@ func TestStationReachKeepsTheJoinKeyOfAnUnjoinedEndpointInItsCompany(t *testing.
 	ownerTenant, otherTenant := int64(1), int64(2)
 	reach := NewStationReach(models.NetworkKeyAllStations)
 	unjoined := &models.EndPoint{TenantID: ownerTenant, Bidi: true, RulesStatus: models.RulesPrevious}
-	joined := &models.EndPoint{TenantID: ownerTenant, Bidi: true, SessionNumber: 1, RulesStatus: models.RulesPrevious}
+	joined := &models.EndPoint{TenantID: ownerTenant, Bidi: true, SessionNumber: 1, HasSession: true, RulesStatus: models.RulesPrevious}
+
+	ended := &models.EndPoint{TenantID: ownerTenant, Bidi: true, SessionNumber: 3, RulesStatus: models.RulesPrevious}
 
 	assert.True(t, reach.For(unjoined)(ownerTenant), "its own stations serve it as before")
 	assert.False(t, reach.For(unjoined)(otherTenant), "another company's station is not given the key it joins with")
+	assert.False(t, reach.For(ended)(otherTenant), "nor once a new network key ended the session it had")
 	assert.True(t, reach.For(joined)(otherTenant), "a session key serves the endpoint everywhere")
 }
 

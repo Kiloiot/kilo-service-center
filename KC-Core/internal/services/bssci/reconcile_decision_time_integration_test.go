@@ -28,7 +28,8 @@ func TestReconcileSendsTheStationOfAnotherTenantTheEndpointsOfTheOwner(t *testin
 	defer cleanup()
 	ctx := testutil.TestContext()
 	endpointID := seedConcurrentAttachEndpoint(t, db, nil)
-	_, err := db.Exec(ctx, `UPDATE endpoints SET session_number = 1 WHERE id = $1`, endpointID)
+	_, err := db.Exec(ctx, `INSERT INTO endpoint_sessions (endpoint_id, tenant_id, session_id, attach_cnt, status)
+		VALUES ($1, $2, gen_random_uuid(), 1, 'active')`, endpointID, concurrentAttachTenant)
 	require.NoError(t, err)
 	endpoints := postgres.NewRepositories(db).Endpoints
 	changed, err := endpoints.TransitionEndpointStatus(ctx, concurrentAttachTenant, endpointID, pkgbssci.EndpointStatusAttached)

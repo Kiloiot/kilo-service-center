@@ -268,12 +268,12 @@ func joinStateProto(endpoint *models.EndPoint) pb.EndpointJoinState {
 	switch {
 	case endpoint.PreAttach:
 		return pb.EndpointJoinState_ENDPOINT_JOIN_STATE_NOT_REQUIRED
-	case endpoint.SessionNumber > 0 && endpoint.RulesStatus.New() && endpoint.SessionFirstReadingAt == nil:
-		return pb.EndpointJoinState_ENDPOINT_JOIN_STATE_WAITING_FOR_FIRST_READING
-	case endpoint.SessionNumber > 0:
-		return pb.EndpointJoinState_ENDPOINT_JOIN_STATE_JOINED
-	default:
+	case !endpoint.HasSession:
 		return pb.EndpointJoinState_ENDPOINT_JOIN_STATE_WAITING_FOR_JOIN
+	case endpoint.RulesStatus.New() && endpoint.SessionFirstReadingAt == nil:
+		return pb.EndpointJoinState_ENDPOINT_JOIN_STATE_WAITING_FOR_FIRST_READING
+	default:
+		return pb.EndpointJoinState_ENDPOINT_JOIN_STATE_JOINED
 	}
 }
 

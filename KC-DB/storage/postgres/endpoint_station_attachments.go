@@ -143,12 +143,12 @@ func (r *EndPointRepository) ForgetRemovedEndpoint(ctx context.Context, sessionI
 
 // sqlStationCandidates selects a page of the endpoints a base station session may lack work for: every
 // attached one, every one it confirmed, and, while its state is unknown, every detached one.
-const sqlStationCandidates = `SELECT ` + endpointPropagationColumns + ` FROM endpoints e
-	WHERE e.id > $2
-	  AND (e.ep_status = $4
-	       OR ($3 AND e.ep_status = $5)
-	       OR EXISTS (SELECT 1 FROM station_attachments a WHERE a.basestation_session_id = $1 AND a.endpoint_id = e.id))
-	ORDER BY e.id
+const sqlStationCandidates = `SELECT ` + endpointPropagationColumns + ` FROM endpoints
+	WHERE endpoints.id > $2
+	  AND (endpoints.ep_status = $4
+	       OR ($3 AND endpoints.ep_status = $5)
+	       OR EXISTS (SELECT 1 FROM station_attachments a WHERE a.basestation_session_id = $1 AND a.endpoint_id = endpoints.id))
+	ORDER BY endpoints.id
 	LIMIT $6`
 
 // ListStationCandidates returns a page of the endpoints of every tenant a base station session may lack

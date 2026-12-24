@@ -20,11 +20,11 @@ func ownStations(endpoint *models.EndPoint) pkgbssci.StationFilter {
 	return func(stationTenantID int64) bool { return stationTenantID == endpoint.TenantID }
 }
 
-// previousReach gives an endpoint to every station, except one that is meant
-// to join over the air and has not: all it can be sent with is the key it
+// previousReach gives an endpoint to every station, except one that joins over
+// the air and has no session in force: all it can be sent with is the key it
 // joins with, which other tenants' stations are never given.
 func previousReach(endpoint *models.EndPoint) pkgbssci.StationFilter {
-	if endpoint.PreAttach || endpoint.SessionNumber > 0 {
+	if endpoint.PreAttach || endpoint.HasSession {
 		return allStations
 	}
 	return ownStations(endpoint)

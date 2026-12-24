@@ -429,7 +429,7 @@ func TestReconcileSendsEveryAttachmentAPageAtATime(t *testing.T) {
 	const endpoints = 5_000
 	stored := make([]*models.EndPoint, 0, endpoints)
 	for id := int64(1); id <= endpoints; id++ {
-		stored = append(stored, &models.EndPoint{ID: id, TenantID: 1 + id%3, SessionNumber: 1, EpStatus: pkgbssci.EndpointStatusAttached, AttachmentChangedAt: &attachmentDecidedAt})
+		stored = append(stored, &models.EndPoint{ID: id, TenantID: 1 + id%3, SessionNumber: 1, HasSession: true, EpStatus: pkgbssci.EndpointStatusAttached, AttachmentChangedAt: &attachmentDecidedAt})
 	}
 	env := newPropagationTestEnv(t, stored...)
 
@@ -452,7 +452,7 @@ var errStationRefusesEndpoint = errors.New("station refuses the endpoint")
 func attachedEndpoints(count int64) []*models.EndPoint {
 	stored := make([]*models.EndPoint, 0, count)
 	for id := int64(1); id <= count; id++ {
-		stored = append(stored, &models.EndPoint{ID: id, TenantID: 1, SessionNumber: 1, EpStatus: pkgbssci.EndpointStatusAttached, AttachmentChangedAt: &attachmentDecidedAt})
+		stored = append(stored, &models.EndPoint{ID: id, TenantID: 1, SessionNumber: 1, HasSession: true, EpStatus: pkgbssci.EndpointStatusAttached, AttachmentChangedAt: &attachmentDecidedAt})
 	}
 	return stored
 }

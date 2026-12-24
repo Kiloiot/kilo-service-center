@@ -25,7 +25,7 @@ func syncEndpoint(id int64, status string) *models.EndPoint {
 	decided := workDecidedAt
 	return &models.EndPoint{
 		ID: id, TenantID: syncTenant, EUI: models.EUI{0, 0, 0, 0, 0, 0, byte(id >> 8), byte(id)}, Bidi: true,
-		EpStatus: status, AttachmentChangedAt: &decided, SetupNumber: 1, SessionNumber: 2, RulesStatus: models.RulesPrevious,
+		EpStatus: status, AttachmentChangedAt: &decided, SetupNumber: 1, SessionNumber: 2, HasSession: true, RulesStatus: models.RulesPrevious,
 	}
 }
 

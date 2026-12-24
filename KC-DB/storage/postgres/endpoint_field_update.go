@@ -96,7 +96,7 @@ func (r *EndPointRepository) updateEndpointFields(ctx context.Context, q sqlx.Ex
 	}
 	endpoint.EPClass = class
 	endpoint.NwkSnKey, endpoint.AppKey = setup.NwkSnKey, setup.AppKey
-	endpoint.SetupNumber, endpoint.SessionNumber = setup.SetupNumber, setup.SessionNumber
+	endpoint.SetupNumber, endpoint.SessionNumber, endpoint.HasSession = setup.SetupNumber, setup.SessionNumber, setup.HasSession
 	endpoint.ApplicationKeyStatus, endpoint.RulesStatus = setup.ApplicationKeyStatus, setup.RulesStatus
 	endpoint.NwkSnKeyOutcome, endpoint.AppKeyOutcome = setup.NwkSnKeyOutcome, setup.AppKeyOutcome
 	return nil

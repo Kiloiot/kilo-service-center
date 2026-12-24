@@ -25,7 +25,7 @@ const (
 
 // tenantEndpoint is an endpoint that has joined over the air, so its session key serves it at every station.
 func tenantEndpoint(id int64, tenantID int64, eui uint64, epStatus string) *models.EndPoint {
-	return &models.EndPoint{ID: id, TenantID: tenantID, EUI: models.EUI(mioty.EUI64(eui).ToBytes()), EpStatus: epStatus, Bidi: true, SessionNumber: 1}
+	return &models.EndPoint{ID: id, TenantID: tenantID, EUI: models.EUI(mioty.EUI64(eui).ToBytes()), EpStatus: epStatus, Bidi: true, SessionNumber: 1, HasSession: true}
 }
 
 // RADIO §3.7.1.2, BSSCI §5.8: a new session of a station is sent the attached
@@ -69,7 +69,7 @@ func TestReconcileSendsAResumedStationTheChangesOfEveryTenantItLacks(t *testing.
 // given it, another tenant's station is not and gives it back.
 func TestAnUnjoinedEndpointStaysWithTheStationsOfItsOwner(t *testing.T) {
 	unjoined := tenantEndpoint(1, foreignTenant, 0x70B3D56770111631, pkgbssci.EndpointStatusAttached)
-	unjoined.SessionNumber = 0
+	unjoined.HasSession = false // it joined once, and a new network key ended that session
 	owners := propagation.BaseStationSession{ID: "station-of-the-owner", BaseStationEUI: 0x0011223344556677, DatabaseSessionID: 51, TenantID: foreignTenant}
 	others := propagation.BaseStationSession{ID: "station-of-another-tenant", BaseStationEUI: 0x8899AABBCCDDEEFF, DatabaseSessionID: 52, TenantID: stationTenant, Resumed: true}
 
