@@ -184,6 +184,18 @@ func (r *ulTestEndpointRepo) DetachmentStands(context.Context, uint64, *time.Tim
 	return true, nil
 }
 
+func (r *ulTestEndpointRepo) ConfirmStationAttachment(context.Context, models.StationConfirmation) (bool, error) {
+	return true, nil
+}
+
+func (r *ulTestEndpointRepo) ForgetRemovedEndpoint(context.Context, int64, models.EUI) error {
+	return nil
+}
+
+func (r *ulTestEndpointRepo) RecordStationMayHold(context.Context, models.StationMayHold) error {
+	return nil
+}
+
 func (r *ulTestEndpointRepo) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }
@@ -231,12 +243,24 @@ func (*ulTestEndpointRepo) LockAttachCounter(context.Context, int64, int64) (*ui
 	return nil, nil
 }
 
-func (*ulTestEndpointRepo) ListByStatus(context.Context, string, int64, int) (models.EndpointPage, error) {
+func (*ulTestEndpointRepo) ListStationCandidates(context.Context, int64, bool, int64, int) (models.EndpointPage, error) {
 	return models.EndpointPage{}, nil
 }
 
-func (*ulTestEndpointRepo) ListAttachmentChangedSince(context.Context, string, *time.Time, int64, int) (models.EndpointPage, error) {
-	return models.EndpointPage{}, nil
+func (*ulTestEndpointRepo) StationAttachmentsOf(context.Context, int64, []int64) ([]models.StationAttachment, error) {
+	return nil, nil
+}
+
+func (*ulTestEndpointRepo) StationStateKnown(context.Context, int64) (bool, error) {
+	return false, nil
+}
+
+func (*ulTestEndpointRepo) StationRemovedEndpoints(context.Context, int64) ([]models.RemovedStationEndpoint, error) {
+	return nil, nil
+}
+
+func (*ulTestEndpointRepo) MarkStationSynchronized(context.Context, int64) error {
+	return nil
 }
 
 func (r *ulTestEndpointRepo) CreateWithStatus(ctx context.Context, ep *models.EndPoint, status string) error {
@@ -892,4 +916,18 @@ func TestULDataIngest_KeepsTheReportedRegionalProfile(t *testing.T) {
 	require.Len(t, stored[0].BaseStations, 1)
 	require.NotNil(t, stored[0].BaseStations[0].Profile)
 	assert.Equal(t, ulTestProfile, *stored[0].BaseStations[0].Profile)
+}
+
+func (*ulTestEndpointRepo) MarkApplicationKeyNeedsNew(context.Context, int64, int64) error {
+	return nil
+}
+
+func (*ulTestEndpointRepo) EraseApplicationKey(context.Context, int64, int64) error { return nil }
+
+func (*ulTestEndpointRepo) AdvanceSession(context.Context, int64, int64) (int64, error) {
+	return 0, nil
+}
+
+func (*ulTestEndpointRepo) MarkFirstReading(context.Context, int64, int64, int64, time.Time) (bool, error) {
+	return false, nil
 }

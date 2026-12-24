@@ -64,12 +64,17 @@ export function buildCommissionPayload(
   return payload;
 }
 
+/** A name shows something: not only spaces, control or invisible format characters. */
+export function hasVisibleName(name: string): boolean {
+  return /[^\s\p{Cc}\p{Cf}]/u.test(name);
+}
+
 /** Latitude and longitude are optional but must be given as a pair. */
 export function validateCommissioningForm(
   formData: CommissioningFormData,
 ): CommissioningErrors {
   const errors: CommissioningErrors = {};
-  if (!formData.name.trim()) {
+  if (!hasVisibleName(formData.name)) {
     errors.name = VAL_BS_NAME_REQUIRED;
   }
   if (validateEui(formData.eui) !== null) {

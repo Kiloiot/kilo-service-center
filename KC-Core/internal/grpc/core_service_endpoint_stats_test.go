@@ -84,10 +84,10 @@ func (r registeredAt) RegisteredAt(context.Context, int64, []byte) (time.Time, e
 // ============================================================================
 
 type mockOperationStatusAdapter struct {
-	getEndpointOperationsFunc func(ctx context.Context, endpointID, tenantID int64, limit, offset int) ([]models.SystemEvent, error)
+	getEndpointOperationsFunc func(ctx context.Context, endpointID, tenantID int64, limit, offset int) ([]*models.SystemEvent, error)
 }
 
-func (m *mockOperationStatusAdapter) GetEndpointOperations(ctx context.Context, endpointID, tenantID int64, limit, offset int) ([]models.SystemEvent, error) {
+func (m *mockOperationStatusAdapter) GetEndpointOperations(ctx context.Context, endpointID, tenantID int64, limit, offset int) ([]*models.SystemEvent, error) {
 	if m.getEndpointOperationsFunc != nil {
 		return m.getEndpointOperationsFunc(ctx, endpointID, tenantID, limit, offset)
 	}
@@ -172,8 +172,8 @@ func createTestMessageStats() *mioty.MessageStats {
 	}
 }
 
-func createTestOperations() []models.SystemEvent {
-	return []models.SystemEvent{
+func createTestOperations() []*models.SystemEvent {
+	return []*models.SystemEvent{
 		{
 			ID:        "op-1",
 			EventType: testEventTypeEndpointAttached,
@@ -413,7 +413,7 @@ func TestGetEndPointOperations_Success(t *testing.T) {
 	}
 
 	opAdapter := &mockOperationStatusAdapter{
-		getEndpointOperationsFunc: func(_ context.Context, endpointID, _ int64, _, _ int) ([]models.SystemEvent, error) {
+		getEndpointOperationsFunc: func(_ context.Context, endpointID, _ int64, _, _ int) ([]*models.SystemEvent, error) {
 			assert.Equal(t, int64(123), endpointID) // Should use endpoint.ID, not EUI
 			return operations, nil
 		},
@@ -524,10 +524,10 @@ func TestGetEndPointOperations_Pagination(t *testing.T) {
 
 	var capturedLimit, capturedOffset int
 	opAdapter := &mockOperationStatusAdapter{
-		getEndpointOperationsFunc: func(_ context.Context, _, _ int64, limit, offset int) ([]models.SystemEvent, error) {
+		getEndpointOperationsFunc: func(_ context.Context, _, _ int64, limit, offset int) ([]*models.SystemEvent, error) {
 			capturedLimit = limit
 			capturedOffset = offset
-			return []models.SystemEvent{}, nil
+			return []*models.SystemEvent{}, nil
 		},
 	}
 
@@ -557,9 +557,9 @@ func TestGetEndPointOperations_DefaultPagination(t *testing.T) {
 
 	var capturedLimit int
 	opAdapter := &mockOperationStatusAdapter{
-		getEndpointOperationsFunc: func(_ context.Context, _, _ int64, limit, _ int) ([]models.SystemEvent, error) {
+		getEndpointOperationsFunc: func(_ context.Context, _, _ int64, limit, _ int) ([]*models.SystemEvent, error) {
 			capturedLimit = limit
-			return []models.SystemEvent{}, nil
+			return []*models.SystemEvent{}, nil
 		},
 	}
 
@@ -587,9 +587,9 @@ func TestGetEndPointOperations_MaxPagination(t *testing.T) {
 
 	var capturedLimit int
 	opAdapter := &mockOperationStatusAdapter{
-		getEndpointOperationsFunc: func(_ context.Context, _, _ int64, limit, _ int) ([]models.SystemEvent, error) {
+		getEndpointOperationsFunc: func(_ context.Context, _, _ int64, limit, _ int) ([]*models.SystemEvent, error) {
 			capturedLimit = limit
-			return []models.SystemEvent{}, nil
+			return []*models.SystemEvent{}, nil
 		},
 	}
 

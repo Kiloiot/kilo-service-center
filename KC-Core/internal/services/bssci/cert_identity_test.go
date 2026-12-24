@@ -11,8 +11,6 @@ import (
 	"math/big"
 	"testing"
 
-	repodoubles "github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/repodoubles"
-
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -44,12 +42,14 @@ func makeTestCert(t *testing.T, cn string) *x509.Certificate {
 	return cert
 }
 
-// certIdentityBSRepo overrides the global lookup of the fieldless base
-// mock with configurable results.
+// certIdentityBSRepo answers every station lookup with one result.
 type certIdentityBSRepo struct {
-	repodoubles.BaseStationRepo
 	baseStation *models.BaseStation
 	getErr      error
+}
+
+func (r *certIdentityBSRepo) GetByEUI(ctx context.Context, _ int64, eui []byte) (*models.BaseStation, error) {
+	return r.GetByEUIGlobal(ctx, eui)
 }
 
 func (r *certIdentityBSRepo) GetByEUIGlobal(_ context.Context, _ []byte) (*models.BaseStation, error) {
@@ -119,7 +119,7 @@ func TestCertIdentity_EUICN_UnregisteredStationRejected(t *testing.T) {
 func TestCertIdentity_OrgCN_DelegatesToOrgResolver(t *testing.T) {
 	orgID := uuid.New()
 	orgResolver := &certIdentityOrgResolver{resolveCertOrg: orgID, resolveCertTenant: 9}
-	resolver := NewCertificateIdentityResolver(&repodoubles.BaseStationRepo{}, orgResolver, &mockLoggerForDispatch{})
+	resolver := NewCertificateIdentityResolver(&certIdentityBSRepo{}, orgResolver, &mockLoggerForDispatch{})
 
 	identity, err := resolver.ResolveCertificateIdentity(testutil.TestContext(), makeTestCert(t, "org-"+orgID.String()))
 
@@ -134,7 +134,7 @@ func TestCertIdentity_OrgCN_DelegatesToOrgResolver(t *testing.T) {
 // failure surfaces (strict mode closes the connection on it).
 func TestCertIdentity_OrgCN_DelegateFailurePropagates(t *testing.T) {
 	orgResolver := &certIdentityOrgResolver{resolveCertErr: errTestUnknownOrg}
-	resolver := NewCertificateIdentityResolver(&repodoubles.BaseStationRepo{}, orgResolver, &mockLoggerForDispatch{})
+	resolver := NewCertificateIdentityResolver(&certIdentityBSRepo{}, orgResolver, &mockLoggerForDispatch{})
 
 	_, err := resolver.ResolveCertificateIdentity(testutil.TestContext(), makeTestCert(t, "org-unknown"))
 

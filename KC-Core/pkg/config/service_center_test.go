@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // Shared fixture values for the configuration validation tests in this package.
@@ -376,8 +378,11 @@ func TestValidateServiceCenterConfig_Valid(t *testing.T) {
 			RetryBackoff: DefaultProtocolDeliveryRetryBackoff,
 		},
 		DownlinkExpiry:                  defaultDownlinkExpiry(),
+		DownlinkWindow:                  defaultDownlinkWindow(),
 		BSCICertificatePollInterval:     DefaultProtocolCertificatePollInterval,
 		SCACIResumeMaxPendingOperations: DefaultProtocolSCACIResumeMaxPendingOperations,
+		NewEndpointRules:                DefaultProtocolNewEndpointRules,
+		PermanentNetworkKeyScope:        DefaultProtocolPermanentNetworkKeyScope,
 	}
 
 	err := ValidateServiceCenterConfig(cfg)
@@ -411,13 +416,48 @@ func TestValidateServiceCenterConfig_TimingBounds(t *testing.T) {
 				RetryBackoff: DefaultProtocolDeliveryRetryBackoff,
 			},
 			DownlinkExpiry:                  defaultDownlinkExpiry(),
+			DownlinkWindow:                  defaultDownlinkWindow(),
 			BSCICertificatePollInterval:     DefaultProtocolCertificatePollInterval,
 			SCACIResumeMaxPendingOperations: DefaultProtocolSCACIResumeMaxPendingOperations,
+			NewEndpointRules:                DefaultProtocolNewEndpointRules,
+			PermanentNetworkKeyScope:        DefaultProtocolPermanentNetworkKeyScope,
 		}
 	}
 
 	if err := ValidateServiceCenterConfig(base()); err != nil {
 		t.Fatalf("the unmodified base config must validate, got: %v", err)
+	}
+
+	for rules, valid := range map[models.RulesStatus]bool{
+		models.RulesPrevious: true, models.RulesActive: true, models.RulesDraining: false, "": false,
+	} {
+		cfg := base()
+		cfg.NewEndpointRules = rules
+		if err := ValidateServiceCenterConfig(cfg); (err == nil) != valid {
+			t.Errorf("new endpoint rules %q: got %v", rules, err)
+		}
+	}
+
+	for scope, valid := range map[models.NetworkKeyScope]bool{
+		models.NetworkKeyAllStations: true, models.NetworkKeyOwnerStations: true, "own_stations": false, "": false,
+	} {
+		cfg := base()
+		cfg.PermanentNetworkKeyScope = scope
+		if err := ValidateServiceCenterConfig(cfg); (err == nil) != valid {
+			t.Errorf("permanent network key scope %q: got %v", scope, err)
+		}
+	}
+
+	for name, mutate := range map[string]func(*DownlinkWindowConfig){
+		"negative transport":  func(c *DownlinkWindowConfig) { c.Transport = -time.Millisecond },
+		"negative lead":       func(c *DownlinkWindowConfig) { c.Lead = -time.Millisecond },
+		"no clock sample age": func(c *DownlinkWindowConfig) { c.MaxClockSampleAge = time.Duration(0) },
+	} {
+		cfg := base()
+		mutate(&cfg.DownlinkWindow)
+		if err := ValidateServiceCenterConfig(cfg); err == nil {
+			t.Errorf("downlink window with %s must fail validation", name)
+		}
 	}
 
 	for _, perSource := range []int{0, DefaultProtocolMaxPendingConnections + 1} {
@@ -593,5 +633,13 @@ func TestGetServiceCenterURL(t *testing.T) {
 				t.Errorf("GetServiceCenterURL() = %q, want %q", result, tt.expected)
 			}
 		})
+	}
+}
+
+func defaultDownlinkWindow() DownlinkWindowConfig {
+	return DownlinkWindowConfig{
+		Transport:         DefaultProtocolDownlinkWindowTransport,
+		Lead:              DefaultProtocolDownlinkWindowLead,
+		MaxClockSampleAge: DefaultProtocolDownlinkWindowMaxClockSampleAge,
 	}
 }

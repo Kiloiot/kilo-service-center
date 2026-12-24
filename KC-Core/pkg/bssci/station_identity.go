@@ -47,7 +47,7 @@ func (s StationIdentity) Foreign() bool { return s.EUI == "" }
 func (s StationIdentity) Label() string {
 	switch {
 	case s.Foreign():
-		return foreignStationLabel
+		return ForeignStationLabel
 	case s.Name == "":
 		return s.EUI
 	default:

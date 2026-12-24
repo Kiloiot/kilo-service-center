@@ -131,6 +131,7 @@ func BuildInfrastructure(ctx context.Context, cfg *pkgconfig.Config, versionInfo
 	log.Info(LogInitializingStorage)
 	storageOpts := StorageOptions(cfg.Storage)
 	storageOpts.Clock = clk
+	storageOpts.NewEndpointRules = cfg.Protocol.NewEndpointRules
 	storage, err := postgres.New(storageOpts, cipher)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errMsgFailedToInitializeStorage, err)

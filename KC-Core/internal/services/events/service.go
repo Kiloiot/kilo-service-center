@@ -8,6 +8,7 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/eventview"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/streampoll"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -47,6 +48,9 @@ type EventFilter struct {
 
 	OpID   *int64
 	Search string
+	// SearchedWholeTypes keeps a search from confirming which station of another
+	// company heard a device; set by the service.
+	SearchedWholeTypes []string
 
 	// StoredSince keeps the events the database stored at or after it, and
 	// OrderBy names the listing's sort column; empty sorts by occurrence.
@@ -75,6 +79,7 @@ type Service struct {
 	resolver           EUIResolver
 	window             RegistrationWindow
 	stations           StationSight
+	view               *eventview.View
 	logger             logger.Logger
 	streamPollInterval time.Duration
 	streamOverlap      time.Duration
@@ -100,6 +105,7 @@ func New(eventStore SystemEventStore, resolver EUIResolver, window RegistrationW
 		resolver:           resolver,
 		window:             window,
 		stations:           stations,
+		view:               eventview.New(stations, log),
 		logger:             log,
 		streamPollInterval: streamPollInterval,
 		streamOverlap:      streamOverlap,
@@ -178,6 +184,7 @@ func (s *Service) listEndpointWindow(ctx context.Context, tenantID int64, epEui 
 
 // listWithCount fetches a page of events plus the matching total.
 func (s *Service) listWithCount(ctx context.Context, tenantID int64, filter *EventFilter, limit, offset int, op string) ([]*grpcservices.Event, int64, error) {
+	filter = s.searchedAsSeen(ctx, tenantID, filter)
 	events, err := s.eventStore.GetEvents(ctx, tenantID, filter, limit, offset)
 	if err != nil {
 		s.logger.ErrorContext(ctx, logMsgFailedToPrefix+op, logger.FieldTenantID, tenantID, logger.FieldError, err)
@@ -190,6 +197,10 @@ func (s *Service) listWithCount(ctx context.Context, tenantID int64, filter *Eve
 		return nil, 0, fmt.Errorf("%s: %w", op, err)
 	}
 
+	events, err = s.view.Events(ctx, tenantID, events)
+	if err != nil {
+		return nil, 0, err
+	}
 	result := make([]*grpcservices.Event, len(events))
 	for i, e := range events {
 		result[i] = convertEvent(e)
@@ -239,7 +250,12 @@ func (s *Service) fetchStored(ctx context.Context, tenantID int64, query *grpcse
 	}
 	filter.StoredSince = since
 	filter.OrderBy = models.EventOrderByStored
+	filter = s.searchedAsSeen(ctx, tenantID, filter)
 	stored, err := s.eventStore.GetEvents(ctx, tenantID, filter, s.streamBatchSize, offset)
+	if err != nil {
+		return nil, err
+	}
+	stored, err = s.view.Events(ctx, tenantID, stored)
 	if err != nil {
 		return nil, err
 	}
@@ -250,13 +266,25 @@ func (s *Service) fetchStored(ctx context.Context, tenantID int64, query *grpcse
 	return events, nil
 }
 
+// searchedAsSeen is the filter with its text search limited to what the caller
+// sees of each event, so a search cannot confirm what the list hides. The
+// caller's filter is not changed.
+func (s *Service) searchedAsSeen(ctx context.Context, tenantID int64, filter *EventFilter) *EventFilter {
+	if filter == nil || filter.Search == "" {
+		return filter
+	}
+	limited := *filter
+	limited.SearchedWholeTypes = s.view.SearchedAsSeen(ctx, tenantID)
+	return &limited
+}
+
 // knowsStation tells whether the caller may know the station.
 func (s *Service) knowsStation(ctx context.Context, tenantID int64, bsEui []byte) (bool, error) {
 	station := mioty.EUI64FromBytes(bsEui)
 	sight, err := s.stations.Sight(ctx, stationview.Caller(ctx, tenantID), station)
 	if err != nil {
 		s.logger.ErrorContext(ctx, logMsgStationViewFailed, logger.FieldTenantID, tenantID, logger.FieldError, err)
-		return false, fmt.Errorf("%w: %w", errStationView, err)
+		return false, fmt.Errorf("%w: %w", eventview.ErrStationView, err)
 	}
 	return sight.Shows(station), nil
 }

@@ -247,8 +247,9 @@ func ValidateULData(msg *ULData) string {
 		return errEpEuiZero
 	}
 
-	// Mandatory: baseStations must be non-empty
-	if len(msg.BaseStations) == 0 {
+	// Mandatory: baseStations must be present; it is empty for a reading no
+	// station of the receiver heard
+	if msg.BaseStations == nil {
 		return errULDataMissingBaseStations
 	}
 

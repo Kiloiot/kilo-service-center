@@ -80,6 +80,16 @@ func (s *ResolverService) ResolveBlueprintForEndpoint(
 	endpoint *models.EndPoint,
 	_ *uint8, // formatID reserved for future format-specific blueprint selection
 ) (*models.Blueprint, error) {
+	bp, err := s.ResolveForReading(ctx, tenantID, endpoint)
+	if err != nil {
+		return nil, nil
+	}
+	return bp, nil
+}
+
+// ResolveForReading is the definition of an endpoint like ResolveBlueprintForEndpoint, but a failed read of the
+// catalog is an error and not "no definition": a reading decided without its definition would lose its protection.
+func (s *ResolverService) ResolveForReading(ctx context.Context, tenantID int64, endpoint *models.EndPoint) (*models.Blueprint, error) {
 	if bp, ok := s.snapshotBlueprint(ctx, endpoint); ok {
 		return bp, nil
 	}
@@ -88,11 +98,7 @@ func (s *ResolverService) ResolveBlueprintForEndpoint(
 			logger.FieldEndpointEui, endpoint.EUI.String(), logger.FieldTenantIDSnake, tenantID)
 		return nil, nil
 	}
-	bp, err := s.catalogBlueprint(ctx, tenantID, endpoint)
-	if err != nil {
-		return nil, nil
-	}
-	return bp, nil
+	return s.catalogBlueprint(ctx, tenantID, endpoint)
 }
 
 // ResolveIgnoringMode returns a failed catalog read so pinning never takes it for nothing found.

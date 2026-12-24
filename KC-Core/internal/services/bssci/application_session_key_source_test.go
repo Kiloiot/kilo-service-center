@@ -176,7 +176,66 @@ func TestApplicationSession_RefusesANonceTheApplicationKeyDidNotSign(t *testing.
 	}
 }
 
-func TestApplicationSession_ForwardSecrecyStartsTheChainAtTheFirstAttachment(t *testing.T) {
+type chainTx struct {
+	after    *models.EndPoint
+	chain    *memoryChain
+	needsNew int
+	dropped  int
+	erased   int
+	eraseErr error
+	needsErr error
+}
+
+func (c *chainTx) GetEndpoint(context.Context, int64, int64) (*models.EndPoint, error) {
+	return c.after, nil
+}
+
+func (c *chainTx) GetApplicationSessionKey(ctx context.Context, tenantID, endpointID int64) (*models.ApplicationSessionKey, error) {
+	return c.chain.Get(ctx, tenantID, endpointID)
+}
+
+func (c *chainTx) SaveApplicationSessionKey(ctx context.Context, key *models.ApplicationSessionKey) error {
+	return c.chain.Save(ctx, key)
+}
+
+func (c *chainTx) DeleteApplicationSessionKey(context.Context, int64, int64) error {
+	c.dropped++
+	c.chain.reached = nil
+	return nil
+}
+
+func (c *chainTx) MarkApplicationKeyNeedsNew(context.Context, int64, int64) error {
+	c.needsNew++
+	return c.needsErr
+}
+
+func (c *chainTx) EraseApplicationKey(context.Context, int64, int64) error {
+	c.erased++
+	return c.eraseErr
+}
+
+var (
+	rollingOnly = pkgblueprint.KeyUse{Known: true, Rolling: true}
+	fixedOnly   = pkgblueprint.KeyUse{Known: true, Fixed: true}
+	bothKinds   = pkgblueprint.KeyUse{Known: true, Rolling: true, Fixed: true}
+)
+
+func newActiveEndpoint(t *testing.T, attachCnt uint32, nonce, sign string) (*models.EndPoint, []byte) {
+	t.Helper()
+	endpoint, networkKey := alEndpoint(t, attachCnt, nonce, sign)
+	endpoint.RulesStatus = models.RulesActive
+	endpoint.ApplicationKeyStatus = models.ApplicationKeyReady
+	return endpoint, networkKey
+}
+
+// formerOf is the endpoint as it stood before a join wrote its attachment.
+func formerOf(after *models.EndPoint, attachCnt *uint32, nonce, sign []byte) *models.EndPoint {
+	former := *after
+	former.AttachCnt, former.Nonce, former.Sign = attachCnt, nonce, sign
+	return &former
+}
+
+func TestApplicationSession_PreviousRulesReadKeepsTheChain(t *testing.T) {
 	endpoint, networkKey := alEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
 	chain := &memoryChain{}
 	source := newApplicationKeySource(t, endpoint, activeSession(networkKey), chain)
@@ -184,31 +243,185 @@ func TestApplicationSession_ForwardSecrecyStartsTheChainAtTheFirstAttachment(t *
 	got, err := source.ApplicationSession(testutil.TestContext(), alUplink(), true)
 	require.NoError(t, err)
 	assert.Equal(t, alAnnexSessionKey, hex.EncodeToString(got.Key))
-	assert.Equal(t, models.ApplicationSessionKey{
-		EndpointID: sessionKeyTestEndpoint, TenantID: sessionKeyTestTenant,
-		AppKeyCheck: applayer.KeyCheckValue(endpoint.AppKey), AttachCnt: alAnnexAttachCnt, SessionKey: got.Key,
-	}, *chain.reached)
-
-	again, err := source.ApplicationSession(testutil.TestContext(), alUplink(), true)
-	require.NoError(t, err)
-	assert.Equal(t, got.Key, again.Key)
-	assert.Equal(t, 1, chain.saves, "the key reached is read back, not derived again")
+	assert.Equal(t, 1, chain.saves)
+	assert.Equal(t, alAnnexAttachCnt, chain.reached.AttachCnt)
 }
 
-func TestApplicationSession_ForwardSecrecyWalksMissedAttachments(t *testing.T) {
-	endpoint, networkKey := alEndpoint(t, 1236, alChainNonce1236, alChainSign1236)
-	appKeyCheck := applayer.KeyCheckValue(endpoint.AppKey)
+func TestApplicationSession_NewRulesReadNeverMovesTheChain(t *testing.T) {
+	endpoint, networkKey := newActiveEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
+	chain := &memoryChain{}
+	source := newApplicationKeySource(t, endpoint, activeSession(networkKey), chain)
+
+	got, err := source.ApplicationSession(testutil.TestContext(), alUplink(), true)
+	require.NoError(t, err)
+	assert.Equal(t, alAnnexSessionKey, hex.EncodeToString(got.Key))
+	assert.Zero(t, chain.saves, "a read stores nothing")
+}
+
+func TestAdvance_AnEndpointThatNeverJoinedStartsFromTheOriginalKey(t *testing.T) {
+	after, _ := newActiveEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
+	chain := &memoryChain{}
+	tx := &chainTx{after: after, chain: chain}
+
+	require.NoError(t, forwardKeyChain{}.advance(testutil.TestContext(), tx, formerOf(after, nil, nil, nil), pkgblueprint.KeyUse{}))
+
+	assert.Equal(t, models.ApplicationSessionKey{
+		EndpointID: sessionKeyTestEndpoint, TenantID: sessionKeyTestTenant,
+		AppKeyCheck: applayer.KeyCheckValue(after.AppKey), AttachCnt: alAnnexAttachCnt, SessionKey: alHex(t, alAnnexSessionKey),
+	}, *chain.reached)
+	assert.Zero(t, tx.needsNew)
+}
+
+func TestAdvance_StepsFromTheKeyOfTheFormerAttachmentWithoutAChainRow(t *testing.T) {
+	first, _ := newActiveEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
+	after, _ := newActiveEndpoint(t, 1236, alChainNonce1236, alChainSign1236)
+	chain := &memoryChain{}
+	tx := &chainTx{after: after, chain: chain}
+
+	require.NoError(t, forwardKeyChain{}.advance(testutil.TestContext(), tx, formerOf(after, first.AttachCnt, first.Nonce, first.Sign), pkgblueprint.KeyUse{}))
+
+	assert.Equal(t, alChainKey1236, hex.EncodeToString(chain.reached.SessionKey))
+	assert.Equal(t, uint32(1236), chain.reached.AttachCnt)
+}
+
+func TestAdvance_WalksMissedJoinsFromTheChainRow(t *testing.T) {
+	after, _ := newActiveEndpoint(t, 1236, alChainNonce1236, alChainSign1236)
 	chain := &memoryChain{reached: &models.ApplicationSessionKey{
-		EndpointID: sessionKeyTestEndpoint, TenantID: sessionKeyTestTenant, AppKeyCheck: appKeyCheck,
+		EndpointID: sessionKeyTestEndpoint, TenantID: sessionKeyTestTenant, AppKeyCheck: applayer.KeyCheckValue(after.AppKey),
 		AttachCnt: alAnnexAttachCnt, SessionKey: alHex(t, alAnnexSessionKey),
 	}}
+	former := *after
+	cnt := alAnnexAttachCnt
+	former.AttachCnt = &cnt
+
+	require.NoError(t, forwardKeyChain{}.advance(testutil.TestContext(), &chainTx{after: after, chain: chain}, &former, pkgblueprint.KeyUse{}))
+
+	assert.Equal(t, alChainKey1236, hex.EncodeToString(chain.reached.SessionKey))
+}
+
+func TestAdvance_ReadsTheReachedKeyAfterwards(t *testing.T) {
+	after, networkKey := newActiveEndpoint(t, 1236, alChainNonce1236, alChainSign1236)
+	chain := &memoryChain{reached: &models.ApplicationSessionKey{AppKeyCheck: applayer.KeyCheckValue(after.AppKey),
+		AttachCnt: alAnnexAttachCnt, SessionKey: alHex(t, alAnnexSessionKey)}}
+	cnt := alAnnexAttachCnt
+	require.NoError(t, forwardKeyChain{}.advance(testutil.TestContext(), &chainTx{after: after, chain: chain}, formerOf(after, &cnt, nil, nil), pkgblueprint.KeyUse{}))
+
+	got, err := newApplicationKeySource(t, after, activeSession(networkKey), chain).
+		ApplicationSession(testutil.TestContext(), alUplink(), true)
+
+	require.NoError(t, err)
+	assert.Equal(t, alChainKey1236, hex.EncodeToString(got.Key))
+	assert.Equal(t, 1, chain.saves, "only the join stored a key")
+}
+
+func TestAdvance_AStepThatCannotBeMadeNeverFailsTheJoin(t *testing.T) {
+	after, _ := newActiveEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
+	chain := &memoryChain{reached: &models.ApplicationSessionKey{AppKeyCheck: applayer.KeyCheckValue(after.AppKey),
+		AttachCnt: alAnnexAttachCnt + applayer.MaxSessionKeySteps + 1, SessionKey: alHex(t, alAnnexSessionKey)}}
+	tx := &chainTx{after: after, chain: chain}
+
+	require.NoError(t, forwardKeyChain{}.advance(testutil.TestContext(), tx, formerOf(after, nil, nil, nil), rollingOnly))
+
+	assert.Equal(t, 1, tx.needsNew)
+	assert.Zero(t, chain.saves, "the chain stays and never restarts from the original key")
+	assert.Zero(t, tx.erased)
+}
+
+func TestAdvance_AnEndpointWithoutARollingFormatIsNeverMarkedAndLosesTheChain(t *testing.T) {
+	for name, use := range map[string]pkgblueprint.KeyUse{"fixed formats only": fixedOnly, "definition unknown": {}} {
+		t.Run(name, func(t *testing.T) {
+			after, _ := newActiveEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
+			chain := &memoryChain{reached: &models.ApplicationSessionKey{AppKeyCheck: applayer.KeyCheckValue(after.AppKey),
+				AttachCnt: alAnnexAttachCnt + applayer.MaxSessionKeySteps + 1, SessionKey: alHex(t, alAnnexSessionKey)}}
+			tx := &chainTx{after: after, chain: chain}
+
+			require.NoError(t, forwardKeyChain{}.advance(testutil.TestContext(), tx, formerOf(after, nil, nil, nil), use))
+
+			assert.Zero(t, tx.needsNew, "its original key is still good")
+			assert.Equal(t, 1, tx.dropped, "a chain that cannot be continued is dropped")
+		})
+	}
+}
+
+func TestAdvance_AnErasedKeyProvesARollingDeviceEvenWhenTheDefinitionIsUnreadable(t *testing.T) {
+	after, _ := newActiveEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
+	former := formerOf(after, nil, nil, nil)
+	former.AppKey = nil
+	chain := &memoryChain{reached: &models.ApplicationSessionKey{AppKeyCheck: applayer.KeyCheckValue(after.AppKey),
+		AttachCnt: alAnnexAttachCnt + applayer.MaxSessionKeySteps + 1, SessionKey: alHex(t, alAnnexSessionKey)}}
+	tx := &chainTx{after: after, chain: chain}
+
+	require.NoError(t, forwardKeyChain{}.advance(testutil.TestContext(), tx, former, pkgblueprint.KeyUse{}))
+
+	assert.Equal(t, 1, tx.needsNew)
+	assert.Zero(t, tx.dropped)
+}
+
+func TestApplicationSession_AFixedFormatAddedLaterFindsAnErasedKeyMissing(t *testing.T) {
+	endpoint, networkKey := newActiveEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
+	chain := &memoryChain{reached: &models.ApplicationSessionKey{AppKeyCheck: applayer.KeyCheckValue(endpoint.AppKey),
+		AttachCnt: alAnnexAttachCnt, SessionKey: alHex(t, alAnnexSessionKey)}}
+	endpoint.AppKey = nil
+
+	_, err := newApplicationKeySource(t, endpoint, activeSession(networkKey), chain).
+		ApplicationSession(testutil.TestContext(), alUplink(), false)
+
+	requireToken(t, err, pkgblueprint.ErrApplicationKeyMissing)
+	assert.Zero(t, chain.saves, "no restart and no value")
+}
+
+func TestAdvance_StoreFailureFailsTheJoin(t *testing.T) {
+	after, _ := newActiveEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
+
+	err := forwardKeyChain{}.advance(testutil.TestContext(),
+		&chainTx{after: after, chain: &memoryChain{saveErr: errSessionKeyTestStore}}, formerOf(after, nil, nil, nil), pkgblueprint.KeyUse{})
+
+	assert.ErrorIs(t, err, errSaveForwardSessionKey)
+}
+
+func TestAdvance_ErasesTheOriginalKeyOnlyWhenEveryFormatRolls(t *testing.T) {
+	tests := []struct {
+		name  string
+		uses  pkgblueprint.KeyUse
+		erase int
+	}{
+		{"rolling only", rollingOnly, 1},
+		{"a fixed format too", bothKinds, 0},
+		{"fixed only", fixedOnly, 0},
+		{"definition unknown", pkgblueprint.KeyUse{}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			after, _ := newActiveEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
+			tx := &chainTx{after: after, chain: &memoryChain{}}
+			require.NoError(t, forwardKeyChain{}.advance(testutil.TestContext(), tx, formerOf(after, nil, nil, nil), tt.uses))
+			assert.Equal(t, tt.erase, tx.erased)
+			assert.NotNil(t, tx.chain.reached, "the chain moved either way")
+		})
+	}
+}
+
+func TestApplicationSession_NewRulesErasedKeyIsReadThroughTheChain(t *testing.T) {
+	endpoint, networkKey := newActiveEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
+	chain := &memoryChain{reached: &models.ApplicationSessionKey{AppKeyCheck: applayer.KeyCheckValue(endpoint.AppKey),
+		AttachCnt: alAnnexAttachCnt, SessionKey: alHex(t, alAnnexSessionKey)}}
+	endpoint.AppKey = nil
 
 	got, err := newApplicationKeySource(t, endpoint, activeSession(networkKey), chain).
 		ApplicationSession(testutil.TestContext(), alUplink(), true)
+
 	require.NoError(t, err)
-	assert.Equal(t, alChainKey1236, hex.EncodeToString(got.Key), "attach 1235 was signed with the network key")
-	assert.Equal(t, uint32(1236), chain.reached.AttachCnt)
-	assert.Equal(t, got.Key, chain.reached.SessionKey, "only the key reached is kept")
+	assert.Equal(t, alAnnexSessionKey, hex.EncodeToString(got.Key))
+}
+
+func TestApplicationSession_NewRulesNeedsNewKeyOpensNothing(t *testing.T) {
+	endpoint, networkKey := newActiveEndpoint(t, alAnnexAttachCnt, alAnnexNonce, alAnnexSign)
+	endpoint.ApplicationKeyStatus = models.ApplicationKeyNeedsNewKey
+
+	_, err := newApplicationKeySource(t, endpoint, activeSession(networkKey), &memoryChain{}).
+		ApplicationSession(testutil.TestContext(), alUplink(), true)
+
+	requireToken(t, err, pkgblueprint.ErrSessionKeyUnreachable)
 }
 
 func TestApplicationSession_ForwardSecrecyRefusesAChainItCannotReach(t *testing.T) {
@@ -241,7 +454,7 @@ func TestApplicationSession_ForwardSecrecyRestartsForAnotherApplicationKey(t *te
 		ApplicationSession(testutil.TestContext(), alUplink(), true)
 	require.NoError(t, err)
 	assert.Equal(t, alAnnexSessionKey, hex.EncodeToString(got.Key))
-	assert.Equal(t, alAnnexAttachCnt, chain.reached.AttachCnt)
+	assert.Equal(t, 1, chain.saves)
 }
 
 func TestApplicationSession_StoreFailures(t *testing.T) {
@@ -258,8 +471,6 @@ func TestApplicationSession_StoreFailures(t *testing.T) {
 		{"session", sessionKeyEndpoints{endpoint: endpoint}, sessionKeySessions{err: errSessionKeyTestStore}, &memoryChain{}, errLoadEndpointSession},
 		{"chain read", sessionKeyEndpoints{endpoint: endpoint}, sessionKeySessions{session: activeSession(networkKey)},
 			&memoryChain{getErr: errSessionKeyTestStore}, errLoadForwardSessionKey},
-		{"chain write", sessionKeyEndpoints{endpoint: endpoint}, sessionKeySessions{session: activeSession(networkKey)},
-			&memoryChain{saveErr: errSessionKeyTestStore}, errSaveForwardSessionKey},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

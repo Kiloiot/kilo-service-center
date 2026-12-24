@@ -185,6 +185,18 @@ func (r *attachTestEndpointRepo) DetachmentStands(context.Context, uint64, *time
 	return true, nil
 }
 
+func (r *attachTestEndpointRepo) ConfirmStationAttachment(context.Context, models.StationConfirmation) (bool, error) {
+	return true, nil
+}
+
+func (r *attachTestEndpointRepo) ForgetRemovedEndpoint(context.Context, int64, models.EUI) error {
+	return nil
+}
+
+func (r *attachTestEndpointRepo) RecordStationMayHold(context.Context, models.StationMayHold) error {
+	return nil
+}
+
 func (r *attachTestEndpointRepo) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }
@@ -242,12 +254,24 @@ func (r *attachTestEndpointRepo) LockAttachCounter(context.Context, int64, int64
 	return nil, nil
 }
 
-func (*attachTestEndpointRepo) ListByStatus(context.Context, string, int64, int) (models.EndpointPage, error) {
+func (*attachTestEndpointRepo) ListStationCandidates(context.Context, int64, bool, int64, int) (models.EndpointPage, error) {
 	return models.EndpointPage{}, nil
 }
 
-func (*attachTestEndpointRepo) ListAttachmentChangedSince(context.Context, string, *time.Time, int64, int) (models.EndpointPage, error) {
-	return models.EndpointPage{}, nil
+func (*attachTestEndpointRepo) StationAttachmentsOf(context.Context, int64, []int64) ([]models.StationAttachment, error) {
+	return nil, nil
+}
+
+func (*attachTestEndpointRepo) StationStateKnown(context.Context, int64) (bool, error) {
+	return false, nil
+}
+
+func (*attachTestEndpointRepo) StationRemovedEndpoints(context.Context, int64) ([]models.RemovedStationEndpoint, error) {
+	return nil, nil
+}
+
+func (*attachTestEndpointRepo) MarkStationSynchronized(context.Context, int64) error {
+	return nil
 }
 
 func (r *attachTestEndpointRepo) CreateWithStatus(ctx context.Context, ep *models.EndPoint, status string) error {
@@ -1471,4 +1495,18 @@ func TestAttachCounterRange(t *testing.T) {
 			}
 		})
 	}
+}
+
+func (*attachTestEndpointRepo) MarkApplicationKeyNeedsNew(context.Context, int64, int64) error {
+	return nil
+}
+
+func (*attachTestEndpointRepo) EraseApplicationKey(context.Context, int64, int64) error { return nil }
+
+func (*attachTestEndpointRepo) AdvanceSession(context.Context, int64, int64) (int64, error) {
+	return 0, nil
+}
+
+func (*attachTestEndpointRepo) MarkFirstReading(context.Context, int64, int64, int64, time.Time) (bool, error) {
+	return false, nil
 }

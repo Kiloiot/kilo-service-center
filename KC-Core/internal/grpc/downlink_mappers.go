@@ -124,6 +124,8 @@ func downlinkToProto(msg *storage.DownlinkMessage, sight stationview.Sight) *pb.
 		TransmittedAt:         optionalTimestamp(msg.SentAt),
 		EndpointAckedAt:       optionalTimestamp(msg.EndpointAckedAt),
 		AcceptedAt:            optionalTimestamp(msg.AcceptedAt),
+		HoldReason:            msg.HoldReason,
+		SourceType:            msg.SourceType,
 	}
 	if !msg.CreatedAt.IsZero() {
 		protoMsg.CreatedAt = timestamppb.New(msg.CreatedAt)

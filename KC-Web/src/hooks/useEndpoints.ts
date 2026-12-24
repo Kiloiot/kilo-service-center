@@ -17,7 +17,6 @@ import {
 } from "@tanstack/react-query";
 
 import { endpointsApi } from "@services/api";
-import type { EndpointKeyName } from "@constants/app";
 import { queryKeys } from "@config/query-keys";
 
 /**
@@ -65,17 +64,6 @@ export function useCreateEndpoint() {
     mutationFn: (data: CreateEndpointRequest) =>
       endpointsApi.createEndpoint(data),
     onSuccess: () => invalidateEndpointViews(queryClient),
-  });
-}
-
-/**
- * Reveal one stored key of an endpoint. A mutation, so the key is never kept
- * in the query cache; each call is recorded by the service.
- */
-export function useRevealEndpointKey() {
-  return useMutation({
-    mutationFn: ({ epEui, key }: { epEui: string; key: EndpointKeyName }) =>
-      endpointsApi.revealEndpointKey(epEui, key),
   });
 }
 

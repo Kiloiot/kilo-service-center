@@ -96,4 +96,6 @@ type MessageDeliveryRecord struct {
 	LastError              *string    `db:"last_error"`
 	CreatedAt              time.Time  `db:"created_at"`
 	DeliveredAt            *time.Time `db:"delivered_at"`
+	// IsReadingIdentity is true when the delivery carries the reading id and the first arrival time.
+	IsReadingIdentity bool `db:"is_reading_identity"`
 }

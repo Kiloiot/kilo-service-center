@@ -8,6 +8,9 @@ var ErrNilDownlinkScheduler = errors.New("dl service: downlink scheduler is nil"
 // ErrNilDownlinkStore rejects a DL service built without the downlink queue.
 var ErrNilDownlinkStore = errors.New("dl service: downlink queue is nil")
 
+// ErrNilCommandIntake rejects a DL service built without the intake of commands.
+var ErrNilCommandIntake = errors.New("dl service: command intake is nil")
+
 // ErrNilEnqueueRecorder rejects a DL service built without the recorder of queued downlinks.
 var ErrNilEnqueueRecorder = errors.New("dl service: enqueue recorder is nil")
 

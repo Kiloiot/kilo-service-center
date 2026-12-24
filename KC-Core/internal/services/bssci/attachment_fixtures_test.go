@@ -38,7 +38,7 @@ func newAttachmentFixture(t *testing.T, endpoints attachmentStore, creator Attac
 	work := NewBackgroundWork()
 	decider, err := NewEndpointAttachmentDecider(endpoints, notices)
 	require.NoError(t, err)
-	propagation, err := NewAttachmentPropagation(stations, endpoints, sessionKeys, events, work, clock.SystemClock{}, logger.NewNop())
+	propagation, err := NewAttachmentPropagation(stations, endpoints, sessionKeys, NewStationReach(models.NetworkKeyAllStations), events, work, clock.SystemClock{}, logger.NewNop())
 	require.NoError(t, err)
 	svc, err := NewEndpointAttachmentService(endpoints, creator, decider, notices, propagation)
 	require.NoError(t, err)

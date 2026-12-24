@@ -64,6 +64,11 @@ func (d *endpointAttachmentDecider) Decide(ctx context.Context, decision bssci.A
 	return changed, nil
 }
 
+// Announce tells the owner's subscribers about an over-the-air attach already recorded with its join.
+func (d *endpointAttachmentDecider) Announce(ctx context.Context, decision bssci.AttachmentDecision) {
+	d.notifier.NotifyEndpointStatus(ctx, noticeOf(decision))
+}
+
 // record stores the decision. An attach restates the keys and parameters the
 // base stations hold even when the endpoint was attached already, so its time
 // is always recorded (BSSCI §5.8); a detach carries nothing and records its

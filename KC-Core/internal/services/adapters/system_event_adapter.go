@@ -55,6 +55,7 @@ func convertEventFilter(tenantID int64, filter *eventsservice.EventFilter) model
 		dbFilter.EndpointEUI = filter.EndpointEUI
 		dbFilter.OpID = filter.OpID
 		dbFilter.SearchText = filter.Search
+		dbFilter.SearchedWholeTypes = filter.SearchedWholeTypes
 		dbFilter.Since = filter.StartTime
 		dbFilter.Until = filter.EndTime
 		dbFilter.StoredSince = filter.StoredSince

@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/interfaces"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/Kiloiot/kilo-service-center/pkg/logger"
 	"github.com/jmoiron/sqlx"
 )
@@ -74,6 +75,12 @@ func (t *Transaction) WithSavepoint(ctx context.Context, fn func() error) error 
 	return nil
 }
 
+// ResumeTransaction presents a transaction the caller opened as a storage transaction, so the operations of an
+// attach run in it; the caller commits and rolls back.
+func (db *DB) ResumeTransaction(tx *sqlx.Tx) *Transaction {
+	return &Transaction{tx: tx, db: db, log: db.log.WithField("transaction", true)}
+}
+
 // Commit commits the transaction
 func (t *Transaction) Commit() error {
 	err := t.tx.Commit()
@@ -97,7 +104,7 @@ func (t *Transaction) Rollback() error {
 // EndPoints returns the endpoint repository for this transaction
 func (t *Transaction) EndPoints() interfaces.EndpointRepository {
 	if t.endpointRepo == nil {
-		t.endpointRepo = &EndPointRepository{db: t.tx, cipher: t.db.cipher, clock: t.db.clock}
+		t.endpointRepo = (&EndPointRepository{db: t.tx, cipher: t.db.cipher, clock: t.db.clock, newEndpointRules: models.RulesPrevious}).StartingOn(t.db.newEndpointRules)
 	}
 	return t.endpointRepo
 }
@@ -113,6 +120,16 @@ func (t *Transaction) EndPointSessions() interfaces.EndPointSessionRepository {
 		t.endpointSessionRepo = &EndPointSessionRepository{db: t.tx, cipher: t.db.cipher, logger: t.log}
 	}
 	return t.endpointSessionRepo
+}
+
+// ApplicationSessionKeys returns the forward secret key chains for this transaction.
+func (t *Transaction) ApplicationSessionKeys() interfaces.ApplicationSessionKeyRepository {
+	return NewApplicationSessionKeyRepository(t.tx, t.db.cipher)
+}
+
+// PendingJoins returns the join reservations for this transaction.
+func (t *Transaction) PendingJoins() interfaces.PendingJoinTxRepository {
+	return NewPendingJoinRepository(t.tx, t.db.cipher, t.db.clock)
 }
 
 // MIOTYDownlinks returns the transactional downlink repository, the only path

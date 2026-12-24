@@ -1,7 +1,11 @@
 // Package config provides configuration types and loading for KiloCenter modules.
 package config
 
-import "time"
+import (
+	"time"
+
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
+)
 
 const (
 	// StorageTypePostgres is the supported storage type identifier.
@@ -316,6 +320,9 @@ const (
 	// DefaultEndpointActivityWindowHours is the threshold for considering an endpoint "active".
 	// Endpoints seen within this window are reported as "active" in the API.
 	DefaultEndpointActivityWindowHours = 24
+
+	// DefaultStationLimitPerCompany leaves the stations a company may register uncapped; they are only counted.
+	DefaultStationLimitPerCompany = 0
 )
 
 // =========================================================================
@@ -455,6 +462,21 @@ const (
 	// operations a disconnected Application Center session holds for its resume.
 	DefaultProtocolSCACIResumeMaxPendingOperations = 10000
 
+	// DefaultProtocolDownlinkWindowTransport is the time a command is given to reach the station.
+	DefaultProtocolDownlinkWindowTransport = 500 * time.Millisecond
+
+	// DefaultProtocolDownlinkWindowLead is the time the station is given before the window opens.
+	DefaultProtocolDownlinkWindowLead = 500 * time.Millisecond
+
+	// DefaultProtocolDownlinkWindowMaxClockSampleAge is the oldest station clock sample that still counts.
+	DefaultProtocolDownlinkWindowMaxClockSampleAge = 2 * time.Minute
+
+	// DefaultProtocolNewEndpointRules keeps new endpoints on the previous rules.
+	DefaultProtocolNewEndpointRules = models.RulesPrevious
+
+	// DefaultProtocolPermanentNetworkKeyScope gives the permanent network key of a pre-attached endpoint to every station.
+	DefaultProtocolPermanentNetworkKeyScope = models.NetworkKeyAllStations
+
 	// SCACIDashboardDefaultWindow is the lookback the SCACI statistics and
 	// status RPCs use when the request carries no range.
 	SCACIDashboardDefaultWindow = 24 * time.Hour
@@ -504,6 +526,15 @@ const (
 
 	// DefaultProtocolConnectionEstablishmentTimeout bounds a fresh connection before its con arrives, in milliseconds.
 	DefaultProtocolConnectionEstablishmentTimeout = 30000
+
+	// DefaultProtocolTrafficLimitEnforce counts frames without refusing any.
+	DefaultProtocolTrafficLimitEnforce = false
+
+	// DefaultProtocolTrafficLimitPerSecond sets no threshold for a frame class.
+	DefaultProtocolTrafficLimitPerSecond = 0.0
+
+	// DefaultProtocolTrafficLimitBurst is the burst of a class with no threshold.
+	DefaultProtocolTrafficLimitBurst = 0
 
 	// DefaultProtocolMaxPendingConnections is above every base station and Application Center of a deployment reconnecting at once after a restart.
 	DefaultProtocolMaxPendingConnections = 512

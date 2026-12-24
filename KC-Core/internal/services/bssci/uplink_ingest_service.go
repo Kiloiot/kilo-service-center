@@ -12,11 +12,9 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/org"
-	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/roaming"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
-	pkgcontext "github.com/Kiloiot/kilo-service-center/pkg/context"
 	"github.com/google/uuid"
 )
 
@@ -57,10 +55,8 @@ type UplinkIngestServiceImpl struct {
 	windows           UplinkWindows
 	channels          []models.DeliveryChannel
 	dlrxStatuses      DLRXStatusReader
-	orgResolver       org.Resolver
-	roamingSvc        bssci.RoamingService
+	owners            *UplinkOwnerResolver
 	endpointRepo      EndpointResolver
-	endpointOwners    bssci.EndpointOwnerResolver
 	blueprintResolver bssci.BlueprintResolver
 	blueprintDecoder  bssci.BlueprintDecoder
 	downlinkAcks      DownlinkAckRecorder
@@ -107,10 +103,8 @@ func NewUplinkIngestService(
 		windows:                  windows,
 		channels:                 channels,
 		dlrxStatuses:             dlrxStatuses,
-		orgResolver:              orgResolver,
-		roamingSvc:               roamingSvc,
+		owners:                   &UplinkOwnerResolver{roaming: roamingSvc, owners: endpointOwners, orgs: orgResolver, logger: log, tenantID: tenantID},
 		endpointRepo:             endpointRepo,
-		endpointOwners:           endpointOwners,
 		blueprintResolver:        blueprintResolver,
 		blueprintDecoder:         blueprintDecoder,
 		downlinkAcks:             downlinkAcks,
@@ -127,11 +121,25 @@ func (svc *UplinkIngestServiceImpl) Ingest(
 	payload *bssci.UplinkPayload,
 	opts bssci.UplinkIngestOptions,
 ) (*bssci.IngestResult, error) {
-	// Step 1: Deduplication
-	bsEUI := payload.BsEUI
-	if opts.Source == bssci.UplinkSourceFederation && svc.syntheticFederationBsEUI != 0 {
-		bsEUI = svc.syntheticFederationBsEUI
+	owner, err := svc.owners.Resolve(ctx, payload, opts)
+	if err != nil {
+		return nil, err
 	}
+	return svc.IngestOwned(payload, opts, owner)
+}
+
+// stationOf is the station number a reception is recorded under: a relayed one carries the synthetic number.
+func (svc *UplinkIngestServiceImpl) stationOf(payload *bssci.UplinkPayload, opts bssci.UplinkIngestOptions) uint64 {
+	if opts.Source == bssci.UplinkSourceFederation && svc.syntheticFederationBsEUI != 0 {
+		return svc.syntheticFederationBsEUI
+	}
+	return payload.BsEUI
+}
+
+// IngestOwned runs the pipeline for an uplink whose owner is already resolved.
+func (svc *UplinkIngestServiceImpl) IngestOwned(payload *bssci.UplinkPayload, opts bssci.UplinkIngestOptions, owner *UplinkOwner) (*bssci.IngestResult, error) {
+	ownerTenantID, ownerOrgUUID, ownerCtx := owner.TenantID, owner.OrgUUID, owner.Ctx
+	bsEUI := svc.stationOf(payload, opts)
 	reception := mioty.BaseStationReception{
 		BsEui:      bsEUI,
 		RxTime:     payload.RxTime,
@@ -164,67 +172,6 @@ func (svc *UplinkIngestServiceImpl) Ingest(
 		Mode:         payload.Mode,
 		Format:       payload.Format,
 		Subpackets:   payload.Subpackets,
-	}
-	var err error
-	epEuiBytes := make([]byte, 8)
-	binary.BigEndian.PutUint64(epEuiBytes, payload.EpEUI)
-
-	servingTenantID := svc.tenantID
-	if opts.ServingTenantID > 0 {
-		servingTenantID = opts.ServingTenantID
-	}
-	var ownerTenantID int64
-	var isRoaming bool
-
-	if svc.roamingSvc != nil {
-		isRoaming, ownerTenantID, err = svc.roamingSvc.DetectAndValidateRoaming(ctx, epEuiBytes, servingTenantID)
-		if err != nil {
-			if errors.Is(err, roaming.ErrEndpointNotFound) {
-				svc.logger.WarnContext(ctx, bssci.LogBSSCIEndpointNotFoundDuringIngestTenantResolution,
-					logger.FieldEpEuiSnake, payload.EpEUI)
-				// Disposition resolver should have prevented this; drop the packet
-				return nil, fmt.Errorf(errFmtEndpointNotFoundDuringIngest, payload.EpEUI)
-			}
-			// Any other roaming error is fail-closed: do not fall back to serving tenant
-			// as that could assign uplinks to the wrong tenant.
-			svc.logger.ErrorContext(ctx, bssci.LogBSSCIRoamingDetectionFailedDuringIngest,
-				logger.FieldEpEuiSnake, payload.EpEUI, logger.FieldError, err)
-			return nil, fmt.Errorf("%w: %w", errRoamingDetectionFailed, err)
-		} else if isRoaming {
-			svc.logger.InfoContext(ctx, bssci.LogBSSCIRoamingEndpointUplink,
-				logger.FieldEpEuiSnake, payload.EpEUI,
-				logger.FieldOwnerTenantSnake, ownerTenantID, logger.FieldServingTenantSnake, servingTenantID)
-		}
-	} else {
-		var epEUI models.EUI
-		copy(epEUI[:], epEuiBytes)
-		owner, lookupErr := svc.endpointOwners.ResolveOwner(ctx, epEUI)
-		if lookupErr != nil {
-			if errors.Is(lookupErr, storage.ErrNotFound) {
-				return nil, fmt.Errorf(errFmtEndpointNotFoundDuringIngest, payload.EpEUI)
-			}
-			return nil, fmt.Errorf("%w: %w", errEndpointLookupFailed, lookupErr)
-		}
-		ownerTenantID = owner.TenantID
-	}
-
-	if ownerTenantID <= 0 {
-		return nil, fmt.Errorf(errFmtInvalidResolvedTenant, ownerTenantID, payload.EpEUI)
-	}
-
-	// Step 4: Build owner context
-	ownerCtx := pkgcontext.WithTenantID(ctx, ownerTenantID)
-
-	var ownerOrgUUID uuid.UUID
-	if svc.orgResolver != nil {
-		ownerOrgUUID, err = svc.orgResolver.GetDefaultOrgForTenant(ownerCtx, ownerTenantID)
-		if err != nil {
-			svc.logger.WarnContext(ownerCtx, bssci.LogBSSCIFailedToResolveOrganizationForUplink,
-				logger.FieldTenantIDSnake, ownerTenantID, logger.FieldError, err)
-		}
-	}
-	if ownerOrgUUID != uuid.Nil {
-		ownerCtx = pkgcontext.WithOrganizationID(ownerCtx, ownerOrgUUID)
 	}
 
 	// Set tenant and org on the message
@@ -275,12 +222,13 @@ func (svc *UplinkIngestServiceImpl) Ingest(
 					} else if decodeResult != nil {
 						if decodeResult.Success {
 							decodedJSON, marshalErr := json.Marshal(decodeResult.DecodedData)
-							if marshalErr != nil || !json.Valid(decodedJSON) {
+							text, splitErr := models.SplitDecodedText(decodedJSON)
+							if marshalErr != nil || splitErr != nil {
 								ulDataMsg.DecodedPayload = nil
 								ulDataMsg.DecodeStatus = pkgblueprint.DecodeStatusFailed
 								ulDataMsg.DecodeErrorCode = pkgblueprint.ErrInternalParseError
 							} else {
-								ulDataMsg.DecodedPayload = decodedJSON
+								ulDataMsg.DecodedPayload = text.Readable
 								ulDataMsg.DecodeStatus = pkgblueprint.DecodeStatusSuccess
 							}
 						} else {
@@ -296,42 +244,7 @@ func (svc *UplinkIngestServiceImpl) Ingest(
 		}
 	}
 
-	// Step 6: Hydrate DL RX metrics into BaseStations
-	if len(ulDataMsg.BaseStations) > 0 && svc.dlrxStatuses != nil {
-		bsEuiBytes := make([][]byte, 0, len(ulDataMsg.BaseStations))
-		for _, bs := range ulDataMsg.BaseStations {
-			b := make([]byte, 8)
-			binary.BigEndian.PutUint64(b, bs.BsEui)
-			bsEuiBytes = append(bsEuiBytes, b)
-		}
-		epEuiBytesForDLRX := make([]byte, 8)
-		binary.BigEndian.PutUint64(epEuiBytesForDLRX, ulDataMsg.EpEui)
-
-		dlRxStatuses, dlRxErr := svc.dlrxStatuses.GetDLRXStatusSinceLastHeard(
-			ownerCtx, ulDataMsg.TenantID, epEuiBytesForDLRX, bsEuiBytes,
-		)
-		if dlRxErr != nil {
-			svc.logger.WarnContext(ownerCtx, bssci.LogBSSCIFailedToFetchDLRXStatus,
-				logger.FieldEpEuiSnake, payload.EpEUI, logger.FieldError, dlRxErr)
-		} else if len(dlRxStatuses) > 0 {
-			dlRxMap := make(map[uint64]*mioty.DLRXStatus, len(dlRxStatuses))
-			for _, dlRx := range dlRxStatuses {
-				if len(dlRx.BsEui) >= 8 {
-					key := binary.BigEndian.Uint64(dlRx.BsEui)
-					dlRxMap[key] = dlRx
-				}
-			}
-			for i := range ulDataMsg.BaseStations {
-				bs := &ulDataMsg.BaseStations[i]
-				if dlRx, ok := dlRxMap[bs.BsEui]; ok {
-					snr := dlRx.DlRxSnr
-					rssi := dlRx.DlRxRssi
-					bs.DlRxSnr = &snr
-					bs.DlRxRssi = &rssi
-				}
-			}
-		}
-	}
+	hydrateDLRX(ownerCtx, svc.dlrxStatuses, svc.logger, ulDataMsg)
 
 	// Step 7: Persist to database
 	ulDataMsg.ID = uuid.New().String()

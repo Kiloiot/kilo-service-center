@@ -99,6 +99,22 @@ func (f *profileTrackingEndpointRepo) DetachmentStands(context.Context, uint64, 
 	return true, nil
 }
 
+func (f *profileTrackingEndpointRepo) ConfirmStationAttachment(context.Context, models.StationConfirmation) (bool, error) {
+	return true, nil
+}
+
+func (f *profileTrackingEndpointRepo) ForgetRemovedEndpoint(context.Context, int64, models.EUI) error {
+	return nil
+}
+
+func (f *profileTrackingEndpointRepo) RecordStationMayHold(context.Context, models.StationMayHold) error {
+	return nil
+}
+
+func (f *profileTrackingEndpointRepo) StationStateKnown(context.Context, int64) (bool, error) {
+	return true, nil
+}
+
 func (f *profileTrackingEndpointRepo) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }

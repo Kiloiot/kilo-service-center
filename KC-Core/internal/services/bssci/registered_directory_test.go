@@ -20,6 +20,10 @@ type expiryRecordingBSRepo struct {
 	expiresAt    time.Time
 }
 
+func (r *expiryRecordingBSRepo) UpdateTLSFingerprintIfBlank(context.Context, int64, int64, string) (bool, error) {
+	return true, nil
+}
+
 func (r *expiryRecordingBSRepo) UpdateTLSCertExpiryIfBlank(_ context.Context, tenantID, id int64, expiresAt time.Time) (bool, error) {
 	r.tenantID, r.id, r.expiresAt = tenantID, id, expiresAt
 	return true, nil

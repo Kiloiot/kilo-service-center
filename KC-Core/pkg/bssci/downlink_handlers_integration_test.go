@@ -553,6 +553,13 @@ func TestDLRXStatusPersistence(t *testing.T) {
 	})
 	require.NoError(t, err)
 
+	// A status is shown to the company whose station relayed it.
+	var reportingStation models.EUI
+	binary.BigEndian.PutUint64(reportingStation[:], uint64(bssci.TestBsEui01))
+	require.NoError(t, postgres.NewRepositories(db).BaseStations.Create(testutil.TestContext(), &models.BaseStation{
+		EUI: reportingStation, TenantID: 1, Name: "dlrx-reporting-station", ConnectionType: models.ConnectionTypeBSSCI,
+	}))
+
 	session := &bssci.Session{
 		ProtocolSessionState: bssci.ProtocolSessionState{BaseStationEUI: bssci.TestBsEui01},
 		Conn:                 &mockConn{},

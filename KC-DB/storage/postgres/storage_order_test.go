@@ -27,7 +27,7 @@ func uplinkIDs(uplinks []*mioty.ULDataMessage) []string {
 }
 
 // An uplink stored after another but received earlier lists behind it by
-// reception time and ahead of it in storage order, and a storage bound keeps
+// first arrival and ahead of it in storage order, and a storage bound keeps
 // exactly the uplinks stored at or after it.
 func TestListStoredULData_ListsInTheOrderTheDatabaseStored(t *testing.T) {
 	f := newUplinkStoreFixture(t)
@@ -37,7 +37,7 @@ func TestListStoredULData_ListsInTheOrderTheDatabaseStored(t *testing.T) {
 	_, err := f.store.Persist(ctx, first)
 	require.NoError(t, err)
 	late := uplinkRequest(uplinkStoreTenantA, uplinkStoreEpEui, uplinkStoreBsEuiOne, readerPacketCnt+1, []byte{readerReusedPayload}, models.DeliveryChannelSCACI)
-	withReceptionTime(late, first.Message.RxTime-storageOrderLateBy.Nanoseconds())
+	late.Message.ReceivedAt = f.clock.Now().Add(-storageOrderLateBy)
 	_, err = f.store.Persist(ctx, late)
 	require.NoError(t, err)
 	filter := mioty.ULDataMessageFilter{TenantID: uplinkStoreTenantA, Limit: uplinkStoreTestLimit}

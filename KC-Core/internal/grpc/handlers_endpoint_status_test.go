@@ -194,7 +194,7 @@ func statusService(table *statusEndpoints, stations *statusStations) *CoreServic
 	if err != nil {
 		panic(err)
 	}
-	propagation, err := bssciservices.NewAttachmentPropagation(stations, statusAttachmentStore{table}, statusSessionKeys{}, statusEvents{}, statusRunner{}, clock.SystemClock{}, logger.NewNop())
+	propagation, err := bssciservices.NewAttachmentPropagation(stations, statusAttachmentStore{table}, statusSessionKeys{}, bssciservices.NewStationReach(models.NetworkKeyAllStations), statusEvents{}, statusRunner{}, clock.SystemClock{}, logger.NewNop())
 	if err != nil {
 		panic(err)
 	}

@@ -31,10 +31,14 @@ var google_protobuf_struct_pb = require('google-protobuf/google/protobuf/struct_
 goog.object.extend(proto, google_protobuf_struct_pb);
 var google_protobuf_wrappers_pb = require('google-protobuf/google/protobuf/wrappers_pb.js');
 goog.object.extend(proto, google_protobuf_wrappers_pb);
+goog.exportSymbol('proto.kilocenter.api.v1.ActivateEndpointRequest', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.ActivationFinding', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.ActivityAnalytics', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.Alert', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.AlertSummary', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.AnalyticsOverview', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.ApplicationKeyState', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.AssessEndpointActivationRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.AttachEndPointRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.AttachEndPointResponse', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.BaseStation', null, global);
@@ -52,8 +56,11 @@ goog.exportSymbol('proto.kilocenter.api.v1.BlueprintInput', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.BulkAssignBlueprintRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.BulkAssignBlueprintResponse', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.CEInstanceInfo', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.CancelEndpointDrainingRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.Capability', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.CertificateStatus', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.CommandSource', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.CommandSourceType', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.CompleteCEOnboardingRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.CompleteCEOnboardingResponse', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.CreateBaseStationRequest', null, global);
@@ -91,9 +98,13 @@ goog.exportSymbol('proto.kilocenter.api.v1.DownloadCertificateRequest', null, gl
 goog.exportSymbol('proto.kilocenter.api.v1.DownloadCertificateResponse', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.EndPoint', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.EndPointOperation', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.EndpointActivation', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.EndpointActivityItem', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.EndpointActivityItem.ItemCase', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.EndpointJoinState', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.EndpointKey', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.EndpointKeyOutcome', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.EndpointRulesState', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.ErrorGroup', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.Event', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.ExportBaseStationMessagesRequest', null, global);
@@ -157,6 +168,7 @@ goog.exportSymbol('proto.kilocenter.api.v1.HourlyActivity', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.InitiatePingRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.InitiatePingResponse', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.Integration', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.KeyOutcome', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.ListAlertsRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.ListAlertsResponse', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.ListAllBaseStationLocationsRequest', null, global);
@@ -203,6 +215,7 @@ goog.exportSymbol('proto.kilocenter.api.v1.Message', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.PinCurrentBlueprintsRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.PinCurrentBlueprintsResponse', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.PinResult', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.ProtectionState', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.QueryDLRXStatusRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.QueryDLRXStatusResponse', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.ReleaseInfo', null, global);
@@ -224,12 +237,14 @@ goog.exportSymbol('proto.kilocenter.api.v1.SendDownlinkResponse', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.SendULTransmitRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.SendULTransmitResponse', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.ServiceStatus', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.SetCommandSourceRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.SetDefaultBlueprintRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.SetDefaultBlueprintResponse', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.SetSnapshotOnlyDecodingRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.SignalQualityAnalytics', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.SignalQualityOverall', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.SnapshotOnlyDecoding', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.StartEndpointDrainingRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.Statistics', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.StreamBaseStationMessagesRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.StreamEventsRequest', null, global);
@@ -240,6 +255,7 @@ goog.exportSymbol('proto.kilocenter.api.v1.SubpacketInfo', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.SystemStatus', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.TimeSeriesData', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.TimeSlotActivity', null, global);
+goog.exportSymbol('proto.kilocenter.api.v1.UnprotectedPolicy', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.UpdateBaseStationEuiRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.UpdateBaseStationRequest', null, global);
 goog.exportSymbol('proto.kilocenter.api.v1.UpdateBlueprintRequest', null, global);
@@ -262,7 +278,7 @@ goog.exportSymbol('proto.kilocenter.api.v1.UpdatePendingDownlinkRequest', null, 
  * @constructor
  */
 proto.kilocenter.api.v1.EndPoint = function(opt_data) {
-  jspb.Message.initialize(this, opt_data, 0, -1, null, null);
+  jspb.Message.initialize(this, opt_data, 0, -1, proto.kilocenter.api.v1.EndPoint.repeatedFields_, null);
 };
 goog.inherits(proto.kilocenter.api.v1.EndPoint, jspb.Message);
 if (goog.DEBUG && !COMPILED) {
@@ -271,6 +287,27 @@ if (goog.DEBUG && !COMPILED) {
    * @override
    */
   proto.kilocenter.api.v1.EndPoint.displayName = 'proto.kilocenter.api.v1.EndPoint';
+}
+/**
+ * Generated by JsPbCodeGenerator.
+ * @param {Array=} opt_data Optional initial data array, typically from a
+ * server response, or constructed directly in Javascript. The array is used
+ * in place and becomes part of the constructed object. It is not cloned.
+ * If no data is provided, the constructed object will be empty, but still
+ * valid.
+ * @extends {jspb.Message}
+ * @constructor
+ */
+proto.kilocenter.api.v1.EndpointKeyOutcome = function(opt_data) {
+  jspb.Message.initialize(this, opt_data, 0, -1, null, null);
+};
+goog.inherits(proto.kilocenter.api.v1.EndpointKeyOutcome, jspb.Message);
+if (goog.DEBUG && !COMPILED) {
+  /**
+   * @public
+   * @override
+   */
+  proto.kilocenter.api.v1.EndpointKeyOutcome.displayName = 'proto.kilocenter.api.v1.EndpointKeyOutcome';
 }
 /**
  * Generated by JsPbCodeGenerator.
@@ -409,7 +446,7 @@ if (goog.DEBUG && !COMPILED) {
  * @constructor
  */
 proto.kilocenter.api.v1.GetEndPointRequest = function(opt_data) {
-  jspb.Message.initialize(this, opt_data, 0, -1, proto.kilocenter.api.v1.GetEndPointRequest.repeatedFields_, null);
+  jspb.Message.initialize(this, opt_data, 0, -1, null, null);
 };
 goog.inherits(proto.kilocenter.api.v1.GetEndPointRequest, jspb.Message);
 if (goog.DEBUG && !COMPILED) {
@@ -430,7 +467,7 @@ if (goog.DEBUG && !COMPILED) {
  * @constructor
  */
 proto.kilocenter.api.v1.UpdateEndPointRequest = function(opt_data) {
-  jspb.Message.initialize(this, opt_data, 0, -1, null, null);
+  jspb.Message.initialize(this, opt_data, 0, -1, proto.kilocenter.api.v1.UpdateEndPointRequest.repeatedFields_, null);
 };
 goog.inherits(proto.kilocenter.api.v1.UpdateEndPointRequest, jspb.Message);
 if (goog.DEBUG && !COMPILED) {
@@ -439,6 +476,174 @@ if (goog.DEBUG && !COMPILED) {
    * @override
    */
   proto.kilocenter.api.v1.UpdateEndPointRequest.displayName = 'proto.kilocenter.api.v1.UpdateEndPointRequest';
+}
+/**
+ * Generated by JsPbCodeGenerator.
+ * @param {Array=} opt_data Optional initial data array, typically from a
+ * server response, or constructed directly in Javascript. The array is used
+ * in place and becomes part of the constructed object. It is not cloned.
+ * If no data is provided, the constructed object will be empty, but still
+ * valid.
+ * @extends {jspb.Message}
+ * @constructor
+ */
+proto.kilocenter.api.v1.EndpointActivation = function(opt_data) {
+  jspb.Message.initialize(this, opt_data, 0, -1, proto.kilocenter.api.v1.EndpointActivation.repeatedFields_, null);
+};
+goog.inherits(proto.kilocenter.api.v1.EndpointActivation, jspb.Message);
+if (goog.DEBUG && !COMPILED) {
+  /**
+   * @public
+   * @override
+   */
+  proto.kilocenter.api.v1.EndpointActivation.displayName = 'proto.kilocenter.api.v1.EndpointActivation';
+}
+/**
+ * Generated by JsPbCodeGenerator.
+ * @param {Array=} opt_data Optional initial data array, typically from a
+ * server response, or constructed directly in Javascript. The array is used
+ * in place and becomes part of the constructed object. It is not cloned.
+ * If no data is provided, the constructed object will be empty, but still
+ * valid.
+ * @extends {jspb.Message}
+ * @constructor
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest = function(opt_data) {
+  jspb.Message.initialize(this, opt_data, 0, -1, null, null);
+};
+goog.inherits(proto.kilocenter.api.v1.SetCommandSourceRequest, jspb.Message);
+if (goog.DEBUG && !COMPILED) {
+  /**
+   * @public
+   * @override
+   */
+  proto.kilocenter.api.v1.SetCommandSourceRequest.displayName = 'proto.kilocenter.api.v1.SetCommandSourceRequest';
+}
+/**
+ * Generated by JsPbCodeGenerator.
+ * @param {Array=} opt_data Optional initial data array, typically from a
+ * server response, or constructed directly in Javascript. The array is used
+ * in place and becomes part of the constructed object. It is not cloned.
+ * If no data is provided, the constructed object will be empty, but still
+ * valid.
+ * @extends {jspb.Message}
+ * @constructor
+ */
+proto.kilocenter.api.v1.CommandSource = function(opt_data) {
+  jspb.Message.initialize(this, opt_data, 0, -1, null, null);
+};
+goog.inherits(proto.kilocenter.api.v1.CommandSource, jspb.Message);
+if (goog.DEBUG && !COMPILED) {
+  /**
+   * @public
+   * @override
+   */
+  proto.kilocenter.api.v1.CommandSource.displayName = 'proto.kilocenter.api.v1.CommandSource';
+}
+/**
+ * Generated by JsPbCodeGenerator.
+ * @param {Array=} opt_data Optional initial data array, typically from a
+ * server response, or constructed directly in Javascript. The array is used
+ * in place and becomes part of the constructed object. It is not cloned.
+ * If no data is provided, the constructed object will be empty, but still
+ * valid.
+ * @extends {jspb.Message}
+ * @constructor
+ */
+proto.kilocenter.api.v1.ActivationFinding = function(opt_data) {
+  jspb.Message.initialize(this, opt_data, 0, -1, proto.kilocenter.api.v1.ActivationFinding.repeatedFields_, null);
+};
+goog.inherits(proto.kilocenter.api.v1.ActivationFinding, jspb.Message);
+if (goog.DEBUG && !COMPILED) {
+  /**
+   * @public
+   * @override
+   */
+  proto.kilocenter.api.v1.ActivationFinding.displayName = 'proto.kilocenter.api.v1.ActivationFinding';
+}
+/**
+ * Generated by JsPbCodeGenerator.
+ * @param {Array=} opt_data Optional initial data array, typically from a
+ * server response, or constructed directly in Javascript. The array is used
+ * in place and becomes part of the constructed object. It is not cloned.
+ * If no data is provided, the constructed object will be empty, but still
+ * valid.
+ * @extends {jspb.Message}
+ * @constructor
+ */
+proto.kilocenter.api.v1.AssessEndpointActivationRequest = function(opt_data) {
+  jspb.Message.initialize(this, opt_data, 0, -1, null, null);
+};
+goog.inherits(proto.kilocenter.api.v1.AssessEndpointActivationRequest, jspb.Message);
+if (goog.DEBUG && !COMPILED) {
+  /**
+   * @public
+   * @override
+   */
+  proto.kilocenter.api.v1.AssessEndpointActivationRequest.displayName = 'proto.kilocenter.api.v1.AssessEndpointActivationRequest';
+}
+/**
+ * Generated by JsPbCodeGenerator.
+ * @param {Array=} opt_data Optional initial data array, typically from a
+ * server response, or constructed directly in Javascript. The array is used
+ * in place and becomes part of the constructed object. It is not cloned.
+ * If no data is provided, the constructed object will be empty, but still
+ * valid.
+ * @extends {jspb.Message}
+ * @constructor
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest = function(opt_data) {
+  jspb.Message.initialize(this, opt_data, 0, -1, null, null);
+};
+goog.inherits(proto.kilocenter.api.v1.StartEndpointDrainingRequest, jspb.Message);
+if (goog.DEBUG && !COMPILED) {
+  /**
+   * @public
+   * @override
+   */
+  proto.kilocenter.api.v1.StartEndpointDrainingRequest.displayName = 'proto.kilocenter.api.v1.StartEndpointDrainingRequest';
+}
+/**
+ * Generated by JsPbCodeGenerator.
+ * @param {Array=} opt_data Optional initial data array, typically from a
+ * server response, or constructed directly in Javascript. The array is used
+ * in place and becomes part of the constructed object. It is not cloned.
+ * If no data is provided, the constructed object will be empty, but still
+ * valid.
+ * @extends {jspb.Message}
+ * @constructor
+ */
+proto.kilocenter.api.v1.CancelEndpointDrainingRequest = function(opt_data) {
+  jspb.Message.initialize(this, opt_data, 0, -1, null, null);
+};
+goog.inherits(proto.kilocenter.api.v1.CancelEndpointDrainingRequest, jspb.Message);
+if (goog.DEBUG && !COMPILED) {
+  /**
+   * @public
+   * @override
+   */
+  proto.kilocenter.api.v1.CancelEndpointDrainingRequest.displayName = 'proto.kilocenter.api.v1.CancelEndpointDrainingRequest';
+}
+/**
+ * Generated by JsPbCodeGenerator.
+ * @param {Array=} opt_data Optional initial data array, typically from a
+ * server response, or constructed directly in Javascript. The array is used
+ * in place and becomes part of the constructed object. It is not cloned.
+ * If no data is provided, the constructed object will be empty, but still
+ * valid.
+ * @extends {jspb.Message}
+ * @constructor
+ */
+proto.kilocenter.api.v1.ActivateEndpointRequest = function(opt_data) {
+  jspb.Message.initialize(this, opt_data, 0, -1, null, null);
+};
+goog.inherits(proto.kilocenter.api.v1.ActivateEndpointRequest, jspb.Message);
+if (goog.DEBUG && !COMPILED) {
+  /**
+   * @public
+   * @override
+   */
+  proto.kilocenter.api.v1.ActivateEndpointRequest.displayName = 'proto.kilocenter.api.v1.ActivateEndpointRequest';
 }
 /**
  * Generated by JsPbCodeGenerator.
@@ -4788,6 +4993,13 @@ if (goog.DEBUG && !COMPILED) {
   proto.kilocenter.api.v1.RevokeCEInstanceResponse.displayName = 'proto.kilocenter.api.v1.RevokeCEInstanceResponse';
 }
 
+/**
+ * List of repeated fields within this message type.
+ * @private {!Array<number>}
+ * @const
+ */
+proto.kilocenter.api.v1.EndPoint.repeatedFields_ = [41];
+
 
 
 if (jspb.Message.GENERATE_TO_OBJECT) {
@@ -4852,7 +5064,16 @@ proto.kilocenter.api.v1.EndPoint.toObject = function(includeInstance, msg) {
     servingBsEui: jspb.Message.getFieldWithDefault(msg, 31, ""),
     nwkSnKeySet: jspb.Message.getBooleanFieldWithDefault(msg, 32, false),
     appKeySet: jspb.Message.getBooleanFieldWithDefault(msg, 33, false),
-    blueprintInput: (f = msg.getBlueprintInput()) && proto.kilocenter.api.v1.BlueprintInput.toObject(includeInstance, f)
+    blueprintInput: (f = msg.getBlueprintInput()) && proto.kilocenter.api.v1.BlueprintInput.toObject(includeInstance, f),
+    joinState: jspb.Message.getFieldWithDefault(msg, 35, 0),
+    applicationKeyState: jspb.Message.getFieldWithDefault(msg, 36, 0),
+    rulesState: jspb.Message.getFieldWithDefault(msg, 37, 0),
+    protectionState: jspb.Message.getFieldWithDefault(msg, 38, 0),
+    setupNumber: jspb.Message.getFieldWithDefault(msg, 39, 0),
+    sessionNumber: jspb.Message.getFieldWithDefault(msg, 40, 0),
+    keyOutcomesList: jspb.Message.toObjectList(msg.getKeyOutcomesList(),
+    proto.kilocenter.api.v1.EndpointKeyOutcome.toObject, includeInstance),
+    lastSignalAt: (f = msg.getLastSignalAt()) && google_protobuf_timestamp_pb.Timestamp.toObject(includeInstance, f)
   };
 
   if (includeInstance) {
@@ -5033,6 +5254,40 @@ proto.kilocenter.api.v1.EndPoint.deserializeBinaryFromReader = function(msg, rea
       var value = new proto.kilocenter.api.v1.BlueprintInput;
       reader.readMessage(value,proto.kilocenter.api.v1.BlueprintInput.deserializeBinaryFromReader);
       msg.setBlueprintInput(value);
+      break;
+    case 35:
+      var value = /** @type {!proto.kilocenter.api.v1.EndpointJoinState} */ (reader.readEnum());
+      msg.setJoinState(value);
+      break;
+    case 36:
+      var value = /** @type {!proto.kilocenter.api.v1.ApplicationKeyState} */ (reader.readEnum());
+      msg.setApplicationKeyState(value);
+      break;
+    case 37:
+      var value = /** @type {!proto.kilocenter.api.v1.EndpointRulesState} */ (reader.readEnum());
+      msg.setRulesState(value);
+      break;
+    case 38:
+      var value = /** @type {!proto.kilocenter.api.v1.ProtectionState} */ (reader.readEnum());
+      msg.setProtectionState(value);
+      break;
+    case 39:
+      var value = /** @type {number} */ (reader.readInt64());
+      msg.setSetupNumber(value);
+      break;
+    case 40:
+      var value = /** @type {number} */ (reader.readInt64());
+      msg.setSessionNumber(value);
+      break;
+    case 41:
+      var value = new proto.kilocenter.api.v1.EndpointKeyOutcome;
+      reader.readMessage(value,proto.kilocenter.api.v1.EndpointKeyOutcome.deserializeBinaryFromReader);
+      msg.addKeyOutcomes(value);
+      break;
+    case 60:
+      var value = new google_protobuf_timestamp_pb.Timestamp;
+      reader.readMessage(value,google_protobuf_timestamp_pb.Timestamp.deserializeBinaryFromReader);
+      msg.setLastSignalAt(value);
       break;
     default:
       reader.skipField();
@@ -5303,6 +5558,64 @@ proto.kilocenter.api.v1.EndPoint.serializeBinaryToWriter = function(message, wri
       34,
       f,
       proto.kilocenter.api.v1.BlueprintInput.serializeBinaryToWriter
+    );
+  }
+  f = message.getJoinState();
+  if (f !== 0.0) {
+    writer.writeEnum(
+      35,
+      f
+    );
+  }
+  f = message.getApplicationKeyState();
+  if (f !== 0.0) {
+    writer.writeEnum(
+      36,
+      f
+    );
+  }
+  f = message.getRulesState();
+  if (f !== 0.0) {
+    writer.writeEnum(
+      37,
+      f
+    );
+  }
+  f = message.getProtectionState();
+  if (f !== 0.0) {
+    writer.writeEnum(
+      38,
+      f
+    );
+  }
+  f = message.getSetupNumber();
+  if (f !== 0) {
+    writer.writeInt64(
+      39,
+      f
+    );
+  }
+  f = message.getSessionNumber();
+  if (f !== 0) {
+    writer.writeInt64(
+      40,
+      f
+    );
+  }
+  f = message.getKeyOutcomesList();
+  if (f.length > 0) {
+    writer.writeRepeatedMessage(
+      41,
+      f,
+      proto.kilocenter.api.v1.EndpointKeyOutcome.serializeBinaryToWriter
+    );
+  }
+  f = message.getLastSignalAt();
+  if (f != null) {
+    writer.writeMessage(
+      60,
+      f,
+      google_protobuf_timestamp_pb.Timestamp.serializeBinaryToWriter
     );
   }
 };
@@ -6150,6 +6463,349 @@ proto.kilocenter.api.v1.EndPoint.prototype.clearBlueprintInput = function() {
  */
 proto.kilocenter.api.v1.EndPoint.prototype.hasBlueprintInput = function() {
   return jspb.Message.getField(this, 34) != null;
+};
+
+
+/**
+ * optional EndpointJoinState join_state = 35;
+ * @return {!proto.kilocenter.api.v1.EndpointJoinState}
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.getJoinState = function() {
+  return /** @type {!proto.kilocenter.api.v1.EndpointJoinState} */ (jspb.Message.getFieldWithDefault(this, 35, 0));
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.EndpointJoinState} value
+ * @return {!proto.kilocenter.api.v1.EndPoint} returns this
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.setJoinState = function(value) {
+  return jspb.Message.setProto3EnumField(this, 35, value);
+};
+
+
+/**
+ * optional ApplicationKeyState application_key_state = 36;
+ * @return {!proto.kilocenter.api.v1.ApplicationKeyState}
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.getApplicationKeyState = function() {
+  return /** @type {!proto.kilocenter.api.v1.ApplicationKeyState} */ (jspb.Message.getFieldWithDefault(this, 36, 0));
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.ApplicationKeyState} value
+ * @return {!proto.kilocenter.api.v1.EndPoint} returns this
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.setApplicationKeyState = function(value) {
+  return jspb.Message.setProto3EnumField(this, 36, value);
+};
+
+
+/**
+ * optional EndpointRulesState rules_state = 37;
+ * @return {!proto.kilocenter.api.v1.EndpointRulesState}
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.getRulesState = function() {
+  return /** @type {!proto.kilocenter.api.v1.EndpointRulesState} */ (jspb.Message.getFieldWithDefault(this, 37, 0));
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.EndpointRulesState} value
+ * @return {!proto.kilocenter.api.v1.EndPoint} returns this
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.setRulesState = function(value) {
+  return jspb.Message.setProto3EnumField(this, 37, value);
+};
+
+
+/**
+ * optional ProtectionState protection_state = 38;
+ * @return {!proto.kilocenter.api.v1.ProtectionState}
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.getProtectionState = function() {
+  return /** @type {!proto.kilocenter.api.v1.ProtectionState} */ (jspb.Message.getFieldWithDefault(this, 38, 0));
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.ProtectionState} value
+ * @return {!proto.kilocenter.api.v1.EndPoint} returns this
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.setProtectionState = function(value) {
+  return jspb.Message.setProto3EnumField(this, 38, value);
+};
+
+
+/**
+ * optional int64 setup_number = 39;
+ * @return {number}
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.getSetupNumber = function() {
+  return /** @type {number} */ (jspb.Message.getFieldWithDefault(this, 39, 0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.kilocenter.api.v1.EndPoint} returns this
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.setSetupNumber = function(value) {
+  return jspb.Message.setProto3IntField(this, 39, value);
+};
+
+
+/**
+ * optional int64 session_number = 40;
+ * @return {number}
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.getSessionNumber = function() {
+  return /** @type {number} */ (jspb.Message.getFieldWithDefault(this, 40, 0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.kilocenter.api.v1.EndPoint} returns this
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.setSessionNumber = function(value) {
+  return jspb.Message.setProto3IntField(this, 40, value);
+};
+
+
+/**
+ * repeated EndpointKeyOutcome key_outcomes = 41;
+ * @return {!Array<!proto.kilocenter.api.v1.EndpointKeyOutcome>}
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.getKeyOutcomesList = function() {
+  return /** @type{!Array<!proto.kilocenter.api.v1.EndpointKeyOutcome>} */ (
+    jspb.Message.getRepeatedWrapperField(this, proto.kilocenter.api.v1.EndpointKeyOutcome, 41));
+};
+
+
+/**
+ * @param {!Array<!proto.kilocenter.api.v1.EndpointKeyOutcome>} value
+ * @return {!proto.kilocenter.api.v1.EndPoint} returns this
+*/
+proto.kilocenter.api.v1.EndPoint.prototype.setKeyOutcomesList = function(value) {
+  return jspb.Message.setRepeatedWrapperField(this, 41, value);
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.EndpointKeyOutcome=} opt_value
+ * @param {number=} opt_index
+ * @return {!proto.kilocenter.api.v1.EndpointKeyOutcome}
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.addKeyOutcomes = function(opt_value, opt_index) {
+  return jspb.Message.addToRepeatedWrapperField(this, 41, opt_value, proto.kilocenter.api.v1.EndpointKeyOutcome, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.kilocenter.api.v1.EndPoint} returns this
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.clearKeyOutcomesList = function() {
+  return this.setKeyOutcomesList([]);
+};
+
+
+/**
+ * optional google.protobuf.Timestamp last_signal_at = 60;
+ * @return {?proto.google.protobuf.Timestamp}
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.getLastSignalAt = function() {
+  return /** @type{?proto.google.protobuf.Timestamp} */ (
+    jspb.Message.getWrapperField(this, google_protobuf_timestamp_pb.Timestamp, 60));
+};
+
+
+/**
+ * @param {?proto.google.protobuf.Timestamp|undefined} value
+ * @return {!proto.kilocenter.api.v1.EndPoint} returns this
+*/
+proto.kilocenter.api.v1.EndPoint.prototype.setLastSignalAt = function(value) {
+  return jspb.Message.setWrapperField(this, 60, value);
+};
+
+
+/**
+ * Clears the message field making it undefined.
+ * @return {!proto.kilocenter.api.v1.EndPoint} returns this
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.clearLastSignalAt = function() {
+  return this.setLastSignalAt(undefined);
+};
+
+
+/**
+ * Returns whether this field is set.
+ * @return {boolean}
+ */
+proto.kilocenter.api.v1.EndPoint.prototype.hasLastSignalAt = function() {
+  return jspb.Message.getField(this, 60) != null;
+};
+
+
+
+
+
+if (jspb.Message.GENERATE_TO_OBJECT) {
+/**
+ * Creates an object representation of this proto.
+ * Field names that are reserved in JavaScript and will be renamed to pb_name.
+ * Optional fields that are not set will be set to undefined.
+ * To access a reserved field use, foo.pb_<name>, eg, foo.pb_default.
+ * For the list of reserved names please see:
+ *     net/proto2/compiler/js/internal/generator.cc#kKeyword.
+ * @param {boolean=} opt_includeInstance Deprecated. whether to include the
+ *     JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @return {!Object}
+ */
+proto.kilocenter.api.v1.EndpointKeyOutcome.prototype.toObject = function(opt_includeInstance) {
+  return proto.kilocenter.api.v1.EndpointKeyOutcome.toObject(opt_includeInstance, this);
+};
+
+
+/**
+ * Static version of the {@see toObject} method.
+ * @param {boolean|undefined} includeInstance Deprecated. Whether to include
+ *     the JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @param {!proto.kilocenter.api.v1.EndpointKeyOutcome} msg The msg instance to transform.
+ * @return {!Object}
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.EndpointKeyOutcome.toObject = function(includeInstance, msg) {
+  var f, obj = {
+    key: jspb.Message.getFieldWithDefault(msg, 1, 0),
+    outcome: jspb.Message.getFieldWithDefault(msg, 2, 0)
+  };
+
+  if (includeInstance) {
+    obj.$jspbMessageInstance = msg;
+  }
+  return obj;
+};
+}
+
+
+/**
+ * Deserializes binary data (in protobuf wire format).
+ * @param {jspb.ByteSource} bytes The bytes to deserialize.
+ * @return {!proto.kilocenter.api.v1.EndpointKeyOutcome}
+ */
+proto.kilocenter.api.v1.EndpointKeyOutcome.deserializeBinary = function(bytes) {
+  var reader = new jspb.BinaryReader(bytes);
+  var msg = new proto.kilocenter.api.v1.EndpointKeyOutcome;
+  return proto.kilocenter.api.v1.EndpointKeyOutcome.deserializeBinaryFromReader(msg, reader);
+};
+
+
+/**
+ * Deserializes binary data (in protobuf wire format) from the
+ * given reader into the given message object.
+ * @param {!proto.kilocenter.api.v1.EndpointKeyOutcome} msg The message object to deserialize into.
+ * @param {!jspb.BinaryReader} reader The BinaryReader to use.
+ * @return {!proto.kilocenter.api.v1.EndpointKeyOutcome}
+ */
+proto.kilocenter.api.v1.EndpointKeyOutcome.deserializeBinaryFromReader = function(msg, reader) {
+  while (reader.nextField()) {
+    if (reader.isEndGroup()) {
+      break;
+    }
+    var field = reader.getFieldNumber();
+    switch (field) {
+    case 1:
+      var value = /** @type {!proto.kilocenter.api.v1.EndpointKey} */ (reader.readEnum());
+      msg.setKey(value);
+      break;
+    case 2:
+      var value = /** @type {!proto.kilocenter.api.v1.KeyOutcome} */ (reader.readEnum());
+      msg.setOutcome(value);
+      break;
+    default:
+      reader.skipField();
+      break;
+    }
+  }
+  return msg;
+};
+
+
+/**
+ * Serializes the message to binary data (in protobuf wire format).
+ * @return {!Uint8Array}
+ */
+proto.kilocenter.api.v1.EndpointKeyOutcome.prototype.serializeBinary = function() {
+  var writer = new jspb.BinaryWriter();
+  proto.kilocenter.api.v1.EndpointKeyOutcome.serializeBinaryToWriter(this, writer);
+  return writer.getResultBuffer();
+};
+
+
+/**
+ * Serializes the given message to binary data (in protobuf wire
+ * format), writing to the given BinaryWriter.
+ * @param {!proto.kilocenter.api.v1.EndpointKeyOutcome} message
+ * @param {!jspb.BinaryWriter} writer
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.EndpointKeyOutcome.serializeBinaryToWriter = function(message, writer) {
+  var f = undefined;
+  f = message.getKey();
+  if (f !== 0.0) {
+    writer.writeEnum(
+      1,
+      f
+    );
+  }
+  f = message.getOutcome();
+  if (f !== 0.0) {
+    writer.writeEnum(
+      2,
+      f
+    );
+  }
+};
+
+
+/**
+ * optional EndpointKey key = 1;
+ * @return {!proto.kilocenter.api.v1.EndpointKey}
+ */
+proto.kilocenter.api.v1.EndpointKeyOutcome.prototype.getKey = function() {
+  return /** @type {!proto.kilocenter.api.v1.EndpointKey} */ (jspb.Message.getFieldWithDefault(this, 1, 0));
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.EndpointKey} value
+ * @return {!proto.kilocenter.api.v1.EndpointKeyOutcome} returns this
+ */
+proto.kilocenter.api.v1.EndpointKeyOutcome.prototype.setKey = function(value) {
+  return jspb.Message.setProto3EnumField(this, 1, value);
+};
+
+
+/**
+ * optional KeyOutcome outcome = 2;
+ * @return {!proto.kilocenter.api.v1.KeyOutcome}
+ */
+proto.kilocenter.api.v1.EndpointKeyOutcome.prototype.getOutcome = function() {
+  return /** @type {!proto.kilocenter.api.v1.KeyOutcome} */ (jspb.Message.getFieldWithDefault(this, 2, 0));
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.KeyOutcome} value
+ * @return {!proto.kilocenter.api.v1.EndpointKeyOutcome} returns this
+ */
+proto.kilocenter.api.v1.EndpointKeyOutcome.prototype.setOutcome = function(value) {
+  return jspb.Message.setProto3EnumField(this, 2, value);
 };
 
 
@@ -8499,7 +9155,8 @@ proto.kilocenter.api.v1.Message.toObject = function(includeInstance, msg) {
     proto.kilocenter.api.v1.BaseStationReceptionInfo.toObject, includeInstance),
     duplicate: jspb.Message.getBooleanFieldWithDefault(msg, 23, false),
     opId: jspb.Message.getFieldWithDefault(msg, 24, "0"),
-    format: jspb.Message.getFieldWithDefault(msg, 25, 0)
+    format: jspb.Message.getFieldWithDefault(msg, 25, 0),
+    receptionHidden: jspb.Message.getBooleanFieldWithDefault(msg, 26, false)
   };
 
   if (includeInstance) {
@@ -8637,6 +9294,10 @@ proto.kilocenter.api.v1.Message.deserializeBinaryFromReader = function(msg, read
     case 25:
       var value = /** @type {number} */ (reader.readUint32());
       msg.setFormat(value);
+      break;
+    case 26:
+      var value = /** @type {boolean} */ (reader.readBool());
+      msg.setReceptionHidden(value);
       break;
     default:
       reader.skipField();
@@ -8841,6 +9502,13 @@ proto.kilocenter.api.v1.Message.serializeBinaryToWriter = function(message, writ
   if (f != null) {
     writer.writeUint32(
       25,
+      f
+    );
+  }
+  f = message.getReceptionHidden();
+  if (f) {
+    writer.writeBool(
+      26,
       f
     );
   }
@@ -9426,6 +10094,24 @@ proto.kilocenter.api.v1.Message.prototype.hasFormat = function() {
 };
 
 
+/**
+ * optional bool reception_hidden = 26;
+ * @return {boolean}
+ */
+proto.kilocenter.api.v1.Message.prototype.getReceptionHidden = function() {
+  return /** @type {boolean} */ (jspb.Message.getBooleanFieldWithDefault(this, 26, false));
+};
+
+
+/**
+ * @param {boolean} value
+ * @return {!proto.kilocenter.api.v1.Message} returns this
+ */
+proto.kilocenter.api.v1.Message.prototype.setReceptionHidden = function(value) {
+  return jspb.Message.setProto3BooleanField(this, 26, value);
+};
+
+
 
 
 
@@ -9578,13 +10264,6 @@ proto.kilocenter.api.v1.CreateEndPointRequest.prototype.hasEndpoint = function()
 
 
 
-/**
- * List of repeated fields within this message type.
- * @private {!Array<number>}
- * @const
- */
-proto.kilocenter.api.v1.GetEndPointRequest.repeatedFields_ = [3];
-
 
 
 if (jspb.Message.GENERATE_TO_OBJECT) {
@@ -9617,8 +10296,7 @@ proto.kilocenter.api.v1.GetEndPointRequest.prototype.toObject = function(opt_inc
 proto.kilocenter.api.v1.GetEndPointRequest.toObject = function(includeInstance, msg) {
   var f, obj = {
     epeui: jspb.Message.getFieldWithDefault(msg, 1, ""),
-    tenantId: jspb.Message.getFieldWithDefault(msg, 2, ""),
-    revealKeysList: (f = jspb.Message.getRepeatedField(msg, 3)) == null ? undefined : f
+    tenantId: jspb.Message.getFieldWithDefault(msg, 2, "")
   };
 
   if (includeInstance) {
@@ -9663,12 +10341,6 @@ proto.kilocenter.api.v1.GetEndPointRequest.deserializeBinaryFromReader = functio
       var value = /** @type {string} */ (reader.readString());
       msg.setTenantId(value);
       break;
-    case 3:
-      var values = /** @type {!Array<!proto.kilocenter.api.v1.EndpointKey>} */ (reader.isDelimited() ? reader.readPackedEnum() : [reader.readEnum()]);
-      for (var i = 0; i < values.length; i++) {
-        msg.addRevealKeys(values[i]);
-      }
-      break;
     default:
       reader.skipField();
       break;
@@ -9712,13 +10384,6 @@ proto.kilocenter.api.v1.GetEndPointRequest.serializeBinaryToWriter = function(me
       f
     );
   }
-  f = message.getRevealKeysList();
-  if (f.length > 0) {
-    writer.writePackedEnum(
-      3,
-      f
-    );
-  }
 };
 
 
@@ -9758,43 +10423,13 @@ proto.kilocenter.api.v1.GetEndPointRequest.prototype.setTenantId = function(valu
 };
 
 
-/**
- * repeated EndpointKey reveal_keys = 3;
- * @return {!Array<!proto.kilocenter.api.v1.EndpointKey>}
- */
-proto.kilocenter.api.v1.GetEndPointRequest.prototype.getRevealKeysList = function() {
-  return /** @type {!Array<!proto.kilocenter.api.v1.EndpointKey>} */ (jspb.Message.getRepeatedField(this, 3));
-};
-
 
 /**
- * @param {!Array<!proto.kilocenter.api.v1.EndpointKey>} value
- * @return {!proto.kilocenter.api.v1.GetEndPointRequest} returns this
+ * List of repeated fields within this message type.
+ * @private {!Array<number>}
+ * @const
  */
-proto.kilocenter.api.v1.GetEndPointRequest.prototype.setRevealKeysList = function(value) {
-  return jspb.Message.setField(this, 3, value || []);
-};
-
-
-/**
- * @param {!proto.kilocenter.api.v1.EndpointKey} value
- * @param {number=} opt_index
- * @return {!proto.kilocenter.api.v1.GetEndPointRequest} returns this
- */
-proto.kilocenter.api.v1.GetEndPointRequest.prototype.addRevealKeys = function(value, opt_index) {
-  return jspb.Message.addToRepeatedField(this, 3, value, opt_index);
-};
-
-
-/**
- * Clears the list making it empty but non-null.
- * @return {!proto.kilocenter.api.v1.GetEndPointRequest} returns this
- */
-proto.kilocenter.api.v1.GetEndPointRequest.prototype.clearRevealKeysList = function() {
-  return this.setRevealKeysList([]);
-};
-
-
+proto.kilocenter.api.v1.UpdateEndPointRequest.repeatedFields_ = [4];
 
 
 
@@ -9829,7 +10464,8 @@ proto.kilocenter.api.v1.UpdateEndPointRequest.toObject = function(includeInstanc
   var f, obj = {
     endpoint: (f = msg.getEndpoint()) && proto.kilocenter.api.v1.EndPoint.toObject(includeInstance, f),
     updateMask: (f = msg.getUpdateMask()) && google_protobuf_field_mask_pb.FieldMask.toObject(includeInstance, f),
-    newEpEui: jspb.Message.getFieldWithDefault(msg, 3, "")
+    newEpEui: jspb.Message.getFieldWithDefault(msg, 3, ""),
+    clearKeysList: (f = jspb.Message.getRepeatedField(msg, 4)) == null ? undefined : f
   };
 
   if (includeInstance) {
@@ -9880,6 +10516,12 @@ proto.kilocenter.api.v1.UpdateEndPointRequest.deserializeBinaryFromReader = func
       var value = /** @type {string} */ (reader.readString());
       msg.setNewEpEui(value);
       break;
+    case 4:
+      var values = /** @type {!Array<!proto.kilocenter.api.v1.EndpointKey>} */ (reader.isDelimited() ? reader.readPackedEnum() : [reader.readEnum()]);
+      for (var i = 0; i < values.length; i++) {
+        msg.addClearKeys(values[i]);
+      }
+      break;
     default:
       reader.skipField();
       break;
@@ -9929,6 +10571,13 @@ proto.kilocenter.api.v1.UpdateEndPointRequest.serializeBinaryToWriter = function
   if (f.length > 0) {
     writer.writeString(
       3,
+      f
+    );
+  }
+  f = message.getClearKeysList();
+  if (f.length > 0) {
+    writer.writePackedEnum(
+      4,
       f
     );
   }
@@ -10024,6 +10673,2063 @@ proto.kilocenter.api.v1.UpdateEndPointRequest.prototype.getNewEpEui = function()
  */
 proto.kilocenter.api.v1.UpdateEndPointRequest.prototype.setNewEpEui = function(value) {
   return jspb.Message.setProto3StringField(this, 3, value);
+};
+
+
+/**
+ * repeated EndpointKey clear_keys = 4;
+ * @return {!Array<!proto.kilocenter.api.v1.EndpointKey>}
+ */
+proto.kilocenter.api.v1.UpdateEndPointRequest.prototype.getClearKeysList = function() {
+  return /** @type {!Array<!proto.kilocenter.api.v1.EndpointKey>} */ (jspb.Message.getRepeatedField(this, 4));
+};
+
+
+/**
+ * @param {!Array<!proto.kilocenter.api.v1.EndpointKey>} value
+ * @return {!proto.kilocenter.api.v1.UpdateEndPointRequest} returns this
+ */
+proto.kilocenter.api.v1.UpdateEndPointRequest.prototype.setClearKeysList = function(value) {
+  return jspb.Message.setField(this, 4, value || []);
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.EndpointKey} value
+ * @param {number=} opt_index
+ * @return {!proto.kilocenter.api.v1.UpdateEndPointRequest} returns this
+ */
+proto.kilocenter.api.v1.UpdateEndPointRequest.prototype.addClearKeys = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 4, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.kilocenter.api.v1.UpdateEndPointRequest} returns this
+ */
+proto.kilocenter.api.v1.UpdateEndPointRequest.prototype.clearClearKeysList = function() {
+  return this.setClearKeysList([]);
+};
+
+
+
+/**
+ * List of repeated fields within this message type.
+ * @private {!Array<number>}
+ * @const
+ */
+proto.kilocenter.api.v1.EndpointActivation.repeatedFields_ = [6];
+
+
+
+if (jspb.Message.GENERATE_TO_OBJECT) {
+/**
+ * Creates an object representation of this proto.
+ * Field names that are reserved in JavaScript and will be renamed to pb_name.
+ * Optional fields that are not set will be set to undefined.
+ * To access a reserved field use, foo.pb_<name>, eg, foo.pb_default.
+ * For the list of reserved names please see:
+ *     net/proto2/compiler/js/internal/generator.cc#kKeyword.
+ * @param {boolean=} opt_includeInstance Deprecated. whether to include the
+ *     JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @return {!Object}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.toObject = function(opt_includeInstance) {
+  return proto.kilocenter.api.v1.EndpointActivation.toObject(opt_includeInstance, this);
+};
+
+
+/**
+ * Static version of the {@see toObject} method.
+ * @param {boolean|undefined} includeInstance Deprecated. Whether to include
+ *     the JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @param {!proto.kilocenter.api.v1.EndpointActivation} msg The msg instance to transform.
+ * @return {!Object}
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.EndpointActivation.toObject = function(includeInstance, msg) {
+  var f, obj = {
+    epeui: jspb.Message.getFieldWithDefault(msg, 1, ""),
+    tenantId: jspb.Message.getFieldWithDefault(msg, 2, ""),
+    rulesState: jspb.Message.getFieldWithDefault(msg, 3, 0),
+    setupNumber: jspb.Message.getFieldWithDefault(msg, 4, 0),
+    sessionNumber: jspb.Message.getFieldWithDefault(msg, 5, 0),
+    findingsList: jspb.Message.toObjectList(msg.getFindingsList(),
+    proto.kilocenter.api.v1.ActivationFinding.toObject, includeInstance),
+    approvedBy: jspb.Message.getFieldWithDefault(msg, 7, ""),
+    approvedAt: (f = msg.getApprovedAt()) && google_protobuf_timestamp_pb.Timestamp.toObject(includeInstance, f),
+    activatedAt: (f = msg.getActivatedAt()) && google_protobuf_timestamp_pb.Timestamp.toObject(includeInstance, f),
+    unprotectedPolicy: jspb.Message.getFieldWithDefault(msg, 10, 0)
+  };
+
+  if (includeInstance) {
+    obj.$jspbMessageInstance = msg;
+  }
+  return obj;
+};
+}
+
+
+/**
+ * Deserializes binary data (in protobuf wire format).
+ * @param {jspb.ByteSource} bytes The bytes to deserialize.
+ * @return {!proto.kilocenter.api.v1.EndpointActivation}
+ */
+proto.kilocenter.api.v1.EndpointActivation.deserializeBinary = function(bytes) {
+  var reader = new jspb.BinaryReader(bytes);
+  var msg = new proto.kilocenter.api.v1.EndpointActivation;
+  return proto.kilocenter.api.v1.EndpointActivation.deserializeBinaryFromReader(msg, reader);
+};
+
+
+/**
+ * Deserializes binary data (in protobuf wire format) from the
+ * given reader into the given message object.
+ * @param {!proto.kilocenter.api.v1.EndpointActivation} msg The message object to deserialize into.
+ * @param {!jspb.BinaryReader} reader The BinaryReader to use.
+ * @return {!proto.kilocenter.api.v1.EndpointActivation}
+ */
+proto.kilocenter.api.v1.EndpointActivation.deserializeBinaryFromReader = function(msg, reader) {
+  while (reader.nextField()) {
+    if (reader.isEndGroup()) {
+      break;
+    }
+    var field = reader.getFieldNumber();
+    switch (field) {
+    case 1:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setEpeui(value);
+      break;
+    case 2:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setTenantId(value);
+      break;
+    case 3:
+      var value = /** @type {!proto.kilocenter.api.v1.EndpointRulesState} */ (reader.readEnum());
+      msg.setRulesState(value);
+      break;
+    case 4:
+      var value = /** @type {number} */ (reader.readInt64());
+      msg.setSetupNumber(value);
+      break;
+    case 5:
+      var value = /** @type {number} */ (reader.readInt64());
+      msg.setSessionNumber(value);
+      break;
+    case 6:
+      var value = new proto.kilocenter.api.v1.ActivationFinding;
+      reader.readMessage(value,proto.kilocenter.api.v1.ActivationFinding.deserializeBinaryFromReader);
+      msg.addFindings(value);
+      break;
+    case 7:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setApprovedBy(value);
+      break;
+    case 8:
+      var value = new google_protobuf_timestamp_pb.Timestamp;
+      reader.readMessage(value,google_protobuf_timestamp_pb.Timestamp.deserializeBinaryFromReader);
+      msg.setApprovedAt(value);
+      break;
+    case 9:
+      var value = new google_protobuf_timestamp_pb.Timestamp;
+      reader.readMessage(value,google_protobuf_timestamp_pb.Timestamp.deserializeBinaryFromReader);
+      msg.setActivatedAt(value);
+      break;
+    case 10:
+      var value = /** @type {!proto.kilocenter.api.v1.UnprotectedPolicy} */ (reader.readEnum());
+      msg.setUnprotectedPolicy(value);
+      break;
+    default:
+      reader.skipField();
+      break;
+    }
+  }
+  return msg;
+};
+
+
+/**
+ * Serializes the message to binary data (in protobuf wire format).
+ * @return {!Uint8Array}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.serializeBinary = function() {
+  var writer = new jspb.BinaryWriter();
+  proto.kilocenter.api.v1.EndpointActivation.serializeBinaryToWriter(this, writer);
+  return writer.getResultBuffer();
+};
+
+
+/**
+ * Serializes the given message to binary data (in protobuf wire
+ * format), writing to the given BinaryWriter.
+ * @param {!proto.kilocenter.api.v1.EndpointActivation} message
+ * @param {!jspb.BinaryWriter} writer
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.EndpointActivation.serializeBinaryToWriter = function(message, writer) {
+  var f = undefined;
+  f = message.getEpeui();
+  if (f.length > 0) {
+    writer.writeString(
+      1,
+      f
+    );
+  }
+  f = message.getTenantId();
+  if (f.length > 0) {
+    writer.writeString(
+      2,
+      f
+    );
+  }
+  f = message.getRulesState();
+  if (f !== 0.0) {
+    writer.writeEnum(
+      3,
+      f
+    );
+  }
+  f = message.getSetupNumber();
+  if (f !== 0) {
+    writer.writeInt64(
+      4,
+      f
+    );
+  }
+  f = message.getSessionNumber();
+  if (f !== 0) {
+    writer.writeInt64(
+      5,
+      f
+    );
+  }
+  f = message.getFindingsList();
+  if (f.length > 0) {
+    writer.writeRepeatedMessage(
+      6,
+      f,
+      proto.kilocenter.api.v1.ActivationFinding.serializeBinaryToWriter
+    );
+  }
+  f = message.getApprovedBy();
+  if (f.length > 0) {
+    writer.writeString(
+      7,
+      f
+    );
+  }
+  f = message.getApprovedAt();
+  if (f != null) {
+    writer.writeMessage(
+      8,
+      f,
+      google_protobuf_timestamp_pb.Timestamp.serializeBinaryToWriter
+    );
+  }
+  f = message.getActivatedAt();
+  if (f != null) {
+    writer.writeMessage(
+      9,
+      f,
+      google_protobuf_timestamp_pb.Timestamp.serializeBinaryToWriter
+    );
+  }
+  f = message.getUnprotectedPolicy();
+  if (f !== 0.0) {
+    writer.writeEnum(
+      10,
+      f
+    );
+  }
+};
+
+
+/**
+ * optional string epEui = 1;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.getEpeui = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 1, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.setEpeui = function(value) {
+  return jspb.Message.setProto3StringField(this, 1, value);
+};
+
+
+/**
+ * optional string tenant_id = 2;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.getTenantId = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 2, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.setTenantId = function(value) {
+  return jspb.Message.setProto3StringField(this, 2, value);
+};
+
+
+/**
+ * optional EndpointRulesState rules_state = 3;
+ * @return {!proto.kilocenter.api.v1.EndpointRulesState}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.getRulesState = function() {
+  return /** @type {!proto.kilocenter.api.v1.EndpointRulesState} */ (jspb.Message.getFieldWithDefault(this, 3, 0));
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.EndpointRulesState} value
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.setRulesState = function(value) {
+  return jspb.Message.setProto3EnumField(this, 3, value);
+};
+
+
+/**
+ * optional int64 setup_number = 4;
+ * @return {number}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.getSetupNumber = function() {
+  return /** @type {number} */ (jspb.Message.getFieldWithDefault(this, 4, 0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.setSetupNumber = function(value) {
+  return jspb.Message.setProto3IntField(this, 4, value);
+};
+
+
+/**
+ * optional int64 session_number = 5;
+ * @return {number}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.getSessionNumber = function() {
+  return /** @type {number} */ (jspb.Message.getFieldWithDefault(this, 5, 0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.setSessionNumber = function(value) {
+  return jspb.Message.setProto3IntField(this, 5, value);
+};
+
+
+/**
+ * repeated ActivationFinding findings = 6;
+ * @return {!Array<!proto.kilocenter.api.v1.ActivationFinding>}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.getFindingsList = function() {
+  return /** @type{!Array<!proto.kilocenter.api.v1.ActivationFinding>} */ (
+    jspb.Message.getRepeatedWrapperField(this, proto.kilocenter.api.v1.ActivationFinding, 6));
+};
+
+
+/**
+ * @param {!Array<!proto.kilocenter.api.v1.ActivationFinding>} value
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+*/
+proto.kilocenter.api.v1.EndpointActivation.prototype.setFindingsList = function(value) {
+  return jspb.Message.setRepeatedWrapperField(this, 6, value);
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.ActivationFinding=} opt_value
+ * @param {number=} opt_index
+ * @return {!proto.kilocenter.api.v1.ActivationFinding}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.addFindings = function(opt_value, opt_index) {
+  return jspb.Message.addToRepeatedWrapperField(this, 6, opt_value, proto.kilocenter.api.v1.ActivationFinding, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.clearFindingsList = function() {
+  return this.setFindingsList([]);
+};
+
+
+/**
+ * optional string approved_by = 7;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.getApprovedBy = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 7, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.setApprovedBy = function(value) {
+  return jspb.Message.setProto3StringField(this, 7, value);
+};
+
+
+/**
+ * optional google.protobuf.Timestamp approved_at = 8;
+ * @return {?proto.google.protobuf.Timestamp}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.getApprovedAt = function() {
+  return /** @type{?proto.google.protobuf.Timestamp} */ (
+    jspb.Message.getWrapperField(this, google_protobuf_timestamp_pb.Timestamp, 8));
+};
+
+
+/**
+ * @param {?proto.google.protobuf.Timestamp|undefined} value
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+*/
+proto.kilocenter.api.v1.EndpointActivation.prototype.setApprovedAt = function(value) {
+  return jspb.Message.setWrapperField(this, 8, value);
+};
+
+
+/**
+ * Clears the message field making it undefined.
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.clearApprovedAt = function() {
+  return this.setApprovedAt(undefined);
+};
+
+
+/**
+ * Returns whether this field is set.
+ * @return {boolean}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.hasApprovedAt = function() {
+  return jspb.Message.getField(this, 8) != null;
+};
+
+
+/**
+ * optional google.protobuf.Timestamp activated_at = 9;
+ * @return {?proto.google.protobuf.Timestamp}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.getActivatedAt = function() {
+  return /** @type{?proto.google.protobuf.Timestamp} */ (
+    jspb.Message.getWrapperField(this, google_protobuf_timestamp_pb.Timestamp, 9));
+};
+
+
+/**
+ * @param {?proto.google.protobuf.Timestamp|undefined} value
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+*/
+proto.kilocenter.api.v1.EndpointActivation.prototype.setActivatedAt = function(value) {
+  return jspb.Message.setWrapperField(this, 9, value);
+};
+
+
+/**
+ * Clears the message field making it undefined.
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.clearActivatedAt = function() {
+  return this.setActivatedAt(undefined);
+};
+
+
+/**
+ * Returns whether this field is set.
+ * @return {boolean}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.hasActivatedAt = function() {
+  return jspb.Message.getField(this, 9) != null;
+};
+
+
+/**
+ * optional UnprotectedPolicy unprotected_policy = 10;
+ * @return {!proto.kilocenter.api.v1.UnprotectedPolicy}
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.getUnprotectedPolicy = function() {
+  return /** @type {!proto.kilocenter.api.v1.UnprotectedPolicy} */ (jspb.Message.getFieldWithDefault(this, 10, 0));
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.UnprotectedPolicy} value
+ * @return {!proto.kilocenter.api.v1.EndpointActivation} returns this
+ */
+proto.kilocenter.api.v1.EndpointActivation.prototype.setUnprotectedPolicy = function(value) {
+  return jspb.Message.setProto3EnumField(this, 10, value);
+};
+
+
+
+
+
+if (jspb.Message.GENERATE_TO_OBJECT) {
+/**
+ * Creates an object representation of this proto.
+ * Field names that are reserved in JavaScript and will be renamed to pb_name.
+ * Optional fields that are not set will be set to undefined.
+ * To access a reserved field use, foo.pb_<name>, eg, foo.pb_default.
+ * For the list of reserved names please see:
+ *     net/proto2/compiler/js/internal/generator.cc#kKeyword.
+ * @param {boolean=} opt_includeInstance Deprecated. whether to include the
+ *     JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @return {!Object}
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.toObject = function(opt_includeInstance) {
+  return proto.kilocenter.api.v1.SetCommandSourceRequest.toObject(opt_includeInstance, this);
+};
+
+
+/**
+ * Static version of the {@see toObject} method.
+ * @param {boolean|undefined} includeInstance Deprecated. Whether to include
+ *     the JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @param {!proto.kilocenter.api.v1.SetCommandSourceRequest} msg The msg instance to transform.
+ * @return {!Object}
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.toObject = function(includeInstance, msg) {
+  var f, obj = {
+    epeui: jspb.Message.getFieldWithDefault(msg, 1, ""),
+    tenantId: jspb.Message.getFieldWithDefault(msg, 2, ""),
+    source: jspb.Message.getFieldWithDefault(msg, 3, 0),
+    acEui: jspb.Message.getFieldWithDefault(msg, 4, ""),
+    lastUsedNumber: (f = msg.getLastUsedNumber()) && google_protobuf_wrappers_pb.UInt32Value.toObject(includeInstance, f)
+  };
+
+  if (includeInstance) {
+    obj.$jspbMessageInstance = msg;
+  }
+  return obj;
+};
+}
+
+
+/**
+ * Deserializes binary data (in protobuf wire format).
+ * @param {jspb.ByteSource} bytes The bytes to deserialize.
+ * @return {!proto.kilocenter.api.v1.SetCommandSourceRequest}
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.deserializeBinary = function(bytes) {
+  var reader = new jspb.BinaryReader(bytes);
+  var msg = new proto.kilocenter.api.v1.SetCommandSourceRequest;
+  return proto.kilocenter.api.v1.SetCommandSourceRequest.deserializeBinaryFromReader(msg, reader);
+};
+
+
+/**
+ * Deserializes binary data (in protobuf wire format) from the
+ * given reader into the given message object.
+ * @param {!proto.kilocenter.api.v1.SetCommandSourceRequest} msg The message object to deserialize into.
+ * @param {!jspb.BinaryReader} reader The BinaryReader to use.
+ * @return {!proto.kilocenter.api.v1.SetCommandSourceRequest}
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.deserializeBinaryFromReader = function(msg, reader) {
+  while (reader.nextField()) {
+    if (reader.isEndGroup()) {
+      break;
+    }
+    var field = reader.getFieldNumber();
+    switch (field) {
+    case 1:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setEpeui(value);
+      break;
+    case 2:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setTenantId(value);
+      break;
+    case 3:
+      var value = /** @type {!proto.kilocenter.api.v1.CommandSourceType} */ (reader.readEnum());
+      msg.setSource(value);
+      break;
+    case 4:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setAcEui(value);
+      break;
+    case 5:
+      var value = new google_protobuf_wrappers_pb.UInt32Value;
+      reader.readMessage(value,google_protobuf_wrappers_pb.UInt32Value.deserializeBinaryFromReader);
+      msg.setLastUsedNumber(value);
+      break;
+    default:
+      reader.skipField();
+      break;
+    }
+  }
+  return msg;
+};
+
+
+/**
+ * Serializes the message to binary data (in protobuf wire format).
+ * @return {!Uint8Array}
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.serializeBinary = function() {
+  var writer = new jspb.BinaryWriter();
+  proto.kilocenter.api.v1.SetCommandSourceRequest.serializeBinaryToWriter(this, writer);
+  return writer.getResultBuffer();
+};
+
+
+/**
+ * Serializes the given message to binary data (in protobuf wire
+ * format), writing to the given BinaryWriter.
+ * @param {!proto.kilocenter.api.v1.SetCommandSourceRequest} message
+ * @param {!jspb.BinaryWriter} writer
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.serializeBinaryToWriter = function(message, writer) {
+  var f = undefined;
+  f = message.getEpeui();
+  if (f.length > 0) {
+    writer.writeString(
+      1,
+      f
+    );
+  }
+  f = message.getTenantId();
+  if (f.length > 0) {
+    writer.writeString(
+      2,
+      f
+    );
+  }
+  f = message.getSource();
+  if (f !== 0.0) {
+    writer.writeEnum(
+      3,
+      f
+    );
+  }
+  f = message.getAcEui();
+  if (f.length > 0) {
+    writer.writeString(
+      4,
+      f
+    );
+  }
+  f = message.getLastUsedNumber();
+  if (f != null) {
+    writer.writeMessage(
+      5,
+      f,
+      google_protobuf_wrappers_pb.UInt32Value.serializeBinaryToWriter
+    );
+  }
+};
+
+
+/**
+ * optional string epEui = 1;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.getEpeui = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 1, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.SetCommandSourceRequest} returns this
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.setEpeui = function(value) {
+  return jspb.Message.setProto3StringField(this, 1, value);
+};
+
+
+/**
+ * optional string tenant_id = 2;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.getTenantId = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 2, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.SetCommandSourceRequest} returns this
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.setTenantId = function(value) {
+  return jspb.Message.setProto3StringField(this, 2, value);
+};
+
+
+/**
+ * optional CommandSourceType source = 3;
+ * @return {!proto.kilocenter.api.v1.CommandSourceType}
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.getSource = function() {
+  return /** @type {!proto.kilocenter.api.v1.CommandSourceType} */ (jspb.Message.getFieldWithDefault(this, 3, 0));
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.CommandSourceType} value
+ * @return {!proto.kilocenter.api.v1.SetCommandSourceRequest} returns this
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.setSource = function(value) {
+  return jspb.Message.setProto3EnumField(this, 3, value);
+};
+
+
+/**
+ * optional string ac_eui = 4;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.getAcEui = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 4, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.SetCommandSourceRequest} returns this
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.setAcEui = function(value) {
+  return jspb.Message.setProto3StringField(this, 4, value);
+};
+
+
+/**
+ * optional google.protobuf.UInt32Value last_used_number = 5;
+ * @return {?proto.google.protobuf.UInt32Value}
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.getLastUsedNumber = function() {
+  return /** @type{?proto.google.protobuf.UInt32Value} */ (
+    jspb.Message.getWrapperField(this, google_protobuf_wrappers_pb.UInt32Value, 5));
+};
+
+
+/**
+ * @param {?proto.google.protobuf.UInt32Value|undefined} value
+ * @return {!proto.kilocenter.api.v1.SetCommandSourceRequest} returns this
+*/
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.setLastUsedNumber = function(value) {
+  return jspb.Message.setWrapperField(this, 5, value);
+};
+
+
+/**
+ * Clears the message field making it undefined.
+ * @return {!proto.kilocenter.api.v1.SetCommandSourceRequest} returns this
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.clearLastUsedNumber = function() {
+  return this.setLastUsedNumber(undefined);
+};
+
+
+/**
+ * Returns whether this field is set.
+ * @return {boolean}
+ */
+proto.kilocenter.api.v1.SetCommandSourceRequest.prototype.hasLastUsedNumber = function() {
+  return jspb.Message.getField(this, 5) != null;
+};
+
+
+
+
+
+if (jspb.Message.GENERATE_TO_OBJECT) {
+/**
+ * Creates an object representation of this proto.
+ * Field names that are reserved in JavaScript and will be renamed to pb_name.
+ * Optional fields that are not set will be set to undefined.
+ * To access a reserved field use, foo.pb_<name>, eg, foo.pb_default.
+ * For the list of reserved names please see:
+ *     net/proto2/compiler/js/internal/generator.cc#kKeyword.
+ * @param {boolean=} opt_includeInstance Deprecated. whether to include the
+ *     JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @return {!Object}
+ */
+proto.kilocenter.api.v1.CommandSource.prototype.toObject = function(opt_includeInstance) {
+  return proto.kilocenter.api.v1.CommandSource.toObject(opt_includeInstance, this);
+};
+
+
+/**
+ * Static version of the {@see toObject} method.
+ * @param {boolean|undefined} includeInstance Deprecated. Whether to include
+ *     the JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @param {!proto.kilocenter.api.v1.CommandSource} msg The msg instance to transform.
+ * @return {!Object}
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.CommandSource.toObject = function(includeInstance, msg) {
+  var f, obj = {
+    epeui: jspb.Message.getFieldWithDefault(msg, 1, ""),
+    tenantId: jspb.Message.getFieldWithDefault(msg, 2, ""),
+    source: jspb.Message.getFieldWithDefault(msg, 3, 0),
+    acEui: jspb.Message.getFieldWithDefault(msg, 4, ""),
+    revision: jspb.Message.getFieldWithDefault(msg, 5, 0)
+  };
+
+  if (includeInstance) {
+    obj.$jspbMessageInstance = msg;
+  }
+  return obj;
+};
+}
+
+
+/**
+ * Deserializes binary data (in protobuf wire format).
+ * @param {jspb.ByteSource} bytes The bytes to deserialize.
+ * @return {!proto.kilocenter.api.v1.CommandSource}
+ */
+proto.kilocenter.api.v1.CommandSource.deserializeBinary = function(bytes) {
+  var reader = new jspb.BinaryReader(bytes);
+  var msg = new proto.kilocenter.api.v1.CommandSource;
+  return proto.kilocenter.api.v1.CommandSource.deserializeBinaryFromReader(msg, reader);
+};
+
+
+/**
+ * Deserializes binary data (in protobuf wire format) from the
+ * given reader into the given message object.
+ * @param {!proto.kilocenter.api.v1.CommandSource} msg The message object to deserialize into.
+ * @param {!jspb.BinaryReader} reader The BinaryReader to use.
+ * @return {!proto.kilocenter.api.v1.CommandSource}
+ */
+proto.kilocenter.api.v1.CommandSource.deserializeBinaryFromReader = function(msg, reader) {
+  while (reader.nextField()) {
+    if (reader.isEndGroup()) {
+      break;
+    }
+    var field = reader.getFieldNumber();
+    switch (field) {
+    case 1:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setEpeui(value);
+      break;
+    case 2:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setTenantId(value);
+      break;
+    case 3:
+      var value = /** @type {!proto.kilocenter.api.v1.CommandSourceType} */ (reader.readEnum());
+      msg.setSource(value);
+      break;
+    case 4:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setAcEui(value);
+      break;
+    case 5:
+      var value = /** @type {number} */ (reader.readInt64());
+      msg.setRevision(value);
+      break;
+    default:
+      reader.skipField();
+      break;
+    }
+  }
+  return msg;
+};
+
+
+/**
+ * Serializes the message to binary data (in protobuf wire format).
+ * @return {!Uint8Array}
+ */
+proto.kilocenter.api.v1.CommandSource.prototype.serializeBinary = function() {
+  var writer = new jspb.BinaryWriter();
+  proto.kilocenter.api.v1.CommandSource.serializeBinaryToWriter(this, writer);
+  return writer.getResultBuffer();
+};
+
+
+/**
+ * Serializes the given message to binary data (in protobuf wire
+ * format), writing to the given BinaryWriter.
+ * @param {!proto.kilocenter.api.v1.CommandSource} message
+ * @param {!jspb.BinaryWriter} writer
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.CommandSource.serializeBinaryToWriter = function(message, writer) {
+  var f = undefined;
+  f = message.getEpeui();
+  if (f.length > 0) {
+    writer.writeString(
+      1,
+      f
+    );
+  }
+  f = message.getTenantId();
+  if (f.length > 0) {
+    writer.writeString(
+      2,
+      f
+    );
+  }
+  f = message.getSource();
+  if (f !== 0.0) {
+    writer.writeEnum(
+      3,
+      f
+    );
+  }
+  f = message.getAcEui();
+  if (f.length > 0) {
+    writer.writeString(
+      4,
+      f
+    );
+  }
+  f = message.getRevision();
+  if (f !== 0) {
+    writer.writeInt64(
+      5,
+      f
+    );
+  }
+};
+
+
+/**
+ * optional string epEui = 1;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.CommandSource.prototype.getEpeui = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 1, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.CommandSource} returns this
+ */
+proto.kilocenter.api.v1.CommandSource.prototype.setEpeui = function(value) {
+  return jspb.Message.setProto3StringField(this, 1, value);
+};
+
+
+/**
+ * optional string tenant_id = 2;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.CommandSource.prototype.getTenantId = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 2, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.CommandSource} returns this
+ */
+proto.kilocenter.api.v1.CommandSource.prototype.setTenantId = function(value) {
+  return jspb.Message.setProto3StringField(this, 2, value);
+};
+
+
+/**
+ * optional CommandSourceType source = 3;
+ * @return {!proto.kilocenter.api.v1.CommandSourceType}
+ */
+proto.kilocenter.api.v1.CommandSource.prototype.getSource = function() {
+  return /** @type {!proto.kilocenter.api.v1.CommandSourceType} */ (jspb.Message.getFieldWithDefault(this, 3, 0));
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.CommandSourceType} value
+ * @return {!proto.kilocenter.api.v1.CommandSource} returns this
+ */
+proto.kilocenter.api.v1.CommandSource.prototype.setSource = function(value) {
+  return jspb.Message.setProto3EnumField(this, 3, value);
+};
+
+
+/**
+ * optional string ac_eui = 4;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.CommandSource.prototype.getAcEui = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 4, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.CommandSource} returns this
+ */
+proto.kilocenter.api.v1.CommandSource.prototype.setAcEui = function(value) {
+  return jspb.Message.setProto3StringField(this, 4, value);
+};
+
+
+/**
+ * optional int64 revision = 5;
+ * @return {number}
+ */
+proto.kilocenter.api.v1.CommandSource.prototype.getRevision = function() {
+  return /** @type {number} */ (jspb.Message.getFieldWithDefault(this, 5, 0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.kilocenter.api.v1.CommandSource} returns this
+ */
+proto.kilocenter.api.v1.CommandSource.prototype.setRevision = function(value) {
+  return jspb.Message.setProto3IntField(this, 5, value);
+};
+
+
+
+/**
+ * List of repeated fields within this message type.
+ * @private {!Array<number>}
+ * @const
+ */
+proto.kilocenter.api.v1.ActivationFinding.repeatedFields_ = [4];
+
+
+
+if (jspb.Message.GENERATE_TO_OBJECT) {
+/**
+ * Creates an object representation of this proto.
+ * Field names that are reserved in JavaScript and will be renamed to pb_name.
+ * Optional fields that are not set will be set to undefined.
+ * To access a reserved field use, foo.pb_<name>, eg, foo.pb_default.
+ * For the list of reserved names please see:
+ *     net/proto2/compiler/js/internal/generator.cc#kKeyword.
+ * @param {boolean=} opt_includeInstance Deprecated. whether to include the
+ *     JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @return {!Object}
+ */
+proto.kilocenter.api.v1.ActivationFinding.prototype.toObject = function(opt_includeInstance) {
+  return proto.kilocenter.api.v1.ActivationFinding.toObject(opt_includeInstance, this);
+};
+
+
+/**
+ * Static version of the {@see toObject} method.
+ * @param {boolean|undefined} includeInstance Deprecated. Whether to include
+ *     the JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @param {!proto.kilocenter.api.v1.ActivationFinding} msg The msg instance to transform.
+ * @return {!Object}
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.ActivationFinding.toObject = function(includeInstance, msg) {
+  var f, obj = {
+    code: jspb.Message.getFieldWithDefault(msg, 1, ""),
+    message: jspb.Message.getFieldWithDefault(msg, 2, ""),
+    blocking: jspb.Message.getBooleanFieldWithDefault(msg, 3, false),
+    baseStationsList: (f = jspb.Message.getRepeatedField(msg, 4)) == null ? undefined : f
+  };
+
+  if (includeInstance) {
+    obj.$jspbMessageInstance = msg;
+  }
+  return obj;
+};
+}
+
+
+/**
+ * Deserializes binary data (in protobuf wire format).
+ * @param {jspb.ByteSource} bytes The bytes to deserialize.
+ * @return {!proto.kilocenter.api.v1.ActivationFinding}
+ */
+proto.kilocenter.api.v1.ActivationFinding.deserializeBinary = function(bytes) {
+  var reader = new jspb.BinaryReader(bytes);
+  var msg = new proto.kilocenter.api.v1.ActivationFinding;
+  return proto.kilocenter.api.v1.ActivationFinding.deserializeBinaryFromReader(msg, reader);
+};
+
+
+/**
+ * Deserializes binary data (in protobuf wire format) from the
+ * given reader into the given message object.
+ * @param {!proto.kilocenter.api.v1.ActivationFinding} msg The message object to deserialize into.
+ * @param {!jspb.BinaryReader} reader The BinaryReader to use.
+ * @return {!proto.kilocenter.api.v1.ActivationFinding}
+ */
+proto.kilocenter.api.v1.ActivationFinding.deserializeBinaryFromReader = function(msg, reader) {
+  while (reader.nextField()) {
+    if (reader.isEndGroup()) {
+      break;
+    }
+    var field = reader.getFieldNumber();
+    switch (field) {
+    case 1:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setCode(value);
+      break;
+    case 2:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setMessage(value);
+      break;
+    case 3:
+      var value = /** @type {boolean} */ (reader.readBool());
+      msg.setBlocking(value);
+      break;
+    case 4:
+      var value = /** @type {string} */ (reader.readString());
+      msg.addBaseStations(value);
+      break;
+    default:
+      reader.skipField();
+      break;
+    }
+  }
+  return msg;
+};
+
+
+/**
+ * Serializes the message to binary data (in protobuf wire format).
+ * @return {!Uint8Array}
+ */
+proto.kilocenter.api.v1.ActivationFinding.prototype.serializeBinary = function() {
+  var writer = new jspb.BinaryWriter();
+  proto.kilocenter.api.v1.ActivationFinding.serializeBinaryToWriter(this, writer);
+  return writer.getResultBuffer();
+};
+
+
+/**
+ * Serializes the given message to binary data (in protobuf wire
+ * format), writing to the given BinaryWriter.
+ * @param {!proto.kilocenter.api.v1.ActivationFinding} message
+ * @param {!jspb.BinaryWriter} writer
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.ActivationFinding.serializeBinaryToWriter = function(message, writer) {
+  var f = undefined;
+  f = message.getCode();
+  if (f.length > 0) {
+    writer.writeString(
+      1,
+      f
+    );
+  }
+  f = message.getMessage();
+  if (f.length > 0) {
+    writer.writeString(
+      2,
+      f
+    );
+  }
+  f = message.getBlocking();
+  if (f) {
+    writer.writeBool(
+      3,
+      f
+    );
+  }
+  f = message.getBaseStationsList();
+  if (f.length > 0) {
+    writer.writeRepeatedString(
+      4,
+      f
+    );
+  }
+};
+
+
+/**
+ * optional string code = 1;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.ActivationFinding.prototype.getCode = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 1, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.ActivationFinding} returns this
+ */
+proto.kilocenter.api.v1.ActivationFinding.prototype.setCode = function(value) {
+  return jspb.Message.setProto3StringField(this, 1, value);
+};
+
+
+/**
+ * optional string message = 2;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.ActivationFinding.prototype.getMessage = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 2, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.ActivationFinding} returns this
+ */
+proto.kilocenter.api.v1.ActivationFinding.prototype.setMessage = function(value) {
+  return jspb.Message.setProto3StringField(this, 2, value);
+};
+
+
+/**
+ * optional bool blocking = 3;
+ * @return {boolean}
+ */
+proto.kilocenter.api.v1.ActivationFinding.prototype.getBlocking = function() {
+  return /** @type {boolean} */ (jspb.Message.getBooleanFieldWithDefault(this, 3, false));
+};
+
+
+/**
+ * @param {boolean} value
+ * @return {!proto.kilocenter.api.v1.ActivationFinding} returns this
+ */
+proto.kilocenter.api.v1.ActivationFinding.prototype.setBlocking = function(value) {
+  return jspb.Message.setProto3BooleanField(this, 3, value);
+};
+
+
+/**
+ * repeated string base_stations = 4;
+ * @return {!Array<string>}
+ */
+proto.kilocenter.api.v1.ActivationFinding.prototype.getBaseStationsList = function() {
+  return /** @type {!Array<string>} */ (jspb.Message.getRepeatedField(this, 4));
+};
+
+
+/**
+ * @param {!Array<string>} value
+ * @return {!proto.kilocenter.api.v1.ActivationFinding} returns this
+ */
+proto.kilocenter.api.v1.ActivationFinding.prototype.setBaseStationsList = function(value) {
+  return jspb.Message.setField(this, 4, value || []);
+};
+
+
+/**
+ * @param {string} value
+ * @param {number=} opt_index
+ * @return {!proto.kilocenter.api.v1.ActivationFinding} returns this
+ */
+proto.kilocenter.api.v1.ActivationFinding.prototype.addBaseStations = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 4, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.kilocenter.api.v1.ActivationFinding} returns this
+ */
+proto.kilocenter.api.v1.ActivationFinding.prototype.clearBaseStationsList = function() {
+  return this.setBaseStationsList([]);
+};
+
+
+
+
+
+if (jspb.Message.GENERATE_TO_OBJECT) {
+/**
+ * Creates an object representation of this proto.
+ * Field names that are reserved in JavaScript and will be renamed to pb_name.
+ * Optional fields that are not set will be set to undefined.
+ * To access a reserved field use, foo.pb_<name>, eg, foo.pb_default.
+ * For the list of reserved names please see:
+ *     net/proto2/compiler/js/internal/generator.cc#kKeyword.
+ * @param {boolean=} opt_includeInstance Deprecated. whether to include the
+ *     JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @return {!Object}
+ */
+proto.kilocenter.api.v1.AssessEndpointActivationRequest.prototype.toObject = function(opt_includeInstance) {
+  return proto.kilocenter.api.v1.AssessEndpointActivationRequest.toObject(opt_includeInstance, this);
+};
+
+
+/**
+ * Static version of the {@see toObject} method.
+ * @param {boolean|undefined} includeInstance Deprecated. Whether to include
+ *     the JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @param {!proto.kilocenter.api.v1.AssessEndpointActivationRequest} msg The msg instance to transform.
+ * @return {!Object}
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.AssessEndpointActivationRequest.toObject = function(includeInstance, msg) {
+  var f, obj = {
+    epeui: jspb.Message.getFieldWithDefault(msg, 1, ""),
+    tenantId: jspb.Message.getFieldWithDefault(msg, 2, "")
+  };
+
+  if (includeInstance) {
+    obj.$jspbMessageInstance = msg;
+  }
+  return obj;
+};
+}
+
+
+/**
+ * Deserializes binary data (in protobuf wire format).
+ * @param {jspb.ByteSource} bytes The bytes to deserialize.
+ * @return {!proto.kilocenter.api.v1.AssessEndpointActivationRequest}
+ */
+proto.kilocenter.api.v1.AssessEndpointActivationRequest.deserializeBinary = function(bytes) {
+  var reader = new jspb.BinaryReader(bytes);
+  var msg = new proto.kilocenter.api.v1.AssessEndpointActivationRequest;
+  return proto.kilocenter.api.v1.AssessEndpointActivationRequest.deserializeBinaryFromReader(msg, reader);
+};
+
+
+/**
+ * Deserializes binary data (in protobuf wire format) from the
+ * given reader into the given message object.
+ * @param {!proto.kilocenter.api.v1.AssessEndpointActivationRequest} msg The message object to deserialize into.
+ * @param {!jspb.BinaryReader} reader The BinaryReader to use.
+ * @return {!proto.kilocenter.api.v1.AssessEndpointActivationRequest}
+ */
+proto.kilocenter.api.v1.AssessEndpointActivationRequest.deserializeBinaryFromReader = function(msg, reader) {
+  while (reader.nextField()) {
+    if (reader.isEndGroup()) {
+      break;
+    }
+    var field = reader.getFieldNumber();
+    switch (field) {
+    case 1:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setEpeui(value);
+      break;
+    case 2:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setTenantId(value);
+      break;
+    default:
+      reader.skipField();
+      break;
+    }
+  }
+  return msg;
+};
+
+
+/**
+ * Serializes the message to binary data (in protobuf wire format).
+ * @return {!Uint8Array}
+ */
+proto.kilocenter.api.v1.AssessEndpointActivationRequest.prototype.serializeBinary = function() {
+  var writer = new jspb.BinaryWriter();
+  proto.kilocenter.api.v1.AssessEndpointActivationRequest.serializeBinaryToWriter(this, writer);
+  return writer.getResultBuffer();
+};
+
+
+/**
+ * Serializes the given message to binary data (in protobuf wire
+ * format), writing to the given BinaryWriter.
+ * @param {!proto.kilocenter.api.v1.AssessEndpointActivationRequest} message
+ * @param {!jspb.BinaryWriter} writer
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.AssessEndpointActivationRequest.serializeBinaryToWriter = function(message, writer) {
+  var f = undefined;
+  f = message.getEpeui();
+  if (f.length > 0) {
+    writer.writeString(
+      1,
+      f
+    );
+  }
+  f = message.getTenantId();
+  if (f.length > 0) {
+    writer.writeString(
+      2,
+      f
+    );
+  }
+};
+
+
+/**
+ * optional string epEui = 1;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.AssessEndpointActivationRequest.prototype.getEpeui = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 1, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.AssessEndpointActivationRequest} returns this
+ */
+proto.kilocenter.api.v1.AssessEndpointActivationRequest.prototype.setEpeui = function(value) {
+  return jspb.Message.setProto3StringField(this, 1, value);
+};
+
+
+/**
+ * optional string tenant_id = 2;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.AssessEndpointActivationRequest.prototype.getTenantId = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 2, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.AssessEndpointActivationRequest} returns this
+ */
+proto.kilocenter.api.v1.AssessEndpointActivationRequest.prototype.setTenantId = function(value) {
+  return jspb.Message.setProto3StringField(this, 2, value);
+};
+
+
+
+
+
+if (jspb.Message.GENERATE_TO_OBJECT) {
+/**
+ * Creates an object representation of this proto.
+ * Field names that are reserved in JavaScript and will be renamed to pb_name.
+ * Optional fields that are not set will be set to undefined.
+ * To access a reserved field use, foo.pb_<name>, eg, foo.pb_default.
+ * For the list of reserved names please see:
+ *     net/proto2/compiler/js/internal/generator.cc#kKeyword.
+ * @param {boolean=} opt_includeInstance Deprecated. whether to include the
+ *     JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @return {!Object}
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.toObject = function(opt_includeInstance) {
+  return proto.kilocenter.api.v1.StartEndpointDrainingRequest.toObject(opt_includeInstance, this);
+};
+
+
+/**
+ * Static version of the {@see toObject} method.
+ * @param {boolean|undefined} includeInstance Deprecated. Whether to include
+ *     the JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @param {!proto.kilocenter.api.v1.StartEndpointDrainingRequest} msg The msg instance to transform.
+ * @return {!Object}
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.toObject = function(includeInstance, msg) {
+  var f, obj = {
+    epeui: jspb.Message.getFieldWithDefault(msg, 1, ""),
+    tenantId: jspb.Message.getFieldWithDefault(msg, 2, ""),
+    setupNumber: jspb.Message.getFieldWithDefault(msg, 3, 0),
+    sessionNumber: jspb.Message.getFieldWithDefault(msg, 4, 0),
+    correctedPreAttach: (f = msg.getCorrectedPreAttach()) && google_protobuf_wrappers_pb.BoolValue.toObject(includeInstance, f),
+    unprotectedPolicy: jspb.Message.getFieldWithDefault(msg, 6, 0)
+  };
+
+  if (includeInstance) {
+    obj.$jspbMessageInstance = msg;
+  }
+  return obj;
+};
+}
+
+
+/**
+ * Deserializes binary data (in protobuf wire format).
+ * @param {jspb.ByteSource} bytes The bytes to deserialize.
+ * @return {!proto.kilocenter.api.v1.StartEndpointDrainingRequest}
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.deserializeBinary = function(bytes) {
+  var reader = new jspb.BinaryReader(bytes);
+  var msg = new proto.kilocenter.api.v1.StartEndpointDrainingRequest;
+  return proto.kilocenter.api.v1.StartEndpointDrainingRequest.deserializeBinaryFromReader(msg, reader);
+};
+
+
+/**
+ * Deserializes binary data (in protobuf wire format) from the
+ * given reader into the given message object.
+ * @param {!proto.kilocenter.api.v1.StartEndpointDrainingRequest} msg The message object to deserialize into.
+ * @param {!jspb.BinaryReader} reader The BinaryReader to use.
+ * @return {!proto.kilocenter.api.v1.StartEndpointDrainingRequest}
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.deserializeBinaryFromReader = function(msg, reader) {
+  while (reader.nextField()) {
+    if (reader.isEndGroup()) {
+      break;
+    }
+    var field = reader.getFieldNumber();
+    switch (field) {
+    case 1:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setEpeui(value);
+      break;
+    case 2:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setTenantId(value);
+      break;
+    case 3:
+      var value = /** @type {number} */ (reader.readInt64());
+      msg.setSetupNumber(value);
+      break;
+    case 4:
+      var value = /** @type {number} */ (reader.readInt64());
+      msg.setSessionNumber(value);
+      break;
+    case 5:
+      var value = new google_protobuf_wrappers_pb.BoolValue;
+      reader.readMessage(value,google_protobuf_wrappers_pb.BoolValue.deserializeBinaryFromReader);
+      msg.setCorrectedPreAttach(value);
+      break;
+    case 6:
+      var value = /** @type {!proto.kilocenter.api.v1.UnprotectedPolicy} */ (reader.readEnum());
+      msg.setUnprotectedPolicy(value);
+      break;
+    default:
+      reader.skipField();
+      break;
+    }
+  }
+  return msg;
+};
+
+
+/**
+ * Serializes the message to binary data (in protobuf wire format).
+ * @return {!Uint8Array}
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.serializeBinary = function() {
+  var writer = new jspb.BinaryWriter();
+  proto.kilocenter.api.v1.StartEndpointDrainingRequest.serializeBinaryToWriter(this, writer);
+  return writer.getResultBuffer();
+};
+
+
+/**
+ * Serializes the given message to binary data (in protobuf wire
+ * format), writing to the given BinaryWriter.
+ * @param {!proto.kilocenter.api.v1.StartEndpointDrainingRequest} message
+ * @param {!jspb.BinaryWriter} writer
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.serializeBinaryToWriter = function(message, writer) {
+  var f = undefined;
+  f = message.getEpeui();
+  if (f.length > 0) {
+    writer.writeString(
+      1,
+      f
+    );
+  }
+  f = message.getTenantId();
+  if (f.length > 0) {
+    writer.writeString(
+      2,
+      f
+    );
+  }
+  f = message.getSetupNumber();
+  if (f !== 0) {
+    writer.writeInt64(
+      3,
+      f
+    );
+  }
+  f = message.getSessionNumber();
+  if (f !== 0) {
+    writer.writeInt64(
+      4,
+      f
+    );
+  }
+  f = message.getCorrectedPreAttach();
+  if (f != null) {
+    writer.writeMessage(
+      5,
+      f,
+      google_protobuf_wrappers_pb.BoolValue.serializeBinaryToWriter
+    );
+  }
+  f = message.getUnprotectedPolicy();
+  if (f !== 0.0) {
+    writer.writeEnum(
+      6,
+      f
+    );
+  }
+};
+
+
+/**
+ * optional string epEui = 1;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.getEpeui = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 1, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.StartEndpointDrainingRequest} returns this
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.setEpeui = function(value) {
+  return jspb.Message.setProto3StringField(this, 1, value);
+};
+
+
+/**
+ * optional string tenant_id = 2;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.getTenantId = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 2, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.StartEndpointDrainingRequest} returns this
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.setTenantId = function(value) {
+  return jspb.Message.setProto3StringField(this, 2, value);
+};
+
+
+/**
+ * optional int64 setup_number = 3;
+ * @return {number}
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.getSetupNumber = function() {
+  return /** @type {number} */ (jspb.Message.getFieldWithDefault(this, 3, 0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.kilocenter.api.v1.StartEndpointDrainingRequest} returns this
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.setSetupNumber = function(value) {
+  return jspb.Message.setProto3IntField(this, 3, value);
+};
+
+
+/**
+ * optional int64 session_number = 4;
+ * @return {number}
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.getSessionNumber = function() {
+  return /** @type {number} */ (jspb.Message.getFieldWithDefault(this, 4, 0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.kilocenter.api.v1.StartEndpointDrainingRequest} returns this
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.setSessionNumber = function(value) {
+  return jspb.Message.setProto3IntField(this, 4, value);
+};
+
+
+/**
+ * optional google.protobuf.BoolValue corrected_pre_attach = 5;
+ * @return {?proto.google.protobuf.BoolValue}
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.getCorrectedPreAttach = function() {
+  return /** @type{?proto.google.protobuf.BoolValue} */ (
+    jspb.Message.getWrapperField(this, google_protobuf_wrappers_pb.BoolValue, 5));
+};
+
+
+/**
+ * @param {?proto.google.protobuf.BoolValue|undefined} value
+ * @return {!proto.kilocenter.api.v1.StartEndpointDrainingRequest} returns this
+*/
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.setCorrectedPreAttach = function(value) {
+  return jspb.Message.setWrapperField(this, 5, value);
+};
+
+
+/**
+ * Clears the message field making it undefined.
+ * @return {!proto.kilocenter.api.v1.StartEndpointDrainingRequest} returns this
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.clearCorrectedPreAttach = function() {
+  return this.setCorrectedPreAttach(undefined);
+};
+
+
+/**
+ * Returns whether this field is set.
+ * @return {boolean}
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.hasCorrectedPreAttach = function() {
+  return jspb.Message.getField(this, 5) != null;
+};
+
+
+/**
+ * optional UnprotectedPolicy unprotected_policy = 6;
+ * @return {!proto.kilocenter.api.v1.UnprotectedPolicy}
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.getUnprotectedPolicy = function() {
+  return /** @type {!proto.kilocenter.api.v1.UnprotectedPolicy} */ (jspb.Message.getFieldWithDefault(this, 6, 0));
+};
+
+
+/**
+ * @param {!proto.kilocenter.api.v1.UnprotectedPolicy} value
+ * @return {!proto.kilocenter.api.v1.StartEndpointDrainingRequest} returns this
+ */
+proto.kilocenter.api.v1.StartEndpointDrainingRequest.prototype.setUnprotectedPolicy = function(value) {
+  return jspb.Message.setProto3EnumField(this, 6, value);
+};
+
+
+
+
+
+if (jspb.Message.GENERATE_TO_OBJECT) {
+/**
+ * Creates an object representation of this proto.
+ * Field names that are reserved in JavaScript and will be renamed to pb_name.
+ * Optional fields that are not set will be set to undefined.
+ * To access a reserved field use, foo.pb_<name>, eg, foo.pb_default.
+ * For the list of reserved names please see:
+ *     net/proto2/compiler/js/internal/generator.cc#kKeyword.
+ * @param {boolean=} opt_includeInstance Deprecated. whether to include the
+ *     JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @return {!Object}
+ */
+proto.kilocenter.api.v1.CancelEndpointDrainingRequest.prototype.toObject = function(opt_includeInstance) {
+  return proto.kilocenter.api.v1.CancelEndpointDrainingRequest.toObject(opt_includeInstance, this);
+};
+
+
+/**
+ * Static version of the {@see toObject} method.
+ * @param {boolean|undefined} includeInstance Deprecated. Whether to include
+ *     the JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @param {!proto.kilocenter.api.v1.CancelEndpointDrainingRequest} msg The msg instance to transform.
+ * @return {!Object}
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.CancelEndpointDrainingRequest.toObject = function(includeInstance, msg) {
+  var f, obj = {
+    epeui: jspb.Message.getFieldWithDefault(msg, 1, ""),
+    tenantId: jspb.Message.getFieldWithDefault(msg, 2, "")
+  };
+
+  if (includeInstance) {
+    obj.$jspbMessageInstance = msg;
+  }
+  return obj;
+};
+}
+
+
+/**
+ * Deserializes binary data (in protobuf wire format).
+ * @param {jspb.ByteSource} bytes The bytes to deserialize.
+ * @return {!proto.kilocenter.api.v1.CancelEndpointDrainingRequest}
+ */
+proto.kilocenter.api.v1.CancelEndpointDrainingRequest.deserializeBinary = function(bytes) {
+  var reader = new jspb.BinaryReader(bytes);
+  var msg = new proto.kilocenter.api.v1.CancelEndpointDrainingRequest;
+  return proto.kilocenter.api.v1.CancelEndpointDrainingRequest.deserializeBinaryFromReader(msg, reader);
+};
+
+
+/**
+ * Deserializes binary data (in protobuf wire format) from the
+ * given reader into the given message object.
+ * @param {!proto.kilocenter.api.v1.CancelEndpointDrainingRequest} msg The message object to deserialize into.
+ * @param {!jspb.BinaryReader} reader The BinaryReader to use.
+ * @return {!proto.kilocenter.api.v1.CancelEndpointDrainingRequest}
+ */
+proto.kilocenter.api.v1.CancelEndpointDrainingRequest.deserializeBinaryFromReader = function(msg, reader) {
+  while (reader.nextField()) {
+    if (reader.isEndGroup()) {
+      break;
+    }
+    var field = reader.getFieldNumber();
+    switch (field) {
+    case 1:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setEpeui(value);
+      break;
+    case 2:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setTenantId(value);
+      break;
+    default:
+      reader.skipField();
+      break;
+    }
+  }
+  return msg;
+};
+
+
+/**
+ * Serializes the message to binary data (in protobuf wire format).
+ * @return {!Uint8Array}
+ */
+proto.kilocenter.api.v1.CancelEndpointDrainingRequest.prototype.serializeBinary = function() {
+  var writer = new jspb.BinaryWriter();
+  proto.kilocenter.api.v1.CancelEndpointDrainingRequest.serializeBinaryToWriter(this, writer);
+  return writer.getResultBuffer();
+};
+
+
+/**
+ * Serializes the given message to binary data (in protobuf wire
+ * format), writing to the given BinaryWriter.
+ * @param {!proto.kilocenter.api.v1.CancelEndpointDrainingRequest} message
+ * @param {!jspb.BinaryWriter} writer
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.CancelEndpointDrainingRequest.serializeBinaryToWriter = function(message, writer) {
+  var f = undefined;
+  f = message.getEpeui();
+  if (f.length > 0) {
+    writer.writeString(
+      1,
+      f
+    );
+  }
+  f = message.getTenantId();
+  if (f.length > 0) {
+    writer.writeString(
+      2,
+      f
+    );
+  }
+};
+
+
+/**
+ * optional string epEui = 1;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.CancelEndpointDrainingRequest.prototype.getEpeui = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 1, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.CancelEndpointDrainingRequest} returns this
+ */
+proto.kilocenter.api.v1.CancelEndpointDrainingRequest.prototype.setEpeui = function(value) {
+  return jspb.Message.setProto3StringField(this, 1, value);
+};
+
+
+/**
+ * optional string tenant_id = 2;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.CancelEndpointDrainingRequest.prototype.getTenantId = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 2, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.CancelEndpointDrainingRequest} returns this
+ */
+proto.kilocenter.api.v1.CancelEndpointDrainingRequest.prototype.setTenantId = function(value) {
+  return jspb.Message.setProto3StringField(this, 2, value);
+};
+
+
+
+
+
+if (jspb.Message.GENERATE_TO_OBJECT) {
+/**
+ * Creates an object representation of this proto.
+ * Field names that are reserved in JavaScript and will be renamed to pb_name.
+ * Optional fields that are not set will be set to undefined.
+ * To access a reserved field use, foo.pb_<name>, eg, foo.pb_default.
+ * For the list of reserved names please see:
+ *     net/proto2/compiler/js/internal/generator.cc#kKeyword.
+ * @param {boolean=} opt_includeInstance Deprecated. whether to include the
+ *     JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @return {!Object}
+ */
+proto.kilocenter.api.v1.ActivateEndpointRequest.prototype.toObject = function(opt_includeInstance) {
+  return proto.kilocenter.api.v1.ActivateEndpointRequest.toObject(opt_includeInstance, this);
+};
+
+
+/**
+ * Static version of the {@see toObject} method.
+ * @param {boolean|undefined} includeInstance Deprecated. Whether to include
+ *     the JSPB instance for transitional soy proto support:
+ *     http://goto/soy-param-migration
+ * @param {!proto.kilocenter.api.v1.ActivateEndpointRequest} msg The msg instance to transform.
+ * @return {!Object}
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.ActivateEndpointRequest.toObject = function(includeInstance, msg) {
+  var f, obj = {
+    epeui: jspb.Message.getFieldWithDefault(msg, 1, ""),
+    tenantId: jspb.Message.getFieldWithDefault(msg, 2, "")
+  };
+
+  if (includeInstance) {
+    obj.$jspbMessageInstance = msg;
+  }
+  return obj;
+};
+}
+
+
+/**
+ * Deserializes binary data (in protobuf wire format).
+ * @param {jspb.ByteSource} bytes The bytes to deserialize.
+ * @return {!proto.kilocenter.api.v1.ActivateEndpointRequest}
+ */
+proto.kilocenter.api.v1.ActivateEndpointRequest.deserializeBinary = function(bytes) {
+  var reader = new jspb.BinaryReader(bytes);
+  var msg = new proto.kilocenter.api.v1.ActivateEndpointRequest;
+  return proto.kilocenter.api.v1.ActivateEndpointRequest.deserializeBinaryFromReader(msg, reader);
+};
+
+
+/**
+ * Deserializes binary data (in protobuf wire format) from the
+ * given reader into the given message object.
+ * @param {!proto.kilocenter.api.v1.ActivateEndpointRequest} msg The message object to deserialize into.
+ * @param {!jspb.BinaryReader} reader The BinaryReader to use.
+ * @return {!proto.kilocenter.api.v1.ActivateEndpointRequest}
+ */
+proto.kilocenter.api.v1.ActivateEndpointRequest.deserializeBinaryFromReader = function(msg, reader) {
+  while (reader.nextField()) {
+    if (reader.isEndGroup()) {
+      break;
+    }
+    var field = reader.getFieldNumber();
+    switch (field) {
+    case 1:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setEpeui(value);
+      break;
+    case 2:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setTenantId(value);
+      break;
+    default:
+      reader.skipField();
+      break;
+    }
+  }
+  return msg;
+};
+
+
+/**
+ * Serializes the message to binary data (in protobuf wire format).
+ * @return {!Uint8Array}
+ */
+proto.kilocenter.api.v1.ActivateEndpointRequest.prototype.serializeBinary = function() {
+  var writer = new jspb.BinaryWriter();
+  proto.kilocenter.api.v1.ActivateEndpointRequest.serializeBinaryToWriter(this, writer);
+  return writer.getResultBuffer();
+};
+
+
+/**
+ * Serializes the given message to binary data (in protobuf wire
+ * format), writing to the given BinaryWriter.
+ * @param {!proto.kilocenter.api.v1.ActivateEndpointRequest} message
+ * @param {!jspb.BinaryWriter} writer
+ * @suppress {unusedLocalVariables} f is only used for nested messages
+ */
+proto.kilocenter.api.v1.ActivateEndpointRequest.serializeBinaryToWriter = function(message, writer) {
+  var f = undefined;
+  f = message.getEpeui();
+  if (f.length > 0) {
+    writer.writeString(
+      1,
+      f
+    );
+  }
+  f = message.getTenantId();
+  if (f.length > 0) {
+    writer.writeString(
+      2,
+      f
+    );
+  }
+};
+
+
+/**
+ * optional string epEui = 1;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.ActivateEndpointRequest.prototype.getEpeui = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 1, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.ActivateEndpointRequest} returns this
+ */
+proto.kilocenter.api.v1.ActivateEndpointRequest.prototype.setEpeui = function(value) {
+  return jspb.Message.setProto3StringField(this, 1, value);
+};
+
+
+/**
+ * optional string tenant_id = 2;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.ActivateEndpointRequest.prototype.getTenantId = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 2, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.ActivateEndpointRequest} returns this
+ */
+proto.kilocenter.api.v1.ActivateEndpointRequest.prototype.setTenantId = function(value) {
+  return jspb.Message.setProto3StringField(this, 2, value);
 };
 
 
@@ -12332,7 +15038,8 @@ proto.kilocenter.api.v1.ListBaseStationsResponse.toObject = function(includeInst
     basestationsList: jspb.Message.toObjectList(msg.getBasestationsList(),
     proto.kilocenter.api.v1.BaseStation.toObject, includeInstance),
     nextPageToken: jspb.Message.getFieldWithDefault(msg, 2, ""),
-    totalCount: jspb.Message.getFieldWithDefault(msg, 3, 0)
+    totalCount: jspb.Message.getFieldWithDefault(msg, 3, 0),
+    stationLimit: jspb.Message.getFieldWithDefault(msg, 4, 0)
   };
 
   if (includeInstance) {
@@ -12382,6 +15089,10 @@ proto.kilocenter.api.v1.ListBaseStationsResponse.deserializeBinaryFromReader = f
       var value = /** @type {number} */ (reader.readInt32());
       msg.setTotalCount(value);
       break;
+    case 4:
+      var value = /** @type {number} */ (reader.readInt32());
+      msg.setStationLimit(value);
+      break;
     default:
       reader.skipField();
       break;
@@ -12430,6 +15141,13 @@ proto.kilocenter.api.v1.ListBaseStationsResponse.serializeBinaryToWriter = funct
   if (f !== 0) {
     writer.writeInt32(
       3,
+      f
+    );
+  }
+  f = message.getStationLimit();
+  if (f !== 0) {
+    writer.writeInt32(
+      4,
       f
     );
   }
@@ -12507,6 +15225,24 @@ proto.kilocenter.api.v1.ListBaseStationsResponse.prototype.getTotalCount = funct
  */
 proto.kilocenter.api.v1.ListBaseStationsResponse.prototype.setTotalCount = function(value) {
   return jspb.Message.setProto3IntField(this, 3, value);
+};
+
+
+/**
+ * optional int32 station_limit = 4;
+ * @return {number}
+ */
+proto.kilocenter.api.v1.ListBaseStationsResponse.prototype.getStationLimit = function() {
+  return /** @type {number} */ (jspb.Message.getFieldWithDefault(this, 4, 0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.kilocenter.api.v1.ListBaseStationsResponse} returns this
+ */
+proto.kilocenter.api.v1.ListBaseStationsResponse.prototype.setStationLimit = function(value) {
+  return jspb.Message.setProto3IntField(this, 4, value);
 };
 
 
@@ -16732,7 +19468,9 @@ proto.kilocenter.api.v1.DownlinkMessage.toObject = function(includeInstance, msg
     payloadsList: msg.getPayloadsList_asB64(),
     dlRxStatQry: jspb.Message.getBooleanFieldWithDefault(msg, 27, false),
     endpointAckedAt: (f = msg.getEndpointAckedAt()) && google_protobuf_timestamp_pb.Timestamp.toObject(includeInstance, f),
-    acceptedAt: (f = msg.getAcceptedAt()) && google_protobuf_timestamp_pb.Timestamp.toObject(includeInstance, f)
+    acceptedAt: (f = msg.getAcceptedAt()) && google_protobuf_timestamp_pb.Timestamp.toObject(includeInstance, f),
+    holdReason: jspb.Message.getFieldWithDefault(msg, 30, ""),
+    sourceType: jspb.Message.getFieldWithDefault(msg, 31, "")
   };
 
   if (includeInstance) {
@@ -16883,6 +19621,14 @@ proto.kilocenter.api.v1.DownlinkMessage.deserializeBinaryFromReader = function(m
       var value = new google_protobuf_timestamp_pb.Timestamp;
       reader.readMessage(value,google_protobuf_timestamp_pb.Timestamp.deserializeBinaryFromReader);
       msg.setAcceptedAt(value);
+      break;
+    case 30:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setHoldReason(value);
+      break;
+    case 31:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setSourceType(value);
       break;
     default:
       reader.skipField();
@@ -17105,6 +19851,20 @@ proto.kilocenter.api.v1.DownlinkMessage.serializeBinaryToWriter = function(messa
       29,
       f,
       google_protobuf_timestamp_pb.Timestamp.serializeBinaryToWriter
+    );
+  }
+  f = message.getHoldReason();
+  if (f.length > 0) {
+    writer.writeString(
+      30,
+      f
+    );
+  }
+  f = message.getSourceType();
+  if (f.length > 0) {
+    writer.writeString(
+      31,
+      f
     );
   }
 };
@@ -17774,6 +20534,42 @@ proto.kilocenter.api.v1.DownlinkMessage.prototype.clearAcceptedAt = function() {
  */
 proto.kilocenter.api.v1.DownlinkMessage.prototype.hasAcceptedAt = function() {
   return jspb.Message.getField(this, 29) != null;
+};
+
+
+/**
+ * optional string hold_reason = 30;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.DownlinkMessage.prototype.getHoldReason = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 30, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.DownlinkMessage} returns this
+ */
+proto.kilocenter.api.v1.DownlinkMessage.prototype.setHoldReason = function(value) {
+  return jspb.Message.setProto3StringField(this, 30, value);
+};
+
+
+/**
+ * optional string source_type = 31;
+ * @return {string}
+ */
+proto.kilocenter.api.v1.DownlinkMessage.prototype.getSourceType = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 31, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.kilocenter.api.v1.DownlinkMessage} returns this
+ */
+proto.kilocenter.api.v1.DownlinkMessage.prototype.setSourceType = function(value) {
+  return jspb.Message.setProto3StringField(this, 31, value);
 };
 
 
@@ -61103,10 +63899,79 @@ proto.kilocenter.api.v1.RevokeCEInstanceResponse.prototype.setSuccess = function
 /**
  * @enum {number}
  */
+proto.kilocenter.api.v1.EndpointJoinState = {
+  ENDPOINT_JOIN_STATE_UNSPECIFIED: 0,
+  ENDPOINT_JOIN_STATE_NOT_REQUIRED: 1,
+  ENDPOINT_JOIN_STATE_WAITING_FOR_JOIN: 2,
+  ENDPOINT_JOIN_STATE_WAITING_FOR_FIRST_READING: 3,
+  ENDPOINT_JOIN_STATE_JOINED: 4
+};
+
+/**
+ * @enum {number}
+ */
+proto.kilocenter.api.v1.ApplicationKeyState = {
+  APPLICATION_KEY_STATE_UNSPECIFIED: 0,
+  APPLICATION_KEY_STATE_READY: 1,
+  APPLICATION_KEY_STATE_NOT_SET: 2,
+  APPLICATION_KEY_STATE_NEEDS_NEW_KEY: 3
+};
+
+/**
+ * @enum {number}
+ */
+proto.kilocenter.api.v1.EndpointRulesState = {
+  ENDPOINT_RULES_STATE_UNSPECIFIED: 0,
+  ENDPOINT_RULES_STATE_PREVIOUS: 1,
+  ENDPOINT_RULES_STATE_DRAINING: 2,
+  ENDPOINT_RULES_STATE_ACTIVE: 3
+};
+
+/**
+ * @enum {number}
+ */
+proto.kilocenter.api.v1.ProtectionState = {
+  PROTECTION_STATE_UNSPECIFIED: 0,
+  PROTECTION_STATE_PROTECTED: 1,
+  PROTECTION_STATE_UNPROTECTED: 2,
+  PROTECTION_STATE_WITHHELD: 3
+};
+
+/**
+ * @enum {number}
+ */
+proto.kilocenter.api.v1.KeyOutcome = {
+  KEY_OUTCOME_UNSPECIFIED: 0,
+  KEY_OUTCOME_SAVED: 1,
+  KEY_OUTCOME_UNCHANGED: 2,
+  KEY_OUTCOME_CLEARED: 3
+};
+
+/**
+ * @enum {number}
+ */
 proto.kilocenter.api.v1.EndpointKey = {
   ENDPOINT_KEY_UNSPECIFIED: 0,
   ENDPOINT_KEY_NWK_SN_KEY: 1,
   ENDPOINT_KEY_APP_KEY: 2
+};
+
+/**
+ * @enum {number}
+ */
+proto.kilocenter.api.v1.CommandSourceType = {
+  COMMAND_SOURCE_TYPE_UNSPECIFIED: 0,
+  COMMAND_SOURCE_TYPE_KILOCENTER: 1,
+  COMMAND_SOURCE_TYPE_APPLICATION_CENTER: 2
+};
+
+/**
+ * @enum {number}
+ */
+proto.kilocenter.api.v1.UnprotectedPolicy = {
+  UNPROTECTED_POLICY_UNSPECIFIED: 0,
+  UNPROTECTED_POLICY_DELIVER: 1,
+  UNPROTECTED_POLICY_WITHHOLD: 2
 };
 
 goog.object.extend(exports, proto.kilocenter.api.v1);

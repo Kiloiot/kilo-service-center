@@ -30,13 +30,25 @@ type EndPointRepository struct {
 	// repository already runs inside a transaction.
 	conn   *sqlx.DB
 	cipher keycrypto.Cipher
+	// newEndpointRules are the rules a new endpoint starts on.
+	newEndpointRules models.RulesStatus
 }
 
 // NewEndPointRepository creates a new endpoints table repository. The cipher
 // encrypts nwk_key / app_key on write and decrypts them on read.
 func NewEndPointRepository(db *sqlx.DB, cipher keycrypto.Cipher, clk clock.Clock, log logger.Logger) *EndPointRepository {
 	return &EndPointRepository{
-		log: log, clock: clk, db: db, conn: db, cipher: cipher}
+		log: log, clock: clk, db: db, conn: db, cipher: cipher, newEndpointRules: models.RulesPrevious}
+}
+
+// StartingOn returns the repository with new endpoints starting on rules; empty keeps the previous ones.
+func (r *EndPointRepository) StartingOn(rules models.RulesStatus) *EndPointRepository {
+	if rules == "" {
+		return r
+	}
+	starting := *r
+	starting.newEndpointRules = rules
+	return &starting
 }
 
 // Create creates a new endpoint
@@ -66,6 +78,9 @@ func (r *EndPointRepository) CreateWithStatus(ctx context.Context, endpoint *mod
 }
 
 func (r *EndPointRepository) insertEndpoint(ctx context.Context, q sqlx.QueryerContext, endpoint *models.EndPoint) error {
+	if r.newEndpointRules.New() && !endpoint.Bidi && !endpoint.PreAttach {
+		return storage.ErrSendOnlyNeedsPermanentKey
+	}
 	// Set owner_tenant_id to tenant_id on creation when omitted.
 	if endpoint.OwnerTenantID == 0 {
 		endpoint.OwnerTenantID = endpoint.TenantID
@@ -81,9 +96,9 @@ func (r *EndPointRepository) insertEndpoint(ctx context.Context, q sqlx.QueryerC
 			endpoint_class, bidi, pre_attach, type_eui,
 			attach_cnt, last_packet_cnt,
 			dual_chan, repetition, wide_carr_off, long_blk_dist,
-			blueprint_snapshot
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
-		RETURNING id, created_at, updated_at`
+			blueprint_snapshot, application_key_status, rules_status
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
+		RETURNING id, created_at, updated_at, setup_number, session_number, application_key_status, rules_status`
 
 	// NwkSnKey validation is enforced at the handler/service layer.
 	// Silent zero-fill removed to prevent invalid endpoints from being persisted.
@@ -162,13 +177,31 @@ func (r *EndPointRepository) insertEndpoint(ctx context.Context, q sqlx.QueryerC
 		endpoint.WideCarrOff,
 		endpoint.LongBlkDist,
 		blueprintSnapshotParam,
-	).Scan(&endpoint.ID, &endpoint.CreatedAt, &endpoint.UpdatedAt)
+		initialApplicationKeyStatus(endpoint),
+		r.newEndpointRules,
+	).Scan(&endpoint.ID, &endpoint.CreatedAt, &endpoint.UpdatedAt,
+		&endpoint.SetupNumber, &endpoint.SessionNumber, &endpoint.ApplicationKeyStatus, &endpoint.RulesStatus)
 	if err != nil {
 		return WrapDuplicateError(err, resourceEndpoint)
 	}
 
 	endpoint.EPClass = class
+	endpoint.NwkSnKeyOutcome, endpoint.AppKeyOutcome = createdKeyOutcome(endpoint.NwkSnKey), createdKeyOutcome(endpoint.AppKey)
 	return nil
+}
+
+func createdKeyOutcome(key []byte) models.KeyOutcome {
+	if len(key) == 0 {
+		return models.KeyNotNamed
+	}
+	return models.KeySaved
+}
+
+func initialApplicationKeyStatus(endpoint *models.EndPoint) models.ApplicationKeyStatus {
+	if len(endpoint.AppKey) == 0 {
+		return models.ApplicationKeyNotSet
+	}
+	return models.ApplicationKeyReady
 }
 
 // ListAllEUIs returns every endpoint EUI across all tenants. Used to pre-warm
@@ -392,16 +425,21 @@ func (r *EndPointRepository) PinSnapshotIfUnpinned(ctx context.Context, ownerTen
 }
 
 // Update updates an endpoint with tenant isolation
-func (r *EndPointRepository) Update(ctx context.Context, endpoint *models.EndPoint) error {
-	err := r.updateEndpointFields(ctx, r.db, endpoint.ID, endpoint.TenantID, endpoint.EUI[:], endpoint)
-	if err == sql.ErrNoRows {
-		return storage.ErrNotFound
-	}
+func (r *EndPointRepository) Update(ctx context.Context, endpoint *models.EndPoint) (err error) {
+	tx, commit, rollback, err := r.beginCascade(ctx)
 	if err != nil {
+		return fmt.Errorf("%s: %w", errWrapBeginTransaction, err)
+	}
+	defer rollback(&err)
+
+	if err := r.updateEndpointFields(ctx, tx, endpoint.ID, endpoint.TenantID, endpoint.EUI[:], endpoint); err != nil {
 		if classified := classifyEndpointPQError(err); classified != nil {
 			return classified
 		}
 		return fmt.Errorf("%s: %w", errWrapUpdateEndpoint, err)
+	}
+	if err := commit(); err != nil {
+		return fmt.Errorf("%s: %w", errWrapCommitTransaction, err)
 	}
 	return nil
 }

@@ -18,6 +18,7 @@ import { getErrorMessage } from "@utils/error-message";
 import { ENDPOINT_FORM } from "@constants/messages";
 
 import { useEndpointForm } from "../hooks";
+import { describeSavedEndpoint } from "../utils/endpoint-form";
 import AttachStatusChip from "./AttachStatusChip";
 import { EndpointFormSections } from "./EndpointFormSections";
 import ReattachPendingBadge from "./ReattachPendingBadge";
@@ -71,7 +72,7 @@ const EditEndPointDialog: React.FC<EditEndPointDialogProps> = ({
       { epEui: endpoint.epEui, data: changedFields },
       {
         onSuccess: (updated) => {
-          feedback.success(ENDPOINT_FORM.MSG_ENDPOINT_UPDATED);
+          feedback.success(describeSavedEndpoint(updated.keyOutcomes));
           const changedProfile = form.changedProfileFields();
           if (updated.reattachPending && changedProfile.length > 0) {
             setReattachFields(changedProfile);

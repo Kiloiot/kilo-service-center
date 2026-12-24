@@ -36,13 +36,15 @@ func (s *Server) reclaimStationReservations(ctx context.Context, session *Sessio
 // issued at propagatedAt: the station discards them with the attachment the
 // propagate replaces (BSSCI §5.8), so they are dispatched again at the
 // endpoint's next downlink window.
-func (s *Server) reclaimEndpointQueue(ctx context.Context, session *Session, ownerTenantID int64, epEUI uint64, propagatedAt time.Time) {
-	if _, err := s.downlinkReclaimer.ReclaimEndpointQueue(ctx, ownerTenantID, epEUI, session.BaseStationEUI, propagatedAt); err != nil {
+func (s *Server) reclaimEndpointQueue(ctx context.Context, session *Session, ownerTenantID int64, epEUI uint64, propagatedAt time.Time) error {
+	_, err := s.downlinkReclaimer.ReclaimEndpointQueue(ctx, ownerTenantID, epEUI, session.BaseStationEUI, propagatedAt)
+	if err != nil {
 		s.logger.ErrorContext(ctx, LogBSSCIFailedToReclaimEndpointQueue,
 			logger.FieldBsEui, session.BaseStationEUI,
 			logger.FieldEpEui, epEUI,
 			logger.FieldError, err)
 	}
+	return err
 }
 
 // queueIDsOf lists the service center queue ids of the operations of the

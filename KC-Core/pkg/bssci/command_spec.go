@@ -72,6 +72,11 @@ type CommandSpec struct {
 	// Resumable marks service-center operations that are reissued after a
 	// session resume (BSSCI §5.3 / §5.2).
 	Resumable bool
+	// Stands says whether a persisted operation of this type may still be written after a resume, by the check
+	// its first send made; nil means it always may.
+	Stands func(s *Server, ctx context.Context, session *Session, op *PendingOperation) (bool, error)
+	// Supersede deals with the station that may already hold an operation that no longer stands; nil means nothing.
+	Supersede func(s *Server, ctx context.Context, session *Session, op *PendingOperation)
 	// OnError undoes the domain effect of a service-center operation the base
 	// station answered with error (BSSCI §5.17); nil means there is none.
 	OnError func(s *Server, ctx context.Context, session *Session, opID int64, code int, message string)
@@ -114,12 +119,14 @@ var commandTable = []CommandSpec{
 		Role:      roleServiceCenterOnly,
 		Resumable: true,
 		Normalize: normalizeAttPrpMessage,
+		Stands:    propagateStands((*Server).attachmentStands),
+		Supersede: (*Server).holdAttachUntilDetached,
 		Reconstitute: func(s *Server, msg, metadata map[string]interface{}, _ *PendingOperation) (map[string]interface{}, error) {
 			return s.reconstitueAttachPropagateMessage(msg, metadata)
 		},
 	},
 	{Command: mioty.CmdAttachPropagateResponse, Role: roleResponds, Handler: (*Server).handleAttachPropagateResponse},
-	{Command: mioty.CmdDetachPropagate, Role: roleServiceCenterOnly, Resumable: true, Normalize: normalizeDetPrpMessage},
+	{Command: mioty.CmdDetachPropagate, Role: roleServiceCenterOnly, Resumable: true, Normalize: normalizeDetPrpMessage, Stands: propagateStands((*Server).detachmentStands)},
 	{Command: mioty.CmdDetachPropagateResponse, Role: roleResponds, Handler: (*Server).handleDetachPropagateResponse},
 	{Command: mioty.CmdDLDataResult, Role: roleOpens, Handler: (*Server).handleDLDataResult},
 	{Command: mioty.CmdDLDataResultResponse, Role: roleServiceCenterOnly, Handler: (*Server).handleDLDataResultResponse},
@@ -147,7 +154,9 @@ var commandTable = []CommandSpec{
 		Reconstitute: func(s *Server, msg, metadata map[string]interface{}, op *PendingOperation) (map[string]interface{}, error) {
 			return s.reconstitueDLDataQueMessage(msg, metadata, op)
 		},
-		OnError: (*Server).rejectQueuedDownlink,
+		Stands:    (*Server).queuedDownlinkStands,
+		Supersede: (*Server).takeBackQueuedDownlink,
+		OnError:   (*Server).rejectQueuedDownlink,
 	},
 	{Command: mioty.CmdDLDataQueueResponse, Role: roleResponds, Handler: (*Server).handleDLDataQueueResponse},
 	{Command: mioty.CmdVMActivate, Role: roleServiceCenterOnly, Handler: (*Server).handleVMActivate},
@@ -247,6 +256,24 @@ func (r *commandRegistry) resumable(opID int64, command string) bool {
 	}
 	spec, ok := r.byCommand[command]
 	return ok && spec.Resumable
+}
+
+// stands returns the check of a persisted operation of this type after a resume.
+func (r *commandRegistry) stands(command string) (func(s *Server, ctx context.Context, session *Session, op *PendingOperation) (bool, error), bool) {
+	spec, ok := r.byCommand[command]
+	if !ok || spec.Stands == nil {
+		return nil, false
+	}
+	return spec.Stands, true
+}
+
+// supersede returns what is done about the station that may hold a persisted operation of this type that no longer stands.
+func (r *commandRegistry) supersede(command string) (func(s *Server, ctx context.Context, session *Session, op *PendingOperation), bool) {
+	spec, ok := r.byCommand[command]
+	if !ok || spec.Supersede == nil {
+		return nil, false
+	}
+	return spec.Supersede, true
 }
 
 // onError returns the compensation for an errored operation of this type.

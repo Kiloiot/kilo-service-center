@@ -13,6 +13,7 @@ import (
 	bssci "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	pkgtestutil "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
@@ -188,3 +189,63 @@ func (noRevocations) ExpireRemovedStationDownlinks(context.Context, uint64) ([]*
 func (noRevocations) ReportExpiredAtStation(context.Context, *storage.DownlinkMessage) {}
 
 func (noRevocations) UnregisterQueueTenant(int64) {}
+
+// takeBack asks the stations holding commands of the endpoint to give them up, as the start of draining does.
+func (r relocationRoute) takeBack() {
+	r.server.TakeBackHeldCommands(pkgtestutil.TestContext(), ulTestTenantID, ulTestEpEui)
+	r.server.WaitBackground()
+}
+
+// A command taken back at the station that holds it waits again; its sender is not told it was revoked.
+func TestCommandTakenBackAtItsHolderWaitsAgainAndIsNotReportedRevoked(t *testing.T) {
+	route := newRelocationRoute(t)
+	route.serving.station.Store(0)
+
+	route.takeBack()
+	require.Equal(t, 1, revokeCount(route.holderTx), "the holder is asked to give the command up")
+	route.answer(t, lastOpID(t, route.holderTx, mioty.CmdDLDataRevoke), mioty.CmdDLDataRevokeResponse, map[string]interface{}{})
+
+	row := route.queue.row(relocatedDownlink)
+	assert.Equal(t, mioty.DLQueueStatusPending, row.status)
+	assert.Equal(t, []uint64{relocatedDownlink}, route.requeues.queueIDs())
+	for _, event := range route.events.CapturedEvents() {
+		assert.NotContains(t, event.EventType, "revok", "a command taken back is not reported revoked")
+	}
+}
+
+// A second start of draining while the first request is open sends no second request.
+func TestTakingCommandsBackTwiceSendsOneRequest(t *testing.T) {
+	route := newRelocationRoute(t)
+	route.serving.station.Store(0)
+
+	route.takeBack()
+	route.takeBack()
+
+	assert.Equal(t, 1, revokeCount(route.holderTx))
+}
+
+// A holder that is not connected keeps its command and nothing is sent to anyone.
+func TestCommandAtAnOfflineHolderStaysThere(t *testing.T) {
+	route := newRelocationRoute(t)
+	route.serving.station.Store(0)
+	route.holder.HandshakeComplete = false
+
+	route.takeBack()
+
+	assert.Zero(t, revokeCount(route.holderTx))
+	assert.Equal(t, mioty.DLQueueStatusQueued, route.queue.row(relocatedDownlink).status)
+}
+
+// A station that already sent the command answers that it holds nothing, and the command is settled by its result.
+func TestCommandTheStationAlreadySentIsNotTakenBack(t *testing.T) {
+	route := newRelocationRoute(t)
+	route.serving.station.Store(0)
+	route.server.SetRevokeNotHeldCodes([]int{bssci.POSIX_ENOENT})
+
+	route.takeBack()
+	route.answer(t, lastOpID(t, route.holderTx, mioty.CmdDLDataRevoke), mioty.CmdError, map[string]interface{}{"code": int64(bssci.POSIX_EAGAIN), "message": "sent"})
+
+	row := route.queue.row(relocatedDownlink)
+	assert.Equal(t, mioty.DLQueueStatusQueued, row.status, "an answer that does not say it is not held leaves the command for its result")
+	assert.Empty(t, route.requeues.queueIDs())
+}

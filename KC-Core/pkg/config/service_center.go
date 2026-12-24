@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
 // ValidateServiceCenterConfig enforces BSSCI §3 compliance.
@@ -96,6 +98,12 @@ func ValidateServiceCenterConfig(cfg *ProtocolConfig) error {
 		return fmt.Errorf(errFmtDeliveryReceptionWindowInvalid, cfg.Delivery.ReceptionWindow, cfg.DuplicateWindow)
 	}
 
+	for class, rate := range map[string]FrameRateConfig{"uplink": cfg.TrafficLimit.Uplink, "attach": cfg.TrafficLimit.Attach, "report": cfg.TrafficLimit.Report} {
+		if rate.PerSecond < 0 || rate.Burst < 0 || (rate.PerSecond > 0 && rate.Burst < 1) {
+			return fmt.Errorf(errFmtTrafficLimitInvalid, class, rate.PerSecond, rate.Burst)
+		}
+	}
+
 	if cfg.DownlinkExpiry.Lifetime <= 0 || cfg.DownlinkExpiry.SweepInterval <= 0 || cfg.DownlinkExpiry.BatchSize <= 0 {
 		return fmt.Errorf(errFmtDownlinkExpiryConfigInvalid, cfg.DownlinkExpiry.Lifetime, cfg.DownlinkExpiry.SweepInterval, cfg.DownlinkExpiry.BatchSize)
 	}
@@ -106,6 +114,19 @@ func ValidateServiceCenterConfig(cfg *ProtocolConfig) error {
 
 	if cfg.SCACIResumeMaxPendingOperations <= 0 {
 		return fmt.Errorf(errFmtSCACIResumeLimitNotPositive, cfg.SCACIResumeMaxPendingOperations)
+	}
+
+	window := cfg.DownlinkWindow
+	if window.Transport < 0 || window.Lead < 0 || window.MaxClockSampleAge <= 0 {
+		return fmt.Errorf(errFmtDownlinkWindowInvalid, window.Transport, window.Lead, window.MaxClockSampleAge)
+	}
+
+	if cfg.NewEndpointRules != models.RulesPrevious && cfg.NewEndpointRules != models.RulesActive {
+		return fmt.Errorf(errFmtNewEndpointRulesInvalid, cfg.NewEndpointRules)
+	}
+
+	if !cfg.PermanentNetworkKeyScope.Valid() {
+		return fmt.Errorf(errFmtPermanentNetworkKeyScopeInvalid, cfg.PermanentNetworkKeyScope)
 	}
 
 	if cfg.Roaming.CacheEnabled && (cfg.Roaming.CacheTTL <= 0 || cfg.Roaming.CacheMaxSize <= 0) {

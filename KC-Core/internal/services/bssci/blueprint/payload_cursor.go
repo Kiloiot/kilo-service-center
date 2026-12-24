@@ -1,8 +1,9 @@
 package blueprint
 
 import (
+	"bytes"
 	"math"
-	"strings"
+	"unicode/utf8"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
@@ -21,7 +22,6 @@ const (
 	halfFractionMask  = 1<<halfFractionBits - 1
 	halfSignBit       = 15
 	stringPaddingByte = "\x00"
-	replacementRune   = "\uFFFD"
 )
 
 // payloadCursor reads components from the bit stream of a payload (AL 1.1.0 section 2.2.10).
@@ -30,6 +30,7 @@ type payloadCursor struct {
 	littleEndian bool
 	position     int
 	readBits     int
+	notUTF8      bool
 }
 
 func (c *payloadCursor) totalBits() int {
@@ -57,7 +58,7 @@ var fieldReaders = map[string]func(c *payloadCursor, start, size int) interface{
 	blueprint.FieldTypeInt:    func(c *payloadCursor, start, size int) interface{} { return c.signed(start, size) },
 	blueprint.FieldTypeFloat:  func(c *payloadCursor, start, size int) interface{} { return c.float(start, size) },
 	blueprint.FieldTypeBool:   func(c *payloadCursor, start, size int) interface{} { return c.boolean(start, size) },
-	blueprint.FieldTypeString: func(c *payloadCursor, start, size int) interface{} { return storableText(c.bytes(start, size)) },
+	blueprint.FieldTypeString: func(c *payloadCursor, start, size int) interface{} { return c.text(start, size) },
 	blueprint.FieldTypeBinary: func(c *payloadCursor, start, size int) interface{} { return c.bytes(start, size) },
 	blueprint.FieldTypeBytes:  func(c *payloadCursor, start, size int) interface{} { return c.bytes(start, size) },
 }
@@ -131,9 +132,16 @@ func (c *payloadCursor) bytes(start, size int) []byte {
 	return result
 }
 
-// storableText drops trailing zero padding; the database has no form for a zero byte inside text.
-func storableText(raw []byte) string {
-	return strings.ReplaceAll(strings.TrimRight(string(raw), stringPaddingByte), stringPaddingByte, replacementRune)
+// storableText drops the trailing zero padding and keeps every other byte exactly; a text that is not UTF-8 is refused.
+func storableText(raw []byte) (string, bool) {
+	trimmed := bytes.TrimRight(raw, stringPaddingByte)
+	return string(trimmed), utf8.Valid(trimmed)
+}
+
+func (c *payloadCursor) text(start, size int) interface{} {
+	text, valid := storableText(c.bytes(start, size))
+	c.notUTF8 = c.notUTF8 || !valid
+	return text
 }
 
 func halfFloat(bits uint64) float64 {

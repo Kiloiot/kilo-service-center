@@ -224,6 +224,9 @@ func TestRelocateHeldDownlink(t *testing.T) {
 	released, err = downlinks.ReleaseRelocated(t.Context(), tenant, 850001, 0x70B3D59CD0000351)
 	require.NoError(t, err)
 	assert.Empty(t, released, "a released downlink is released once")
+	released, err = downlinks.ReleaseRelocated(t.Context(), tenant, 850003, 0x70B3D59CD0000351)
+	require.NoError(t, err)
+	assert.Equal(t, []uint64{850003}, releasedQueueIDs(released), "a dispatch the station never confirmed is given back too")
 
 	type row struct {
 		Status   string `db:"status"`
@@ -240,7 +243,7 @@ func TestRelocateHeldDownlink(t *testing.T) {
 	assert.Empty(t, relocated.Holder)
 	assert.Equal(t, 1, relocated.Attempts)
 	assert.Equal(t, row{Status: "queued", Holder: serving}, read(850002))
-	assert.Equal(t, row{Status: "reserved", Holder: holder}, read(850003))
+	assert.Equal(t, "pending", read(850003).Status)
 	assert.Equal(t, row{Status: "queued", Holder: holder}, read(850004))
 	assert.Equal(t, row{Status: "queued", Holder: holder}, read(850005))
 }

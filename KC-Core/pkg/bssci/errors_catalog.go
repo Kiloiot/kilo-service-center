@@ -43,6 +43,7 @@ const (
 	errSCOperationIDMustBeNegative = "bssci.error.sc_operation_id_must_be_negative"
 	errOperationNotOpen            = "bssci.error.operation_not_open"
 	errTooManyOpenOperations       = "bssci.error.too_many_open_operations"
+	errTrafficLimited              = "bssci.error.traffic_limited"
 	errOperationIDValidation       = "bssci.error.operation_id_validation"
 	errInvalidConnectOpId          = "bssci.error.invalid_connect_op_id"
 	errConnectOpIDNotZero          = "bssci.error.connect_op_id_not_zero"
@@ -77,6 +78,7 @@ const (
 	errAttachmentStandingUnknown    = "bssci.error.attachment_standing_unknown"
 	errDetachmentStandingUnknown    = "bssci.error.detachment_standing_unknown"
 	errPropagateTurnUnavailable     = "bssci.error.propagate_turn_unavailable"
+	errOperationSuperseded          = "bssci.error.operation_superseded"
 	errNetworkSessionKeyUnavailable = "bssci.error.network_session_key_unavailable"
 	errInvalidNwkSnKeyLength        = "bssci.error.invalid_nwk_sn_key_length"
 	errBaseStationEUIOutOfRange     = "bssci.error.base_station_eui_out_of_range"
@@ -182,6 +184,8 @@ const (
 	errInvalidNonceElement           = "bssci.error.invalid_nonce_element"
 	errInvalidSignElement            = "bssci.error.invalid_sign_element"
 	errAttachCounterNotMonotonic     = "bssci.error.attach_counter_not_monotonic"
+	errJoinNotAllowed                = "bssci.error.join_not_allowed"
+	errJoinInProgress                = "bssci.error.join_in_progress"
 	errInvalidSnrValue               = "bssci.error.invalid_snr_value"
 	errInvalidRssiValue              = "bssci.error.invalid_rssi_value"
 	errInvalidEqSnrValue             = "bssci.error.invalid_eqsnr_value"
@@ -489,6 +493,12 @@ var errorDefinitions = map[string]ErrorDefinition{
 		SpecSection: "§5.2",
 		Severity:    "protocol_violation",
 	},
+	errTrafficLimited: {
+		Token:       "bssci.error.traffic_limited",
+		Message:     "Base station sends faster than its traffic budget allows; retry later",
+		SpecSection: "§5.17",
+		Severity:    "warning",
+	},
 	errTooManyOpenOperations: {
 		Token:       "bssci.error.too_many_open_operations",
 		Message:     "Base station holds too many open operations on this connection",
@@ -671,6 +681,12 @@ var errorDefinitions = map[string]ErrorDefinition{
 		Token:       "bssci.error.detachment_standing_unknown",
 		Message:     "Could not check that the propagated detachment still stands",
 		SpecSection: "§5.9",
+		Severity:    SeverityError,
+	},
+	errOperationSuperseded: {
+		Token:       "bssci.error.operation_superseded",
+		Message:     "The stored operation no longer stands",
+		SpecSection: "§5.8, §5.9",
 		Severity:    SeverityError,
 	},
 	errPropagateTurnUnavailable: {
@@ -1174,6 +1190,18 @@ var errorDefinitions = map[string]ErrorDefinition{
 		Message:     "attachCnt must be greater than previous value (replay protection)",
 		SpecSection: "§5.6.1",
 		Severity:    "security",
+	},
+	errJoinNotAllowed: {
+		Token:       "bssci.error.join_not_allowed",
+		Message:     "the endpoint does not join over the air",
+		SpecSection: "§5.6.1",
+		Severity:    SeverityError,
+	},
+	errJoinInProgress: {
+		Token:       "bssci.error.join_in_progress",
+		Message:     "another base station answers this join",
+		SpecSection: "§5.6.1",
+		Severity:    SeverityError,
 	},
 	errInvalidSnrValue: {
 		Token:       "bssci.error.invalid_snr_value",

@@ -53,6 +53,9 @@ type GeneralConfig struct {
 	OrgCacheMaxEntries    int  `mapstructure:"org_cache_max_entries"`   // Max cache size (default: 10,000)
 
 	ActivityWindowHours int `mapstructure:"activity_window_hours"` // Endpoint activity threshold in hours (default: 24)
+
+	// StationLimitPerCompany is the most base stations a company may register; zero counts them and refuses none (default: 0).
+	StationLimitPerCompany int `mapstructure:"station_limit_per_company"`
 }
 
 // TLSConfig contains TLS configuration settings

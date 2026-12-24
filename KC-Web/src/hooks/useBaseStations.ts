@@ -24,6 +24,14 @@ export function useBaseStations() {
   });
 }
 
+/** How many stations the company holds and the most it may register. */
+export function useStationAllowance() {
+  return useQuery({
+    queryKey: queryKeys.baseStations.allowance(),
+    queryFn: () => baseStationsApi.getStationAllowance(),
+  });
+}
+
 /**
  * Fetch a single base station by EUI. It is re-read at the status request
  * interval because the periodic statusRsp updates its metrics without an event.

@@ -48,6 +48,12 @@ func (f *fakeEndpointSessionTx) UplinkClassifier() interfaces.UplinkClassifierRe
 
 func (f *fakeEndpointSessionTx) EndPointSessions() interfaces.EndPointSessionRepository { return nil }
 
+func (f *fakeEndpointSessionTx) PendingJoins() interfaces.PendingJoinTxRepository { return nil }
+
+func (f *fakeEndpointSessionTx) ApplicationSessionKeys() interfaces.ApplicationSessionKeyRepository {
+	return nil
+}
+
 // fakeBlueprintTx satisfies blueprintTxHandle the same way.
 type fakeBlueprintTx struct {
 	txLifecycle

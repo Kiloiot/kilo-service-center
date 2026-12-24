@@ -68,7 +68,7 @@ func newAlertStore() *fakeAlertEventStore {
 
 func TestAlertStoreAdapter_ListPassesTheStatusFilterToListingAndCount(t *testing.T) {
 	store := newAlertStore()
-	adapter := NewAlertStoreAdapter(store, alertAdapterRecent)
+	adapter := NewAlertStoreAdapter(store, ownStationsView(), alertAdapterRecent)
 	statuses := []string{models.EventStatusAcknowledged}
 
 	alerts, total, err := adapter.List(testutil.TestContext(), alertAdapterTenant, &alertsservice.AlertFilter{Status: statuses}, 10, 20)
@@ -88,7 +88,7 @@ func TestAlertStoreAdapter_ListPassesTheStatusFilterToListingAndCount(t *testing
 func TestAlertStoreAdapter_ListWithoutStatusesLeavesTheUnresolvedDefault(t *testing.T) {
 	store := newAlertStore()
 
-	_, _, err := NewAlertStoreAdapter(store, alertAdapterRecent).List(testutil.TestContext(), alertAdapterTenant, nil, 10, 0)
+	_, _, err := NewAlertStoreAdapter(store, ownStationsView(), alertAdapterRecent).List(testutil.TestContext(), alertAdapterTenant, nil, 10, 0)
 
 	require.NoError(t, err)
 	assert.Empty(t, store.listed[0].Statuses)
@@ -99,7 +99,7 @@ func TestAlertStoreAdapter_ListReportsACountFailure(t *testing.T) {
 	store := newAlertStore()
 	store.countErr = errAlertStoreDown
 
-	_, _, err := NewAlertStoreAdapter(store, alertAdapterRecent).List(testutil.TestContext(), alertAdapterTenant, nil, 10, 0)
+	_, _, err := NewAlertStoreAdapter(store, ownStationsView(), alertAdapterRecent).List(testutil.TestContext(), alertAdapterTenant, nil, 10, 0)
 
 	require.ErrorIs(t, err, errAlertStoreDown)
 }
@@ -107,7 +107,7 @@ func TestAlertStoreAdapter_ListReportsACountFailure(t *testing.T) {
 func TestAlertStoreAdapter_SummaryCountsEveryAlertSeverity(t *testing.T) {
 	store := newAlertStore()
 
-	summary, err := NewAlertStoreAdapter(store, alertAdapterRecent).GetSummary(testutil.TestContext(), alertAdapterTenant)
+	summary, err := NewAlertStoreAdapter(store, ownStationsView(), alertAdapterRecent).GetSummary(testutil.TestContext(), alertAdapterTenant)
 
 	require.NoError(t, err)
 	assert.Equal(t, int32(alertAdapterCritical), summary.Critical)
@@ -119,7 +119,7 @@ func TestAlertStoreAdapter_SummaryCountsEveryAlertSeverity(t *testing.T) {
 
 func TestAlertStoreAdapter_SummaryReadsTheListRule(t *testing.T) {
 	store := newAlertStore()
-	adapter := NewAlertStoreAdapter(store, alertAdapterRecent)
+	adapter := NewAlertStoreAdapter(store, ownStationsView(), alertAdapterRecent)
 
 	_, _, err := adapter.List(testutil.TestContext(), alertAdapterTenant, nil, alertAdapterRecent, 0)
 	require.NoError(t, err)
@@ -136,11 +136,11 @@ func TestAlertStoreAdapter_SummaryReadsTheListRule(t *testing.T) {
 func TestAlertStoreAdapter_SummaryReportsStoreFailures(t *testing.T) {
 	counts := newAlertStore()
 	counts.summaryErr = errAlertStoreDown
-	_, err := NewAlertStoreAdapter(counts, alertAdapterRecent).GetSummary(testutil.TestContext(), alertAdapterTenant)
+	_, err := NewAlertStoreAdapter(counts, ownStationsView(), alertAdapterRecent).GetSummary(testutil.TestContext(), alertAdapterTenant)
 	require.ErrorIs(t, err, errAlertStoreDown)
 
 	recent := newAlertStore()
 	recent.listErr = errAlertStoreDown
-	_, err = NewAlertStoreAdapter(recent, alertAdapterRecent).GetSummary(testutil.TestContext(), alertAdapterTenant)
+	_, err = NewAlertStoreAdapter(recent, ownStationsView(), alertAdapterRecent).GetSummary(testutil.TestContext(), alertAdapterTenant)
 	require.ErrorIs(t, err, errAlertStoreDown)
 }

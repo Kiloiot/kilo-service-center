@@ -8,6 +8,7 @@ import (
 	"github.com/Kiloiot/kilo-service-center/pkg/version"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/grpc"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/activation"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/activity"
 	coreAdapters "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/adapters"
 	alertsservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/alerts"
@@ -17,10 +18,12 @@ import (
 	blueprintresolver "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci/blueprint"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/capabilities"
 	certificatesservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/certificates"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/commandsource"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/diagnostics"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/downlinks"
 	errorgroupsservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/errorgroups"
 	eventsservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/events"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/eventview"
 	grpcservices "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	integrationsservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/integrations"
 	messagesservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/messages"
@@ -29,6 +32,7 @@ import (
 	statisticsservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/statistics"
 	systemstatusservice "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/systemstatus"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/workers/certcleanup"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/applayer"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/adapters"
@@ -80,10 +84,11 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 	// Create grpcservices bundle for gRPC service integration
 	registrationWindow := registrationscope.New(infra.Repos.Endpoints)
 	grpcSvcBundle := grpcservices.NewGRPCServices(
-		infra.Repos.Endpoints,
+		grpcservices.NewReadingAwareStore(infra.Repos.Endpoints, infra.Repos.UplinkTransmissions),
 		grpcservices.BaseStationServiceDeps{
 			Store: infra.Repos.BaseStations, Protocol: &cfg.Protocol,
 			Sessions: protocol.BSSCIServer, Downlinks: protocol.DownlinkReclaimer,
+			StationLimit: cfg.General.StationLimitPerCompany,
 		},
 		infra.Repos.Downlinks,
 		infra.Repos.DownlinkQueueReader,
@@ -166,8 +171,10 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 	// EndpointStatsStore
 	log.Info(LogEndpointStatsStoreWired)
 
+	eventView := eventview.New(infra.StationView(), infra.LoggerIface)
+
 	// OperationStatusAdapter
-	opStatusAdapter := coreAdapters.NewOperationStatusAdapter(infra.Repos.OperationStatus)
+	opStatusAdapter := coreAdapters.NewOperationStatusAdapter(infra.Repos.OperationStatus, eventView)
 	log.Info(LogOperationStatusAdapterWired)
 
 	// SystemStatusService
@@ -211,6 +218,7 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 	alertsSvc := alertsservice.New(
 		coreAdapters.NewAlertStoreAdapter(
 			infra.Repos.SystemEvents,
+			eventView,
 			cfg.Alerts.RecentAlertsLimit,
 		),
 		infra.LoggerIface,
@@ -317,14 +325,26 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 	if err != nil {
 		log.Fatal(LogFailedCreateCoreService, logger.Err(err))
 	}
+	keyUse, err := bssciservices.NewDefinitionKeyUse(protocol.BlueprintResolver, infra.Repos.Endpoints)
+	if err != nil {
+		log.Fatal(LogFailedCreateCoreService, logger.Err(err))
+	}
+	infra.Repos.UseKeyNaming(postgres.KeyNaming{Check: applayer.KeyCheckValue, Fingerprint: applayer.CounterFingerprint})
+	activations, err := activation.NewService(infra.Repos.EndpointActivations, infra.Repos.Endpoints, protocol.BlueprintResolver, protocol.BSSCIServer, infra.Repos.EndpointActivations)
+	if err != nil {
+		log.Fatal(LogFailedCreateCoreService, logger.Err(err))
+	}
+	commandSources, err := commandsource.NewService(infra.Repos.Endpoints, infra.Repos.CommandDecisions)
+	if err != nil {
+		log.Fatal(LogFailedCreateCoreService, logger.Err(err))
+	}
 	coreService, err := grpc.NewCoreService(grpc.CoreServiceDeps{
 		Log:   infra.LoggerIface,
 		Audit: auditRecorder,
 		Endpoints: grpc.EndpointHandlerDeps{
-			KeyReveals:      auditRecorder,
-			Endpoints:       grpcSvcBundle.EndpointSvc,
+			Endpoints:       grpcservices.GuardEndpointKeyUse(grpcSvcBundle.EndpointSvc, keyUse),
 			Blueprints:      blueprintSvc,
-			Attachment:      endpointAttachmentSvc,
+			Attachment:      grpcservices.GuardAttachedEndpointKeyUse(endpointAttachmentSvc, keyUse),
 			Stats:           infra.Repos.MessageAnalytics,
 			Registrations:   registrationWindow,
 			Operations:      opStatusAdapter,
@@ -332,11 +352,13 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 			Clock:           infra.Clock,
 			ServingStations: protocol.BSSCIServices.ServingStations,
 			StationView:     infra.StationView(),
+			LastReadings:    messagesservice.NewLastReadings(infra.Repos.Messages, infra.StationView()),
 			Modes:           infra.Repos.Tenants,
 		},
 		BaseStations: grpc.BaseStationHandlerDeps{
 			BaseStations:   grpcSvcBundle.BaseStationSvc,
 			Stats:          infra.Repos.Messages,
+			StationLimit:   cfg.General.StationLimitPerCompany,
 			StatusReq:      protocol.BSSCIServer,
 			Ping:           protocol.BSSCIServer,
 			Sessions:       protocol.BSSCIServer,
@@ -361,10 +383,12 @@ func BuildCoreService(ctx context.Context, infra *Infrastructure, protocol *Prot
 			Commander:   protocol.BSSCIServer,
 			Sessions:    protocol.BSSCIServer,
 		},
-		Messages:     grpc.MessageHandlerDeps{Listing: messagesSvc, Activity: activitySvc},
-		Analytics:    grpc.AnalyticsHandlerDeps{Analytics: analyticsSvc, Events: eventsSvc, Alerts: alertsSvc, ErrorGroups: errorgroupsservice.New(infra.Repos.SystemEvents, infra.Clock, infra.LoggerIface)},
-		Certificates: grpc.CertificateHandlerDeps{Certificates: certificateSvc, PlatformTenantID: infra.TenantID},
-		Blueprints:   grpc.BlueprintHandlerDeps{Blueprints: blueprintSvc, Endpoints: grpcSvcBundle.EndpointSvc, Modes: infra.Repos.Tenants, Clock: infra.Clock},
+		Messages:       grpc.MessageHandlerDeps{Listing: messagesSvc, Activity: activitySvc},
+		Analytics:      grpc.AnalyticsHandlerDeps{Analytics: analyticsSvc, Events: eventsSvc, Alerts: alertsSvc, ErrorGroups: errorgroupsservice.New(infra.Repos.SystemEvents, eventView, infra.Clock, infra.LoggerIface)},
+		Certificates:   grpc.CertificateHandlerDeps{Certificates: certificateSvc, PlatformTenantID: infra.TenantID},
+		Blueprints:     grpc.BlueprintHandlerDeps{Blueprints: blueprintSvc, Endpoints: grpcSvcBundle.EndpointSvc, Modes: infra.Repos.Tenants, Clock: infra.Clock},
+		Activation:     activations,
+		CommandSources: commandSources,
 		SnapshotOnly: grpc.SnapshotOnlyHandlerDeps{
 			Modes:  infra.Repos.Tenants,
 			Pinner: pinner,

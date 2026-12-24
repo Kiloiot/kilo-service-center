@@ -2,6 +2,7 @@ package bssci
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/propagation"
@@ -37,12 +38,25 @@ func (s *Server) reconcileConnectedStation(ctx context.Context, session *Session
 		TenantID:          resolvedTenant(session, s.tenantID),
 		HandshakeComplete: true,
 		Resumed:           session.IsResumed,
-		DisconnectedAt:    session.DisconnectedAt,
+		DatabaseSessionID: session.DbSessionID,
 	}
-	if err := s.propagationSvc.ReconcileBaseStation(ctx, station, nil); err != nil {
+	err := s.propagationSvc.ReconcileBaseStation(ctx, station, nil)
+	switch {
+	case errors.Is(err, propagation.ErrReconcileInProgress):
+		session.retry.askForRun()
+	case err != nil:
 		s.logger.ErrorContext(s.safeCtx(), LogBSSCIBaseStationReconciliationFailed,
 			logger.FieldBsEuiSnake, session.BaseStationEUI,
 			logger.FieldError, err)
+		s.propagateFailed(session)
+	}
+}
+
+// retryFailedPropagates synchronizes again a station whose propagate was
+// refused or could not be written, on the periodic status tick.
+func (s *Server) retryFailedPropagates(session *Session) {
+	if session.retry.due() {
+		s.reconcileConnectedStation(s.sessionContext(session), session)
 	}
 }
 

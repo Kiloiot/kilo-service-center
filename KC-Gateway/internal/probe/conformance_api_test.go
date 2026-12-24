@@ -83,15 +83,6 @@ func getEndpoint(t *testing.T, ep testEndpoint) *pb.EndPoint {
 	return got
 }
 
-// revealEndpoint reads the endpoint with the given keys in clear; the SC audits each reveal.
-func revealEndpoint(t *testing.T, ep testEndpoint, keys ...pb.EndpointKey) *pb.EndPoint {
-	t.Helper()
-	req := &pb.GetEndPointRequest{EpEui: euiHex(ep.eui), RevealKeys: keys}
-	got, err := coreClient(t).GetEndPoint(apiCtx(t, ep.tenant), req)
-	require.NoError(t, err, "GetEndPoint %016X revealing %v", ep.eui, keys)
-	return got
-}
-
 // storedMessages returns the uplink rows the SC stored for the endpoint, as
 // seen by the given tenant.
 func storedMessages(t *testing.T, tenant int64, eui uint64) []*pb.Message {

@@ -107,8 +107,8 @@ func (m *mockBasestationSvc) Delete(_ context.Context, _ []byte, _ int64) (*mode
 	return &models.BaseStation{}, nil
 }
 
-func (m *mockBasestationSvc) List(_ context.Context, _ int64, _ int, _ int) ([]*models.BaseStation, error) {
-	return nil, nil
+func (m *mockBasestationSvc) List(_ context.Context, _ int64, _ int, _ int) ([]*models.BaseStation, int64, error) {
+	return nil, 0, nil
 }
 
 func (m *mockBasestationSvc) UpdateEUI(_ context.Context, _ int64, _, _ []byte) (*models.BaseStation, error) {
@@ -2015,7 +2015,7 @@ type mockStorageForBaseStation struct {
 	captured *models.BaseStation
 }
 
-func (m *mockStorageForBaseStation) Create(_ context.Context, bs *models.BaseStation) error {
+func (m *mockStorageForBaseStation) CreateWithinLimit(_ context.Context, bs *models.BaseStation, _ int) error {
 	m.captured = bs
 	// Simulate ID assignment like real storage
 	bs.ID = 1
@@ -2324,7 +2324,7 @@ func TestNewCoreService_DefaultEndpointActivityWindow(t *testing.T) {
 	svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 		Log:          logger.NewNop(),
 		Audit:        &captureAuditRecorder{},
-		Endpoints:    EndpointHandlerDeps{Endpoints: epSvc, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
+		Endpoints:    EndpointHandlerDeps{Endpoints: epSvc, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}},
 		BaseStations: BaseStationHandlerDeps{BaseStations: &mockBasestationSvc{}, Stats: &stubMessageStore{}, StatusReq: &stubStatusReq{}, Ping: &stubPingCmd{}, Sessions: &mockSessionDir{}},
 		Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: epSvc, messages: &mockMessageSvc{}}),
 		ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},

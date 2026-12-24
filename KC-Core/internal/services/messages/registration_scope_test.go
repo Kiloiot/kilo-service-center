@@ -16,6 +16,9 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 )
 
+// scopedStation is the tenant's own station that heard the scoped uplinks.
+const scopedStation = uint64(0x70B3D59CD0000001)
+
 var endpointRegistered = time.Date(2026, 9, 28, 12, 47, 16, 0, time.UTC)
 
 // registrationAt answers one registration time, or none.
@@ -36,8 +39,8 @@ func (r registrationAt) Start(_ context.Context, _ int64, _ []byte, requested *t
 
 func scopedUplinks(window RegistrationWindow) (*Service, *uplinkStore) {
 	store := newUplinkStore()
-	store.add(&mioty.ULDataMessage{RxTime: endpointRegistered.Add(-time.Hour).UnixNano()})
-	store.add(&mioty.ULDataMessage{RxTime: endpointRegistered.Add(time.Minute).UnixNano()})
+	store.add(&mioty.ULDataMessage{BsEui: scopedStation, RxTime: endpointRegistered.Add(-time.Hour).UnixNano()})
+	store.add(&mioty.ULDataMessage{BsEui: scopedStation, RxTime: endpointRegistered.Add(time.Minute).UnixNano()})
 	return New(store, window, stationtest.Directory(stationtest.Everyone{}), testPollInterval, testOverlap, streamwake.NewSignal(), testBatchSize, logger.NewNop()), store
 }
 

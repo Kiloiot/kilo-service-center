@@ -5,13 +5,14 @@
 
 import type {
   CreateEndpointRequest,
+  EndpointKeyOutcome,
   EndpointUI,
   UpdateEndpointRequest,
 } from "@api-types/api";
 
 import { formatEui, normalizeEui } from "@utils/eui";
 import { formatShortAddress } from "@utils/formatters";
-import { ENDPOINT_CARRIER_OFFSET_NONE } from "@constants/app";
+import { ENDPOINT_CARRIER_OFFSET_NONE, KEY_OUTCOME } from "@constants/app";
 import { ENDPOINT_FORM } from "@constants/messages";
 
 export interface EndpointFormValues {
@@ -134,7 +135,7 @@ export function applyEndpointSecurityChanges(
   ) {
     changes.appKey = form.applicationKey;
   } else if (form.removeApplicationKey) {
-    changes.appKey = null;
+    changes.clearApplicationKey = true;
   }
 }
 
@@ -270,4 +271,25 @@ export function buildCreateEndpointPayload(
     carrierOffset: carrierOffsetValue(formData.carrierOffset),
     deviceModelId: formData.deviceModelId || undefined,
   };
+}
+
+const KEY_OUTCOME_TEXT = {
+  [KEY_OUTCOME.SAVED]: ENDPOINT_FORM.MSG_KEY_SAVED,
+  [KEY_OUTCOME.UNCHANGED]: ENDPOINT_FORM.MSG_KEY_UNCHANGED,
+  [KEY_OUTCOME.CLEARED]: ENDPOINT_FORM.MSG_KEY_CLEARED,
+} as const;
+
+const KEY_LABEL = {
+  network: ENDPOINT_FORM.LABEL_NETWORK_KEY_NAME,
+  application: ENDPOINT_FORM.LABEL_APP_KEY_NAME,
+} as const;
+
+/** The message after a save: what became of each key it named. An unchanged key is not an error. */
+export function describeSavedEndpoint(
+  outcomes: readonly EndpointKeyOutcome[] = [],
+): string {
+  const keys = outcomes.map(
+    ({ key, outcome }) => `${KEY_LABEL[key]} ${KEY_OUTCOME_TEXT[outcome]}`,
+  );
+  return [ENDPOINT_FORM.MSG_ENDPOINT_UPDATED, ...keys].join(". ");
 }

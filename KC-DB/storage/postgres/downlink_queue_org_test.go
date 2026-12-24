@@ -115,3 +115,33 @@ func TestListTenantQueue_FiltersByTheHoldingStation(t *testing.T) {
 	assert.Empty(t, ids, "another tenant's station reveals none of its downlinks")
 	assert.Zero(t, count)
 }
+
+// TestDownlinkListings_ReportWhyACommandWaitsAndWhoProtectsIt: the queue and
+// results listings carry the hold reason code and the command source of the row.
+func TestDownlinkListings_ReportWhyACommandWaitsAndWhoProtectsIt(t *testing.T) {
+	repos, db, orgs := downlinkRepositoriesFixture(t)
+	seed := func(queID int64, status mioty.DLQueueStatus, hold *string, source string) {
+		_, err := db.Exec(`INSERT INTO downlink_queue (que_id, ep_eui, tenant_id, organization_id, payload, status, hold_reason, source_type, earliest_at)
+			VALUES ($1, $2, 321, $3, '\x01', $4, $5, $6, NULL)`, queID, mioty.EUI64Bytes(ackEndpointEUI), orgs[321], status, hold, source)
+		require.NoError(t, err)
+	}
+	reason := "no_definition"
+	seed(850201, mioty.DLQueueStatusPending, &reason, "application_center")
+	seed(850202, mioty.DLQueueStatusPending, nil, "kilocenter")
+	seed(850203, mioty.DLQueueStatusTransmitted, nil, "kilocenter")
+
+	queued, err := repos.DownlinkQueueReader.ListTenantQueue(t.Context(), 321, storage.DownlinkQueueFilter{}, 10, 0)
+	require.NoError(t, err)
+	results, _, err := repos.Downlinks.GetDownlinkResults(t.Context(), 321, nil, storage.DownlinkResultFilter{}, 10, 0)
+	require.NoError(t, err)
+
+	got := map[int64][2]string{}
+	for _, dl := range append(queued, results...) {
+		got[dl.QueID] = [2]string{dl.HoldReason, dl.SourceType}
+	}
+	assert.Equal(t, map[int64][2]string{
+		850201: {"no_definition", "application_center"},
+		850202: {"", "kilocenter"},
+		850203: {"", "kilocenter"},
+	}, got)
+}

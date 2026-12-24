@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jmoiron/sqlx"
+
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 
 	"github.com/Kiloiot/kilo-service-center/pkg/logger"
@@ -20,7 +22,8 @@ const archivedMessageColumns = `id, tenant_id, command_type, op_id, ep_eui, bs_e
 		snr, rssi, user_data, dl_open, response_exp, dl_ack, rx_duration, eq_snr, profile, mode, format,
 		subpackets, received_at, processed_at, created_at, updated_at, org_uuid, owner_tenant_id,
 		base_stations, duplicate, decoded_payload, blueprint_type_eui, blueprint_version_id,
-		decode_status, decode_error_code, nwk_sn_key, archived, archived_at, packet_cnt_reused, dl_window_claimed`
+		decode_status, decode_error_code, nwk_sn_key, archived, archived_at, packet_cnt_reused, dl_window_claimed,
+		session_number, decoded_payload_exact`
 
 // ArchivalService handles message archiving operations
 type ArchivalService struct {
@@ -45,6 +48,11 @@ func NewArchivalService(db *sql.DB, logger logger.Logger, clk clock.Clock) *Arch
 		db:     db,
 		logger: logger,
 	}
+}
+
+// PurgeEndedJoins deletes the joins that ended before the given time.
+func (s *ArchivalService) PurgeEndedJoins(ctx context.Context, endedBefore time.Time) (int64, error) {
+	return (&PendingJoinRepository{db: sqlx.NewDb(s.db, "postgres"), clock: s.clock}).PurgeEnded(ctx, endedBefore)
 }
 
 // ArchiveOldMessages archives messages older than the specified duration

@@ -76,3 +76,11 @@ func (r *ApplicationSessionKeyRepository) Save(ctx context.Context, key *models.
 	}
 	return nil
 }
+
+// Delete drops the endpoint's key chain.
+func (r *ApplicationSessionKeyRepository) Delete(ctx context.Context, tenantID, endpointID int64) error {
+	if _, err := r.db.ExecContext(ctx, sqlDropKeyChain, tenantID, endpointID); err != nil {
+		return fmt.Errorf("%s: %w", errWrapDropKeyChain, err)
+	}
+	return nil
+}

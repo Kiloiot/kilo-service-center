@@ -292,6 +292,22 @@ func (standingAttachments) DetachmentStands(context.Context, uint64, *time.Time)
 	return true, nil
 }
 
+func (standingAttachments) ConfirmStationAttachment(context.Context, models.StationConfirmation) (bool, error) {
+	return true, nil
+}
+
+func (standingAttachments) ForgetRemovedEndpoint(context.Context, int64, models.EUI) error {
+	return nil
+}
+
+func (standingAttachments) RecordStationMayHold(context.Context, models.StationMayHold) error {
+	return nil
+}
+
+func (standingAttachments) StationStateKnown(context.Context, int64) (bool, error) {
+	return true, nil
+}
+
 func (standingAttachments) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }
@@ -346,6 +362,7 @@ type repositoryDecider struct {
 	epStat    epStatBroadcaster
 	mu        sync.Mutex
 	decisions []AttachmentDecision
+	announced []AttachmentDecision
 }
 
 func (d *repositoryDecider) Decide(ctx context.Context, decision AttachmentDecision) (bool, error) {
@@ -377,6 +394,18 @@ func (d *repositoryDecider) Decide(ctx context.Context, decision AttachmentDecis
 		_ = d.epStat.BroadcastEPStatus(ctx, decision.TenantID, status)
 	}
 	return changed, nil
+}
+
+// Announce broadcasts the attach without recording anything, as the service center's decider does.
+func (d *repositoryDecider) Announce(ctx context.Context, decision AttachmentDecision) {
+	d.mu.Lock()
+	d.announced = append(d.announced, decision)
+	d.mu.Unlock()
+	status := &EPStatusData{EpEui: decision.EpEUI, EpStatus: decision.Status}
+	if decision.OverTheAir != nil && decision.OverTheAir.Status != nil {
+		status = decision.OverTheAir.Status
+	}
+	_ = d.epStat.BroadcastEPStatus(ctx, decision.TenantID, status)
 }
 
 // discardingEPStatusBroadcaster drops every epStat for tests that do not observe it.
@@ -608,6 +637,27 @@ func (s *Server) CallHandleStatusResponse(session *Session, msg *Message, data m
 // 	}
 // 	return nil
 // }
+
+// CallReissueStoredOperation reissues the stored operation of a resumed session, as the connect completion does.
+func (s *Server) CallReissueStoredOperation(session *Session, opID int64) error {
+	op, err := s.statusSvc.GetPendingOperation(session, opID)
+	if err != nil {
+		return err
+	}
+	return s.reissueResumedOperation(s.safeCtx(), session, op)
+}
+
+// EndpointQueueReclaims counts the reclaims of an endpoint's queue and fails them while Err is set.
+type EndpointQueueReclaims struct {
+	noopDownlinkReclaimer
+	Err   error
+	Count int
+}
+
+func (r *EndpointQueueReclaims) ReclaimEndpointQueue(context.Context, int64, uint64, uint64, time.Time) (int64, error) {
+	r.Count++
+	return 0, r.Err
+}
 
 // CallHandleAttachPropagateResponse exposes the unexported handleAttachPropagateResponse method for testing.
 func (s *Server) CallHandleAttachPropagateResponse(session *Session, msg *Message, data map[string]interface{}) error {

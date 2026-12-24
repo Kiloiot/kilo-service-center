@@ -69,6 +69,7 @@ func newFullyWiredServer(t *testing.T, reconciler AbandonedSessionReconciler) *S
 			Endpoints:         struct{ EndpointDirectory }{},
 			EndpointOwners:    struct{ EndpointOwnerResolver }{},
 			AttachPersistence: struct{ EndpointAttachmentPersistence }{},
+			Joins:             struct{ JoinReservations }{},
 			SessionKeys:       struct{ NetworkSessionKeySource }{},
 			Attachments:       struct{ PropagatedAttachmentStore }{},
 			ProtocolMessages:  struct{ ProtocolMessageStore }{},

@@ -37,6 +37,8 @@ const (
 	LogBSSCIConnectHandshakeNotCompleteDL = "Connect handshake not complete for downlink operation"
 	// LogBSSCIStartingNewSession indicates a new BSSCI session is starting
 	LogBSSCIStartingNewSession = "Starting new session"
+	// LogBSSCIResumeOperationsDisagree indicates the previous session records open operations its counters never issued, so a new session starts.
+	LogBSSCIResumeOperationsDisagree = "Resume refused: open operations disagree with the session counters, starting a new session"
 	// LogBSSCIResumingPreviousSession indicates a previous BSSCI session is being resumed
 	LogBSSCIResumingPreviousSession = "Resuming previous session"
 	// LogBSSCIResumingSessionWithPendingOps indicates session resume with pending operations
@@ -81,6 +83,9 @@ const (
 	LogBSSCIOperationIDBackwards = "Operation ID backwards"
 	// LogBSSCIOperationNotOpen is logged when a completion names no open base station operation
 	LogBSSCIOperationNotOpen = "Completion does not name an open base station operation"
+	// LogBSSCITrafficLimited is logged when a station's operation is refused for exceeding its traffic budget
+	LogBSSCITrafficLimited = "Base station operation refused: traffic budget exceeded"
+
 	// LogBSSCITooManyOpenOperations is logged when a connection exceeds its open-operation bound and is closed
 	LogBSSCITooManyOpenOperations = "Base station exceeded its open operations, closing connection"
 	// LogBSSCIConnectionPanicked is logged when a connection handler panics; only that connection ends
@@ -140,6 +145,17 @@ const (
 	LogBSSCISendingAttachPropagate = "Sending attach propagate"
 	// LogBSSCINoConnectedBaseStationsForAttachPropagate is a log message constant
 	LogBSSCINoConnectedBaseStationsForAttachPropagate = "No connected base stations available for attach propagate"
+	// LogBSSCIFailedToAdvanceSessionNumber reports a failed session number update of an attach.
+	LogBSSCIFailedToAdvanceSessionNumber = "Failed to count the completed attachment"
+	// LogBSSCIJoinNotAllowed reports an attach by an endpoint that does not join over the air.
+	LogBSSCIJoinNotAllowed = "Attach refused: the endpoint does not join over the air"
+	// LogBSSCIJoinHeldByAnotherStation reports an attach refused while another station holds the join.
+	LogBSSCIJoinHeldByAnotherStation = "Attach refused: another base station holds the join"
+	// LogBSSCIJoinCompletionFailed reports an attach complete whose join could not be written.
+	LogBSSCIJoinCompletionFailed = "Attach complete could not be written"
+	// LogBSSCIJoinNoLongerStands reports an attach complete for a join that ended before it.
+	LogBSSCIJoinNoLongerStands = "Attach complete ignored: the join no longer stands"
+
 	// LogBSSCIAttachCounterReplay is a log message constant for replay attack detection
 	LogBSSCIAttachCounterReplay = "Attach counter replay detected - incoming value not monotonic"
 	// LogBSSCIFailedToSendAttachPropagateComplete is a log message constant
@@ -168,6 +184,26 @@ const (
 
 	// LogBSSCIReceivedULDataCompletion is a log message constant
 	LogBSSCIReceivedULDataCompletion = "Received UL data completion"
+
+	// LogBSSCIFailedToDeleteStationAnswer is logged when the answer kept for a completed operation cannot be removed.
+	LogBSSCIFailedToDeleteStationAnswer = "Failed to delete the station answer of a completed operation"
+
+	// LogBSSCIFailedToDeleteDecidedTransmissions is logged when the cleanup of decided transmissions fails; it is tried again.
+	LogBSSCIFailedToDeleteDecidedTransmissions = "Failed to delete decided transmissions"
+	// LogBSSCIFailedToMatchKeptAcknowledgments is logged when the match of kept acknowledgments fails; it is tried again.
+	LogBSSCIFailedToMatchKeptAcknowledgments = "Failed to match kept acknowledgments"
+	// LogBSSCIKeptAcknowledgmentsMatched is logged when kept acknowledgments were matched to the results that arrived.
+	LogBSSCIKeptAcknowledgmentsMatched = "Matched kept acknowledgments to their command results"
+	// LogBSSCIHeldCommandHolderOffline is logged when a station that holds a command that must be taken back is not connected; the command stays with it and keeps the endpoint from the new rules.
+	LogBSSCIHeldCommandHolderOffline = "Station holding a command to take back is not connected; the command stays with it"
+	// LogBSSCIProvedJoinNotAnnounced is logged when the station that heard a join-proving reading is gone; the next synchronization repeats the announcement.
+	LogBSSCIProvedJoinNotAnnounced = "Join completed by a reading was not announced: its station is gone"
+	// LogBSSCIDecidedReadingOrganizationInvalid is logged when a decided reading carries an organization that is no UUID; its window is offered without one.
+	LogBSSCIDecidedReadingOrganizationInvalid = "Decided reading carries an invalid organization"
+	// LogBSSCIDecidedReadingHandOverFull is logged when the offer of a decided reading to a station is dropped; the command waits for the next window.
+	LogBSSCIDecidedReadingHandOverFull = "Hand-over of decided readings is full; offer dropped"
+	// LogBSSCIFailedToSettleTransmission is logged when deciding a transmission fails; it is tried again.
+	LogBSSCIFailedToSettleTransmission = "Failed to decide a transmission"
 	// LogBSSCIReceivedStringUserData is a log message constant
 	LogBSSCIReceivedStringUserData = "Received string userData, skipping (expected byte array or Numeric[])"
 	// LogBSSCIUnknownUserDataType is a log message constant
@@ -475,6 +511,10 @@ const (
 	LogBSSCIFailedToRecordEndpointAck = "Failed to record the endpoint acknowledgement of a downlink"
 	// LogBSSCIDownlinkAcknowledgedByEndpoint is logged when an uplink's dlAck acknowledges a transmitted downlink
 	LogBSSCIDownlinkAcknowledgedByEndpoint = "Downlink acknowledged by the endpoint"
+	// LogBSSCIKeptAcknowledgmentFailed is logged when the acknowledgment a reading kept could not be matched to the command whose result arrived
+	LogBSSCIKeptAcknowledgmentFailed = "Failed to match the acknowledgment kept with a reading to the command result"
+	// LogBSSCIKeptAcknowledgmentMatched is logged when a command result completed the acknowledgment a reading kept
+	LogBSSCIKeptAcknowledgmentMatched = "Command result matched the acknowledgment kept with a reading"
 	// LogBSSCIEndpointAckWithoutDownlink is logged when an uplink's dlAck matches no unacknowledged transmitted downlink
 	LogBSSCIEndpointAckWithoutDownlink = "Endpoint acknowledgement matches no transmitted downlink"
 	// LogBSSCIFailedToRecordDownlinkAckEvent is logged when the event of a downlink its endpoint acknowledged could not be recorded
@@ -783,8 +823,16 @@ const (
 	LogBSSCIDetachPropagateSuperseded = "Detach propagate skipped: the endpoint was attached by a later decision"
 	// LogBSSCIPropagateResponseUnmatched is logged when a propagate response answers no propagate in flight on its session.
 	LogBSSCIPropagateResponseUnmatched = "Propagate response ignored: no matching propagate in flight"
+	// LogBSSCIFailedToCheckAttachmentStands is logged when the standing of an answered attach propagate cannot be read.
+	LogBSSCIFailedToCheckAttachmentStands = "Failed to check that the answered attach propagate still stands"
+	// LogBSSCIFailedToRecordStationMayHold is logged when a station that took a decision no longer standing cannot be noted as holding it.
+	LogBSSCIFailedToRecordStationMayHold = "Failed to record that a base station may hold an endpoint it must not"
+	// LogBSSCIResumedOperationSuperseded is logged when a stored operation that no longer stands is not sent again on resume.
+	LogBSSCIResumedOperationSuperseded = "Stored operation no longer stands; replaced by an error on resume"
 	// LogBSSCIFailedToMarkAttachmentPropagated is logged when a completed attach propagate cannot move the endpoint's propagated time.
 	LogBSSCIFailedToMarkAttachmentPropagated = "Failed to record the completed attach propagate"
+	// LogBSSCIFailedToConfirmStationAttachment is logged when a station's answer to a propagate cannot be recorded.
+	LogBSSCIFailedToConfirmStationAttachment = "Failed to record the base station's answer to the propagate"
 	// LogBSSCIDetachSignatureValidationFailed is logged when detach signature validation failed.
 	LogBSSCIDetachSignatureValidationFailed = "Detach signature validation failed"
 	// LogBSSCIUnknownEndpointDetachRecordedForNoTenant is logged when a detach of an endpoint no tenant owns is answered but recorded for no tenant.

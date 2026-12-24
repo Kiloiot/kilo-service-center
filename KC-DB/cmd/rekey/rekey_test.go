@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -17,7 +16,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/Kiloiot/kilo-service-center/KC-DB/migrations"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/postgres"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/testsupport"
 	"github.com/Kiloiot/kilo-service-center/pkg/keycrypto"
@@ -492,28 +490,17 @@ func TestRekey_PerRowStatementsUseThePrimaryKeyIndex(t *testing.T) {
 	}
 }
 
-// migrationRunnerFor builds a runner over the per-test database.
-// rollBackTo steps the schema down from its head to target, counting the
-// migration versions in between so gaps in the numbering are not stepped
-// over, and returns the head it started from.
+// rollBackTo steps the schema down from its head to target and returns the head it started from.
 func rollBackTo(t *testing.T, runner *postgres.MigrationRunner, target uint) (head uint) {
 	t.Helper()
 	head, _, err := runner.Version(testutil.TestContext())
 	require.NoError(t, err)
-	names, err := fs.Glob(migrations.MigrationsFS, "*.up.sql")
+	_, err = runner.DownTo(testutil.TestContext(), postgres.DownRequest{To: target})
 	require.NoError(t, err)
-	steps := 0
-	for _, name := range names {
-		version, parseErr := strconv.ParseUint(strings.SplitN(name, "_", 2)[0], 10, 32)
-		require.NoError(t, parseErr, name)
-		if uint(version) > target && uint(version) <= head {
-			steps++
-		}
-	}
-	require.NoError(t, runner.Steps(testutil.TestContext(), -steps))
 	return head
 }
 
+// migrationRunnerFor builds a runner over the per-test database.
 func migrationRunnerFor(t *testing.T, dsn string) *postgres.MigrationRunner {
 	t.Helper()
 	cfg, err := testsupport.ParseDSN(dsn)
@@ -588,7 +575,8 @@ func TestMigration145_RequiresEmptyTablesAndRekeyResolves(t *testing.T) {
 	require.NoError(t, err)
 
 	// The populated tables must abort the migration.
-	require.Error(t, runner.Steps(ctx, 2), "migration 000145 must refuse populated tables")
+	_, err = runner.RunTo(ctx, 146)
+	require.Error(t, err, "migration 000145 must refuse populated tables")
 	require.NoError(t, runner.Force(ctx, 144))
 
 	// Reconcile: matching row deleted; inactive uncovered row migrated into
@@ -620,7 +608,8 @@ func TestMigration145_RequiresEmptyTablesAndRekeyResolves(t *testing.T) {
 
 	// Conflicted rows still block the migration until the operator resolves
 	// them (here: deleting them after reviewing the export).
-	require.Error(t, runner.Steps(ctx, 2), "conflicted rows must still block the drop")
+	_, err = runner.RunTo(ctx, 146)
+	require.Error(t, err, "conflicted rows must still block the drop")
 	require.NoError(t, runner.Force(ctx, 144))
 	_, err = db.Exec(`DELETE FROM endpoint_keys`)
 	require.NoError(t, err)
@@ -691,21 +680,6 @@ func TestUpgradeFromSchema142_MigratesTo143BeforeRekey(t *testing.T) {
 	assert.Equal(t, head, unchanged, "RunTo must never migrate down")
 }
 
-// rollBackTo142 returns a per-test database to the v1.3.0 schema and reports
-// the head version it came from.
-func rollBackTo142(t *testing.T, runner *postgres.MigrationRunner) uint {
-	t.Helper()
-	head, _, err := runner.Version(testutil.TestContext())
-	require.NoError(t, err)
-	// Migration numbers have gaps, so step down by version rather than by count.
-	for version := head; version > 142; {
-		require.NoError(t, runner.Steps(testutil.TestContext(), -1))
-		version, _, err = runner.Version(testutil.TestContext())
-		require.NoError(t, err)
-	}
-	return head
-}
-
 // assertHeldCleanAt143 proves an upgrade stopped at 000143 without leaving
 // golang-migrate dirty.
 func assertHeldCleanAt143(t *testing.T, runner *postgres.MigrationRunner) {
@@ -727,7 +701,7 @@ func TestMigrationRunner_HoldsPlaintextKeysAt143(t *testing.T) {
 	db, dsn := openTestDB(t)
 	ctx := testutil.TestContext()
 	runner := migrationRunnerFor(t, dsn)
-	head := rollBackTo142(t, runner)
+	head := rollBackTo(t, runner, 142)
 
 	seedTenant(t, db, 705)
 	seedEndpoint(t, db, 705, 0x08, fixtureKey(0x10), fixtureKey(0x20))
@@ -764,7 +738,7 @@ func TestMigrationRunner_EndpointKeyRowsHoldCleanAt143(t *testing.T) {
 	}
 	db, dsn := openTestDB(t)
 	runner := migrationRunnerFor(t, dsn)
-	rollBackTo142(t, runner)
+	rollBackTo(t, runner, 142)
 
 	seedTenant(t, db, 706)
 	epID := seedEndpoint(t, db, 706, 0x09, nil, nil)
@@ -791,7 +765,7 @@ func TestMigrationRunner_GateNamesEveryUnconvertedSurface(t *testing.T) {
 	db, dsn := openTestDB(t)
 	ctx := testutil.TestContext()
 	runner := migrationRunnerFor(t, dsn)
-	head := rollBackTo142(t, runner)
+	head := rollBackTo(t, runner, 142)
 	cipher := testCipher(t)
 
 	seedTenant(t, db, 710)

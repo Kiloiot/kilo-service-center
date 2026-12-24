@@ -17,6 +17,7 @@ import type {
   ErrorBucket,
   EventOperation,
   EventOutcome,
+  KeyOutcome,
   LocationSource,
   TimeRange,
 } from "@constants/app";
@@ -188,6 +189,12 @@ export interface ActivityPage {
 
 // Endpoint API Types
 // Uses epEui as primary identifier per gRPC contract
+/** What a save did with one key, as the service reports it. */
+export interface EndpointKeyOutcome {
+  key: "network" | "application";
+  outcome: KeyOutcome;
+}
+
 export interface EndpointAPI {
   epEui: string; // Primary identifier (was numeric id)
   name?: string;
@@ -204,6 +211,8 @@ export interface EndpointAPI {
   nwkSnKeySet?: boolean;
   /** An application key is stored; reads never carry the key. */
   appKeySet?: boolean;
+  /** What the last save did with each key it named; absent on reads. */
+  keyOutcomes?: EndpointKeyOutcome[];
   dualChan?: boolean;
   repetition?: boolean;
   wideCarrOff?: boolean;
@@ -223,6 +232,8 @@ export interface EndpointAPI {
   lastRssi?: number;
   lastSnr?: number;
   lastEqSnr?: number;
+  /** When the reading the last signal belongs to arrived. */
+  lastSignalAt?: Date;
   servingBsEui?: string;
 }
 
@@ -256,7 +267,8 @@ export interface UpdateEndpointRequest {
   name?: string;
   shAddr?: number; // Must be nonzero if provided (1-65535)
   nwkSnKey?: string; // 32-char hex, non-zero bytes
-  appKey?: string | null; // 32-char hex sets it, null removes the stored key
+  appKey?: string; // 32-char hex replaces the stored key
+  clearApplicationKey?: boolean; // removes the stored application key
   bidi?: boolean;
   preAttach?: boolean;
   dualChan?: boolean;
@@ -387,6 +399,8 @@ export interface EndpointUI {
   nwkSnKeySet?: boolean;
   /** An application key is stored; reads never carry the key. */
   appKeySet?: boolean;
+  /** What the last save did with each key it named; absent on reads. */
+  keyOutcomes?: EndpointKeyOutcome[];
   dualChan?: boolean;
   repetition?: boolean;
   wideCarrOff?: boolean;
@@ -403,6 +417,8 @@ export interface EndpointUI {
   lastRssi?: number;
   lastSnr?: number;
   lastEqSnr?: number;
+  /** When the reading the last signal belongs to arrived. */
+  lastSignalAt?: Date;
   servingBsEui?: string;
 }
 
@@ -490,6 +506,8 @@ export interface SCACIDownlinkQueueDTO {
   transmissionPacketCnt?: number;
   endpointAckedAt?: string; // ISO time the device acknowledged the transmitted downlink (BSSCI §5.10.1 dlAck)
   acceptedAt?: string; // ISO time bsEui accepted the downlink (BSSCI §5.12 dlDataQueRsp)
+  holdReason?: string; // Code of why a pending command waits; absent while nothing holds it
+  sourceType?: string; // Who protects the command: kilocenter or application_center
 }
 
 /** The SCACI §3.10.1 dlDataQue fields an operator composes or edits. */
@@ -555,8 +573,13 @@ export interface UplinkAPI {
   epEui: string;
   bsEui: string;
   packetCnt: number;
-  snr: number;
-  rssi: number;
+  /** Absent when no station of the company heard the reading. */
+  snr?: number;
+  rssi?: number;
+  /** True when no station of the company heard the reading: no station, signal or station time is shown. */
+  receptionHidden: boolean;
+  /** When the Service Center received the reading, Unix nanoseconds as a string; shown as the reading's time when no station time may be. */
+  arrivedAt?: string;
   dlOpen: boolean;
   responseExp: boolean;
   dlAck: boolean;
@@ -578,10 +601,11 @@ export interface UplinkUI {
   opId?: string;
   epEui: string;
   bsEui: string;
-  rxTime?: string; // Unix nanoseconds, carried as a string
+  rxTime?: string; // Unix nanoseconds, carried as a string; the arrival time of a reading no station of the company heard
   packetCnt: number;
-  snr: number;
-  rssi: number;
+  snr?: number;
+  rssi?: number;
+  receptionHidden: boolean;
   eqSnr?: number;
   dlOpen: boolean;
   responseExp: boolean;

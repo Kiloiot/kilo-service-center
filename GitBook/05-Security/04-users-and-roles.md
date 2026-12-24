@@ -32,7 +32,6 @@ endpoints or events.
 | Generate or renew the server certificate | Yes | -- | -- | -- |
 | Endpoints: list, view, register, edit, delete, attach and detach | Yes | -- | -- | Yes |
 | Endpoint network and application keys: see whether they are set | Yes | -- | -- | Yes |
-| Endpoint network and application keys: reveal them (recorded in the Audit Log) | Yes | -- | -- | Yes |
 | Endpoint application key: remove it (recorded in the Audit Log) | Yes | -- | -- | Yes |
 | Endpoint messages, events and downlinks | Yes | -- | -- | Yes |
 | Traffic: uplinks, downlink queue and results | Yes | -- | -- | Yes |
@@ -70,8 +69,8 @@ whether the refused Application Center belongs to a tenant: if it does, the
 event is a SCACI event of that tenant, so its endpoint managers see their own
 Application Center being refused; if it cannot be tied to any tenant, it is a
 security event of the platform tenant, which only administrators see.
-`endpoint.keys_revealed` and `endpoint.keys_removed` (someone revealing or
-removing an endpoint key) and `certificate.private_key_downloaded` (someone
+`endpoint.keys_removed` (someone removing an endpoint key; the retired
+`endpoint.keys_revealed` records of earlier versions stay readable) and `certificate.private_key_downloaded` (someone
 downloading a base station's private key) are audit events, so only
 administrators see them.
 
@@ -110,11 +109,12 @@ Key material is returned only to the role that manages it:
 - The **network session key** and **application key** of an endpoint are
   **masked** wherever the endpoint is shown or returned: in lists, on the
   detail and configuration pages, and in the edit dialog. You see only whether
-  each key is set. An Endpoint Manager or Admin can **reveal** a key on
-  request; every reveal is recorded in the Audit Log with who revealed which
-  key of which endpoint, never the key itself. The application key can also be
-  **removed** from the edit dialog, after a confirmation, when you save; the
-  removal is recorded in the Audit Log the same way. The network session key
+  each key is set. **No saved key is ever shown or returned**, to any role,
+  service account or API client. A key can be replaced by typing or
+  generating a new one, which you can copy while it is in the form. The
+  application key can also be **removed** from the edit dialog, after a
+  confirmation, when you save; the removal is recorded in the Audit Log with
+  who removed which key of which endpoint, never the key itself. The network session key
   is mandatory, so it can only be replaced.
 - A base station's **client certificate and private key** can be downloaded
   only by Base Station Managers and Admins, and a base station registered by
@@ -125,7 +125,7 @@ Key material is returned only to the role that manages it:
   or from the base station itself, it is no longer stored. Issue a new
   certificate if the key is lost. Every download is recorded in the Audit Log
   with who downloaded the key of which base station, never the key itself.
-- **No secret leaves unrecorded.** Revealing an endpoint key, downloading a
+- **No secret leaves unrecorded.** Downloading a
   base station's private key and creating an API key fail with an internal
   error, without the secret, when the Audit Log cannot record them. Try again
   once the database is available: the private key is still stored, and the

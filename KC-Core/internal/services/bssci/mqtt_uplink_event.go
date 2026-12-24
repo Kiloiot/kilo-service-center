@@ -12,12 +12,14 @@ import (
 // service center holds it once its reception window closed, with every
 // receiving base station, and the blueprint decode outcome.
 type mqttUplinkEvent struct {
+	ReadingID       string             `json:"readingId,omitempty"`
+	ReceivedAtUs    *int64             `json:"receivedAtUs,omitempty"`
 	EpEui           string             `json:"epEui"`
 	BsEui           string             `json:"bsEui,omitempty"`
-	RSSI            float64            `json:"rssi"`
-	SNR             float64            `json:"snr"`
+	RSSI            *float64           `json:"rssi,omitempty"`
+	SNR             *float64           `json:"snr,omitempty"`
 	EqSnr           *float64           `json:"eqSnr,omitempty"`
-	RxTime          int64              `json:"rxTime"`
+	RxTime          *int64             `json:"rxTime,omitempty"`
 	RxDuration      *int64             `json:"rxDuration,omitempty"`
 	Cnt             uint32             `json:"cnt"`
 	Data            []byte             `json:"data"`
@@ -56,10 +58,7 @@ func newMQTTUplinkEvent(msg *mioty.ULDataMessage) mqttUplinkEvent {
 	event := mqttUplinkEvent{
 		EpEui:           mioty.FormatEUI64Lower(msg.EpEui),
 		BsEui:           mqttStationEUI(msg.BsEui),
-		RSSI:            msg.RSSI,
-		SNR:             msg.SNR,
 		EqSnr:           msg.EqSnr,
-		RxTime:          msg.RxTime,
 		RxDuration:      msg.RxDuration,
 		Cnt:             msg.PacketCnt,
 		Data:            msg.UserData,
@@ -75,6 +74,13 @@ func newMQTTUplinkEvent(msg *mioty.ULDataMessage) mqttUplinkEvent {
 		DecodeStatus:    msg.DecodeStatus,
 		DecodeErrorCode: msg.DecodeErrorCode,
 		BlueprintType:   hex.EncodeToString(msg.BlueprintTypeEUI),
+	}
+	if !msg.ReceptionHidden {
+		event.RSSI, event.SNR, event.RxTime = &msg.RSSI, &msg.SNR, &msg.RxTime
+	}
+	if msg.IsReadingIdentity && msg.ID != "" && !msg.ReceivedAt.IsZero() {
+		arrived := msg.ReceivedAt.UnixMicro()
+		event.ReadingID, event.ReceivedAtUs = msg.ID, &arrived
 	}
 	if len(msg.DecodedPayload) > 0 {
 		event.DecodedPayload = msg.DecodedPayload

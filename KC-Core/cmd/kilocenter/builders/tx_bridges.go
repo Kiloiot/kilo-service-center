@@ -53,6 +53,17 @@ func (b endpointSessionTxBridge) Run(ctx context.Context, fn func(bssciservices.
 	return serviceTxError(err, bssciservices.ErrTxBegin, bssciservices.ErrTxCommit)
 }
 
+// joinTxBridge adapts the endpoint session transaction runner to the join
+// reservations' transaction runner port.
+type joinTxBridge struct {
+	run endpointSessionTxRun
+}
+
+func (b joinTxBridge) Run(ctx context.Context, fn func(bssciservices.JoinTx) error) error {
+	err := b.run(ctx, func(tx adapters.EndpointSessionOps) error { return fn(tx) })
+	return serviceTxError(err, bssciservices.ErrTxBegin, bssciservices.ErrTxCommit)
+}
+
 // scaciSessionTxBridge adapts the SCACI session transaction runner to the
 // session persistence's session creation port.
 type scaciSessionTxBridge struct {
@@ -62,6 +73,16 @@ type scaciSessionTxBridge struct {
 func (b scaciSessionTxBridge) Run(ctx context.Context, fn func(scaciservices.SessionCreationTx) error) error {
 	err := b.run(ctx, func(tx adapters.SCACISessionTx) error { return fn(tx) })
 	return serviceTxError(err, scaciservices.ErrTxBegin, scaciservices.ErrTxCommit)
+}
+
+// commandPreparationTxBridge adapts the command preparation transaction runner to the preparer's port.
+type commandPreparationTxBridge struct {
+	run func(ctx context.Context, fn func(adapters.DownlinkPreparationOps) error) error
+}
+
+func (b commandPreparationTxBridge) Run(ctx context.Context, fn func(bssciservices.CommandPreparationTx) error) error {
+	err := b.run(ctx, func(tx adapters.DownlinkPreparationOps) error { return fn(tx) })
+	return serviceTxError(err, bssciservices.ErrTxBegin, bssciservices.ErrTxCommit)
 }
 
 // serviceTxError maps the storage lifecycle sentinels onto a service's own,
@@ -81,5 +102,7 @@ func serviceTxError(err, serviceBegin, serviceCommit error) error {
 var (
 	_ blueprintservices.BlueprintTransactionRunner   = blueprintTxBridge{}
 	_ bssciservices.EndpointSessionTransactionRunner = endpointSessionTxBridge{}
+	_ bssciservices.JoinTransactionRunner            = joinTxBridge{}
 	_ scaciservices.SessionCreationRunner            = scaciSessionTxBridge{}
+	_ bssciservices.CommandPreparationRunner         = commandPreparationTxBridge{}
 )

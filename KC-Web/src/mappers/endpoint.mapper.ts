@@ -82,6 +82,7 @@ export function mapEndpoint(api: EndpointAPI): EndpointUI {
     carrierOffset: api.carrierOffset,
     nwkSnKeySet: api.nwkSnKeySet,
     appKeySet: api.appKeySet,
+    keyOutcomes: api.keyOutcomes,
     dualChan: api.dualChan,
     repetition: api.repetition,
     wideCarrOff: api.wideCarrOff,
@@ -91,6 +92,7 @@ export function mapEndpoint(api: EndpointAPI): EndpointUI {
     lastRssi: api.lastRssi,
     lastSnr: api.lastSnr,
     lastEqSnr: api.lastEqSnr,
+    lastSignalAt: api.lastSignalAt,
     servingBsEui: api.servingBsEui,
   };
 }

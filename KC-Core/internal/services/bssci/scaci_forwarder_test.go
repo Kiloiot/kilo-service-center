@@ -15,6 +15,7 @@ import (
 	pkgmioty "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/mioty" // EPStatus constants
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/scaci"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 )
@@ -336,6 +337,7 @@ func TestBSSCIToSCACIWiring(t *testing.T) {
 		everyStation(),
 		NewBackgroundWork(),
 		[]int{bssci.POSIX_ENOENT},
+		noKeptAcknowledgments{},
 	)
 	if err != nil {
 		t.Fatalf("NewBSSCIServices: %v", err)
@@ -366,4 +368,10 @@ func TestBSSCIToSCACIWiring(t *testing.T) {
 	if len(server.epStatus) != 1 || server.epStatus[0].EpEui != 0x22 {
 		t.Errorf("EPStatus did not reach the SCACI server: %+v", server.epStatus)
 	}
+}
+
+type noKeptAcknowledgments struct{}
+
+func (noKeptAcknowledgments) AcknowledgePending(context.Context, int64, uint64, int64) (*models.DownlinkAcknowledged, error) {
+	return nil, nil
 }

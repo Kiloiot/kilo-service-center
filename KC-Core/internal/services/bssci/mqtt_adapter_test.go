@@ -6,6 +6,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-MQTT/pkg/mqtt"
@@ -170,6 +171,36 @@ func TestMQTTAdapter_PublishUplink_ReportsWhyAPayloadWasNotDecoded(t *testing.T)
 	assert.Equal(t, "blueprint.decode.payload_too_short", payload["decodeErrorCode"])
 	assert.NotContains(t, payload, "decodedPayload")
 	assert.NotContains(t, payload, "blueprintTypeEui")
+}
+
+func TestMQTTAdapter_PublishUplink_ReadingIdentityComesAsAPairOrNotAtAll(t *testing.T) {
+	t.Parallel()
+	arrived := time.Date(2026, 12, 24, 10, 0, 0, 123456000, time.UTC)
+	cases := map[string]struct {
+		msg      mioty.ULDataMessage
+		identity bool
+	}{
+		"a reading carries both":                                 {mioty.ULDataMessage{ID: "6f1c2d3e-0000-4000-8000-000000000001", ReceivedAt: arrived, IsReadingIdentity: true}, true},
+		"a delivery queued before the update keeps its old form": {mioty.ULDataMessage{ID: "42", ReceivedAt: arrived}, false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			mock := &mockDeviceEventPublisher{}
+			tc.msg.EpEui, tc.msg.BsEui = 1, 2
+
+			require.NoError(t, NewMQTTAdapter(mock).PublishUplink(testutil.TestContext(), "org", &tc.msg))
+
+			var payload map[string]interface{}
+			require.NoError(t, json.Unmarshal(mock.lastCall().Payload, &payload))
+			if !tc.identity {
+				assert.NotContains(t, payload, "readingId")
+				assert.NotContains(t, payload, "receivedAtUs")
+				return
+			}
+			assert.Equal(t, tc.msg.ID, payload["readingId"])
+			assert.EqualValues(t, arrived.UnixMicro(), payload["receivedAtUs"])
+		})
+	}
 }
 
 func TestMQTTAdapter_PublishUplink_ZeroPaddedEUI(t *testing.T) {

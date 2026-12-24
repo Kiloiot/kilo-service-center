@@ -15,6 +15,7 @@ import (
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 )
 
@@ -96,6 +97,7 @@ func insertQueuedDownlink(ctx context.Context, tx *sqlx.Tx, downlink *storage.Do
 		downlink.ResponseExp, downlink.ResponsePrio, downlink.DlWindReq, downlink.ExpOnly,
 		downlink.DlRxStatQry, userDataJSON, applicationQueueIDParam(downlink.ACQueID),
 		enqueuedAt, enqueuedAt.Add(lifetime), optionalEUIParam(downlink.ACEUI), downlink.Ref, deadline,
+		queuedSourceType(downlink), downlink.SourceRevision,
 	).Scan(&downlink.ID, &downlink.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("%s: %w", errWrapEnqueueDownlink, classifyEnqueueError(err))
@@ -113,15 +115,23 @@ const sqlEnqueueDownlink = `
 		que_id, cnt_depend, packet_cnt, format,
 		response_exp, response_prio, dl_wind_req, exp_only,
 		dl_rx_stat_qry, user_data, ac_que_id, created_at, earliest_at, latest_at,
-		ac_eui, ref
+		ac_eui, ref, source_type, source_revision
 	) VALUES (
 		$1, $2, $3, $4,
 		$5, $6, $7, $8,
 		$9, $10, $11, $12,
 		$13, $14, $15, $16,
 		$17, $18, $19, $20, $20, LEAST($21::timestamptz, $24::timestamptz),
-		$22, NULLIF($23::text, '')
+		$22, NULLIF($23::text, ''), $25, $26
 	) RETURNING id, created_at`
+
+// queuedSourceType is who protects the command; KiloCenter unless the caller named the source.
+func queuedSourceType(downlink *storage.DownlinkMessage) string {
+	if downlink.SourceType == "" {
+		return string(models.SourceKiloCenter)
+	}
+	return downlink.SourceType
+}
 
 // optionalEUIParam renders a nullable EUI column; nil is NULL.
 func optionalEUIParam(eui *uint64) interface{} {

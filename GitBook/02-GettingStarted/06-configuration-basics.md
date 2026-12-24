@@ -94,6 +94,33 @@ A station refuses the revoke of a downlink it does not hold with a BSSCI error, 
 
 In the Helm chart the keys are `kcCore.config.protocol.downlinkExpiry.lifetime`, `sweepInterval`, `batchSize` and `revokeNotHeldCodes`.
 
+## Station and Traffic Limits
+
+Both limits are off by default: KiloCenter counts and refuses nothing until you set a number.
+
+`general.station_limit_per_company` is the most base stations one company may register (environment variable `KILOCENTER_GENERAL_STATION_LIMIT_PER_COMPANY`). `0` means no limit. Registering a station beyond the limit is refused with "Station limit reached"; the Base Stations page shows how many stations the company holds and the limit (for example "3 base stations of 10"). A company that already holds more stations than a newly set limit keeps all of them and can register no more until it is below the limit again. Two stations registered at the same moment cannot both take the last free place.
+
+`protocol.traffic_limit` budgets, per base station, the operations a station opens, in three classes: `uplink` (uplink data), `attach` (attach and detach) and `report` (ping, downlink results and downlink reception reports). Each class has `per_second` (how fast a station's budget refills) and `burst` (how many operations it may send at once):
+
+```yaml
+protocol:
+  traffic_limit:
+    enforce: false     # true refuses operations over budget; false only counts them
+    uplink:
+      per_second: 0    # 0 sets no threshold for the class
+      burst: 0
+    attach:
+      per_second: 0
+      burst: 0
+    report:
+      per_second: 0
+      burst: 0
+```
+
+A class with `per_second` above 0 needs a `burst` of at least 1. While `enforce` is false nothing is refused: the metric `kilocenter_station_frames_total{class,outcome}` counts operations as `admitted`, or `would_refuse` when they exceeded the budget, so you can see what enforcement would refuse before you switch it on. With `enforce` true, an operation over budget is answered with a BSSCI error (POSIX `EAGAIN`) that the station acknowledges as usual, and the connection stays open. The operation is not handled: a refused uplink (`ulData`) is not stored, so that reading is lost unless the station sends it again. Check `would_refuse` before switching `enforce` on. Acknowledgments, completions and errors of operations that are already open are never counted or refused, so the station and the service center never disagree about which operations are open. The environment variables follow the keys, for example `KILOCENTER_PROTOCOL_TRAFFIC_LIMIT_UPLINK_PER_SECOND`.
+
+In the Helm chart the keys are `kcCore.config.stationLimitPerCompany` and `kcCore.config.protocol.trafficLimit`.
+
 ## Application Center Session Resumption
 
 When an Application Center loses its SCACI connection, its session stays resumable. Every uplink (`ulData`), endpoint status (`epStat`) and result of a downlink it queued (`dlDataRes`) produced while it is disconnected is kept for that session and sent when the Application Center resumes it (`snResume` true), before anything new, with operation IDs that continue from before the loss. This also holds across a KC-Core restart. An Application Center that starts a new session instead receives none of it.
@@ -108,6 +135,20 @@ protocol:
 ```
 
 When a session already holds that many operations, the next one ends its resumability: the service center discards the session, and the Application Center starts a new session when it reconnects. Uplinks and downlink results remain available through MQTT and the API. In the Helm chart the key is `kcCore.config.scaci.resumeMaxPendingOperations`.
+
+## Which Base Stations Get a Pre-Attached Endpoint's Permanent Key
+
+On the new endpoint rules (`protocol.new_endpoint_rules: active`), a pre-attached endpoint is sent to base stations with its permanent network key. `protocol.permanent_network_key_scope` says which base stations get it:
+
+```yaml
+protocol:
+  permanent_network_key_scope: all_stations   # or owner_stations
+```
+
+- `all_stations` (default): every connected base station, whichever company owns it.
+- `owner_stations`: only the base stations of the company that owns the endpoint. A base station of another company is not sent it, and one that already holds it is sent a detach at its next synchronization.
+
+A change takes effect at each base station's next synchronization, which runs whenever the station connects. After updating KiloCenter, every base station that reconnects with its previous session is sent all its endpoint attachments once, and commands it held for those endpoints wait and are sent again once. The previous rules are not affected by this setting, and an application key is never sent to a base station.
 
 ## Default Credentials
 

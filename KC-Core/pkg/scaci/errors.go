@@ -94,6 +94,7 @@ const (
 	errFmtDuplicateCommandSpec            = "duplicate command spec: %s"
 	errFmtStartListener                   = "SCACI listener: %w"
 	errFmtMarshalResponse                 = "failed to marshal response: %w"
+	errFmtReplayStationSight              = "resolve the stations of a recorded answer: %w"
 	errFmtScaciNewServer                  = "scaci.NewServer: %s"
 	errFmtScaciNewServerCause             = "scaci.NewServer: %w"
 	errFmtACOpIDMustIncrement             = "AC opId must increment (current: %d, got: %d)"

@@ -14,6 +14,7 @@ data:
       log_level: {{ .Values.kcCore.config.logLevel | quote }}
       log_format: {{ .Values.kcCore.config.logFormat | quote }}
       health_check_port: {{ .Values.kcCore.config.health.port }}
+      station_limit_per_company: {{ .Values.kcCore.config.stationLimitPerCompany }}
 
     protocol:
       bsci_port: {{ .Values.kcCore.config.bssci.port }}
@@ -33,6 +34,16 @@ data:
         ca_file: "/app/certificates/ca.crt"
         min_version: {{ .Values.kcCore.config.scaci.tlsMinVersion | quote }}
       scaci_resume_max_pending_operations: {{ .Values.kcCore.config.scaci.resumeMaxPendingOperations }}
+      new_endpoint_rules: {{ .Values.kcCore.config.protocol.newEndpointRules | quote }}
+      permanent_network_key_scope: {{ .Values.kcCore.config.protocol.permanentNetworkKeyScope | quote }}
+      traffic_limit:
+        enforce: {{ .Values.kcCore.config.protocol.trafficLimit.enforce }}
+        {{- range $class := list "uplink" "attach" "report" }}
+        {{- $budget := index $.Values.kcCore.config.protocol.trafficLimit $class }}
+        {{ $class }}:
+          per_second: {{ $budget.perSecond }}
+          burst: {{ $budget.burst }}
+        {{- end }}
       ack_timeout: {{ .Values.kcCore.config.protocol.ackTimeout }}
       duplicate_window: {{ .Values.kcCore.config.protocol.duplicateWindow }}
       delivery:

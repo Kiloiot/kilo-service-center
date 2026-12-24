@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"strconv"
+	"time"
 
 	miotyformat "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
@@ -12,7 +13,9 @@ import (
 )
 
 // uplinkExportRow is one uplink of a message export: the SCACI §3.8.1 ulData
-// fields of its first reception. 64-bit identifiers and the nanosecond
+// fields of its first reception and the time KiloCenter first received it
+// (receivedAt, which the clock of no station moves); a reading no station of the viewer heard
+// has no station time and no signal, empty and not zero. 64-bit identifiers and the nanosecond
 // reception time are strings, so JSON readers keep every digit; EUIs and the
 // payload read as hex, as the web interface shows them.
 type uplinkExportRow struct {
@@ -21,10 +24,11 @@ type uplinkExportRow struct {
 	EpEui       string            `json:"epEui"`
 	BsEui       string            `json:"bsEui"`
 	RxTime      string            `json:"rxTime"`
+	ReceivedAt  string            `json:"receivedAt"`
 	RxDuration  *int64            `json:"rxDuration"`
 	PacketCnt   uint32            `json:"packetCnt"`
-	SNR         float64           `json:"snr"`
-	RSSI        float64           `json:"rssi"`
+	SNR         *float64          `json:"snr"`
+	RSSI        *float64          `json:"rssi"`
 	EqSnr       *float64          `json:"eqSnr"`
 	Profile     *string           `json:"profile"`
 	Mode        *string           `json:"mode"`
@@ -38,16 +42,17 @@ type uplinkExportRow struct {
 }
 
 func newUplinkExportRow(m *mioty.ULDataMessage) uplinkExportRow {
-	return uplinkExportRow{
+	row := uplinkExportRow{
 		ID:          m.ID,
 		OpID:        strconv.FormatInt(m.OpId, 10),
 		EpEui:       mioty.FormatEUI64(m.EpEui),
 		BsEui:       exportStation(m.BsEui),
 		RxTime:      miotyformat.FormatTimestampRFC3339(m.RxTime),
+		ReceivedAt:  m.ReceivedAt.UTC().Format(time.RFC3339Nano),
 		RxDuration:  m.RxDuration,
 		PacketCnt:   m.PacketCnt,
-		SNR:         m.SNR,
-		RSSI:        m.RSSI,
+		SNR:         &m.SNR,
+		RSSI:        &m.RSSI,
 		EqSnr:       m.EqSnr,
 		Profile:     m.Profile,
 		Mode:        m.Mode,
@@ -59,6 +64,10 @@ func newUplinkExportRow(m *mioty.ULDataMessage) uplinkExportRow {
 		UserData:    miotyformat.FormatUserDataHex(m.UserData),
 		Subpackets:  m.Subpackets,
 	}
+	if m.ReceptionHidden {
+		row.RxTime, row.SNR, row.RSSI = "", nil, nil
+	}
+	return row
 }
 
 // csvRecord lists the row in ExportCSVHeaders order; an absent
@@ -73,9 +82,9 @@ func (r uplinkExportRow) csvRecord() ([]string, error) {
 		subpackets = string(text)
 	}
 	return []string{
-		r.ID, r.OpID, r.EpEui, r.BsEui, r.RxTime, optionalInt(r.RxDuration),
+		r.ID, r.OpID, r.EpEui, r.BsEui, r.RxTime, r.ReceivedAt, optionalInt(r.RxDuration),
 		strconv.FormatUint(uint64(r.PacketCnt), 10),
-		miotyformat.FormatFloat2Dec(r.SNR), miotyformat.FormatFloat2Dec(r.RSSI), optionalFloat(r.EqSnr),
+		optionalFloat(r.SNR), optionalFloat(r.RSSI), optionalFloat(r.EqSnr),
 		optionalString(r.Profile), optionalString(r.Mode), optionalFormat(r.Format),
 		strconv.FormatBool(r.DlOpen), strconv.FormatBool(r.ResponseExp), strconv.FormatBool(r.DlAck),
 		strconv.FormatBool(r.Duplicate), r.UserData, subpackets,
