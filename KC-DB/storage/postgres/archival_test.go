@@ -211,13 +211,13 @@ func TestArchivalScheduler_NightlyRunSucceedsOnTheMigratedSchema(t *testing.T) {
 	db, cleanup := SetupPostgresContainer(t)
 	defer cleanup()
 	createTestTenant(t, db, 101, "TestTenantArchivalSchedule")
+	clk := fixedClock{now: time.Date(2026, time.December, 16, schedulerTestHour, 30, 0, 0, time.UTC)}
 	insertArchivalMessage(t, db, archivalMessageParams{
 		TenantID: 101, EpEUI: 0x70B3D56770111599, BsEUI: 0x70B3D59CD00009E6,
-		ReceivedAt: time.Now().Add(-100 * 24 * time.Hour),
+		ReceivedAt: clk.now.Add(-100 * 24 * time.Hour),
 	})
 
 	log := newErrorRecordingLogger()
-	clk := fixedClock{now: time.Date(2026, time.December, 16, schedulerTestHour, 30, 0, 0, time.UTC)}
 	scheduler := NewArchivalScheduler(NewArchivalService(db.DB, log, clk), log, ArchivalConfig{
 		MessageRetentionDays: defaultMessageRetentionDays,
 		MessageArchivalHour:  schedulerTestHour,
