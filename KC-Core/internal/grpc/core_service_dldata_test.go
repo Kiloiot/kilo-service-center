@@ -268,8 +268,8 @@ func (f *fakeBasestationSvc) Update(_ context.Context, _ *models.BaseStation) (*
 func (f *fakeBasestationSvc) Delete(_ context.Context, _ []byte, _ int64) (*models.BaseStation, error) {
 	return &models.BaseStation{}, nil
 }
-func (f *fakeBasestationSvc) List(_ context.Context, _ int64, _, _ int) ([]*models.BaseStation, error) {
-	return nil, nil
+func (f *fakeBasestationSvc) List(_ context.Context, _ int64, _, _ int) ([]*models.BaseStation, int64, error) {
+	return nil, 0, nil
 }
 
 func (f *fakeBasestationSvc) UpdateEUI(_ context.Context, _ int64, _, _ []byte) (*models.BaseStation, error) {
@@ -380,7 +380,7 @@ func TestSendDownlink_ValidPacketCounters(t *testing.T) {
 			svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 				Log:          logger.NewNop(),
 				Audit:        &captureAuditRecorder{},
-				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
+				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}},
 				BaseStations: BaseStationHandlerDeps{BaseStations: &fakeBasestationSvc{}, Stats: storage, StatusReq: &fakeStatusReq{}, Ping: &fakePingCmd{}, Sessions: &fakeSessionDirectory{}},
 				Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: &fakeEndpointSvc{}, messages: &fakeMessageSvc{}}),
 				ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},
@@ -473,7 +473,7 @@ func TestSendDownlink_NegativePacketCounter(t *testing.T) {
 			svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 				Log:          logger.NewNop(),
 				Audit:        &captureAuditRecorder{},
-				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
+				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}},
 				BaseStations: BaseStationHandlerDeps{BaseStations: &fakeBasestationSvc{}, Stats: storage, StatusReq: &fakeStatusReq{}, Ping: &fakePingCmd{}, Sessions: &fakeSessionDirectory{}},
 				Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: &fakeEndpointSvc{}, messages: &fakeMessageSvc{}}),
 				ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},
@@ -555,7 +555,7 @@ func TestSendDownlink_OverflowPacketCounter(t *testing.T) {
 			svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 				Log:          logger.NewNop(),
 				Audit:        &captureAuditRecorder{},
-				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
+				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}},
 				BaseStations: BaseStationHandlerDeps{BaseStations: &fakeBasestationSvc{}, Stats: storage, StatusReq: &fakeStatusReq{}, Ping: &fakePingCmd{}, Sessions: &fakeSessionDirectory{}},
 				Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: &fakeEndpointSvc{}, messages: &fakeMessageSvc{}}),
 				ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},
@@ -642,7 +642,7 @@ func TestSendDownlink_MixedValidInvalid(t *testing.T) {
 			svc, err := NewCoreService(withRequiredTestDeps(CoreServiceDeps{
 				Log:          logger.NewNop(),
 				Audit:        &captureAuditRecorder{},
-				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}},
+				Endpoints:    EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{}, Clock: clock.SystemClock{}},
 				BaseStations: BaseStationHandlerDeps{BaseStations: &fakeBasestationSvc{}, Stats: storage, StatusReq: &fakeStatusReq{}, Ping: &fakePingCmd{}, Sessions: &fakeSessionDirectory{}},
 				Downlinks:    downlinkHandlerDeps(t, downlinkFakes{endpoints: &fakeEndpointSvc{}, messages: &fakeMessageSvc{}}),
 				ULTransmit:   ULTransmitHandlerDeps{Scheduler: &fakeULScheduler{}},

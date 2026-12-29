@@ -72,16 +72,23 @@ type Reader interface {
 	ListErrorGroups(ctx context.Context, filter models.ErrorGroupFilter) ([]*models.EventErrorGroup, int64, error)
 }
 
+// EventView shows stored events the way the caller may see them.
+type EventView interface {
+	Events(ctx context.Context, tenantID int64, rows []*models.SystemEvent) ([]*models.SystemEvent, error)
+	SearchedAsSeen(ctx context.Context, tenantID int64) []string
+}
+
 // Service implements grpcservices.ErrorGroupService.
 type Service struct {
 	reader Reader
+	view   EventView
 	clock  clock.Clock
 	logger logger.Logger
 }
 
 // New creates the error-group service.
-func New(reader Reader, clk clock.Clock, log logger.Logger) *Service {
-	return &Service{reader: reader, clock: clk, logger: log}
+func New(reader Reader, view EventView, clk clock.Clock, log logger.Logger) *Service {
+	return &Service{reader: reader, view: view, clock: clk, logger: log}
 }
 
 // List returns one page of a bucket's failure groups, newest first.
@@ -103,6 +110,7 @@ func (s *Service) List(ctx context.Context, tenantID int64, bucket string, windo
 		Severities:           selection.severities,
 		EventTypePrefixes:    selection.eventTypePrefixes,
 		IncludeSCACIFailures: selection.scaciFailures,
+		WholeTypes:           s.view.SearchedAsSeen(ctx, tenantID),
 		From:                 from,
 		To:                   to,
 		Limit:                limit,
@@ -112,14 +120,18 @@ func (s *Service) List(ctx context.Context, tenantID int64, bucket string, windo
 		s.logger.ErrorContext(ctx, LogListErrorGroupsFailed, logger.FieldTenantID, tenantID, logger.FieldError, err)
 		return nil, 0, fmt.Errorf("%s: %w", errCtxListErrorGroups, err)
 	}
+	seen, err := s.newestOccurrences(ctx, tenantID, groups)
+	if err != nil {
+		return nil, 0, err
+	}
 	result := make([]*grpcservices.ErrorGroup, len(groups))
 	for i, g := range groups {
 		result[i] = &grpcservices.ErrorGroup{
 			Bucket:     bucket,
 			EventType:  g.EventType,
 			Code:       g.Code,
-			Message:    g.Message,
-			SourceName: g.SourceName,
+			Message:    seen[i].Description,
+			SourceName: seen[i].SourceName,
 			FirstSeen:  g.FirstSeen,
 			LastSeen:   g.LastSeen,
 			Count:      g.Count,
@@ -127,6 +139,19 @@ func (s *Service) List(ctx context.Context, tenantID int64, bucket string, windo
 		}
 	}
 	return result, total, nil
+}
+
+// newestOccurrences is the newest event of each group as the caller may see it.
+func (s *Service) newestOccurrences(ctx context.Context, tenantID int64, groups []*models.EventErrorGroup) ([]*models.SystemEvent, error) {
+	newest := make([]*models.SystemEvent, len(groups))
+	for i, g := range groups {
+		newest[i] = &models.SystemEvent{EventType: g.EventType, Description: g.Message, SourceType: g.SourceType, SourceName: g.SourceName, Details: g.Details}
+	}
+	seen, err := s.view.Events(ctx, tenantID, newest)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errCtxListErrorGroups, err)
+	}
+	return seen, nil
 }
 
 // resolveWindow fills missing bounds from the default lookback and rejects

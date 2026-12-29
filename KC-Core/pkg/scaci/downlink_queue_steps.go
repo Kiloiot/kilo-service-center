@@ -165,6 +165,11 @@ func (s *Server) persistQueuedDownlink(ctx context.Context, dlMsg *storage.Downl
 	case errors.Is(err, storage.ErrDownlinkDeadlineElapsed):
 		s.logger.WarnContext(ctx, LogSCACIDownlinkDeadlineElapsed, logger.FieldEpEui, dlMsg.EPEUI)
 		return 0, errDownlinkDeadlineElapsed, POSIX_ETIMEDOUT
+	case errors.Is(err, storage.ErrPayloadExceedsLimit):
+		s.logger.WarnContext(ctx, LogSCACIDownlinkPayloadExceedsProtectionLimit,
+			logger.FieldQueID, valueOr(dlMsg.ACQueID),
+			logger.FieldError, err)
+		return 0, errDLPayloadTooLarge, POSIX_EINVAL
 	case errors.Is(err, storage.ErrInvalidInput):
 		s.logger.WarnContext(ctx, LogSCACIInvalidDownlinkPayload,
 			logger.FieldQueID, valueOr(dlMsg.ACQueID),

@@ -8,6 +8,8 @@ general:
   log_level: "info"
   log_format: "json"
   health_check_port: 8086
+  # Most base stations one company may register; 0 counts them and refuses none.
+  station_limit_per_company: 0
 
 protocol:
   # Base Station Service Center Interface (BSSCI)
@@ -32,6 +34,10 @@ protocol:
   # Operations a disconnected Application Center session holds for its resume;
   # one more ends the session's resumability.
   scaci_resume_max_pending_operations: 10000
+
+  # Rules a newly registered endpoint starts on: previous, or active once every endpoint here moved.
+  new_endpoint_rules: "previous"
+  permanent_network_key_scope: "all_stations"
 
   # Protocol parameters
   ack_timeout: 5000

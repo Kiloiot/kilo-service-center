@@ -5,12 +5,10 @@
 
 import React from "react";
 
-import { useRevealEndpointKey } from "@hooks";
 import { Box, Checkbox, FormControlLabel } from "@mui/material";
 import Grid from "@mui/material/Grid";
 import Tooltip from "@mui/material/Tooltip";
 
-import { ENDPOINT_KEY } from "@constants/app";
 import { ENDPOINT_FORM } from "@constants/messages";
 import { InfoIcon } from "@theme/icons";
 import { componentSpacing } from "@theme/index";
@@ -155,13 +153,11 @@ interface KeyRemoval {
 const KEY_FIELDS = [
   {
     field: "networkKey",
-    key: ENDPOINT_KEY.NETWORK,
     label: ENDPOINT_FORM.LABEL_NETWORK_KEY,
     helper: ENDPOINT_FORM.HELPER_NETWORK_KEY,
   },
   {
     field: "applicationKey",
-    key: ENDPOINT_KEY.APPLICATION,
     label: ENDPOINT_FORM.LABEL_APP_KEY,
     helper: ENDPOINT_FORM.HELPER_APP_KEY,
   },
@@ -169,12 +165,12 @@ const KEY_FIELDS = [
 
 /**
  * Network key and application key fields, masked and generatable; a key the
- * endpoint has stored is revealed on request and only then copyable.
+ * endpoint has stored is never shown, only replaced or, for the application
+ * key, removed.
  */
 export const SecurityKeyFields: React.FC<SecurityKeyFieldsProps> = ({
   form,
 }) => {
-  const reveal = useRevealEndpointKey();
   const generators = {
     networkKey: form.generateNetworkKey,
     applicationKey: form.generateApplicationKey,
@@ -188,10 +184,9 @@ export const SecurityKeyFields: React.FC<SecurityKeyFieldsProps> = ({
       remove: form.removeApplicationKey,
     },
   };
-  const epEui = form.storedEpEui;
   return (
     <>
-      {KEY_FIELDS.map(({ field, key, label, helper }) => {
+      {KEY_FIELDS.map(({ field, label, helper }) => {
         const removal = removals[field];
         const stored = form.storedKeys.has(field) && !removal?.removed;
         return (
@@ -202,11 +197,7 @@ export const SecurityKeyFields: React.FC<SecurityKeyFieldsProps> = ({
             label={label}
             helper={helper}
             onGenerate={generators[field]}
-            onReveal={
-              epEui && stored
-                ? () => reveal.mutateAsync({ epEui, key })
-                : undefined
-            }
+            stored={stored}
             onRemove={stored ? removal?.remove : undefined}
             removed={removal?.removed}
           />

@@ -50,11 +50,12 @@ func TestTransactionalCreate_DefaultsOwnerTenantID(t *testing.T) {
 
 	// Create DB wrapper
 	storage := &DB{
-		clock:  clock.SystemClock{},
-		conn:   db.DB,
-		sqlxDB: db,
-		log:    log,
-		cipher: testsupport.TestCipher(),
+		clock:            clock.SystemClock{},
+		conn:             db.DB,
+		sqlxDB:           db,
+		log:              log,
+		cipher:           testsupport.TestCipher(),
+		newEndpointRules: models.RulesPrevious,
 	}
 
 	// Begin transaction
@@ -117,11 +118,12 @@ func TestTransactionalCreate_PreservesExplicitOwnerTenantID(t *testing.T) {
 
 	// Create DB wrapper
 	storage := &DB{
-		clock:  clock.SystemClock{},
-		conn:   db.DB,
-		sqlxDB: db,
-		log:    log,
-		cipher: testsupport.TestCipher(),
+		clock:            clock.SystemClock{},
+		conn:             db.DB,
+		sqlxDB:           db,
+		log:              log,
+		cipher:           testsupport.TestCipher(),
+		newEndpointRules: models.RulesPrevious,
 	}
 
 	// Begin transaction
@@ -182,11 +184,12 @@ func TestTransactionalGet_ReturnsOwnerTenantID(t *testing.T) {
 
 	// Create DB wrapper
 	storage := &DB{
-		clock:  clock.SystemClock{},
-		conn:   db.DB,
-		sqlxDB: db,
-		log:    log,
-		cipher: testsupport.TestCipher(),
+		clock:            clock.SystemClock{},
+		conn:             db.DB,
+		sqlxDB:           db,
+		log:              log,
+		cipher:           testsupport.TestCipher(),
+		newEndpointRules: models.RulesPrevious,
 	}
 
 	// Begin transaction and use Get

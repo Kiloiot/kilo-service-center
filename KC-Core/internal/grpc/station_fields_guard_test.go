@@ -46,6 +46,8 @@ var receptionDerivedFields = []protoreflect.FullName{
 	"kilocenter.api.v1.BaseStationMessage.duplicate",
 	"kilocenter.api.v1.Message.op_id",
 	"kilocenter.api.v1.BaseStationMessage.op_id",
+	"kilocenter.api.v1.Message.reception_hidden",
+	"kilocenter.api.v1.EndPoint.last_signal_at",
 	"kilocenter.api.v1.Event.source_name",
 	"kilocenter.api.v1.Event.title",
 	"kilocenter.api.v1.Event.description",
@@ -89,6 +91,8 @@ var stationFieldProofs = map[protoreflect.FullName]stationFieldProof{
 	"kilocenter.api.v1.BaseStationMessage.duplicate":           proven("TestUplinks_DuplicateFlagCountsOnlyWhatTheTenantSees", "TestUplink_TwoForeignReceptionsAreNotADuplicateToTheViewer"),
 	"kilocenter.api.v1.Message.op_id":                          proven("TestUplinks_DuplicateFlagCountsOnlyWhatTheTenantSees", "TestUplink_TheOperationIdOfAForeignPrimaryIsNotShown"),
 	"kilocenter.api.v1.BaseStationMessage.op_id":               proven("TestUplinks_DuplicateFlagCountsOnlyWhatTheTenantSees", "TestUplink_TheOperationIdOfAForeignPrimaryIsNotShown"),
+	"kilocenter.api.v1.Message.reception_hidden":               proven("TestUplink_AReadingOnlyForeignStationsHeardHasNoStationSignalOrStationTime", "TestUplinks_AReadingNoOwnStationHeardIsMarkedHidden"),
+	"kilocenter.api.v1.EndPoint.last_signal_at":                proven("TestGetEndPoint_ReportsTheOwnSignalWithItsDateAndTheServingStation", "TestLastReadings_ReadingNoOwnStationHeardShowsNothing"),
 	"kilocenter.api.v1.Event.source_name":                      eventWrites,
 	"kilocenter.api.v1.Event.title":                            eventWrites,
 	"kilocenter.api.v1.Event.description":                      eventWrites,
@@ -98,6 +102,9 @@ var stationFieldProofs = map[protoreflect.FullName]stationFieldProof{
 	"kilocenter.api.v1.Alert.description":                      eventWrites,
 	"kilocenter.api.v1.ErrorGroup.source_name":                 eventWrites,
 	"kilocenter.api.v1.ErrorGroup.message":                     eventWrites,
+	"kilocenter.api.v1.ActivationFinding.base_stations": {
+		reason: "only the system administrator may call the activation requests (TestAuthorizationMatrix)",
+	},
 	"kilocenter.api.v1.BaseStation.bs_config": {
 		reason: ownStationEndpoint + "the configuration of a station the tenant registered",
 	},
@@ -121,6 +128,9 @@ var stationFieldProofs = map[protoreflect.FullName]stationFieldProof{
 	},
 	"kilocenter.api.v1.BaseStation.bsEui": {
 		reason: ownStationEndpoint + "BaseStationHandlers get, list, create and update read the tenant's own registered stations",
+	},
+	"kilocenter.api.v1.ListBaseStationsResponse.station_limit": {
+		reason: ownStationEndpoint + "the configured limit of stations a company may register, shown beside the company's own count",
 	},
 	"kilocenter.api.v1.ListBaseStationsResponse.basestations": {
 		reason: ownStationEndpoint + "BaseStationHandlers.ListBaseStations lists with the authenticated tenant id",

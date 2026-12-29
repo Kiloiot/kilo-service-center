@@ -24,6 +24,15 @@ service CoreService {
   rpc AttachEndPoint(AttachEndPointRequest) returns (AttachEndPointResponse);
   rpc DetachEndPoint(DetachEndPointRequest) returns (DetachEndPointResponse);
 
+  // Moving an endpoint to the new rules for keys, attachments, receptions and downlinks (server admin only)
+  rpc AssessEndpointActivation(AssessEndpointActivationRequest) returns (EndpointActivation);
+  rpc StartEndpointDraining(StartEndpointDrainingRequest) returns (EndpointActivation);
+  rpc CancelEndpointDraining(CancelEndpointDrainingRequest) returns (EndpointActivation);
+  rpc ActivateEndpoint(ActivateEndpointRequest) returns (EndpointActivation);
+
+  // Who protects the commands sent to an endpoint's application key: KiloCenter or an application center
+  rpc SetCommandSource(SetCommandSourceRequest) returns (CommandSource);
+
   // Base Station management
   rpc CreateBaseStation(CreateBaseStationRequest) returns (BaseStation);
   rpc GetBaseStation(GetBaseStationRequest) returns (BaseStation);
@@ -190,8 +199,8 @@ message EndPoint {
   string name = 3;
   string description = 4;
   string ep_class = 5; // 'Z' for zero-power (unidirectional), 'A' for active (bidirectional)
-  bytes nwk_sn_key = 6; // Network Session Key per MIOTY BSSCI v1.0.0; empty on every read unless GetEndPoint reveals it
-  bytes app_key = 7;    // Empty on every read unless GetEndPoint reveals it
+  bytes nwk_sn_key = 6; // Input only: Network Session Key per MIOTY BSSCI v1.0.0; empty on every read
+  bytes app_key = 7;    // Input only: Application Key; empty on every read
   string status = 8; // attached, detached, attaching
   map<string, string> tags = 9;
   google.protobuf.Timestamp created_at = 10;
@@ -220,6 +229,60 @@ message EndPoint {
   bool nwk_sn_key_set = 32; // Read-only: a network session key is stored
   bool app_key_set = 33;    // Read-only: an application key is stored
   BlueprintInput blueprint_input = 34; // Input only: pin a snapshot of this specification instead of a catalog blueprint; never echoed
+  EndpointJoinState join_state = 35;                // Read-only: what the endpoint's network session waits for
+  ApplicationKeyState application_key_state = 36;   // Read-only: whether the application key can be used
+  EndpointRulesState rules_state = 37;              // Read-only: the rules the endpoint follows
+  ProtectionState protection_state = 38;            // Read-only: protection of the endpoint's readings
+  int64 setup_number = 39;                          // Read-only: rises when a key, the EUI or the way of attaching changes
+  int64 session_number = 40;                        // Read-only: completed over-the-air attachments
+  repeated EndpointKeyOutcome key_outcomes = 41;    // Answer to a create or update only: what became of each key it named
+  google.protobuf.Timestamp last_signal_at = 60;    // Read-only: arrival time of the reading the last_rssi, last_snr and last_eq_snr belong to; absent when none
+}
+
+// What an endpoint's network session waits for.
+enum EndpointJoinState {
+  ENDPOINT_JOIN_STATE_UNSPECIFIED = 0;
+  ENDPOINT_JOIN_STATE_NOT_REQUIRED = 1;              // pre-attached: the provisioned key is the session key
+  ENDPOINT_JOIN_STATE_WAITING_FOR_JOIN = 2;
+  ENDPOINT_JOIN_STATE_WAITING_FOR_FIRST_READING = 3; // the base station completed the attach; the endpoint has not been heard since
+  ENDPOINT_JOIN_STATE_JOINED = 4;
+}
+
+// Whether an endpoint's application key can be used.
+enum ApplicationKeyState {
+  APPLICATION_KEY_STATE_UNSPECIFIED = 0;
+  APPLICATION_KEY_STATE_READY = 1;
+  APPLICATION_KEY_STATE_NOT_SET = 2;
+  APPLICATION_KEY_STATE_NEEDS_NEW_KEY = 3;
+}
+
+// The rules an endpoint follows.
+enum EndpointRulesState {
+  ENDPOINT_RULES_STATE_UNSPECIFIED = 0;
+  ENDPOINT_RULES_STATE_PREVIOUS = 1;
+  ENDPOINT_RULES_STATE_DRAINING = 2; // approved; no new downlink leaves
+  ENDPOINT_RULES_STATE_ACTIVE = 3;
+}
+
+// Protection of an endpoint's readings.
+enum ProtectionState {
+  PROTECTION_STATE_UNSPECIFIED = 0;
+  PROTECTION_STATE_PROTECTED = 1;
+  PROTECTION_STATE_UNPROTECTED = 2; // delivered by exception
+  PROTECTION_STATE_WITHHELD = 3;
+}
+
+// What a create or update did with a key.
+enum KeyOutcome {
+  KEY_OUTCOME_UNSPECIFIED = 0;
+  KEY_OUTCOME_SAVED = 1;
+  KEY_OUTCOME_UNCHANGED = 2; // the key in use, or one it has replaced already
+  KEY_OUTCOME_CLEARED = 3;
+}
+
+message EndpointKeyOutcome {
+  EndpointKey key = 1;
+  KeyOutcome outcome = 2;
 }
 
 // A blueprint specification an endpoint is pinned to without a catalog blueprint.
@@ -227,7 +290,7 @@ message BlueprintInput {
   bytes spec = 1; // Blueprint specification JSON; empty is the same as no input
 }
 
-// An endpoint key GetEndPoint can reveal.
+// A key an endpoint is provisioned with.
 enum EndpointKey {
   ENDPOINT_KEY_UNSPECIFIED = 0;
   ENDPOINT_KEY_NWK_SN_KEY = 1;
@@ -317,6 +380,7 @@ message Message {
   bool duplicate = 23;              // True when message received by multiple base stations
   int64 op_id = 24 [jstype = JS_STRING]; // BSSCI ulData operation id of the first reception
   optional uint32 format = 25;      // SCACI §3.8.1 userData format identifier (8 bit); unset when the endpoint sent none
+  bool reception_hidden = 26;       // No station of the caller heard it: bsEui is empty and rssi, snr and eq_snr are not measurements
 }
 
 // End Point management requests/responses
@@ -327,9 +391,8 @@ message CreateEndPointRequest {
 message GetEndPointRequest {
   string epEui = 1;
   string tenant_id = 2;
-  // Keys to return in clear; every other read returns them masked. Each
-  // reveal of a stored key is recorded as an audit event.
-  repeated EndpointKey reveal_keys = 3;
+  reserved 3;
+  reserved "reveal_keys";
 }
 
 message UpdateEndPointRequest {
@@ -343,6 +406,89 @@ message UpdateEndPointRequest {
   // New EUI (16-char hex). If set, endpoint.ep_eui identifies the current endpoint
   // and this field specifies the replacement EUI. Cascades to all dependent tables.
   string new_ep_eui = 3;
+  // Stored keys to remove. An empty key in endpoint never removes one.
+  repeated EndpointKey clear_keys = 4;
+}
+
+// An endpoint's way to the new rules: what is true now and what keeps it from switching.
+message EndpointActivation {
+  string epEui = 1;
+  string tenant_id = 2;
+  EndpointRulesState rules_state = 3;
+  int64 setup_number = 4;
+  int64 session_number = 5;
+  repeated ActivationFinding findings = 6;
+  string approved_by = 7;                     // Empty before an approval
+  google.protobuf.Timestamp approved_at = 8;  // Absent before an approval
+  google.protobuf.Timestamp activated_at = 9; // Absent until the new rules take effect
+  UnprotectedPolicy unprotected_policy = 10;
+}
+
+// Who protects the commands sent to an endpoint's present application key.
+enum CommandSourceType {
+  COMMAND_SOURCE_TYPE_UNSPECIFIED = 0;
+  COMMAND_SOURCE_TYPE_KILOCENTER = 1;         // KiloCenter seals the commands and numbers them
+  COMMAND_SOURCE_TYPE_APPLICATION_CENTER = 2; // the application center seals the commands and owns their numbers
+}
+
+// Decides who protects the commands of an endpoint's present application key. Commands queued under the earlier
+// decision wait until they are queued again.
+message SetCommandSourceRequest {
+  string epEui = 1;
+  string tenant_id = 2;
+  CommandSourceType source = 3;
+  string ac_eui = 4; // Required for an application center, absent for KiloCenter
+  // The last downlink counter number the application center or the earlier source used under this key. Absent: the
+  // counter stays closed until a number is proven.
+  google.protobuf.UInt32Value last_used_number = 5;
+}
+
+message CommandSource {
+  string epEui = 1;
+  string tenant_id = 2;
+  CommandSourceType source = 3;
+  string ac_eui = 4;
+  int64 revision = 5; // Rises with every change of the source
+}
+
+// What happens to an endpoint's data without encryption and signature under the new rules.
+enum UnprotectedPolicy {
+  UNPROTECTED_POLICY_UNSPECIFIED = 0;
+  UNPROTECTED_POLICY_DELIVER = 1; // delivered and marked as unprotected
+  UNPROTECTED_POLICY_WITHHOLD = 2;
+}
+
+// One reason an endpoint cannot follow the new rules yet, or one change the switch would make.
+message ActivationFinding {
+  string code = 1;
+  string message = 2;
+  bool blocking = 3; // false: information for the approval
+  repeated string base_stations = 4; // station_downlink: EUIs of the base stations that still hold a command
+}
+
+message AssessEndpointActivationRequest {
+  string epEui = 1;
+  string tenant_id = 2;
+}
+
+// Approves the switch for exactly the assessed setup and session.
+message StartEndpointDrainingRequest {
+  string epEui = 1;
+  string tenant_id = 2;
+  int64 setup_number = 3;
+  int64 session_number = 4;
+  google.protobuf.BoolValue corrected_pre_attach = 5; // Absent: the stored pre_attach is right
+  UnprotectedPolicy unprotected_policy = 6;           // Required when the assessment names unprotected data
+}
+
+message CancelEndpointDrainingRequest {
+  string epEui = 1;
+  string tenant_id = 2;
+}
+
+message ActivateEndpointRequest {
+  string epEui = 1;
+  string tenant_id = 2;
 }
 
 message DeleteEndPointRequest {
@@ -425,6 +571,7 @@ message ListBaseStationsResponse {
   repeated BaseStation basestations = 1;
   string next_page_token = 2;
   int32 total_count = 3;
+  int32 station_limit = 4; // Most stations the company may register; 0 when the number is not limited
 }
 
 // Base Station statistics request/response
@@ -597,6 +744,8 @@ message DownlinkMessage {
   bool dl_rx_stat_qry = 27;            // SCACI §3.10.1: True to query DL RX status from endpoint
   google.protobuf.Timestamp endpoint_acked_at = 28; // BSSCI §5.10.1 dlAck: when the endpoint acknowledged the transmitted downlink; unset until acknowledged
   google.protobuf.Timestamp accepted_at = 29; // BSSCI §5.12 dlDataQueRsp: when bs_eui accepted the downlink; unset until a station accepts it
+  string hold_reason = 30; // Why a pending command waits (code, e.g. no_definition); empty while nothing holds it
+  string source_type = 31; // Who protects the command: kilocenter or application_center
 }
 
 // Request downlink results - includes transmitted, expired, failed entries

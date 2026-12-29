@@ -3,10 +3,12 @@ package scaci
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"net"
 	"slices"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 
 	// Shared MIOTY helpers (FormatEUI64, EPStatus)
 	// Organization resolver for propagation context
@@ -117,7 +119,12 @@ func (s *Server) replayDLDataResult(conn net.Conn, session *Session, op *models.
 		msg.PacketCnt = &packetCntU32
 	}
 	if bsEui, ok := extractEUIFromJSON(data, metadataKeyBsEui); ok {
-		msg.BsEui = &bsEui
+		sight, err := s.stationSight.Sight(s.sessionContext(session), stationview.Tenant(session.TenantID), bsEui)
+		if err != nil {
+			return fmt.Errorf(errFmtReplayStationSight, err)
+		}
+		shown := sight.Station(bsEui, stationview.StandInStation)
+		msg.BsEui = &shown
 	}
 
 	// Validate and send via helper (SCACI §3.12.1)

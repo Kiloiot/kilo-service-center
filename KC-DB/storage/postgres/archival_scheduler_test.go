@@ -68,6 +68,8 @@ func (a *blockingArchiver) ArchiveOldMessages(ctx context.Context, _ time.Durati
 	}
 }
 
+func (a *blockingArchiver) PurgeEndedJoins(context.Context, time.Time) (int64, error) { return 0, nil }
+
 func (a *blockingArchiver) PurgeArchivedMessages(context.Context, time.Time) (int64, error) {
 	return 0, nil
 }

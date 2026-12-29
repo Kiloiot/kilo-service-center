@@ -11,10 +11,3 @@ import (
 type AuditRecorder interface {
 	Record(ctx context.Context, ev audit.Event)
 }
-
-// RequiredAuditRecorder records the audit event an action cannot happen
-// without, such as disclosing a secret, and returns the write failure so the
-// action is refused; implemented by audit.Recorder.
-type RequiredAuditRecorder interface {
-	RecordRequired(ctx context.Context, ev audit.Event) error
-}

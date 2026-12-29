@@ -10,6 +10,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/binary"
 	"errors"
 	"math"
 
@@ -30,7 +31,8 @@ const (
 
 	cipherIVMarker = 0x00
 	uplinkFlags    = 0x10
-	// signatureBlockCounter never numbers a data block, so the CMAC vector differs from every keystream vector (§3.4).
+	downlinkFlags  = 0x11
+	// signatureBlockCounter never numbers a data block, so the CMAC vector differs from every keystream vector (AL 1.1.0 §3.4).
 	signatureBlockCounter = 0xFFFF
 )
 
@@ -42,6 +44,9 @@ const (
 
 // keyCheckLabel separates key check values from every other use of a key.
 const keyCheckLabel = "kilocenter application layer key check"
+
+// counterKeyLabel separates counter fingerprints from every other use of a key.
+const counterKeyLabel = "kilocenter application layer counter key"
 
 // Sentinel errors of the application layer cryptography; callers match them with errors.Is.
 var (
@@ -110,6 +115,15 @@ func ForwardSessionKey(
 
 // CryptUplink encrypts or decrypts uplink application data in counter mode (AL 1.1.0 §3.3, Figures 5 and 6).
 func CryptUplink(sessionKey []byte, epEUI uint64, packetCnt uint32, data []byte) ([]byte, error) {
+	return crypt(uplinkFlags, sessionKey, epEUI, packetCnt, data)
+}
+
+// CryptDownlink encrypts or decrypts downlink application data; the flags field tells it from an uplink (AL 1.1.0 §3.3).
+func CryptDownlink(sessionKey []byte, epEUI uint64, packetCnt uint32, data []byte) ([]byte, error) {
+	return crypt(downlinkFlags, sessionKey, epEUI, packetCnt, data)
+}
+
+func crypt(flags byte, sessionKey []byte, epEUI uint64, packetCnt uint32, data []byte) ([]byte, error) {
 	if len(data) > signatureBlockCounter*aes.BlockSize {
 		return nil, ErrDataTooLong
 	}
@@ -118,28 +132,31 @@ func CryptUplink(sessionKey []byte, epEUI uint64, packetCnt uint32, data []byte)
 		return nil, err
 	}
 	out := make([]byte, len(data))
-	iv := miotycrypto.InitializationVector(epEUI, cipherIVMarker, uplinkFlags, packetCnt, 0)
+	iv := miotycrypto.InitializationVector(epEUI, cipherIVMarker, flags, packetCnt, 0)
 	cipher.NewCTR(block, iv).XORKeyStream(out, data)
 	return out, nil
 }
 
-// UplinkSignature is the application signature over the authenticated fields
-// of an uplink (AL 1.1.0 §3.4, Figures 7 and 9).
-func UplinkSignature(sessionKey []byte, epEUI uint64, packetCnt uint32, authenticated ...[]byte) ([]byte, error) {
-	iv := miotycrypto.InitializationVector(epEUI, cipherIVMarker, uplinkFlags, packetCnt, signatureBlockCounter)
+// DownlinkSignature is the application signature over the authenticated fields of a downlink (AL 1.1.0 §3.4).
+func DownlinkSignature(sessionKey []byte, epEUI uint64, packetCnt uint32, authenticated ...[]byte) ([]byte, error) {
+	return signature(downlinkFlags, sessionKey, epEUI, packetCnt, authenticated...)
+}
+
+func signature(flags byte, sessionKey []byte, epEUI uint64, packetCnt uint32, authenticated ...[]byte) ([]byte, error) {
+	iv := miotycrypto.InitializationVector(epEUI, cipherIVMarker, flags, packetCnt, signatureBlockCounter)
 	return miotycrypto.TruncatedCMAC(sessionKey, append([][]byte{iv}, authenticated...)...)
 }
 
 // VerifyUplink checks the application signature of an uplink (AL 1.1.0 §3.4).
-func VerifyUplink(sessionKey []byte, epEUI uint64, packetCnt uint32, signature []byte, authenticated ...[]byte) error {
-	if len(signature) != miotycrypto.SignatureSize {
+func VerifyUplink(sessionKey []byte, epEUI uint64, packetCnt uint32, given []byte, authenticated ...[]byte) error {
+	if len(given) != miotycrypto.SignatureSize {
 		return miotycrypto.ErrSignatureSize
 	}
-	expected, err := UplinkSignature(sessionKey, epEUI, packetCnt, authenticated...)
+	expected, err := signature(uplinkFlags, sessionKey, epEUI, packetCnt, authenticated...)
 	if err != nil {
 		return err
 	}
-	if subtle.ConstantTimeCompare(expected, signature) != 1 {
+	if subtle.ConstantTimeCompare(expected, given) != 1 {
 		return ErrSignatureMismatch
 	}
 	return nil
@@ -219,5 +236,17 @@ func PreviousCounter(last, transmitted uint32) (uint32, bool) {
 func KeyCheckValue(key []byte) []byte {
 	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte(keyCheckLabel))
+	return mac.Sum(nil)
+}
+
+// CounterFingerprint names the application key of one endpoint in the stored counters from the key's check value,
+// which outlives the key itself. It depends only on the key and the EUI, so it survives a change of the master
+// key and the removal and re-registration of the endpoint.
+func CounterFingerprint(keyCheck []byte, epEUI uint64) []byte {
+	mac := hmac.New(sha256.New, keyCheck)
+	mac.Write([]byte(counterKeyLabel))
+	var eui [8]byte
+	binary.BigEndian.PutUint64(eui[:], epEUI)
+	mac.Write(eui[:])
 	return mac.Sum(nil)
 }

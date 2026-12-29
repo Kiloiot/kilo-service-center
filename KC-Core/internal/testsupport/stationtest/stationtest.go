@@ -29,6 +29,8 @@ func (o Owners) OwnedStations(_ context.Context, tenantID int64, euis []uint64) 
 // Named lists the stations each tenant registered, with their IDs and names.
 type Named map[int64][]models.OwnedStation
 
+var _ stationview.Ownership = Named(nil)
+
 // OwnedStations returns which of the stations the tenant registered.
 func (n Named) OwnedStations(_ context.Context, tenantID int64, euis []uint64) ([]models.OwnedStation, error) {
 	var owned []models.OwnedStation

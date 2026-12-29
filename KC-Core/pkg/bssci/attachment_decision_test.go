@@ -25,6 +25,13 @@ const (
 type recordingDecider struct {
 	mu        sync.Mutex
 	decisions []AttachmentDecision
+	announced []AttachmentDecision
+}
+
+func (d *recordingDecider) Announce(_ context.Context, decision AttachmentDecision) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.announced = append(d.announced, decision)
 }
 
 func (d *recordingDecider) Decide(_ context.Context, decision AttachmentDecision) (bool, error) {

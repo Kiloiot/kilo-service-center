@@ -145,6 +145,10 @@ var migrationValidators = map[int]func(*testing.T, *sql.DB){
 	199: validateBaseStationNetworkApproval,
 	200: validateBaseStationNetworkApprovalDropped,
 	201: validateApplicationLayerState,
+	202: validateEndpointActivation,
+	203: validatePendingJoins,
+	207: validateLatestReadingIndex,
+	208: validateCommandProtection,
 	// Additional validators can be added here as they are implemented
 	// 28: validateMiotyPersistentCompliance,
 	// 31: validateFoo,
@@ -239,6 +243,9 @@ func testIndividualMigrations(t *testing.T, m *migrate.Migrate, db *sql.DB) {
 
 	// Test migrating down
 	t.Run("MigrateDown", func(t *testing.T) {
+		// The check of the 201 down script refuses while counters or session keys exist; emptying them is the point of this walk.
+		_, clearErr := db.Exec(`DELETE FROM application_packet_counters; DELETE FROM application_session_keys`)
+		require.NoError(t, clearErr)
 		// Migrate down one version at a time
 		for i := len(migrations) - 1; i >= 0; i-- {
 			targetVersion := uint(0)

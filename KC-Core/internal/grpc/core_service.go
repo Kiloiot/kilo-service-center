@@ -52,6 +52,8 @@ type CoreService struct {
 	*FederationHandlers
 	*SystemHandlers
 	*SnapshotOnlyHandlers
+	*ActivationHandlers
+	*CommandSourceHandlers
 }
 
 // CoreServiceDeps wires every handler group; Log and Audit are required.
@@ -72,6 +74,10 @@ type CoreServiceDeps struct {
 	Federation   FederationHandlerDeps
 	System       SystemHandlerDeps
 	SnapshotOnly SnapshotOnlyHandlerDeps
+	// Activation moves endpoints to the new rules; required.
+	Activation EndpointActivator
+	// CommandSources decides who protects an endpoint's commands; required.
+	CommandSources CommandSourceDecider
 }
 
 // NewCoreService builds the facade; the first group that rejects its
@@ -116,21 +122,31 @@ func NewCoreService(deps CoreServiceDeps) (*CoreService, error) {
 	if err != nil {
 		return nil, err
 	}
+	activations, err := NewActivationHandlers(deps.Activation, deps.Audit, log)
+	if err != nil {
+		return nil, err
+	}
+	commandSources, err := NewCommandSourceHandlers(deps.CommandSources, deps.Audit, log)
+	if err != nil {
+		return nil, err
+	}
 	return &CoreService{
-		EndpointHandlers:     endpoints,
-		BaseStationHandlers:  baseStations,
-		DownlinkHandlers:     downlinks,
-		ULTransmitHandlers:   ulTransmit,
-		DLRXHandlers:         dlrx,
-		MessageHandlers:      NewMessageHandlers(deps.Messages, log),
-		AnalyticsHandlers:    NewAnalyticsHandlers(deps.Analytics, log),
-		CertificateHandlers:  NewCertificateHandlers(deps.Certificates, deps.Audit, log),
-		BlueprintHandlers:    blueprints,
-		IntegrationHandlers:  NewIntegrationHandlers(deps.Integrations, deps.Audit, log),
-		ScaciHandlers:        NewScaciHandlers(deps.Scaci, log),
-		FederationHandlers:   NewFederationHandlers(deps.Federation, log),
-		SystemHandlers:       system,
-		SnapshotOnlyHandlers: snapshotOnlyHandlers,
+		EndpointHandlers:      endpoints,
+		BaseStationHandlers:   baseStations,
+		DownlinkHandlers:      downlinks,
+		ULTransmitHandlers:    ulTransmit,
+		DLRXHandlers:          dlrx,
+		MessageHandlers:       NewMessageHandlers(deps.Messages, log),
+		AnalyticsHandlers:     NewAnalyticsHandlers(deps.Analytics, log),
+		CertificateHandlers:   NewCertificateHandlers(deps.Certificates, deps.Audit, log),
+		BlueprintHandlers:     blueprints,
+		IntegrationHandlers:   NewIntegrationHandlers(deps.Integrations, deps.Audit, log),
+		ScaciHandlers:         NewScaciHandlers(deps.Scaci, log),
+		FederationHandlers:    NewFederationHandlers(deps.Federation, log),
+		SystemHandlers:        system,
+		SnapshotOnlyHandlers:  snapshotOnlyHandlers,
+		ActivationHandlers:    activations,
+		CommandSourceHandlers: commandSources,
 	}, nil
 }
 

@@ -108,8 +108,35 @@ func TestTerminateResumableSessions(t *testing.T) {
 
 	active, _ := createSession(baseStationID, tenantID, "TestRetireResumable-Conn-Active")
 
+	held := []int64{leftoverA.ID, leftoverB.ID, otherTenant.ID, otherStation.ID, active.ID}
+	for _, session := range held {
+		_, err := db.ExecContext(ctx, `INSERT INTO station_attachments (basestation_session_id, ep_eui, tenant_id, decision, setup_number, session_number, confirmed_at)
+			VALUES ($1, '\x0102030405060708', $2, 'attached', 1, 0, NOW())`, session, tenantID)
+		require.NoError(t, err)
+		_, err = db.ExecContext(ctx, `INSERT INTO station_operation_results (station_session_id, op_id, tenant_id, reading_id, answered_at)
+			VALUES ($1, 5, $2, gen_random_uuid(), NOW())`, session, tenantID)
+		require.NoError(t, err)
+	}
+
 	retired, err := repo.TerminateResumableSessions(ctx, tenantID, baseStationID)
 	require.NoError(t, err)
+	remembered := func() (attachments, answers []int64) {
+		require.NoError(t, db.SelectContext(ctx, &attachments, `SELECT basestation_session_id FROM station_attachments`))
+		require.NoError(t, db.SelectContext(ctx, &answers, `SELECT station_session_id FROM station_operation_results`))
+		return attachments, answers
+	}
+	attachments, answers := remembered()
+	assert.ElementsMatch(t, held[2:], attachments, "what a session that can still resume holds is kept")
+	assert.ElementsMatch(t, held[2:], answers)
+	activeRow, err := repo.GetSessionByID(ctx, tenantID, active.ID)
+	require.NoError(t, err)
+	assert.Equal(t, models.SessionStatusActive, activeRow.Status, "the active row is not touched by the sweep")
+	assert.True(t, activeRow.CanResume)
+	require.NoError(t, repo.TerminateSession(ctx, tenantID, active.ID))
+	attachments, answers = remembered()
+	assert.ElementsMatch(t, held[2:4], attachments, "a terminated session is forgotten too")
+	assert.ElementsMatch(t, held[2:4], answers)
+
 	assert.ElementsMatch(t, []int64{leftoverA.ID, leftoverB.ID}, retired,
 		"only the base station's resumable rows are retired")
 
@@ -127,11 +154,6 @@ func TestTerminateResumableSessions(t *testing.T) {
 	orphan, err := repo.FindResumableSession(ctx, tenantID, bsEUIToBytes(baseStationEUI), leftoverABsUUID)
 	require.ErrorIs(t, err, storage.ErrNotFound)
 	assert.Nil(t, orphan, "a retired leftover must never be offered for resume")
-
-	activeRow, err := repo.GetSessionByID(ctx, tenantID, active.ID)
-	require.NoError(t, err)
-	assert.Equal(t, models.SessionStatusActive, activeRow.Status, "the active row is not touched by the sweep")
-	assert.True(t, activeRow.CanResume)
 
 	nonResumableRow, err := repo.GetSessionByID(ctx, tenantID, nonResumable.ID)
 	require.NoError(t, err)

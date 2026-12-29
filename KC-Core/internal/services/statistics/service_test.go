@@ -17,6 +17,7 @@ import (
 )
 
 const (
+	stationCount              = 1
 	statsTenant        int64  = 41
 	statsOwnStation    uint64 = 0x70B3D59CD0004101
 	statsOtherStation  uint64 = 0x70B3D59CD0004201
@@ -31,7 +32,7 @@ func (fakeEndpoints) CountByTenant(context.Context, int64) (int64, error) { retu
 type fakeStations struct{}
 
 func (fakeStations) GetStatistics(context.Context, int64) (*models.BaseStationStatistics, error) {
-	return &models.BaseStationStatistics{TotalCount: 1}, nil
+	return &models.BaseStationStatistics{TotalCount: stationCount}, nil
 }
 
 // sharedRadioMessages counts uplinks of which another tenant's station was

@@ -22,6 +22,7 @@ var ExportCSVHeaders = []string{
 	"epEui",
 	"bsEui",
 	"rxTime",
+	"receivedAt",
 	"rxDuration",
 	"packetCnt",
 	"snr",

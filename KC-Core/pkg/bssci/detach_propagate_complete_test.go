@@ -196,6 +196,18 @@ func (r *detPrpTestEndpointRepo) DetachmentStands(context.Context, uint64, *time
 	return true, nil
 }
 
+func (r *detPrpTestEndpointRepo) ConfirmStationAttachment(context.Context, models.StationConfirmation) (bool, error) {
+	return true, nil
+}
+
+func (r *detPrpTestEndpointRepo) ForgetRemovedEndpoint(context.Context, int64, models.EUI) error {
+	return nil
+}
+
+func (r *detPrpTestEndpointRepo) RecordStationMayHold(context.Context, models.StationMayHold) error {
+	return nil
+}
+
 func (r *detPrpTestEndpointRepo) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }
@@ -256,12 +268,24 @@ func (r *detPrpTestEndpointRepo) LockAttachCounter(context.Context, int64, int64
 	return nil, nil
 }
 
-func (*detPrpTestEndpointRepo) ListByStatus(context.Context, string, int64, int) (models.EndpointPage, error) {
+func (*detPrpTestEndpointRepo) ListStationCandidates(context.Context, int64, bool, int64, int) (models.EndpointPage, error) {
 	return models.EndpointPage{}, nil
 }
 
-func (*detPrpTestEndpointRepo) ListAttachmentChangedSince(context.Context, string, *time.Time, int64, int) (models.EndpointPage, error) {
-	return models.EndpointPage{}, nil
+func (*detPrpTestEndpointRepo) StationAttachmentsOf(context.Context, int64, []int64) ([]models.StationAttachment, error) {
+	return nil, nil
+}
+
+func (*detPrpTestEndpointRepo) StationStateKnown(context.Context, int64) (bool, error) {
+	return false, nil
+}
+
+func (*detPrpTestEndpointRepo) StationRemovedEndpoints(context.Context, int64) ([]models.RemovedStationEndpoint, error) {
+	return nil, nil
+}
+
+func (*detPrpTestEndpointRepo) MarkStationSynchronized(context.Context, int64) error {
+	return nil
 }
 
 func (r *detPrpTestEndpointRepo) CreateWithStatus(ctx context.Context, ep *models.EndPoint, status string) error {
@@ -781,3 +805,17 @@ const (
 	wireMsgDetachPropagateFailed = "Detach propagate failed"
 	errFmtSimulatedWriteFailure  = "simulated write failure"
 )
+
+func (*detPrpTestEndpointRepo) MarkApplicationKeyNeedsNew(context.Context, int64, int64) error {
+	return nil
+}
+
+func (*detPrpTestEndpointRepo) EraseApplicationKey(context.Context, int64, int64) error { return nil }
+
+func (*detPrpTestEndpointRepo) AdvanceSession(context.Context, int64, int64) (int64, error) {
+	return 0, nil
+}
+
+func (*detPrpTestEndpointRepo) MarkFirstReading(context.Context, int64, int64, int64, time.Time) (bool, error) {
+	return false, nil
+}

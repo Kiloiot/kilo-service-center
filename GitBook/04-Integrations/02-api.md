@@ -79,7 +79,7 @@ API tokens are created through KC-Web or the `CreateApiKey` RPC.
 | RPC | Request | Response | Description |
 |-----|---------|----------|-------------|
 | `CreateEndPoint` | CreateEndPointRequest | EndPoint | Register new endpoint |
-| `GetEndPoint` | GetEndPointRequest | EndPoint | Get endpoint details; `reveal_keys` returns the named keys in clear |
+| `GetEndPoint` | GetEndPointRequest | EndPoint | Get endpoint details; never returns a key |
 | `UpdateEndPoint` | UpdateEndPointRequest | EndPoint | Update endpoint configuration |
 | `DeleteEndPoint` | DeleteEndPointRequest | Empty | Remove endpoint |
 | `ListEndPoints` | ListEndPointsRequest | ListEndPointsResponse | List endpoints with pagination |
@@ -88,17 +88,17 @@ API tokens are created through KC-Web or the `CreateApiKey` RPC.
 
 #### How do I read an endpoint's keys?
 
+You cannot: no call returns a saved key, to any role or service account.
 Every call that returns an `EndPoint` returns `nwk_sn_key` and `app_key`
 empty and reports whether each is stored in `nwk_sn_key_set` and
-`app_key_set`. To read a key, call `GetEndPoint` with `reveal_keys` naming it
-(`ENDPOINT_KEY_NWK_SN_KEY`, `ENDPOINT_KEY_APP_KEY`). This needs the Endpoint
-Manager or Admin role, and every reveal of a stored key writes an
-`endpoint.keys_revealed` event to the Audit Log naming the caller, the
-endpoint and the keys, never their values. `UpdateEndPoint` changes a key only
-when its path is in the update mask, so an update that leaves the keys out of
-the mask keeps them. To remove a stored application key, send `app_key` in the
-mask with no value; this writes an `endpoint.keys_removed` event to the Audit
-Log. The network session key cannot be removed, only replaced.
+`app_key_set`. `UpdateEndPoint` changes a key only when its path is in the
+update mask, so an update that leaves the keys out of the mask keeps them, and
+an empty key in the request never removes one. To remove a stored application
+key, name `ENDPOINT_KEY_APP_KEY` in `clear_keys`; this writes an
+`endpoint.keys_removed` event to the Audit Log, naming the key, never its
+value. The network session key cannot be removed, only replaced. A create or
+update answers `key_outcomes`, one entry per key the request named: saved,
+unchanged (the key already in use, which is not an error) or cleared.
 
 #### UpdateEndPoint Status
 

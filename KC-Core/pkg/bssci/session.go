@@ -49,12 +49,10 @@ type ProtocolSessionState struct {
 	SessionUUID       []byte
 	DbSessionID       int64 // Database session ID (BIGINT) for persistence
 	// Session resume fields (BSSCI-3.3)
-	BsUUID    []byte // Base Station UUID for session resume
-	IsResumed bool   // True if this is a resumed session
-	// DisconnectedAt is when the connection a resumed session continues was lost.
-	DisconnectedAt *time.Time
-	CanResume      bool            // True if session can be resumed (from DB)
-	ConnectInfo    json.RawMessage // BSSCI §5.3 connect message data (from DB)
+	BsUUID      []byte          // Base Station UUID for session resume
+	IsResumed   bool            // True if this is a resumed session
+	CanResume   bool            // True if session can be resumed (from DB)
+	ConnectInfo json.RawMessage // BSSCI §5.3 connect message data (from DB)
 	// Handshake tracking (BSSCI-R1-5.3-03)
 	HandshakeComplete bool  // True when connect operation is fully completed
 	LastBsOpId        int64 // Last seen BS operation ID for validation
@@ -70,7 +68,8 @@ type ProtocolSessionState struct {
 	// completed on this connection.
 	openBsOps map[int64]struct{}
 	// mu is the domain concurrency guard for counter/state mutation.
-	mu sync.Mutex
+	mu    sync.Mutex
+	retry propagateRetry
 }
 
 // OperationCounters returns the newest base-station and service-center
@@ -204,6 +203,8 @@ type Session struct {
 	// revokeClaims keeps two senders from asking the station twice to drop one
 	// downlink, and a revoke from deciding while a relocation answer is settled.
 	revokeClaims revokeClaims
+	// clockSamples is the newest clock sample of the station on this connection.
+	clockSamples stationClock
 	// propagateTurn orders the attach and detach propagates of this station, so
 	// one checked against a superseded decision never follows the newer one;
 	// a sender waits for its turn only until its deadline.

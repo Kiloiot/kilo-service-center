@@ -15,6 +15,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
+
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 
 	bsscitest "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/bssci/testutil"
@@ -253,6 +255,7 @@ func newServerWithConfig(cfg *Config, orgResolver OrganizationDirectory, snapsho
 		Recorder:     &MockOperationRecorder{},
 		Persistence:  &MockSessionPersistence{},
 		OrgDirectory: orgResolver,
+		Stations:     stationview.NewDirectory(ownsAllAsked{}),
 		Snapshots:    snapshot,
 		Propagation:  propagator,
 		Errors:       recorder,

@@ -48,6 +48,7 @@ func (s *Server) startStatusMechanism(session *Session) {
 		for {
 			select {
 			case <-ticker.C:
+				s.retryFailedPropagates(session)
 				if _, err := s.requestPeriodicStatus(session); err != nil {
 					s.logger.ErrorContext(s.sessionContext(session), LogBSSCIStatusRequestFailedInPeriodicLoop,
 						logger.FieldBsEui, session.BaseStationEUI,
@@ -126,6 +127,7 @@ func (s *Server) writeStatusRequest(sess *Session, opId int64, statusRequest map
 		logger.FieldBsEui, sess.BaseStationEUI,
 		logger.FieldOpID, opId)
 
+	sess.clockSamples.requested(opId, s.clock.Now())
 	err := s.sendMessage(sess, statusRequest)
 	if err == nil {
 		return nil

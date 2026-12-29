@@ -1,9 +1,9 @@
 /**
  * A session key field of the End Point form. A key the service has stored is
- * never sent with the endpoint: the field stays empty and masked until an
- * endpoint manager reveals it, which the service records, and it can be
- * copied only once revealed. A typed or generated key replaces it; a key that
- * may be removed offers a confirmed Remove that takes effect on save.
+ * never sent with the endpoint and is never shown: the field stays empty and
+ * masked. A typed or generated key replaces it, and can be copied while it is
+ * in the field; a key that may be removed offers a confirmed Remove that
+ * takes effect on save.
  */
 
 import React, { useState } from "react";
@@ -32,8 +32,8 @@ interface SecretKeyFieldProps {
   label: string;
   helper: string;
   onGenerate: () => void;
-  /** Reveals the stored key; absent when the endpoint has none stored. */
-  onReveal?: () => Promise<string | undefined>;
+  /** The endpoint has a stored key, which the field can only replace. */
+  stored?: boolean;
   /** Marks the stored key for removal on save; absent when it cannot be removed. */
   onRemove?: () => void;
   /** The stored key is marked for removal. */
@@ -46,43 +46,20 @@ export const SecretKeyField: React.FC<SecretKeyFieldProps> = ({
   label,
   helper,
   onGenerate,
-  onReveal,
+  stored = false,
   onRemove,
   removed = false,
 }) => {
   const [shown, setShown] = useState(false);
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
-  const [revealed, setRevealed] = useState<string>();
-  const [revealing, setRevealing] = useState(false);
   const clipboard = useClipboard();
 
   const typed = String(form.values[field]);
-  const showsStored = !typed && revealed !== undefined;
-  const displayed = typed || (showsStored ? revealed : "");
-  const storedAndHidden = !typed && !!onReveal && revealed === undefined;
+  const storedAndHidden = !typed && stored;
   const copied = clipboard.copiedField === field;
-
-  const toggle = async () => {
-    if (shown || !storedAndHidden || !onReveal) {
-      // Hiding forgets a revealed key, so it is fetched (and recorded) again next time.
-      if (shown) setRevealed(undefined);
-      setShown((current) => !current);
-      return;
-    }
-    setRevealing(true);
-    try {
-      setRevealed((await onReveal()) ?? "");
-      setShown(true);
-    } catch {
-      form.setGeneralError(ENDPOINT_FORM.ERROR_REVEAL_KEY);
-    } finally {
-      setRevealing(false);
-    }
-  };
 
   const confirmRemoval = () => {
     setShown(false);
-    setRevealed(undefined);
     setConfirmingRemoval(false);
     onRemove?.();
   };
@@ -95,9 +72,7 @@ export const SecretKeyField: React.FC<SecretKeyFieldProps> = ({
         : undefined;
   const toggleLabel = shown
     ? ENDPOINT_FORM.ACTION_HIDE_KEY
-    : storedAndHidden
-      ? ENDPOINT_FORM.ACTION_REVEAL_KEY
-      : ENDPOINT_FORM.ACTION_SHOW_KEY;
+    : ENDPOINT_FORM.ACTION_SHOW_KEY;
   const copyLabel = copied
     ? ENDPOINT_FORM.LABEL_KEY_COPIED
     : ENDPOINT_FORM.ACTION_COPY_KEY;
@@ -110,7 +85,6 @@ export const SecretKeyField: React.FC<SecretKeyFieldProps> = ({
         label={label}
         helper={helper}
         size={componentSpacing.gridSpan.full}
-        value={displayed}
         placeholder={placeholder}
         type={shown ? "text" : "password"}
         inputProps={{
@@ -118,7 +92,6 @@ export const SecretKeyField: React.FC<SecretKeyFieldProps> = ({
           spellCheck: false,
         }}
         InputProps={{
-          readOnly: showsStored,
           endAdornment: (
             <InputAdornment position="end">
               <Tooltip title={toggleLabel}>
@@ -126,8 +99,7 @@ export const SecretKeyField: React.FC<SecretKeyFieldProps> = ({
                   <IconButton
                     size="small"
                     aria-label={toggleLabel}
-                    disabled={revealing}
-                    onClick={toggle}
+                    onClick={() => setShown((current) => !current)}
                   >
                     {shown ? (
                       <VisibilityOffIcon fontSize="small" />
@@ -142,8 +114,8 @@ export const SecretKeyField: React.FC<SecretKeyFieldProps> = ({
                   <IconButton
                     size="small"
                     aria-label={copyLabel}
-                    disabled={!displayed}
-                    onClick={() => clipboard.copy(displayed, field)}
+                    disabled={!typed}
+                    onClick={() => clipboard.copy(typed, field)}
                   >
                     {copied ? (
                       <CheckCircleIcon fontSize="small" color="success" />

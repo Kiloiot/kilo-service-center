@@ -1299,6 +1299,11 @@ type ULDataMessage struct {
 	// Pointer matches scaci.ULData.Duplicate *bool for consistent wire/broadcast shape
 	Duplicate *bool `json:"duplicate,omitempty" msgpack:"duplicate,omitempty"`
 
+	// ReceptionHidden marks an uplink no station of the viewer heard: its
+	// station, signal and station time are empty, not zero. Set only on a
+	// viewer's copy, never stored.
+	ReceptionHidden bool `json:"-" msgpack:"-" db:"-"`
+
 	// PacketCntReused marks a counter the endpoint already used outside the
 	// duplicate window; SCACI reports it as duplicate=true (§3.8.1)
 	PacketCntReused bool `json:"packetCntReused,omitempty" db:"packet_cnt_reused"`
@@ -1310,6 +1315,13 @@ type ULDataMessage struct {
 	BlueprintVersionID *uuid.UUID      `json:"blueprintVersionId,omitempty" db:"blueprint_version_id" msgpack:"blueprintVersionId,omitempty"` // UUID reference to blueprints.id
 	DecodeStatus       string          `json:"decodeStatus,omitempty" db:"decode_status" msgpack:"decodeStatus,omitempty"`                    // pending, success, failed, skipped (use centralized constants)
 	DecodeErrorCode    string          `json:"decodeErrorCode,omitempty" db:"decode_error_code" msgpack:"decodeErrorCode,omitempty"`          // Error token if decode_status is failed
+
+	// DecodedPayloadExact is the decoded JSON text with its zero characters, set only when it has one (migration 205).
+	DecodedPayloadExact string `json:"-" db:"decoded_payload_exact" msgpack:"-"`
+	// IsReadingIdentity is set on delivery when the stored id and arrival time are the reading's identity and time.
+	IsReadingIdentity bool `json:"-" db:"-" msgpack:"-"`
+	// SessionNumber is the over-the-air session of the endpoint the reading was received in; nil under the previous rules.
+	SessionNumber *int64 `json:"-" db:"session_number" msgpack:"-"`
 }
 
 // DetachMessage represents a detach message for storage in mioty_messages table
@@ -1370,3 +1382,29 @@ type BaseStationStatusRecord struct {
 	Altitude       *float64        `db:"altitude" json:"altitude,omitempty"`
 	ReceivedAt     time.Time       `db:"received_at" json:"receivedAt"` // TIMESTAMPTZ
 }
+
+// Transmission collection (migration 204). A reading is decided this long after
+// its first arrival; a copy that arrives after the decision still joins the
+// reading when it has the same content and format and comes within the late
+// reception window.
+const (
+	TransmissionCollectionInterval = 500 * time.Millisecond
+	LateReceptionWindow            = 300 * time.Second
+	// TransmissionRetryBase doubles with every failed decision of a transmission up to TransmissionRetryCeiling.
+	TransmissionRetryBase    = 5 * time.Second
+	TransmissionRetryCeiling = time.Hour
+	// TransmissionOrderAttempts is how many failed decisions of a reading the later readings of its endpoint wait for.
+	TransmissionOrderAttempts = 3
+)
+
+// Reasons a copy of a transmission gives no values; the owner sees them, never whose station it was.
+const (
+	WithheldNumberUsed        = "withheld.number_used"
+	WithheldBelowHistory      = "withheld.below_history"
+	WithheldHistoryUnknown    = "withheld.history_unknown"
+	WithheldUnprotected       = "withheld.unprotected"
+	WithheldUnreadable        = "withheld.unreadable"
+	WithheldOwnerChanged      = "withheld.owner_changed"
+	WithheldOldSessionNoProof = "withheld.old_session_without_signature"
+	WithheldInvalidSignature  = "withheld.invalid_signature"
+)

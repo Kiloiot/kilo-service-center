@@ -136,7 +136,7 @@ func (f *auditFixture) createStation(t *testing.T, tenantID int64) *models.BaseS
 		EUI: models.EUIFromString(persistBsEUI), TenantID: tenantID, Name: persistBsName,
 		ConnectionType: models.ConnectionTypeBSSCI, ServiceCenterURL: &url,
 	}
-	require.NoError(t, f.stations.Create(testutil.TestContext(), bs))
+	require.NoError(t, f.stations.CreateWithinLimit(testutil.TestContext(), bs, 0))
 	stored, err := f.stations.GetByEUI(testutil.TestContext(), tenantID, bs.EUI[:])
 	require.NoError(t, err)
 	return stored

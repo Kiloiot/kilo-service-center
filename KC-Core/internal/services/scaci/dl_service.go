@@ -44,6 +44,11 @@ type EnqueueRecorder interface {
 	RecordEnqueued(ctx context.Context, downlink *storage.DownlinkMessage) error
 }
 
+// CommandIntake names who protects a command when it is queued and refuses data its protection leaves no room for.
+type CommandIntake interface {
+	Admit(ctx context.Context, downlink *storage.DownlinkMessage) error
+}
+
 // QueueIDAllocator draws the service center queue id of a downlink and runs
 // the enqueue again under a fresh id while the drawn one is already assigned.
 type QueueIDAllocator interface {
@@ -74,6 +79,7 @@ type dlService struct {
 	queueIDs    QueueIDAllocator            // Service center queue id of every downlink
 	lifetime    time.Duration               // How long a new downlink waits for a downlink window
 	events      EnqueueRecorder             // Announces every downlink the queue accepts
+	intake      CommandIntake               // Names the source of every command and refuses data too long for its protection
 	logger      logger.Logger
 }
 
@@ -85,12 +91,13 @@ type dlService struct {
 //   - queueIDs: Allocator of the service center queue ids
 //   - lifetime: How long a new downlink waits for a downlink window before it expires
 //   - events: Records every downlink the queue accepts
+//   - intake: Names who protects every command and refuses data too long for its protection
 //   - logger: Structured logger
 //
 // Returns:
 //   - DLService: Service instance implementing interface
 //   - error: a nil collaborator's sentinel (ErrNilDownlinkScheduler, ErrNilDownlinkStore,
-//     ErrNilQueueIDAllocator, ErrNilEnqueueRecorder, ErrNilDLServiceLogger), ErrNonPositiveDownlinkLifetime
+//     ErrNilQueueIDAllocator, ErrNilEnqueueRecorder, ErrNilCommandIntake, ErrNilDLServiceLogger), ErrNonPositiveDownlinkLifetime
 //     without a lifetime
 func NewDLService(
 	dlScheduler scheduler.DownlinkScheduler,
@@ -98,6 +105,7 @@ func NewDLService(
 	queueIDs QueueIDAllocator,
 	lifetime time.Duration,
 	events EnqueueRecorder,
+	intake CommandIntake,
 	log logger.Logger,
 ) (scaci.DLService, error) {
 	switch {
@@ -109,6 +117,8 @@ func NewDLService(
 		return nil, ErrNilQueueIDAllocator
 	case events == nil:
 		return nil, ErrNilEnqueueRecorder
+	case intake == nil:
+		return nil, ErrNilCommandIntake
 	case log == nil:
 		return nil, ErrNilDLServiceLogger
 	case lifetime <= 0:
@@ -120,6 +130,7 @@ func NewDLService(
 		queueIDs:    queueIDs,
 		lifetime:    lifetime,
 		events:      events,
+		intake:      intake,
 		logger:      log,
 	}, nil
 }
@@ -247,9 +258,13 @@ func (dls *dlService) RevokeDownlink(ctx context.Context, ref scheduler.Downlink
 //
 // Returns:
 //   - *storage.DownlinkMessage: Stored message with database ID and queue ID assigned
-//   - error: storage.ErrDuplicateKey when the Application Center queue id is
+//   - error: storage.ErrPayloadExceedsLimit when its data is longer than its protection leaves room for,
+//     storage.ErrDuplicateKey when the Application Center queue id is
 //     already in flight in its organization, or another persistence error
 func (dls *dlService) EnqueueDownlink(ctx context.Context, dlMsg *storage.DownlinkMessage) (*storage.DownlinkMessage, error) {
+	if err := dls.intake.Admit(ctx, dlMsg); err != nil {
+		return nil, err
+	}
 	var stored *storage.DownlinkMessage
 	_, err := dls.queueIDs.Allocate(ctx, func(ctx context.Context, queID int64) error {
 		dlMsg.QueID = queID

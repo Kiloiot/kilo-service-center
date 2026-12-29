@@ -87,6 +87,9 @@ func (r *payloadReading) readInput(component componentProgram) error {
 		}
 	}
 	value := r.cursor.read(component.Type, size)
+	if r.cursor.notUTF8 {
+		return &blueprint.DecodeError{Token: blueprint.ErrTypeConversionFailed, Component: component.Name, Detail: errFmtTextNotUTF8}
+	}
 	r.inputs[component.Name] = value
 	if number, isNumber := inputNumber(value); isNumber {
 		r.values.components[component.Name] = number

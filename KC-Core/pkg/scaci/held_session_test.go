@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
+
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -128,6 +130,7 @@ func (l *pendingLog) UpdateOperationState(context.Context, int64, int64, models.
 
 func newHeldTestServer(holder *holderFake) *Server {
 	return &Server{
+		stationSight:       stationview.NewDirectory(ownsAllAsked{}),
 		registry:           newTestRegistry(make(map[net.Conn]*Session), holder),
 		codec:              testFrameCodec,
 		commands:           mustTestCommandRegistry(),

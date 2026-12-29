@@ -87,9 +87,10 @@ func runEndpointFieldUpdate(ctx context.Context, exec endpointFieldExec, fs *end
 
 // buildEndpointRegistrationSet builds the SCACI Register field set. The network
 // key must already be encrypted at rest.
-func buildEndpointRegistrationSet(tenantID, endpointID int64, encryptedKey []byte, p models.EndpointRegistrationParams) *endpointFieldSet {
+func buildEndpointRegistrationSet(tenantID, endpointID int64, nwkSnKey interface{}, setupNumber int64, p models.EndpointRegistrationParams) *endpointFieldSet {
 	fs := newEndpointFieldSet(tenantID, endpointID)
-	fs.set("nwk_key", encryptedKey)
+	fs.set("nwk_key", nwkSnKey)
+	fs.set("setup_number", setupNumber)
 	fs.set("pre_attach", p.PreAttach)
 	fs.set("bidi", p.Bidi)
 	fs.set("endpoint_class", mioty.EndpointClass(p.Bidi))
@@ -270,13 +271,32 @@ func (r *EndPointRepository) UpdateRadioMetricsSelective(ctx context.Context, te
 }
 
 // EndpointRegistrationUpdate writes the SCACI Register field set (§3.6.1),
-// encrypting the network key at rest before the row is written.
-func (r *EndPointRepository) EndpointRegistrationUpdate(ctx context.Context, tenantID int64, endpointID int64, p models.EndpointRegistrationParams) error {
-	encryptedKey, err := encryptKeyMaterial(r.cipher, p.NwkKey)
+// encrypting the network key at rest before the row is written. A repeated
+// registration with the same key and way of attaching keeps the setup number.
+func (r *EndPointRepository) EndpointRegistrationUpdate(ctx context.Context, tenantID int64, endpointID int64, p models.EndpointRegistrationParams) (err error) {
+	tx, commit, rollback, err := r.beginCascade(ctx)
+	if err != nil {
+		return fmt.Errorf("%s: %w", errWrapBeginTransaction, err)
+	}
+	defer rollback(&err)
+
+	setup, err := r.changeEndpointSetup(ctx, tx, tenantID, endpointID, models.EndpointSetupEdit{
+		PreAttach: p.PreAttach, Bidi: p.Bidi, NwkSnKey: p.NwkKey, NwkSnKeyEdit: models.KeyReplaced,
+	})
 	if err != nil {
 		return err
 	}
-	return runEndpointFieldUpdate(ctx, r.db, buildEndpointRegistrationSet(tenantID, endpointID, encryptedKey, p))
+	nwkSnKey, _, err := r.sealedEndpointKeys(setup)
+	if err != nil {
+		return err
+	}
+	if err := runEndpointFieldUpdate(ctx, tx, buildEndpointRegistrationSet(tenantID, endpointID, nwkSnKey, setup.SetupNumber, p)); err != nil {
+		return err
+	}
+	if err := commit(); err != nil {
+		return fmt.Errorf("%s: %w", errWrapCommitTransaction, err)
+	}
+	return nil
 }
 
 // EndpointAttachmentStateUpdate writes the attach and attach-propagate
@@ -304,6 +324,74 @@ func (r *EndPointRepository) RestartPacketCounter(ctx context.Context, tenantID 
 		return fmt.Errorf("%s: %w", errWrapRestartPacketCounter, storage.ErrNotFound)
 	}
 	return nil
+}
+
+const (
+	sqlAdvanceSession = `
+		UPDATE endpoints SET session_number = session_number + 1, session_first_reading_at = NULL,
+			rules_status = CASE WHEN rules_status = 'draining' THEN 'previous' ELSE rules_status END, updated_at = $3
+		WHERE tenant_id = $1 AND id = $2
+		RETURNING session_number`
+	sqlWithdrawApproval = `DELETE FROM endpoint_activations WHERE tenant_id = $1 AND endpoint_id = $2 AND activated_at IS NULL`
+	sqlMarkFirstReading = `
+		UPDATE endpoints SET session_first_reading_at = $4
+		WHERE tenant_id = $1 AND id = $2 AND session_number = $3 AND session_first_reading_at IS NULL`
+)
+
+// AdvanceSession counts a completed over-the-air attachment: the session number rises, the new session
+// has not been heard yet, and an approval to move to the new rules ends with the session it was given for.
+func (r *EndPointRepository) AdvanceSession(ctx context.Context, tenantID int64, endpointID int64) (int64, error) {
+	var number int64
+	err := r.db.QueryRowxContext(ctx, sqlAdvanceSession, tenantID, endpointID, r.clock.Now()).Scan(&number)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("%s: %w", errWrapAdvanceSession, storage.ErrNotFound)
+	}
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", errWrapAdvanceSession, err)
+	}
+	if _, err := r.db.ExecContext(ctx, sqlWithdrawApproval, tenantID, endpointID); err != nil {
+		return 0, fmt.Errorf("%s: %w", errWrapWithdrawActivation, err)
+	}
+	return number, nil
+}
+
+const sqlMarkApplicationKeyNeedsNew = `
+	UPDATE endpoints SET application_key_status = 'needs_new_key', updated_at = $3
+	WHERE tenant_id = $1 AND id = $2 AND application_key_status = 'ready'`
+
+// MarkApplicationKeyNeedsNew records that the endpoint's rolling application key cannot be continued.
+func (r *EndPointRepository) MarkApplicationKeyNeedsNew(ctx context.Context, tenantID int64, endpointID int64) error {
+	if _, err := r.db.ExecContext(ctx, sqlMarkApplicationKeyNeedsNew, tenantID, endpointID, r.clock.Now()); err != nil {
+		return fmt.Errorf("%s: %w", errWrapMarkKeyNeedsNew, err)
+	}
+	return nil
+}
+
+const sqlEraseApplicationKey = `
+	UPDATE endpoints SET app_key = NULL, updated_at = $3
+	WHERE tenant_id = $1 AND id = $2 AND rules_status = 'active' AND app_key IS NOT NULL
+	  AND EXISTS (SELECT 1 FROM application_session_keys k WHERE k.endpoint_id = endpoints.id AND k.tenant_id = endpoints.tenant_id)`
+
+// EraseApplicationKey removes the original application key once the key chain holds a session key.
+func (r *EndPointRepository) EraseApplicationKey(ctx context.Context, tenantID int64, endpointID int64) error {
+	if _, err := r.db.ExecContext(ctx, sqlEraseApplicationKey, tenantID, endpointID, r.clock.Now()); err != nil {
+		return fmt.Errorf("%s: %w", errWrapEraseApplicationKey, err)
+	}
+	return nil
+}
+
+// MarkFirstReading records that a reading proved the endpoint's session with the given number; it
+// reports whether this call was the first to do so.
+func (r *EndPointRepository) MarkFirstReading(ctx context.Context, tenantID int64, endpointID int64, sessionNumber int64, at time.Time) (bool, error) {
+	result, err := r.db.ExecContext(ctx, sqlMarkFirstReading, tenantID, endpointID, sessionNumber, at)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", errWrapMarkFirstReading, err)
+	}
+	marked, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", errWrapMarkFirstReading, err)
+	}
+	return marked > 0, nil
 }
 
 // sqlLockAttachCounter reads the attach counter state under a row lock held to the end of the transaction.
@@ -461,38 +549,7 @@ func (r *EndPointRepository) MarkAttachmentPropagated(ctx context.Context, tenan
 // order MUST match scanEndpointPropagationRow.
 const endpointPropagationColumns = `id, ep_eui, tenant_id, owner_tenant_id, nwk_key,
 	sh_addr, bidi, last_packet_cnt, dual_chan, repetition, wide_carr_off, long_blk_dist,
-	attachment_changed_at`
-
-// sqlEndpointsByStatus selects a page of every tenant's endpoints with the
-// given status: all base stations form one radio network and are sent every
-// attachment.
-const sqlEndpointsByStatus = `SELECT ` + endpointPropagationColumns + ` FROM endpoints
-	WHERE ep_status = $1 AND id > $2
-	ORDER BY id
-	LIMIT $3`
-
-// sqlAttachmentChangedSince selects a page of every tenant's endpoints whose
-// status was changed to, or restated as, the given one after a moment; a NULL
-// moment selects every recorded one.
-const sqlAttachmentChangedSince = `SELECT ` + endpointPropagationColumns + ` FROM endpoints
-	WHERE ep_status = $1
-	  AND attachment_changed_at > COALESCE($2::timestamptz, '-infinity'::timestamptz)
-	  AND id > $3
-	ORDER BY id
-	LIMIT $4`
-
-// ListByStatus returns a page of the endpoints of every tenant whose status
-// is status, in ascending id after afterID.
-func (r *EndPointRepository) ListByStatus(ctx context.Context, status string, afterID int64, limit int) (models.EndpointPage, error) {
-	return r.listEndpoints(ctx, errWrapListEndpointsByStatus, sqlEndpointsByStatus, limit, status, afterID, limit)
-}
-
-// ListAttachmentChangedSince returns a page of the endpoints of every tenant
-// whose status was changed to, or restated as, status after since, or every
-// recorded one when since is nil, in ascending id after afterID.
-func (r *EndPointRepository) ListAttachmentChangedSince(ctx context.Context, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error) {
-	return r.listEndpoints(ctx, errWrapAttachmentChangedSince, sqlAttachmentChangedSince, limit, status, since, afterID, limit)
-}
+	attachment_changed_at, pre_attach, ep_status, ` + endpointSetupColumns
 
 // listEndpoints runs a paged query over the propagation columns and returns
 // its endpoints with their network keys decrypted. A row that cannot be read

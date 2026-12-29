@@ -8,9 +8,9 @@ import (
 	"fmt"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/jsonb"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage"
-	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/jsonb"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 

@@ -5,6 +5,8 @@ import (
 	"net"
 	"testing"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
+
 	"github.com/Kiloiot/kilo-service-center/pkg/clock"
 
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -24,12 +26,13 @@ var errBroadcastULDataTestWrite = errors.New("write failed")
 
 func newBroadcastULDataServer(sessions map[net.Conn]*Session) *Server {
 	return &Server{
-		registry: newTestRegistry(sessions, newHolderFake()),
-		codec:    testFrameCodec,
-		commands: mustTestCommandRegistry(),
-		clock:    clock.SystemClock{},
-		logger:   logger.NewNop(),
-		config:   &Config{},
+		stationSight: stationview.NewDirectory(ownsAllAsked{}),
+		registry:     newTestRegistry(sessions, newHolderFake()),
+		codec:        testFrameCodec,
+		commands:     mustTestCommandRegistry(),
+		clock:        clock.SystemClock{},
+		logger:       logger.NewNop(),
+		config:       &Config{},
 	}
 }
 

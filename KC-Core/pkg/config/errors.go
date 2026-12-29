@@ -17,7 +17,11 @@ var (
 const (
 	errFmtSCACIPortOutOfRange               = "protocol.scaci_port must be in range [1,65535], got %d"
 	errFmtSCACIResumeLimitNotPositive       = "protocol.scaci_resume_max_pending_operations must be positive, got %d"
+	errFmtDownlinkWindowInvalid             = "protocol.downlink_window transport and lead must not be negative and max_clock_sample_age must be positive, got %v, %v, %v"
+	errFmtNewEndpointRulesInvalid           = "protocol.new_endpoint_rules must be previous or active, got %q"
+	errFmtPermanentNetworkKeyScopeInvalid   = "protocol.permanent_network_key_scope must be all_stations or owner_stations, got %q"
 	errFmtCertPollIntervalNotPositive       = "protocol.bsci_certificate_poll_interval must be a positive duration, got %s"
+	errFmtTrafficLimitInvalid               = "protocol.traffic_limit.%s needs per_second of at least 0 and, above 0, a burst of at least 1, got %v and %d"
 	errFmtDeliveryConfigInvalid             = "protocol.delivery poll_interval, batch_size and retry_backoff must be positive and max_backoff at least retry_backoff, got %v, %d, %v, %v"
 	errFmtDeliveryReceptionWindowInvalid    = "protocol.delivery.reception_window must be at least 0 and shorter than protocol.duplicate_window, got %v and %ds"
 	errFmtDuplicateWindowNotPositive        = "protocol.duplicate_window must be positive seconds, got %d"

@@ -80,6 +80,18 @@ func (r *sessionRegistry) byEUI(bsEui uint64, accept func(*Session) bool) *Sessi
 	return nil
 }
 
+// idOfDatabaseSession returns the live id of the session stored under dbID; noExcludedSession when it is gone.
+func (r *sessionRegistry) idOfDatabaseSession(dbID int64) string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for id, session := range r.byID {
+		if session.DbSessionID == dbID {
+			return id
+		}
+	}
+	return noExcludedSession
+}
+
 // snapshot copies the live sessions out of the lock so callers can iterate
 // and log without holding it.
 func (r *sessionRegistry) snapshot() []*Session {

@@ -74,6 +74,51 @@ CoreService.DetachEndPoint = {
   responseType: core_pb.DetachEndPointResponse
 };
 
+CoreService.AssessEndpointActivation = {
+  methodName: "AssessEndpointActivation",
+  service: CoreService,
+  requestStream: false,
+  responseStream: false,
+  requestType: core_pb.AssessEndpointActivationRequest,
+  responseType: core_pb.EndpointActivation
+};
+
+CoreService.StartEndpointDraining = {
+  methodName: "StartEndpointDraining",
+  service: CoreService,
+  requestStream: false,
+  responseStream: false,
+  requestType: core_pb.StartEndpointDrainingRequest,
+  responseType: core_pb.EndpointActivation
+};
+
+CoreService.CancelEndpointDraining = {
+  methodName: "CancelEndpointDraining",
+  service: CoreService,
+  requestStream: false,
+  responseStream: false,
+  requestType: core_pb.CancelEndpointDrainingRequest,
+  responseType: core_pb.EndpointActivation
+};
+
+CoreService.ActivateEndpoint = {
+  methodName: "ActivateEndpoint",
+  service: CoreService,
+  requestStream: false,
+  responseStream: false,
+  requestType: core_pb.ActivateEndpointRequest,
+  responseType: core_pb.EndpointActivation
+};
+
+CoreService.SetCommandSource = {
+  methodName: "SetCommandSource",
+  service: CoreService,
+  requestStream: false,
+  responseStream: false,
+  requestType: core_pb.SetCommandSourceRequest,
+  responseType: core_pb.CommandSource
+};
+
 CoreService.CreateBaseStation = {
   methodName: "CreateBaseStation",
   service: CoreService,
@@ -1100,6 +1145,161 @@ CoreServiceClient.prototype.detachEndPoint = function detachEndPoint(requestMess
     callback = arguments[1];
   }
   var client = grpc.unary(CoreService.DetachEndPoint, {
+    request: requestMessage,
+    host: this.serviceHost,
+    metadata: metadata,
+    transport: this.options.transport,
+    debug: this.options.debug,
+    onEnd: function (response) {
+      if (callback) {
+        if (response.status !== grpc.Code.OK) {
+          var err = new Error(response.statusMessage);
+          err.code = response.status;
+          err.metadata = response.trailers;
+          callback(err, null);
+        } else {
+          callback(null, response.message);
+        }
+      }
+    }
+  });
+  return {
+    cancel: function () {
+      callback = null;
+      client.close();
+    }
+  };
+};
+
+CoreServiceClient.prototype.assessEndpointActivation = function assessEndpointActivation(requestMessage, metadata, callback) {
+  if (arguments.length === 2) {
+    callback = arguments[1];
+  }
+  var client = grpc.unary(CoreService.AssessEndpointActivation, {
+    request: requestMessage,
+    host: this.serviceHost,
+    metadata: metadata,
+    transport: this.options.transport,
+    debug: this.options.debug,
+    onEnd: function (response) {
+      if (callback) {
+        if (response.status !== grpc.Code.OK) {
+          var err = new Error(response.statusMessage);
+          err.code = response.status;
+          err.metadata = response.trailers;
+          callback(err, null);
+        } else {
+          callback(null, response.message);
+        }
+      }
+    }
+  });
+  return {
+    cancel: function () {
+      callback = null;
+      client.close();
+    }
+  };
+};
+
+CoreServiceClient.prototype.startEndpointDraining = function startEndpointDraining(requestMessage, metadata, callback) {
+  if (arguments.length === 2) {
+    callback = arguments[1];
+  }
+  var client = grpc.unary(CoreService.StartEndpointDraining, {
+    request: requestMessage,
+    host: this.serviceHost,
+    metadata: metadata,
+    transport: this.options.transport,
+    debug: this.options.debug,
+    onEnd: function (response) {
+      if (callback) {
+        if (response.status !== grpc.Code.OK) {
+          var err = new Error(response.statusMessage);
+          err.code = response.status;
+          err.metadata = response.trailers;
+          callback(err, null);
+        } else {
+          callback(null, response.message);
+        }
+      }
+    }
+  });
+  return {
+    cancel: function () {
+      callback = null;
+      client.close();
+    }
+  };
+};
+
+CoreServiceClient.prototype.cancelEndpointDraining = function cancelEndpointDraining(requestMessage, metadata, callback) {
+  if (arguments.length === 2) {
+    callback = arguments[1];
+  }
+  var client = grpc.unary(CoreService.CancelEndpointDraining, {
+    request: requestMessage,
+    host: this.serviceHost,
+    metadata: metadata,
+    transport: this.options.transport,
+    debug: this.options.debug,
+    onEnd: function (response) {
+      if (callback) {
+        if (response.status !== grpc.Code.OK) {
+          var err = new Error(response.statusMessage);
+          err.code = response.status;
+          err.metadata = response.trailers;
+          callback(err, null);
+        } else {
+          callback(null, response.message);
+        }
+      }
+    }
+  });
+  return {
+    cancel: function () {
+      callback = null;
+      client.close();
+    }
+  };
+};
+
+CoreServiceClient.prototype.activateEndpoint = function activateEndpoint(requestMessage, metadata, callback) {
+  if (arguments.length === 2) {
+    callback = arguments[1];
+  }
+  var client = grpc.unary(CoreService.ActivateEndpoint, {
+    request: requestMessage,
+    host: this.serviceHost,
+    metadata: metadata,
+    transport: this.options.transport,
+    debug: this.options.debug,
+    onEnd: function (response) {
+      if (callback) {
+        if (response.status !== grpc.Code.OK) {
+          var err = new Error(response.statusMessage);
+          err.code = response.status;
+          err.metadata = response.trailers;
+          callback(err, null);
+        } else {
+          callback(null, response.message);
+        }
+      }
+    }
+  });
+  return {
+    cancel: function () {
+      callback = null;
+      client.close();
+    }
+  };
+};
+
+CoreServiceClient.prototype.setCommandSource = function setCommandSource(requestMessage, metadata, callback) {
+  if (arguments.length === 2) {
+    callback = arguments[1];
+  }
+  var client = grpc.unary(CoreService.SetCommandSource, {
     request: requestMessage,
     host: this.serviceHost,
     metadata: metadata,

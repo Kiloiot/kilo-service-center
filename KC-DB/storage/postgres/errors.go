@@ -15,8 +15,11 @@ var (
 	ErrDownlinkAlreadyReserved = errors.New("downlink already reserved for dispatch")
 )
 
-// Message repository errors
-var ()
+// Uplink settlement errors
+var (
+	errNoJoinCompletion = errors.New("no join completion is set up")
+	errJoinNotReserved  = errors.New("the proven join is not reserved any more")
+)
 
 const (
 	pqCodeUniqueViolation     = "23505"

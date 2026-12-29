@@ -100,6 +100,31 @@ export async function listBaseStations(): Promise<GrpcBaseStationDetail[]> {
   return response.getBasestationsList().map(mapBaseStationProto);
 }
 
+/** How many stations the company holds and the most it may register (0: no limit). */
+export interface StationAllowance {
+  held: number;
+  limit: number;
+}
+
+/**
+ * Read the company's station count and limit; one entry is requested because
+ * only the totals are used.
+ */
+export async function getStationAllowance(): Promise<StationAllowance> {
+  const request = new corePb.ListBaseStationsRequest();
+  request.setPageSize(1);
+
+  const response = await grpcTransport.callCore<
+    corePb.ListBaseStationsRequest,
+    corePb.ListBaseStationsResponse
+  >((c) => c.listBaseStations, request);
+
+  return {
+    held: response.getTotalCount(),
+    limit: response.getStationLimit(),
+  };
+}
+
 /**
  * Get base station by EUI
  */

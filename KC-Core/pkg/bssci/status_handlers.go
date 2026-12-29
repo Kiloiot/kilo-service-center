@@ -43,6 +43,7 @@ func (s *Server) handleStatusResponse(session *Session, msg *Message, data map[s
 	if err != nil {
 		return err
 	}
+	session.clockSamples.answered(msg.OpId, answeredAt, report.systemTime)
 	if err := s.persistStatusReport(session, msg.OpId, report); err != nil {
 		return err
 	}

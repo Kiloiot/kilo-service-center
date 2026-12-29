@@ -11,6 +11,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/Kiloiot/kilo-service-center/pkg/keycrypto"
 	"github.com/Kiloiot/kilo-service-center/pkg/logger"
 )
@@ -23,6 +24,8 @@ type DB struct {
 	manager *ConnectionManager
 	log     logger.Logger
 	cipher  keycrypto.Cipher
+	// newEndpointRules are the rules a new endpoint starts on.
+	newEndpointRules models.RulesStatus
 }
 
 const componentPostgres = "postgres"
@@ -83,6 +86,8 @@ func New(opts Options, cipher keycrypto.Cipher) (*DB, error) {
 		manager: manager,
 		log:     log,
 		cipher:  cipher,
+
+		newEndpointRules: opts.NewEndpointRules,
 	}
 
 	// Initialize repositories

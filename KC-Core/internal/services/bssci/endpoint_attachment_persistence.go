@@ -25,6 +25,11 @@ type AttachStateTx interface {
 	EndpointAttachmentStateUpdate(ctx context.Context, tenantID, endpointID int64, p models.EndpointAttachmentStateParams) error
 }
 
+// SessionNumberTx counts the completed over-the-air attachments of an endpoint.
+type SessionNumberTx interface {
+	AdvanceSession(ctx context.Context, tenantID, endpointID int64) (int64, error)
+}
+
 // SessionRowTx reads and writes the endpoint's active session row.
 type SessionRowTx interface {
 	GetActiveSession(ctx context.Context, endpointID string) (*models.EndPointSession, error)
@@ -36,6 +41,7 @@ type SessionRowTx interface {
 type attachWriteTx interface {
 	AttachCounterTx
 	AttachStateTx
+	SessionNumberTx
 }
 
 // EndpointSessionTx is the transaction-scoped operation set of one
@@ -44,6 +50,7 @@ type attachWriteTx interface {
 type EndpointSessionTx interface {
 	AttachCounterTx
 	AttachStateTx
+	SessionNumberTx
 	SessionRowTx
 }
 
@@ -71,26 +78,40 @@ type PrimaryStationLookup interface {
 // endpointAttachmentPersistence is the transactional owner of over-the-air
 // attach endpoint-session persistence (BSSCI rev1 §5.6).
 type endpointAttachmentPersistence struct {
-	tx       EndpointSessionTransactionRunner
+	tx EndpointSessionTransactionRunner
+	attachWriter
+}
+
+// attachWriter writes an attach inside a transaction its caller opened.
+type attachWriter struct {
 	stations PrimaryStationLookup
 	clock    clock.Clock
 	logger   logger.Logger
 }
 
+func newAttachWriter(stations PrimaryStationLookup, clk clock.Clock, log logger.Logger) (attachWriter, error) {
+	switch {
+	case stations == nil:
+		return attachWriter{}, errNilPrimaryStationLookup
+	case clk == nil:
+		return attachWriter{}, errNilAttachPersistenceClock
+	case log == nil:
+		return attachWriter{}, errNilAttachPersistenceLogger
+	}
+	return attachWriter{stations: stations, clock: clk, logger: log}, nil
+}
+
 // NewEndpointAttachmentPersistence creates the persister over a transaction
 // runner; the station lookup serves the out-of-transaction primary station.
 func NewEndpointAttachmentPersistence(tx EndpointSessionTransactionRunner, stations PrimaryStationLookup, clk clock.Clock, log logger.Logger) (bssci.EndpointAttachmentPersistence, error) {
-	switch {
-	case tx == nil:
+	if tx == nil {
 		return nil, errNilAttachTransactionRunner
-	case stations == nil:
-		return nil, errNilPrimaryStationLookup
-	case clk == nil:
-		return nil, errNilAttachPersistenceClock
-	case log == nil:
-		return nil, errNilAttachPersistenceLogger
 	}
-	return &endpointAttachmentPersistence{tx: tx, stations: stations, clock: clk, logger: log}, nil
+	writer, err := newAttachWriter(stations, clk, log)
+	if err != nil {
+		return nil, err
+	}
+	return &endpointAttachmentPersistence{tx: tx, attachWriter: writer}, nil
 }
 
 // txLifecycleError maps a storage transaction lifecycle failure onto the
@@ -110,7 +131,7 @@ func txLifecycleError(err error, beginMsg, commitMsg string) error {
 
 // primaryStationID is the id of the base station an endpoint session names as
 // primary; nil when the station is unknown to the tenant.
-func (p *endpointAttachmentPersistence) primaryStationID(ctx context.Context, tenantID int64, bsEUI []byte) *int64 {
+func (p *attachWriter) primaryStationID(ctx context.Context, tenantID int64, bsEUI []byte) *int64 {
 	bs, err := p.stations.GetByEUI(ctx, tenantID, bsEUI)
 	if err != nil || bs == nil {
 		return nil
@@ -121,36 +142,7 @@ func (p *endpointAttachmentPersistence) primaryStationID(ctx context.Context, te
 // PersistAttachSession runs the attach transaction: endpoint update and
 // counter restart, endpoint-session upsert (attach counter, short address).
 func (p *endpointAttachmentPersistence) PersistAttachSession(ctx context.Context, rec bssci.AttachSessionRecord) error {
-	err := p.tx.Run(ctx, func(tx EndpointSessionTx) error {
-		if err := p.attachEndpoint(ctx, tx, rec); err != nil {
-			return err // Pass through: attachEndpoint names the failing step
-		}
-
-		endpointIDStr := fmt.Sprintf("%d", rec.EndpointID)
-		activeSession, getErr := tx.GetActiveSession(ctx, endpointIDStr)
-		if getErr != nil && !errors.Is(getErr, storage.ErrNotFound) {
-			p.logger.ErrorContext(ctx, bssci.LogBSSCIFailedToLoadEndpointSession, logger.FieldError, getErr)
-			return fmt.Errorf("%s: %w", bssci.LogBSSCIFailedToLoadEndpointSession, getErr)
-		}
-
-		now := p.clock.Now().UTC()
-		primaryBsID := p.primaryStationID(ctx, rec.BSLookupTenantID, rec.BaseStationEUI)
-
-		if activeSession != nil {
-			rec.ApplyToSession(activeSession, now, primaryBsID)
-			if err := tx.UpdateSession(ctx, activeSession); err != nil {
-				p.logger.ErrorContext(ctx, bssci.LogBSSCIFailedToUpdateEndpointSession, logger.FieldError, err)
-				return fmt.Errorf("%s: %w", bssci.LogBSSCIFailedToUpdateEndpointSession, err)
-			}
-			return nil
-		}
-
-		if err := tx.CreateSession(ctx, rec.NewSession(now, primaryBsID)); err != nil {
-			p.logger.ErrorContext(ctx, bssci.LogBSSCIFailedToCreateEndpointSession, logger.FieldError, err)
-			return fmt.Errorf("%s: %w", bssci.LogBSSCIFailedToCreateEndpointSession, err)
-		}
-		return nil
-	})
+	err := p.tx.Run(ctx, func(tx EndpointSessionTx) error { return p.persistAttach(ctx, tx, rec) })
 	if err != nil {
 		if errors.Is(err, ErrTxBegin) {
 			p.logger.ErrorContext(ctx, bssci.LogBSSCIFailedToBeginTransaction, logger.FieldError, err)
@@ -166,9 +158,42 @@ func (p *endpointAttachmentPersistence) PersistAttachSession(ctx context.Context
 	return nil
 }
 
+// persistAttach writes an attach inside the caller's transaction: the endpoint fields, the counter
+// restart, the session number and the endpoint session.
+func (p *attachWriter) persistAttach(ctx context.Context, tx EndpointSessionTx, rec bssci.AttachSessionRecord) error {
+	if err := p.attachEndpoint(ctx, tx, rec); err != nil {
+		return err // Pass through: attachEndpoint names the failing step
+	}
+
+	endpointIDStr := fmt.Sprintf("%d", rec.EndpointID)
+	activeSession, getErr := tx.GetActiveSession(ctx, endpointIDStr)
+	if getErr != nil && !errors.Is(getErr, storage.ErrNotFound) {
+		p.logger.ErrorContext(ctx, bssci.LogBSSCIFailedToLoadEndpointSession, logger.FieldError, getErr)
+		return fmt.Errorf("%s: %w", bssci.LogBSSCIFailedToLoadEndpointSession, getErr)
+	}
+
+	now := p.clock.Now().UTC()
+	primaryBsID := p.primaryStationID(ctx, rec.BSLookupTenantID, rec.BaseStationEUI)
+
+	if activeSession != nil {
+		rec.ApplyToSession(activeSession, now, primaryBsID)
+		if err := tx.UpdateSession(ctx, activeSession); err != nil {
+			p.logger.ErrorContext(ctx, bssci.LogBSSCIFailedToUpdateEndpointSession, logger.FieldError, err)
+			return fmt.Errorf("%s: %w", bssci.LogBSSCIFailedToUpdateEndpointSession, err)
+		}
+		return nil
+	}
+
+	if err := tx.CreateSession(ctx, rec.NewSession(now, primaryBsID)); err != nil {
+		p.logger.ErrorContext(ctx, bssci.LogBSSCIFailedToCreateEndpointSession, logger.FieldError, err)
+		return fmt.Errorf("%s: %w", bssci.LogBSSCIFailedToCreateEndpointSession, err)
+	}
+	return nil
+}
+
 // attachEndpoint writes the attach state and the counter restart an over-the-air attach implies (radio protocol §3.6.5.3).
 // The endpoint row lock serializes concurrent attaches, so only one of two identical att frames is served (radio §3.7.1.2).
-func (p *endpointAttachmentPersistence) attachEndpoint(ctx context.Context, tx attachWriteTx, rec bssci.AttachSessionRecord) error {
+func (p *attachWriter) attachEndpoint(ctx context.Context, tx attachWriteTx, rec bssci.AttachSessionRecord) error {
 	stored, err := tx.LockAttachCounter(ctx, rec.TenantID, rec.EndpointID)
 	if err != nil {
 		p.logger.ErrorContext(ctx, bssci.LogBSSCIFailedToLockAttachCounter, logger.FieldError, err)
@@ -184,6 +209,10 @@ func (p *endpointAttachmentPersistence) attachEndpoint(ctx context.Context, tx a
 	if err := tx.RestartPacketCounter(ctx, rec.TenantID, rec.EndpointID); err != nil {
 		p.logger.ErrorContext(ctx, bssci.LogBSSCIFailedToRestartPacketCounter, logger.FieldError, err)
 		return fmt.Errorf("%s: %w", bssci.LogBSSCIFailedToRestartPacketCounter, err)
+	}
+	if _, err := tx.AdvanceSession(ctx, rec.TenantID, rec.EndpointID); err != nil {
+		p.logger.ErrorContext(ctx, bssci.LogBSSCIFailedToAdvanceSessionNumber, logger.FieldError, err)
+		return fmt.Errorf("%s: %w", bssci.LogBSSCIFailedToAdvanceSessionNumber, err)
 	}
 	return nil
 }

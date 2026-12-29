@@ -40,6 +40,7 @@ export const queryKeys = {
     all: ["baseStations"] as const,
     lists: () => [...queryKeys.baseStations.all, "list"] as const,
     list: () => [...queryKeys.baseStations.lists()] as const,
+    allowance: () => [...queryKeys.baseStations.lists(), "allowance"] as const,
     locations: () => [...queryKeys.baseStations.all, "locations"] as const,
     detail: (eui: string) =>
       [...queryKeys.baseStations.all, "detail", normalizeEui(eui)] as const,

@@ -41,8 +41,60 @@ func NewBaseStationRepository(db *sqlx.DB, clk clock.Clock, log logger.Logger) *
 		log: log, clock: clk, db: db}
 }
 
+// namedPreparer prepares a named statement on a connection or a transaction.
+type namedPreparer interface {
+	PrepareNamedContext(ctx context.Context, query string) (*sqlx.NamedStmt, error)
+}
+
+// sqlCompanyStationLock serializes the stations a company creates; the lock
+// is released with the transaction.
+const sqlCompanyStationLock = `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`
+
+// sqlCountCompanyStations counts the stations a company holds.
+const sqlCountCompanyStations = `SELECT COUNT(*) FROM basestations WHERE tenant_id = $1`
+
+// stationLockKeyFmt names the lock of one company's station creation.
+const stationLockKeyFmt = "basestations:%d"
+
 // Create creates a new Base Station
 func (r *BaseStationRepository) Create(ctx context.Context, bs *models.BaseStation) error {
+	return r.insert(ctx, r.db, bs)
+}
+
+// CreateWithinLimit creates a base station unless the company already holds
+// limit of them; the count and the insert run under one lock per company, so
+// two creations racing for the last place cannot both succeed. A limit of
+// zero or less allows any number.
+func (r *BaseStationRepository) CreateWithinLimit(ctx context.Context, bs *models.BaseStation, limit int) (err error) {
+	if limit <= 0 {
+		return r.Create(ctx, bs)
+	}
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("%s: %w", errWrapBeginTransaction, err)
+	}
+	defer sqlcleanup.RollbackUncommitted(tx, errWrapRollbackTransaction, &err)
+
+	if _, err = tx.ExecContext(ctx, sqlCompanyStationLock, fmt.Sprintf(stationLockKeyFmt, bs.TenantID)); err != nil {
+		return fmt.Errorf("%s: %w", errWrapLockCompanyStations, err)
+	}
+	var held int
+	if err = tx.GetContext(ctx, &held, sqlCountCompanyStations, bs.TenantID); err != nil {
+		return fmt.Errorf("%s: %w", errWrapCountCompanyStations, err)
+	}
+	if held >= limit {
+		return storage.ErrStationLimitReached
+	}
+	if err = r.insert(ctx, tx, bs); err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		return fmt.Errorf("%s: %w", errWrapCommitTransaction, err)
+	}
+	return nil
+}
+
+func (r *BaseStationRepository) insert(ctx context.Context, db namedPreparer, bs *models.BaseStation) error {
 	query := `
 		INSERT INTO basestations (
 			tenant_id, bs_eui, name, description,
@@ -66,7 +118,7 @@ func (r *BaseStationRepository) Create(ctx context.Context, bs *models.BaseStati
 			NOW(), NOW()
 		) RETURNING id, created_at, updated_at`
 
-	stmt, err := r.db.PrepareNamedContext(ctx, query)
+	stmt, err := db.PrepareNamedContext(ctx, query)
 	if err != nil {
 		return fmt.Errorf("%s: %w", errWrapPrepareStatement, err)
 	}

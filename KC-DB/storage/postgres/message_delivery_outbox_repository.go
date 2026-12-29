@@ -29,8 +29,8 @@ func NewMessageDeliveryOutboxRepository(db *sqlx.DB, clk clock.Clock) *MessageDe
 
 const (
 	sqlInsertDeliveryRow = `
-		INSERT INTO message_delivery_outbox (message_id, channel, owner_tenant_id, next_attempt_at, created_at)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO message_delivery_outbox (message_id, channel, owner_tenant_id, next_attempt_at, created_at, is_reading_identity)
+		VALUES ($1, $2, $3, $4, $5, TRUE)
 		ON CONFLICT (message_id, channel) DO NOTHING`
 	sqlClaimDueDeliveries = `
 		UPDATE message_delivery_outbox AS o
@@ -46,7 +46,7 @@ const (
 		) AS due
 		WHERE o.message_id = due.message_id AND o.channel = due.channel
 		RETURNING o.message_id, o.channel, o.owner_tenant_id, o.acknowledged_downlink_id, o.status, o.attempts,
-		          o.next_attempt_at, o.last_error, o.created_at, o.delivered_at`
+		          o.next_attempt_at, o.last_error, o.created_at, o.delivered_at, o.is_reading_identity`
 	sqlMarkDelivered = `
 		UPDATE message_delivery_outbox
 		SET status = $3, delivered_at = $4, last_error = NULL

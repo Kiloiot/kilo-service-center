@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/testutil"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -95,6 +96,7 @@ func precisionServer(repo *operationLogCapture) (*Server, *Session) {
 		operationRecorder:  repo,
 		sessionPersistence: sessionRowsOver{repo: acceptingCounterStore{}},
 		config:             &Config{},
+		stationSight:       stationview.NewDirectory(ownsAllAsked{}),
 	}
 	return server, session
 }

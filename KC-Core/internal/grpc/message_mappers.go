@@ -84,6 +84,7 @@ func ulDataMessageToProto(msg *mioty.ULDataMessage) *pb.Message {
 		BlueprintTypeEui: msg.BlueprintTypeEUI,
 		BaseStations:     baseStationReceptionsToProto(msg.BaseStations),
 		Duplicate:        valueOrZero(msg.Duplicate),
+		ReceptionHidden:  msg.ReceptionHidden,
 	}
 	if msg.BlueprintVersionID != nil {
 		pbMsg.BlueprintVersionId = msg.BlueprintVersionID.String()

@@ -33,12 +33,12 @@ func TestAttachPropagateRecordReadsLiveAndReloadedRecords(t *testing.T) {
 	}
 	for name, metadata := range records {
 		t.Run(name, func(t *testing.T) {
-			record, ok := attachPropagateRecordOf(metadata)
+			record, ok := propagateRecordOf(metadata)
 			assert.True(t, ok)
 			assert.Equal(t, want, record)
 		})
 	}
 
-	_, ok := attachPropagateRecordOf(map[string]interface{}{models.EventDetailKeyEpEui: eui})
+	_, ok := propagateRecordOf(map[string]interface{}{models.EventDetailKeyEpEui: eui})
 	assert.False(t, ok, "a record without an owner is reported as such")
 }

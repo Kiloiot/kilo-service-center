@@ -18,6 +18,7 @@ import (
 
 const (
 	migrationNetworkApprovalDropped uint = 200
+	migrationStationAttachments     uint = 206
 	networkWideSessionComment            = "Session begun while every base station is sent every tenant's attachments; only such a session is resumed"
 )
 
@@ -99,6 +100,9 @@ func TestMigration200ResumesOnlyNetworkWideSessions(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, claimed, "nor can a connect claim it")
 
+	// This release writes a column a later version adds.
+	h.exec(`ALTER TABLE basestation_sessions ADD COLUMN synchronized_at TIMESTAMPTZ`)
+	h.migrateTo(migrationStationAttachments)
 	connID := "conn-200"
 	created, err := sessions.CreateSession(ctx, &models.BaseStationSessionCreateRequest{
 		BaseStationID: basestationID, TenantID: tenantID, SnBsUuid: uuid.New(), SnScUuid: uuid.New(),
@@ -110,6 +114,7 @@ func TestMigration200ResumesOnlyNetworkWideSessions(t *testing.T) {
 	assert.True(t, resume.resumes(created.SnBsUuid), "a new session is network-wide and resumes")
 	assert.Equal(t, 2, resume.listedResumable())
 
+	h.migrateTo(migrationNetworkApprovalDropped)
 	h.stepDown()
 	assert.True(t, h.columnExists("basestations", "is_network_approved"))
 	assert.Zero(t, h.queryInt(`SELECT count(*) FROM basestations WHERE id = $1 AND is_network_approved`, basestationID))

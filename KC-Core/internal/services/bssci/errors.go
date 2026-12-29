@@ -31,8 +31,14 @@ var (
 	errLoadEndpointSession = errors.New("failed to load endpoint session")
 	// errLoadEndpointProvisioning reports a failed endpoint provisioning load for its application session key.
 	errLoadEndpointProvisioning = errors.New("failed to load endpoint provisioning")
+	// errConfirmCarrier reports a failed record of the station that carried a join.
+	errConfirmCarrier = errors.New("failed to record that the station which carried the join holds the new session")
 	// errSessionWithoutAttachCounter reports an active over-the-air session whose endpoint records no attach counter.
 	errSessionWithoutAttachCounter = errors.New("active endpoint session has no recorded attach counter")
+	// errApplicationKeyErased reports a key a rolling device no longer keeps.
+	errApplicationKeyErased = errors.New("the original application key is no longer kept")
+	// errForwardSecrecyNeedsAttach reports a forward secret mode asked of an endpoint without an over-the-air attachment.
+	errForwardSecrecyNeedsAttach = errors.New("a forward secret mode needs an over-the-air attachment in force")
 	// errInvalidActiveSessionKey refuses to propagate an over-the-air session whose stored key is not Numeric[16].
 	errInvalidActiveSessionKey = errors.New("active endpoint session key is not 16 bytes")
 
@@ -86,6 +92,22 @@ var (
 	errReclaimRelocated = errors.New("reclaim a downlink revoked for relocation")
 	// ErrNilDownlinkSendFunc rejects a downlink dispatcher built without a send function.
 	ErrNilDownlinkSendFunc = errors.New("downlink dispatcher: send function is nil")
+	// ErrNilRulesLookup rejects a rules dispatcher built without the rules of an endpoint.
+	ErrNilRulesLookup = errors.New("rules dispatcher: endpoint rules lookup is nil")
+	// ErrNilDispatcherByRules rejects a rules dispatcher built without a dispatcher for each set of rules.
+	ErrNilDispatcherByRules = errors.New("rules dispatcher: a dispatcher for each set of rules is required")
+	// ErrNilDownlinkHolds rejects a rules dispatcher built without the means to mark waiting commands.
+	ErrNilDownlinkHolds = errors.New("rules dispatcher: downlink holds are nil")
+	// ErrNilCommandEndpoints rejects a command preparer built without an endpoint reader.
+	ErrNilCommandEndpoints = errors.New("command preparer: endpoint reader is nil")
+	// ErrNilCommandDefinitions rejects a command preparer built without a definition resolver.
+	ErrNilCommandDefinitions = errors.New("command preparer: definition resolver is nil")
+	// ErrNilPreparationRunner rejects a command preparer built without a transaction runner.
+	ErrNilPreparationRunner = errors.New("command preparer: transaction runner is nil")
+	// ErrNilCommandPreparation rejects an active dispatcher built without a command preparer.
+	ErrNilCommandPreparation = errors.New("active dispatcher: command preparation is nil")
+	// ErrNilAttemptLifecycle rejects an active dispatcher built without the means to move attempts along.
+	ErrNilAttemptLifecycle = errors.New("active dispatcher: attempt lifecycle is nil")
 	// ErrNilDispatcherClock rejects a downlink dispatcher built without a clock.
 	ErrNilDispatcherClock = errors.New("downlink dispatcher: clock is nil")
 	// ErrNilDownlinkServiceLogger rejects a downlink service built without a logger.
@@ -140,6 +162,16 @@ var (
 	ErrNilEndpointAckEvents = errors.New("endpoint acknowledgement recorder: event recorder is nil")
 	// ErrNilDownlinkAckRecorder rejects an uplink ingest service built without its acknowledgement recorder.
 	ErrNilDownlinkAckRecorder = errors.New("uplink ingest service: downlink acknowledgement recorder is nil")
+	// errNilKeyUseReader rejects join reservations built without the reader of an endpoint's key use.
+	errNilKeyUseReader = errors.New("join reservations: key use reader is nil")
+	// errNilEndpointDefinitions rejects a key use reader built without the finder of definitions.
+	errNilEndpointDefinitions = errors.New("key use reader: definitions finder is nil")
+	// errParseDefinition reports a stored definition that cannot be read.
+	errParseDefinition = errors.New("failed to parse the endpoint's definition")
+	// errEncodeJoinRecord reports a join whose attach record cannot be stored.
+	errEncodeJoinRecord = errors.New("failed to encode the join record")
+	// errDecodeJoinRecord reports a stored join whose attach record cannot be read.
+	errDecodeJoinRecord = errors.New("failed to decode the join record")
 	// errNilAttachTransactionRunner rejects an attachment persister built without its transaction runner.
 	errNilAttachTransactionRunner = errors.New("attachment persistence: transaction runner is nil")
 	// errNilPrimaryStationLookup rejects an attachment persister built without its base station lookup.
@@ -182,6 +214,16 @@ var (
 	errNilActiveSessionReader = errors.New("network session key source: active session reader is nil")
 	// errNilForwardSessionKeyStore rejects an application session key source built without its key chain store.
 	errNilForwardSessionKeyStore = errors.New("application session key source: forward session key store is nil")
+	// errNilKeptAcknowledgments rejects a late acknowledgment matcher built without its store.
+	errNilKeptAcknowledgments = errors.New("late acknowledgment: kept acknowledgments store is nil")
+	// errRecheckNotSettled reports a copy still checked with another definition than its transmission is pinned to after a recheck.
+	errRecheckNotSettled = errors.New("reading collector: the copy still differs from the pinned definition after a recheck")
+	// errNoJoinProof reports a key read for a reserved join without the join.
+	errNoJoinProof = errors.New("joined key source: no reserved join to read keys under")
+	// errJoinedChainReadOnly reports an attempt to write the key chain through the joined key source.
+	errJoinedChainReadOnly = errors.New("joined key source: the key chain is read only")
+	// errChainCannotStep reports a join the endpoint's key chain cannot step to.
+	errChainCannotStep = errors.New("key chain cannot step to the join")
 	// errLoadForwardSessionKey reports the forward secret session key an endpoint reached could not be read.
 	errLoadForwardSessionKey = errors.New("failed to load forward secret session key")
 	// errSaveForwardSessionKey reports the forward secret session key an endpoint reached could not be kept.
@@ -272,8 +314,10 @@ const (
 	errFmtFetchEndpoint                = "failed to fetch endpoint %d: %w"
 	errFmtPropagationTenant            = "no tenant to propagate endpoint %d under: %w"
 	errFmtEncodeEventDetails           = "encode event details: %w"
-	errFmtFetchDetachedEndpoints       = "failed to fetch the detached endpoints for station session %s: %w"
-	errFmtFetchAttachedEndpoints       = "failed to fetch the attached endpoints for station session %s: %w"
+	errFmtFetchStationCandidates       = "failed to fetch the endpoints to synchronize for station session %s: %w"
+	errFmtReadStationHoldings          = "failed to read what station session %s confirmed: %w"
+	errFmtMarkStationSynchronized      = "failed to record that station session %s was synchronized: %w"
+	errFmtReadOpenPropagations         = "failed to read the propagates in flight on station session %s: %w"
 	errFmtResolveEndpointOwner         = "failed to resolve the owner of endpoint %s: %w"
 	errFmtUnknownAttachmentDecision    = "unknown attachment decision %q"
 	errFmtAggregateFailures            = "%s: %d failures, first: %w"
@@ -287,5 +331,6 @@ const (
 // Details of the application session keys an endpoint cannot give.
 const (
 	detailNoApplicationKey = "the endpoint has no 16-byte application key"
+	detailNeedsNewKey      = "the rolling application key cannot be continued; a new application key is needed"
 	detailPreAttached      = "the endpoint has no over-the-air attachment in force"
 )

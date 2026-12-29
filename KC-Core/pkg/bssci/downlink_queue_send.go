@@ -59,12 +59,24 @@ func (s *Server) SendDLDataQueue(sessionID string, epEui uint64, payloads [][]by
 	responseExp bool, responsePrio bool, dlWindReq bool, expOnly bool, tenantID int64,
 	orgID *uuid.UUID, dlRxStatQry bool,
 ) error {
+	_, err := s.SendDLDataQueueOp(sessionID, epEui, payloads, queId, prio, cntDepend, packetCnt, format,
+		responseExp, responsePrio, dlWindReq, expOnly, tenantID, orgID, dlRxStatQry)
+	return err
+}
+
+// SendDLDataQueueOp is SendDLDataQueue that also returns the id of the dlDataQue operation, as soon as it
+// exists: a write that fails or may be on the wire still names the operation to look for after a resume.
+func (s *Server) SendDLDataQueueOp(sessionID string, epEui uint64, payloads [][]byte, queId int64,
+	prio float32, cntDepend bool, packetCnt []int64, format uint8,
+	responseExp bool, responsePrio bool, dlWindReq bool, expOnly bool, tenantID int64,
+	orgID *uuid.UUID, dlRxStatQry bool,
+) (int64, error) {
 	session, err := s.queueingSession(sessionID)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if err := validateQueuedUserData(payloads, cntDepend, packetCnt); err != nil {
-		return err
+		return 0, err
 	}
 	req := dlDataQueueRequest{
 		epEui: epEui, queId: queId, payloads: payloads, cntDepend: cntDepend, packetCnt: packetCnt,
@@ -73,14 +85,14 @@ func (s *Server) SendDLDataQueue(sessionID string, epEui uint64, payloads [][]by
 	}
 	ops, err := s.persistDLDataQueue(session, req, dlRxStatQry)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if err := s.writeDLDataQueue(session, ops); err != nil {
-		return err
+		return ops.queue.opID, err
 	}
 	// Register queue-to-tenant mapping for fast result processing (BSSCI §5.14)
 	s.tenantResolver.RegisterQueueTenant(queId, strconv.FormatInt(tenantID, 10))
-	return nil
+	return ops.queue.opID, nil
 }
 
 // queueingSession is the session a dlDataQue is sent over: connected

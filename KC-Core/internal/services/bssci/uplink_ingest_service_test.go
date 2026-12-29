@@ -122,6 +122,22 @@ func (r *uplinkIngestEndpointRepo) DetachmentStands(context.Context, uint64, *ti
 	return true, nil
 }
 
+func (r *uplinkIngestEndpointRepo) ConfirmStationAttachment(context.Context, models.StationConfirmation) (bool, error) {
+	return true, nil
+}
+
+func (r *uplinkIngestEndpointRepo) ForgetRemovedEndpoint(context.Context, int64, models.EUI) error {
+	return nil
+}
+
+func (r *uplinkIngestEndpointRepo) RecordStationMayHold(context.Context, models.StationMayHold) error {
+	return nil
+}
+
+func (r *uplinkIngestEndpointRepo) StationStateKnown(context.Context, int64) (bool, error) {
+	return true, nil
+}
+
 func (r *uplinkIngestEndpointRepo) MarkAttachmentPropagated(context.Context, int64, int64, *time.Time, *uint64) error {
 	return nil
 }

@@ -132,6 +132,34 @@ export class EndPoint extends jspb.Message {
   getBlueprintInput(): BlueprintInput | undefined;
   setBlueprintInput(value?: BlueprintInput): void;
 
+  getJoinState(): EndpointJoinStateMap[keyof EndpointJoinStateMap];
+  setJoinState(value: EndpointJoinStateMap[keyof EndpointJoinStateMap]): void;
+
+  getApplicationKeyState(): ApplicationKeyStateMap[keyof ApplicationKeyStateMap];
+  setApplicationKeyState(value: ApplicationKeyStateMap[keyof ApplicationKeyStateMap]): void;
+
+  getRulesState(): EndpointRulesStateMap[keyof EndpointRulesStateMap];
+  setRulesState(value: EndpointRulesStateMap[keyof EndpointRulesStateMap]): void;
+
+  getProtectionState(): ProtectionStateMap[keyof ProtectionStateMap];
+  setProtectionState(value: ProtectionStateMap[keyof ProtectionStateMap]): void;
+
+  getSetupNumber(): number;
+  setSetupNumber(value: number): void;
+
+  getSessionNumber(): number;
+  setSessionNumber(value: number): void;
+
+  clearKeyOutcomesList(): void;
+  getKeyOutcomesList(): Array<EndpointKeyOutcome>;
+  setKeyOutcomesList(value: Array<EndpointKeyOutcome>): void;
+  addKeyOutcomes(value?: EndpointKeyOutcome, index?: number): EndpointKeyOutcome;
+
+  hasLastSignalAt(): boolean;
+  clearLastSignalAt(): void;
+  getLastSignalAt(): google_protobuf_timestamp_pb.Timestamp | undefined;
+  setLastSignalAt(value?: google_protobuf_timestamp_pb.Timestamp): void;
+
   serializeBinary(): Uint8Array;
   toObject(includeInstance?: boolean): EndPoint.AsObject;
   static toObject(includeInstance: boolean, msg: EndPoint): EndPoint.AsObject;
@@ -178,6 +206,38 @@ export namespace EndPoint {
     nwkSnKeySet: boolean,
     appKeySet: boolean,
     blueprintInput?: BlueprintInput.AsObject,
+    joinState: EndpointJoinStateMap[keyof EndpointJoinStateMap],
+    applicationKeyState: ApplicationKeyStateMap[keyof ApplicationKeyStateMap],
+    rulesState: EndpointRulesStateMap[keyof EndpointRulesStateMap],
+    protectionState: ProtectionStateMap[keyof ProtectionStateMap],
+    setupNumber: number,
+    sessionNumber: number,
+    keyOutcomesList: Array<EndpointKeyOutcome.AsObject>,
+    lastSignalAt?: google_protobuf_timestamp_pb.Timestamp.AsObject,
+  }
+}
+
+export class EndpointKeyOutcome extends jspb.Message {
+  getKey(): EndpointKeyMap[keyof EndpointKeyMap];
+  setKey(value: EndpointKeyMap[keyof EndpointKeyMap]): void;
+
+  getOutcome(): KeyOutcomeMap[keyof KeyOutcomeMap];
+  setOutcome(value: KeyOutcomeMap[keyof KeyOutcomeMap]): void;
+
+  serializeBinary(): Uint8Array;
+  toObject(includeInstance?: boolean): EndpointKeyOutcome.AsObject;
+  static toObject(includeInstance: boolean, msg: EndpointKeyOutcome): EndpointKeyOutcome.AsObject;
+  static extensions: {[key: number]: jspb.ExtensionFieldInfo<jspb.Message>};
+  static extensionsBinary: {[key: number]: jspb.ExtensionFieldBinaryInfo<jspb.Message>};
+  static serializeBinaryToWriter(message: EndpointKeyOutcome, writer: jspb.BinaryWriter): void;
+  static deserializeBinary(bytes: Uint8Array): EndpointKeyOutcome;
+  static deserializeBinaryFromReader(message: EndpointKeyOutcome, reader: jspb.BinaryReader): EndpointKeyOutcome;
+}
+
+export namespace EndpointKeyOutcome {
+  export type AsObject = {
+    key: EndpointKeyMap[keyof EndpointKeyMap],
+    outcome: KeyOutcomeMap[keyof KeyOutcomeMap],
   }
 }
 
@@ -558,6 +618,9 @@ export class Message extends jspb.Message {
   getFormat(): number;
   setFormat(value: number): void;
 
+  getReceptionHidden(): boolean;
+  setReceptionHidden(value: boolean): void;
+
   serializeBinary(): Uint8Array;
   toObject(includeInstance?: boolean): Message.AsObject;
   static toObject(includeInstance: boolean, msg: Message): Message.AsObject;
@@ -595,6 +658,7 @@ export namespace Message {
     duplicate: boolean,
     opId: string,
     format: number,
+    receptionHidden: boolean,
   }
 }
 
@@ -627,11 +691,6 @@ export class GetEndPointRequest extends jspb.Message {
   getTenantId(): string;
   setTenantId(value: string): void;
 
-  clearRevealKeysList(): void;
-  getRevealKeysList(): Array<EndpointKeyMap[keyof EndpointKeyMap]>;
-  setRevealKeysList(value: Array<EndpointKeyMap[keyof EndpointKeyMap]>): void;
-  addRevealKeys(value: EndpointKeyMap[keyof EndpointKeyMap], index?: number): EndpointKeyMap[keyof EndpointKeyMap];
-
   serializeBinary(): Uint8Array;
   toObject(includeInstance?: boolean): GetEndPointRequest.AsObject;
   static toObject(includeInstance: boolean, msg: GetEndPointRequest): GetEndPointRequest.AsObject;
@@ -646,7 +705,6 @@ export namespace GetEndPointRequest {
   export type AsObject = {
     epeui: string,
     tenantId: string,
-    revealKeysList: Array<EndpointKeyMap[keyof EndpointKeyMap]>,
   }
 }
 
@@ -664,6 +722,11 @@ export class UpdateEndPointRequest extends jspb.Message {
   getNewEpEui(): string;
   setNewEpEui(value: string): void;
 
+  clearClearKeysList(): void;
+  getClearKeysList(): Array<EndpointKeyMap[keyof EndpointKeyMap]>;
+  setClearKeysList(value: Array<EndpointKeyMap[keyof EndpointKeyMap]>): void;
+  addClearKeys(value: EndpointKeyMap[keyof EndpointKeyMap], index?: number): EndpointKeyMap[keyof EndpointKeyMap];
+
   serializeBinary(): Uint8Array;
   toObject(includeInstance?: boolean): UpdateEndPointRequest.AsObject;
   static toObject(includeInstance: boolean, msg: UpdateEndPointRequest): UpdateEndPointRequest.AsObject;
@@ -679,6 +742,291 @@ export namespace UpdateEndPointRequest {
     endpoint?: EndPoint.AsObject,
     updateMask?: google_protobuf_field_mask_pb.FieldMask.AsObject,
     newEpEui: string,
+    clearKeysList: Array<EndpointKeyMap[keyof EndpointKeyMap]>,
+  }
+}
+
+export class EndpointActivation extends jspb.Message {
+  getEpeui(): string;
+  setEpeui(value: string): void;
+
+  getTenantId(): string;
+  setTenantId(value: string): void;
+
+  getRulesState(): EndpointRulesStateMap[keyof EndpointRulesStateMap];
+  setRulesState(value: EndpointRulesStateMap[keyof EndpointRulesStateMap]): void;
+
+  getSetupNumber(): number;
+  setSetupNumber(value: number): void;
+
+  getSessionNumber(): number;
+  setSessionNumber(value: number): void;
+
+  clearFindingsList(): void;
+  getFindingsList(): Array<ActivationFinding>;
+  setFindingsList(value: Array<ActivationFinding>): void;
+  addFindings(value?: ActivationFinding, index?: number): ActivationFinding;
+
+  getApprovedBy(): string;
+  setApprovedBy(value: string): void;
+
+  hasApprovedAt(): boolean;
+  clearApprovedAt(): void;
+  getApprovedAt(): google_protobuf_timestamp_pb.Timestamp | undefined;
+  setApprovedAt(value?: google_protobuf_timestamp_pb.Timestamp): void;
+
+  hasActivatedAt(): boolean;
+  clearActivatedAt(): void;
+  getActivatedAt(): google_protobuf_timestamp_pb.Timestamp | undefined;
+  setActivatedAt(value?: google_protobuf_timestamp_pb.Timestamp): void;
+
+  getUnprotectedPolicy(): UnprotectedPolicyMap[keyof UnprotectedPolicyMap];
+  setUnprotectedPolicy(value: UnprotectedPolicyMap[keyof UnprotectedPolicyMap]): void;
+
+  serializeBinary(): Uint8Array;
+  toObject(includeInstance?: boolean): EndpointActivation.AsObject;
+  static toObject(includeInstance: boolean, msg: EndpointActivation): EndpointActivation.AsObject;
+  static extensions: {[key: number]: jspb.ExtensionFieldInfo<jspb.Message>};
+  static extensionsBinary: {[key: number]: jspb.ExtensionFieldBinaryInfo<jspb.Message>};
+  static serializeBinaryToWriter(message: EndpointActivation, writer: jspb.BinaryWriter): void;
+  static deserializeBinary(bytes: Uint8Array): EndpointActivation;
+  static deserializeBinaryFromReader(message: EndpointActivation, reader: jspb.BinaryReader): EndpointActivation;
+}
+
+export namespace EndpointActivation {
+  export type AsObject = {
+    epeui: string,
+    tenantId: string,
+    rulesState: EndpointRulesStateMap[keyof EndpointRulesStateMap],
+    setupNumber: number,
+    sessionNumber: number,
+    findingsList: Array<ActivationFinding.AsObject>,
+    approvedBy: string,
+    approvedAt?: google_protobuf_timestamp_pb.Timestamp.AsObject,
+    activatedAt?: google_protobuf_timestamp_pb.Timestamp.AsObject,
+    unprotectedPolicy: UnprotectedPolicyMap[keyof UnprotectedPolicyMap],
+  }
+}
+
+export class SetCommandSourceRequest extends jspb.Message {
+  getEpeui(): string;
+  setEpeui(value: string): void;
+
+  getTenantId(): string;
+  setTenantId(value: string): void;
+
+  getSource(): CommandSourceTypeMap[keyof CommandSourceTypeMap];
+  setSource(value: CommandSourceTypeMap[keyof CommandSourceTypeMap]): void;
+
+  getAcEui(): string;
+  setAcEui(value: string): void;
+
+  hasLastUsedNumber(): boolean;
+  clearLastUsedNumber(): void;
+  getLastUsedNumber(): google_protobuf_wrappers_pb.UInt32Value | undefined;
+  setLastUsedNumber(value?: google_protobuf_wrappers_pb.UInt32Value): void;
+
+  serializeBinary(): Uint8Array;
+  toObject(includeInstance?: boolean): SetCommandSourceRequest.AsObject;
+  static toObject(includeInstance: boolean, msg: SetCommandSourceRequest): SetCommandSourceRequest.AsObject;
+  static extensions: {[key: number]: jspb.ExtensionFieldInfo<jspb.Message>};
+  static extensionsBinary: {[key: number]: jspb.ExtensionFieldBinaryInfo<jspb.Message>};
+  static serializeBinaryToWriter(message: SetCommandSourceRequest, writer: jspb.BinaryWriter): void;
+  static deserializeBinary(bytes: Uint8Array): SetCommandSourceRequest;
+  static deserializeBinaryFromReader(message: SetCommandSourceRequest, reader: jspb.BinaryReader): SetCommandSourceRequest;
+}
+
+export namespace SetCommandSourceRequest {
+  export type AsObject = {
+    epeui: string,
+    tenantId: string,
+    source: CommandSourceTypeMap[keyof CommandSourceTypeMap],
+    acEui: string,
+    lastUsedNumber?: google_protobuf_wrappers_pb.UInt32Value.AsObject,
+  }
+}
+
+export class CommandSource extends jspb.Message {
+  getEpeui(): string;
+  setEpeui(value: string): void;
+
+  getTenantId(): string;
+  setTenantId(value: string): void;
+
+  getSource(): CommandSourceTypeMap[keyof CommandSourceTypeMap];
+  setSource(value: CommandSourceTypeMap[keyof CommandSourceTypeMap]): void;
+
+  getAcEui(): string;
+  setAcEui(value: string): void;
+
+  getRevision(): number;
+  setRevision(value: number): void;
+
+  serializeBinary(): Uint8Array;
+  toObject(includeInstance?: boolean): CommandSource.AsObject;
+  static toObject(includeInstance: boolean, msg: CommandSource): CommandSource.AsObject;
+  static extensions: {[key: number]: jspb.ExtensionFieldInfo<jspb.Message>};
+  static extensionsBinary: {[key: number]: jspb.ExtensionFieldBinaryInfo<jspb.Message>};
+  static serializeBinaryToWriter(message: CommandSource, writer: jspb.BinaryWriter): void;
+  static deserializeBinary(bytes: Uint8Array): CommandSource;
+  static deserializeBinaryFromReader(message: CommandSource, reader: jspb.BinaryReader): CommandSource;
+}
+
+export namespace CommandSource {
+  export type AsObject = {
+    epeui: string,
+    tenantId: string,
+    source: CommandSourceTypeMap[keyof CommandSourceTypeMap],
+    acEui: string,
+    revision: number,
+  }
+}
+
+export class ActivationFinding extends jspb.Message {
+  getCode(): string;
+  setCode(value: string): void;
+
+  getMessage(): string;
+  setMessage(value: string): void;
+
+  getBlocking(): boolean;
+  setBlocking(value: boolean): void;
+
+  clearBaseStationsList(): void;
+  getBaseStationsList(): Array<string>;
+  setBaseStationsList(value: Array<string>): void;
+  addBaseStations(value: string, index?: number): string;
+
+  serializeBinary(): Uint8Array;
+  toObject(includeInstance?: boolean): ActivationFinding.AsObject;
+  static toObject(includeInstance: boolean, msg: ActivationFinding): ActivationFinding.AsObject;
+  static extensions: {[key: number]: jspb.ExtensionFieldInfo<jspb.Message>};
+  static extensionsBinary: {[key: number]: jspb.ExtensionFieldBinaryInfo<jspb.Message>};
+  static serializeBinaryToWriter(message: ActivationFinding, writer: jspb.BinaryWriter): void;
+  static deserializeBinary(bytes: Uint8Array): ActivationFinding;
+  static deserializeBinaryFromReader(message: ActivationFinding, reader: jspb.BinaryReader): ActivationFinding;
+}
+
+export namespace ActivationFinding {
+  export type AsObject = {
+    code: string,
+    message: string,
+    blocking: boolean,
+    baseStationsList: Array<string>,
+  }
+}
+
+export class AssessEndpointActivationRequest extends jspb.Message {
+  getEpeui(): string;
+  setEpeui(value: string): void;
+
+  getTenantId(): string;
+  setTenantId(value: string): void;
+
+  serializeBinary(): Uint8Array;
+  toObject(includeInstance?: boolean): AssessEndpointActivationRequest.AsObject;
+  static toObject(includeInstance: boolean, msg: AssessEndpointActivationRequest): AssessEndpointActivationRequest.AsObject;
+  static extensions: {[key: number]: jspb.ExtensionFieldInfo<jspb.Message>};
+  static extensionsBinary: {[key: number]: jspb.ExtensionFieldBinaryInfo<jspb.Message>};
+  static serializeBinaryToWriter(message: AssessEndpointActivationRequest, writer: jspb.BinaryWriter): void;
+  static deserializeBinary(bytes: Uint8Array): AssessEndpointActivationRequest;
+  static deserializeBinaryFromReader(message: AssessEndpointActivationRequest, reader: jspb.BinaryReader): AssessEndpointActivationRequest;
+}
+
+export namespace AssessEndpointActivationRequest {
+  export type AsObject = {
+    epeui: string,
+    tenantId: string,
+  }
+}
+
+export class StartEndpointDrainingRequest extends jspb.Message {
+  getEpeui(): string;
+  setEpeui(value: string): void;
+
+  getTenantId(): string;
+  setTenantId(value: string): void;
+
+  getSetupNumber(): number;
+  setSetupNumber(value: number): void;
+
+  getSessionNumber(): number;
+  setSessionNumber(value: number): void;
+
+  hasCorrectedPreAttach(): boolean;
+  clearCorrectedPreAttach(): void;
+  getCorrectedPreAttach(): google_protobuf_wrappers_pb.BoolValue | undefined;
+  setCorrectedPreAttach(value?: google_protobuf_wrappers_pb.BoolValue): void;
+
+  getUnprotectedPolicy(): UnprotectedPolicyMap[keyof UnprotectedPolicyMap];
+  setUnprotectedPolicy(value: UnprotectedPolicyMap[keyof UnprotectedPolicyMap]): void;
+
+  serializeBinary(): Uint8Array;
+  toObject(includeInstance?: boolean): StartEndpointDrainingRequest.AsObject;
+  static toObject(includeInstance: boolean, msg: StartEndpointDrainingRequest): StartEndpointDrainingRequest.AsObject;
+  static extensions: {[key: number]: jspb.ExtensionFieldInfo<jspb.Message>};
+  static extensionsBinary: {[key: number]: jspb.ExtensionFieldBinaryInfo<jspb.Message>};
+  static serializeBinaryToWriter(message: StartEndpointDrainingRequest, writer: jspb.BinaryWriter): void;
+  static deserializeBinary(bytes: Uint8Array): StartEndpointDrainingRequest;
+  static deserializeBinaryFromReader(message: StartEndpointDrainingRequest, reader: jspb.BinaryReader): StartEndpointDrainingRequest;
+}
+
+export namespace StartEndpointDrainingRequest {
+  export type AsObject = {
+    epeui: string,
+    tenantId: string,
+    setupNumber: number,
+    sessionNumber: number,
+    correctedPreAttach?: google_protobuf_wrappers_pb.BoolValue.AsObject,
+    unprotectedPolicy: UnprotectedPolicyMap[keyof UnprotectedPolicyMap],
+  }
+}
+
+export class CancelEndpointDrainingRequest extends jspb.Message {
+  getEpeui(): string;
+  setEpeui(value: string): void;
+
+  getTenantId(): string;
+  setTenantId(value: string): void;
+
+  serializeBinary(): Uint8Array;
+  toObject(includeInstance?: boolean): CancelEndpointDrainingRequest.AsObject;
+  static toObject(includeInstance: boolean, msg: CancelEndpointDrainingRequest): CancelEndpointDrainingRequest.AsObject;
+  static extensions: {[key: number]: jspb.ExtensionFieldInfo<jspb.Message>};
+  static extensionsBinary: {[key: number]: jspb.ExtensionFieldBinaryInfo<jspb.Message>};
+  static serializeBinaryToWriter(message: CancelEndpointDrainingRequest, writer: jspb.BinaryWriter): void;
+  static deserializeBinary(bytes: Uint8Array): CancelEndpointDrainingRequest;
+  static deserializeBinaryFromReader(message: CancelEndpointDrainingRequest, reader: jspb.BinaryReader): CancelEndpointDrainingRequest;
+}
+
+export namespace CancelEndpointDrainingRequest {
+  export type AsObject = {
+    epeui: string,
+    tenantId: string,
+  }
+}
+
+export class ActivateEndpointRequest extends jspb.Message {
+  getEpeui(): string;
+  setEpeui(value: string): void;
+
+  getTenantId(): string;
+  setTenantId(value: string): void;
+
+  serializeBinary(): Uint8Array;
+  toObject(includeInstance?: boolean): ActivateEndpointRequest.AsObject;
+  static toObject(includeInstance: boolean, msg: ActivateEndpointRequest): ActivateEndpointRequest.AsObject;
+  static extensions: {[key: number]: jspb.ExtensionFieldInfo<jspb.Message>};
+  static extensionsBinary: {[key: number]: jspb.ExtensionFieldBinaryInfo<jspb.Message>};
+  static serializeBinaryToWriter(message: ActivateEndpointRequest, writer: jspb.BinaryWriter): void;
+  static deserializeBinary(bytes: Uint8Array): ActivateEndpointRequest;
+  static deserializeBinaryFromReader(message: ActivateEndpointRequest, reader: jspb.BinaryReader): ActivateEndpointRequest;
+}
+
+export namespace ActivateEndpointRequest {
+  export type AsObject = {
+    epeui: string,
+    tenantId: string,
   }
 }
 
@@ -1026,6 +1374,9 @@ export class ListBaseStationsResponse extends jspb.Message {
   getTotalCount(): number;
   setTotalCount(value: number): void;
 
+  getStationLimit(): number;
+  setStationLimit(value: number): void;
+
   serializeBinary(): Uint8Array;
   toObject(includeInstance?: boolean): ListBaseStationsResponse.AsObject;
   static toObject(includeInstance: boolean, msg: ListBaseStationsResponse): ListBaseStationsResponse.AsObject;
@@ -1041,6 +1392,7 @@ export namespace ListBaseStationsResponse {
     basestationsList: Array<BaseStation.AsObject>,
     nextPageToken: string,
     totalCount: number,
+    stationLimit: number,
   }
 }
 
@@ -1713,6 +2065,12 @@ export class DownlinkMessage extends jspb.Message {
   getAcceptedAt(): google_protobuf_timestamp_pb.Timestamp | undefined;
   setAcceptedAt(value?: google_protobuf_timestamp_pb.Timestamp): void;
 
+  getHoldReason(): string;
+  setHoldReason(value: string): void;
+
+  getSourceType(): string;
+  setSourceType(value: string): void;
+
   serializeBinary(): Uint8Array;
   toObject(includeInstance?: boolean): DownlinkMessage.AsObject;
   static toObject(includeInstance: boolean, msg: DownlinkMessage): DownlinkMessage.AsObject;
@@ -1752,6 +2110,8 @@ export namespace DownlinkMessage {
     dlRxStatQry: boolean,
     endpointAckedAt?: google_protobuf_timestamp_pb.Timestamp.AsObject,
     acceptedAt?: google_protobuf_timestamp_pb.Timestamp.AsObject,
+    holdReason: string,
+    sourceType: string,
   }
 }
 
@@ -7814,6 +8174,52 @@ export namespace RevokeCEInstanceResponse {
   }
 }
 
+export interface EndpointJoinStateMap {
+  ENDPOINT_JOIN_STATE_UNSPECIFIED: 0;
+  ENDPOINT_JOIN_STATE_NOT_REQUIRED: 1;
+  ENDPOINT_JOIN_STATE_WAITING_FOR_JOIN: 2;
+  ENDPOINT_JOIN_STATE_WAITING_FOR_FIRST_READING: 3;
+  ENDPOINT_JOIN_STATE_JOINED: 4;
+}
+
+export const EndpointJoinState: EndpointJoinStateMap;
+
+export interface ApplicationKeyStateMap {
+  APPLICATION_KEY_STATE_UNSPECIFIED: 0;
+  APPLICATION_KEY_STATE_READY: 1;
+  APPLICATION_KEY_STATE_NOT_SET: 2;
+  APPLICATION_KEY_STATE_NEEDS_NEW_KEY: 3;
+}
+
+export const ApplicationKeyState: ApplicationKeyStateMap;
+
+export interface EndpointRulesStateMap {
+  ENDPOINT_RULES_STATE_UNSPECIFIED: 0;
+  ENDPOINT_RULES_STATE_PREVIOUS: 1;
+  ENDPOINT_RULES_STATE_DRAINING: 2;
+  ENDPOINT_RULES_STATE_ACTIVE: 3;
+}
+
+export const EndpointRulesState: EndpointRulesStateMap;
+
+export interface ProtectionStateMap {
+  PROTECTION_STATE_UNSPECIFIED: 0;
+  PROTECTION_STATE_PROTECTED: 1;
+  PROTECTION_STATE_UNPROTECTED: 2;
+  PROTECTION_STATE_WITHHELD: 3;
+}
+
+export const ProtectionState: ProtectionStateMap;
+
+export interface KeyOutcomeMap {
+  KEY_OUTCOME_UNSPECIFIED: 0;
+  KEY_OUTCOME_SAVED: 1;
+  KEY_OUTCOME_UNCHANGED: 2;
+  KEY_OUTCOME_CLEARED: 3;
+}
+
+export const KeyOutcome: KeyOutcomeMap;
+
 export interface EndpointKeyMap {
   ENDPOINT_KEY_UNSPECIFIED: 0;
   ENDPOINT_KEY_NWK_SN_KEY: 1;
@@ -7821,4 +8227,20 @@ export interface EndpointKeyMap {
 }
 
 export const EndpointKey: EndpointKeyMap;
+
+export interface CommandSourceTypeMap {
+  COMMAND_SOURCE_TYPE_UNSPECIFIED: 0;
+  COMMAND_SOURCE_TYPE_KILOCENTER: 1;
+  COMMAND_SOURCE_TYPE_APPLICATION_CENTER: 2;
+}
+
+export const CommandSourceType: CommandSourceTypeMap;
+
+export interface UnprotectedPolicyMap {
+  UNPROTECTED_POLICY_UNSPECIFIED: 0;
+  UNPROTECTED_POLICY_DELIVER: 1;
+  UNPROTECTED_POLICY_WITHHOLD: 2;
+}
+
+export const UnprotectedPolicy: UnprotectedPolicyMap;
 

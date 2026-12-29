@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	bssciblueprint "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci/blueprint"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	blueprintconstants "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -36,6 +37,9 @@ func (s *Service) CreateBlueprint(ctx context.Context, req *grpcservices.Bluepri
 	// Extract typeEui from spec JSON if provided (per MIOTY spec section 2.2.3)
 	typeEUI := req.TypeEUI
 	if len(req.SpecJSON) > 0 {
+		if _, err := bssciblueprint.CheckForSave(req.SpecJSON); err != nil {
+			return nil, err
+		}
 		specTypeEUI, err := blueprintconstants.TypeEUIFromSpec(req.SpecJSON)
 		if err != nil {
 			return nil, err
@@ -128,6 +132,9 @@ func (s *Service) UpdateBlueprint(ctx context.Context, id uuid.UUID, req *grpcse
 	// If SpecJSON is updated, extract and persist typeEui from it (per section 2.2.3)
 	if len(req.SpecJSON) > 0 {
 		params.SpecJSON = req.SpecJSON
+		if _, err := bssciblueprint.CheckForSave(req.SpecJSON); err != nil {
+			return nil, err
+		}
 		specTypeEUI, err := blueprintconstants.TypeEUIFromSpec(req.SpecJSON)
 		if err != nil {
 			return nil, err

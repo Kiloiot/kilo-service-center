@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -20,6 +21,11 @@ const sqlForgetAttachmentChange = `UPDATE endpoints SET attachment_changed_at = 
 // listingPageSize is large enough that one page holds every test endpoint.
 const listingPageSize = 10_000
 
+// listAttachedPage lists the attached endpoints a session with no recorded state is sent.
+func listAttachedPage(ctx context.Context, repo *EndPointRepository, afterID int64, limit int) (models.EndpointPage, error) {
+	return repo.ListStationCandidates(ctx, 0, false, afterID, limit)
+}
+
 // endpointIDs lists the ids of the endpoints, in their order.
 func endpointIDs(endpoints []*models.EndPoint) []int64 {
 	ids := make([]int64, 0, len(endpoints))
@@ -30,9 +36,8 @@ func endpointIDs(endpoints []*models.EndPoint) []int64 {
 }
 
 // All base stations of a service center form one radio network, so the
-// attachments a station is sent are listed across every tenant: by status,
-// including an attached endpoint whose change time was never recorded, and
-// by the time of their change, which only recorded changes have.
+// attachments a station is sent are listed across every tenant, including an
+// attached endpoint whose change time was never recorded.
 func TestEndpointAttachmentsAreListedAcrossTenants(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test")
@@ -74,7 +79,7 @@ func TestEndpointAttachmentsAreListedAcrossTenants(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, changed)
 
-	attached, err := repo.ListByStatus(ctx, updateStatusTestAttached, 0, listingPageSize)
+	attached, err := listAttachedPage(ctx, repo, 0, listingPageSize)
 	require.NoError(t, err)
 	ids := endpointIDs(attached.Endpoints)
 	assert.Subset(t, ids, []int64{ownAttached, foreignAttached, foreignUnrecorded}, "every tenant's attached endpoint")
@@ -88,18 +93,6 @@ func TestEndpointAttachmentsAreListedAcrossTenants(t *testing.T) {
 			assert.True(t, since.Equal(*endpoint.AttachmentChangedAt))
 		}
 	}
-
-	recorded, err := repo.ListAttachmentChangedSince(ctx, updateStatusTestAttached, nil, 0, listingPageSize)
-	require.NoError(t, err)
-	assert.Subset(t, endpointIDs(recorded.Endpoints), []int64{ownAttached, foreignAttached})
-	assert.NotContains(t, endpointIDs(recorded.Endpoints), foreignUnrecorded, "only recorded changes have a time")
-
-	detachedSince, err := repo.ListAttachmentChangedSince(ctx, updateStatusTestDetached, &since, 0, listingPageSize)
-	require.NoError(t, err)
-	assert.Contains(t, endpointIDs(detachedSince.Endpoints), foreignDetachedLater, "another tenant's detachment after the moment")
-	attachedSince, err := repo.ListAttachmentChangedSince(ctx, updateStatusTestAttached, &since, 0, listingPageSize)
-	require.NoError(t, err)
-	assert.NotContains(t, endpointIDs(attachedSince.Endpoints), foreignAttached, "an attachment before the moment")
 }
 
 // One endpoint whose stored key or columns cannot be read is skipped, and the
@@ -136,12 +129,12 @@ func TestOneUnreadableKeyDoesNotStarveTheOtherTenants(t *testing.T) {
 	_, err = db.ExecContext(ctx, `UPDATE endpoints SET dual_chan = NULL WHERE id = $1`, unscannable)
 	require.NoError(t, err)
 
-	page, err := repo.ListByStatus(ctx, updateStatusTestAttached, unscannable-1, 1)
+	page, err := listAttachedPage(ctx, repo, unscannable-1, 1)
 	require.NoError(t, err)
 	assert.Empty(t, page.Endpoints)
 	assert.Equal(t, unscannable, page.NextAfterID, "a page ending on a row that cannot be scanned still names where the next one starts")
 
-	attached, err := repo.ListByStatus(ctx, updateStatusTestAttached, 0, listingPageSize)
+	attached, err := listAttachedPage(ctx, repo, 0, listingPageSize)
 	require.NoError(t, err)
 	assert.Contains(t, endpointIDs(attached.Endpoints), readable)
 	assert.NotContains(t, endpointIDs(attached.Endpoints), corrupt)
@@ -149,7 +142,7 @@ func TestOneUnreadableKeyDoesNotStarveTheOtherTenants(t *testing.T) {
 	var paged []int64
 	afterID := corrupt - 1
 	for {
-		page, err := repo.ListByStatus(ctx, updateStatusTestAttached, afterID, 1)
+		page, err := listAttachedPage(ctx, repo, afterID, 1)
 		require.NoError(t, err)
 		paged = append(paged, endpointIDs(page.Endpoints)...)
 		if page.NextAfterID == 0 {
@@ -185,7 +178,7 @@ func TestAttachmentPagesCarryNoApplicationKey(t *testing.T) {
 	_, err := repo.TransitionEndpointStatus(ctx, updateStatusTestTenant, endpoint.ID, updateStatusTestAttached)
 	require.NoError(t, err)
 
-	page, err := repo.ListByStatus(ctx, updateStatusTestAttached, endpoint.ID-1, 1)
+	page, err := listAttachedPage(ctx, repo, endpoint.ID-1, 1)
 	require.NoError(t, err)
 	require.Len(t, page.Endpoints, 1)
 	listed := page.Endpoints[0]

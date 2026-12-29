@@ -632,14 +632,14 @@ func TestValidateULData(t *testing.T) {
 			specSection: "§3.8.1",
 		},
 		{
-			name: "empty_baseStations",
+			name: "empty_baseStations_is_a_reading_no_station_of_the_receiver_heard",
 			msg: &ULData{
 				BaseMessage:  BaseMessage{Command: CmdULData, OpId: -1},
 				EpEui:        0x0102030405060708,
 				BaseStations: []BaseStationReception{},
 				UserData:     []byte{0x01, 0x02},
 			},
-			wantErr:     errULDataMissingBaseStations,
+			wantErr:     "",
 			specSection: "§3.8.1",
 		},
 		{

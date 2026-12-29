@@ -5,6 +5,7 @@ const (
 	LogGRPCServerFailed                      = "gRPC server failed"
 	LogFailedBSSCIMgmtServer                 = "Failed to start BSSCI management server"
 	LogAuditEmitterCreateFailed              = "failed to create audit emitter"
+	LogTrafficLimiterCreateFailed            = "failed to create base station traffic limiter"
 	LogAuditRecorderCreateFailed             = "failed to create audit recorder"
 	LogDownlinkServiceCreateFailed           = "failed to create downlink service"
 	LogEndpointAttachmentServiceCreateFailed = "failed to create the endpoint attachment service"

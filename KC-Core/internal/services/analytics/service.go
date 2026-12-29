@@ -90,7 +90,7 @@ func New(messageStore MessageStore, stations StationSight, log logger.Logger, cl
 func (s *Service) GetOverview(ctx context.Context, tenantID int64, startTime, endTime *time.Time) (*grpcservices.AnalyticsOverview, error) {
 	start, end := s.resolveWindow(startTime, endTime, defaultAnalyticsWindow)
 
-	stats, err := s.messageStore.GetAnalyticsOverview(ctx, tenantID, start, end)
+	stats, err := s.messageStore.GetAnalyticsOverview(stationview.SignalScope(ctx, tenantID), tenantID, start, end)
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogAnalyticsOverviewFailed, logger.FieldTenantID, tenantID, logger.FieldError, err)
 		return nil, fmt.Errorf("%w: %w", errAnalyticsOverview, err)
@@ -164,13 +164,13 @@ func (s *Service) GetActivity(ctx context.Context, tenantID int64, startTime, en
 func (s *Service) GetSignalQuality(ctx context.Context, tenantID int64, startTime, endTime *time.Time) (*grpcservices.SignalQualityAnalytics, error) {
 	start, end := s.resolveWindow(startTime, endTime, defaultAnalyticsWindow)
 
-	stats, err := s.messageStore.GetSignalQualityStats(ctx, tenantID, start, end)
+	stats, err := s.messageStore.GetSignalQualityStats(stationview.SignalScope(ctx, tenantID), tenantID, start, end)
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogAnalyticsSignalQualityFailed, logger.FieldTenantID, tenantID, logger.FieldError, err)
 		return nil, fmt.Errorf("%w: %w", errSignalQualityStats, err)
 	}
 
-	stations, err := s.messageStore.GetSignalQualityByBaseStation(ctx, tenantID, start, end)
+	stations, err := s.messageStore.GetSignalQualityByBaseStation(stationview.SignalScope(ctx, tenantID), tenantID, start, end)
 	if err != nil {
 		s.logger.ErrorContext(ctx, LogAnalyticsSignalQualityByStationFailed, logger.FieldTenantID, tenantID, logger.FieldError, err)
 		return nil, fmt.Errorf("%w: %w", errSignalQualityByStation, err)

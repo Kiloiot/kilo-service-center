@@ -18,7 +18,7 @@ func FuzzDecode(f *testing.F) {
 	} {
 		f.Add(uplinkSpec(format), []byte{0x3f, 0x80, 0x00, 0x01})
 	}
-	decoder, err := NewDecoderService(logger.NewNop(), ApplicationLayer{Keys: &recordedKeys{}, Counters: &memoryCounters{}})
+	decoder, err := NewDecoderService(logger.NewNop(), ApplicationLayer{Keys: &recordedKeys{}, Counters: &memoryCounters{}, Heard: heardNumbers{}})
 	if err != nil {
 		f.Fatalf("NewDecoderService: %v", err)
 	}

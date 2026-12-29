@@ -178,6 +178,29 @@ type EndPoint struct {
 	CryptoMode int16  `db:"crypto_mode" json:"cryptoMode"`
 	EPClass    string `db:"endpoint_class" json:"epClass"` // 'Z' or 'A'; storage writes the class Bidi implies
 
+	// SetupNumber rises when a key, the EUI or the way of attaching changes; SessionNumber counts the
+	// completed over-the-air attachments.
+	SetupNumber          int64                `db:"setup_number" json:"setupNumber"`
+	SessionNumber        int64                `db:"session_number" json:"sessionNumber"`
+	ApplicationKeyStatus ApplicationKeyStatus `db:"application_key_status" json:"applicationKeyStatus"`
+	RulesStatus          RulesStatus          `db:"rules_status" json:"rulesStatus"`
+	// HasSession tells that a session is in force: a new network key of a pre-attached endpoint ends the session an
+	// earlier join left behind, and SessionNumber keeps counting.
+	HasSession bool `db:"has_session" json:"-"`
+	// SessionFirstReadingAt is when the first reading proved the present session; nil while the endpoint has joined and not been heard since.
+	SessionFirstReadingAt *time.Time `db:"session_first_reading_at" json:"-"`
+	// UnprotectedPolicy is what the approved activation decided for unprotected data; read-only, nil before one.
+	UnprotectedPolicy *UnprotectedPolicy `db:"-" json:"-"`
+
+	// NwkSnKeyEdit and AppKeyEdit tell a save what to do with each stored key; the zero value keeps it.
+	NwkSnKeyEdit KeyEdit `db:"-" json:"-"`
+	AppKeyEdit   KeyEdit `db:"-" json:"-"`
+	// AppKeyCheck identifies the typed application key, so a save can tell it is the one the key chain follows.
+	AppKeyCheck []byte `db:"-" json:"-"`
+	// NwkSnKeyOutcome and AppKeyOutcome tell what the last save did with each key.
+	NwkSnKeyOutcome KeyOutcome `db:"-" json:"-"`
+	AppKeyOutcome   KeyOutcome `db:"-" json:"-"`
+
 	// Status fields
 	EpStatus     string     `db:"ep_status" json:"epStatus"` // Attach status: attached, detached, attaching (per migration 003)
 	LastSeenAt   *time.Time `db:"last_seen_at" json:"lastSeenAt,omitempty"`

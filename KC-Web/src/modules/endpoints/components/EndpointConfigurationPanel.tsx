@@ -9,6 +9,7 @@ import type { EndpointUI } from "@api-types/api";
 import { Box, Typography } from "@mui/material";
 import Grid from "@mui/material/Grid";
 
+import { formatDateTime } from "@utils/date-format";
 import { formatEui } from "@utils/eui";
 import { formatMeasurement, formatShortAddress } from "@utils/formatters";
 import { getMonoBody1 } from "@utils/typography";
@@ -117,6 +118,12 @@ function receptionRows(endpoint: EndpointUI): ConfigRow[] {
     {
       label: ENDPOINT_CONFIG.LABEL_LAST_EQ_SNR,
       value: measured(endpoint.lastEqSnr, ENDPOINT_DETAILS.UNIT_DB),
+    },
+    {
+      label: ENDPOINT_CONFIG.LABEL_LAST_SIGNAL_AT,
+      value: endpoint.lastSignalAt
+        ? formatDateTime(endpoint.lastSignalAt)
+        : ENDPOINT_CONFIG.VALUE_NOT_HEARD,
     },
   ];
 }

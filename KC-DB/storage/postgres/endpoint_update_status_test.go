@@ -136,7 +136,6 @@ func TestEndpointStatusChangeIsRecordedOnlyWhenTheStatusChanges(t *testing.T) {
 		return endpoint.ID
 	}
 	detachedID := create(models.EUI{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x22}, "StatusUpd-detached")
-	neverAttachedID := create(models.EUI{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x23}, "StatusUpd-never-attached")
 
 	for _, epStatus := range []string{updateStatusTestAttached, updateStatusTestDetached} {
 		changed, err := repo.TransitionEndpointStatus(ctx, updateStatusTestTenant, detachedID, epStatus)
@@ -149,20 +148,6 @@ func TestEndpointStatusChangeIsRecordedOnlyWhenTheStatusChanges(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, changed, "the endpoint is already detached")
 	assert.True(t, attachmentChangedAt(t, db, detachedID).Equal(decided), "the transition that changed nothing did not move the decision time")
-
-	all, err := repo.ListAttachmentChangedSince(ctx, updateStatusTestDetached, nil, 0, listingPageSize)
-	require.NoError(t, err)
-	assert.Contains(t, endpointIDs(all.Endpoints), detachedID, "every recorded detachment")
-	assert.NotContains(t, endpointIDs(all.Endpoints), neverAttachedID, "never an endpoint with no recorded change")
-
-	before := decided.Add(-time.Microsecond)
-	later, err := repo.ListAttachmentChangedSince(ctx, updateStatusTestDetached, &before, 0, listingPageSize)
-	require.NoError(t, err)
-	assert.Contains(t, endpointIDs(later.Endpoints), detachedID, "detached after a moment before the decision")
-
-	later, err = repo.ListAttachmentChangedSince(ctx, updateStatusTestDetached, &decided, 0, listingPageSize)
-	require.NoError(t, err)
-	assert.NotContains(t, endpointIDs(later.Endpoints), detachedID, "no detachment after the decision")
 }
 
 // A restated status records the database clock's time even when the status
@@ -216,10 +201,6 @@ func TestEndpointRestateRecordsTheTimeEvenWhenTheStatusStays(t *testing.T) {
 	assert.False(t, changed, "the endpoint is attached already")
 
 	assert.True(t, attachmentChangedAt(t, db, endpoint.ID).After(afterFirst), "the restate recorded a later time")
-	restated, err := repo.ListAttachmentChangedSince(ctx, updateStatusTestAttached, &afterFirst, 0, listingPageSize)
-	require.NoError(t, err)
-	assert.Contains(t, endpointIDs(restated.Endpoints), endpoint.ID, "the restate that kept the status recorded its time")
-
 	missing, err := repo.RestateEndpointStatus(ctx, updateStatusTestTenant, endpoint.ID+1_000_000, updateStatusTestAttached)
 	require.NoError(t, err)
 	assert.False(t, missing, "no endpoint, no change")

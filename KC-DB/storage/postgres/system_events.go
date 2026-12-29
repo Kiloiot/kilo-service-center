@@ -193,22 +193,6 @@ func appendOneDeviceScope(query string, args []interface{}, argNum int, scope de
 	return query + " AND (" + strings.Join(matches, " OR ") + ")", args, argNum
 }
 
-// appendEventSearch adds the free-text and opId predicates shared by the
-// listing and the count.
-func appendEventSearch(query string, args []interface{}, argNum int, filter models.SystemEventFilter) (string, []interface{}, int) {
-	if filter.SearchText != "" {
-		query += fmt.Sprintf(" AND searchable_text @@ plainto_tsquery($%d)", argNum)
-		args = append(args, filter.SearchText)
-		argNum++
-	}
-	if filter.OpID != nil {
-		query += fmt.Sprintf(" AND data @> jsonb_build_object('opId', $%d::bigint)", argNum)
-		args = append(args, *filter.OpID)
-		argNum++
-	}
-	return query, args, argNum
-}
-
 // sqlActorEmail resolves an event's acting user to an email only when that
 // user belongs or belonged to an organization of the event's own tenant, so a
 // listing never reveals the email of another tenant's user.
@@ -438,7 +422,7 @@ func (s *SystemEventStore) CountEvents(ctx context.Context, filter models.System
 // The grouped branches are rendered once and wrapped by these templates.
 const (
 	errorGroupCountQueryFmt = "WITH failure_groups AS (%s) SELECT COUNT(*) FROM failure_groups"
-	errorGroupListQueryFmt  = "WITH failure_groups AS (%s) SELECT event_type, code, message, source_name, first_seen, last_seen, occurrences, last_op_id FROM failure_groups ORDER BY last_seen DESC LIMIT $%d OFFSET $%d"
+	errorGroupListQueryFmt  = "WITH failure_groups AS (%s) SELECT event_type, code, message, source_name, first_seen, last_seen, occurrences, last_op_id, source_type, details FROM failure_groups ORDER BY last_seen DESC LIMIT $%d OFFSET $%d"
 )
 
 // ListErrorGroups groups the failures of the filter by event type, code and
@@ -466,11 +450,13 @@ func (s *SystemEventStore) ListErrorGroups(ctx context.Context, filter models.Er
 	groups := []*models.EventErrorGroup{}
 	for rows.Next() {
 		var g models.EventErrorGroup
-		var code, message, sourceName, lastOpID sql.NullString
-		if err := rows.Scan(&g.EventType, &code, &message, &sourceName, &g.FirstSeen, &g.LastSeen, &g.Count, &lastOpID); err != nil {
+		var code, message, sourceName, lastOpID, sourceType sql.NullString
+		var details []byte
+		if err := rows.Scan(&g.EventType, &code, &message, &sourceName, &g.FirstSeen, &g.LastSeen, &g.Count, &lastOpID, &sourceType, &details); err != nil {
 			return nil, 0, fmt.Errorf("%s: %w", errWrapScanErrorGroup, err)
 		}
 		g.Code, g.Message, g.SourceName, g.LastOpID = code.String, message.String, sourceName.String, lastOpID.String
+		g.SourceType, g.Details = sourceType.String, details
 		groups = append(groups, &g)
 	}
 	if err := rows.Err(); err != nil {
@@ -488,19 +474,24 @@ func errorGroupBranches(filter models.ErrorGroupFilter) (string, []interface{}) 
 		args = append(args, pq.Array(filter.EventTypePrefixes))
 		eventsWhere += fmt.Sprintf(" AND EXISTS (SELECT 1 FROM unnest($%d::text[]) AS prefix WHERE event_type LIKE prefix || '%%')", len(args))
 	}
+	source := sqlWholeSource
+	if filter.WholeTypes != nil {
+		args = append(args, pq.Array(filter.WholeTypes))
+		source = fmt.Sprintf(sqlSeenSourceFmt, len(args))
+	}
 	branches := `
 		SELECT
 			event_type,
 			COALESCE(event_code, '') AS code,
 			(array_agg(description ORDER BY occurred_at DESC))[1] AS message,
-			COALESCE(source_name, '') AS source_name,
+			seen_source AS source_name,
 			MIN(occurred_at) AS first_seen,
 			MAX(occurred_at) AS last_seen,
 			COUNT(*) AS occurrences,
-			(array_agg(data->>'opId' ORDER BY occurred_at DESC))[1] AS last_op_id
-		FROM system_events
-		WHERE ` + eventsWhere + `
-		GROUP BY event_type, event_code, source_name`
+			(array_agg(data->>'opId' ORDER BY occurred_at DESC))[1] AS last_op_id,
+			(array_agg(source_type ORDER BY occurred_at DESC))[1] AS source_type,
+			(array_agg(data ORDER BY occurred_at DESC))[1] AS details
+		FROM ` + fmt.Sprintf(sqlSeenEventsFmt, source, eventsWhere)
 	if filter.IncludeSCACIFailures {
 		args = append(args, models.OperationStateFailed)
 		branches += fmt.Sprintf(`
@@ -513,7 +504,9 @@ func errorGroupBranches(filter models.ErrorGroupFilter) (string, []interface{}) 
 			MIN(initiated_at) AS first_seen,
 			MAX(initiated_at) AS last_seen,
 			COUNT(*) AS occurrences,
-			(array_agg(op_id::text ORDER BY initiated_at DESC))[1] AS last_op_id
+			(array_agg(op_id::text ORDER BY initiated_at DESC))[1] AS last_op_id,
+			NULL AS source_type,
+			NULL::jsonb AS details
 		FROM scaci_operation_log
 		WHERE tenant_id = $1 AND initiated_at >= $2 AND initiated_at <= $3 AND state = $%d
 		GROUP BY command, error_code, error_token`, len(args))

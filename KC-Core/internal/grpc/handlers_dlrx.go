@@ -83,6 +83,7 @@ func (s *DLRXHandlers) GetDLRXStatus(ctx context.Context, req *pb.GetDLRXStatusR
 	s.log.InfoContext(ctx, LogGetDLRXStatusCalled, logger.FieldTenantIDCamel, tenantID, logger.FieldEpEui, req.EpEui,
 		logger.FieldLimit, limit, logger.FieldOffset, offset)
 
+	ctx = stationview.SignalScope(ctx, tenantID)
 	statuses, totalCount, err := s.statuses.GetDLRXStatusByEndpoint(ctx, tenantID, epEUI, limit, offset, startTime, endTime)
 	if err != nil && !errors.Is(err, storage.ErrNotFound) {
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenDLRxStatusFailed),

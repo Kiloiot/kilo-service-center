@@ -63,6 +63,15 @@ var coreMethodRequirements = map[string]authz.Requirement{
 	pb.CoreService_CreateDeviceModelWithBlueprint_FullMethodName: authz.EndpointManager,
 	pb.CoreService_PinCurrentBlueprints_FullMethodName:           authz.EndpointManager,
 
+	// Moving endpoints to the new rules.
+	pb.CoreService_AssessEndpointActivation_FullMethodName: authz.AdminOnly,
+	pb.CoreService_StartEndpointDraining_FullMethodName:    authz.AdminOnly,
+	pb.CoreService_CancelEndpointDraining_FullMethodName:   authz.AdminOnly,
+	pb.CoreService_ActivateEndpoint_FullMethodName:         authz.AdminOnly,
+
+	// Who protects an endpoint's commands: the right of editing the endpoint.
+	pb.CoreService_SetCommandSource_FullMethodName: authz.EndpointManager,
+
 	// Base stations, their traffic and certificates.
 	pb.CoreService_CreateBaseStation_FullMethodName:              authz.BaseStationManager,
 	pb.CoreService_GetBaseStation_FullMethodName:                 authz.BaseStationManager,

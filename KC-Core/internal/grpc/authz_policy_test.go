@@ -56,7 +56,7 @@ const (
 var expectedCallers = map[string][]string{
 	whoPublic: {"GetReleaseInfo", "GetCEStatus"},
 	whoEndpoint: {
-		"CreateEndPoint", "GetEndPoint", "UpdateEndPoint", "DeleteEndPoint", "ListEndPoints",
+		"CreateEndPoint", "GetEndPoint", "UpdateEndPoint", "DeleteEndPoint", "ListEndPoints", "SetCommandSource",
 		"AttachEndPoint", "DetachEndPoint", "GetEndPointStats", "GetEndPointOperations",
 		"ListEndpointMessages", "ListEndpointActivity", "GetMessage", "ListMessages", "StreamMessages",
 		"SendDownlink", "RevokeDownlink", "ListDownlinkQueue", "GetDownlinkResults", "UpdatePendingDownlink",
@@ -87,6 +87,7 @@ var expectedCallers = map[string][]string{
 		"ListCEInstances", "RevokeCEInstance", "CompleteCEOnboarding",
 		"CreateIntegration", "GetIntegration", "UpdateIntegration", "DeleteIntegration", "ListIntegrations",
 		"SetSnapshotOnlyDecoding",
+		"AssessEndpointActivation", "StartEndpointDraining", "CancelEndpointDraining", "ActivateEndpoint",
 	},
 }
 
@@ -193,8 +194,6 @@ func serviceMethods(desc grpc.ServiceDesc) []matrixMethod {
 
 // Key material and the cross-tenant boundary, through the interceptor and the real handler.
 
-var revealNetworkKey = []pb.EndpointKey{pb.EndpointKey_ENDPOINT_KEY_NWK_SN_KEY}
-
 var (
 	matrixEndpointEUI = []byte{0x70, 0xB3, 0xD5, 0x67, 0x70, 0x11, 0x15, 0x05}
 	matrixNwkSnKey    = []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10}
@@ -254,14 +253,15 @@ func TestKeyMaterial_ReachesOnlyTheMatchingManager(t *testing.T) {
 	for _, role := range matrixRoles {
 		t.Run(role.name, func(t *testing.T) {
 			ep, err := callThrough(ctx, role.roles, pb.CoreService_GetEndPoint_FullMethodName, func(ctx context.Context, _ interface{}) (interface{}, error) {
-				return svc.GetEndPoint(ctx, &pb.GetEndPointRequest{EpEui: matrixEndpointHex, RevealKeys: revealNetworkKey})
+				return svc.GetEndPoint(ctx, &pb.GetEndPointRequest{EpEui: matrixEndpointHex})
 			})
 			if role.roles.Admin || role.roles.EndpointManager {
 				require.NoError(t, err)
-				assert.Equal(t, matrixNwkSnKey, ep.(*pb.EndPoint).GetNwkSnKey())
+				assert.Empty(t, ep.(*pb.EndPoint).GetNwkSnKey(), "no caller, an administrator included, reads a saved key")
+				assert.True(t, ep.(*pb.EndPoint).GetNwkSnKeySet())
 			} else {
 				assert.Equal(t, codes.PermissionDenied, status.Code(err))
-				assert.Nil(t, ep, "no endpoint, and so no network session key, is returned")
+				assert.Nil(t, ep)
 			}
 
 			list, err := callThrough(ctx, role.roles, pb.CoreService_ListEndPoints_FullMethodName, func(ctx context.Context, _ interface{}) (interface{}, error) {
@@ -338,13 +338,14 @@ func TestServiceAccount_ActsOnlyInItsOwnOrganization(t *testing.T) {
 		return ai.UnaryInterceptor()(ctx, nil, &grpc.UnaryServerInfo{FullMethod: fullMethod}, handler)
 	}
 	getEndpoint := func(ctx context.Context, _ interface{}) (interface{}, error) {
-		return svc.GetEndPoint(ctx, &pb.GetEndPointRequest{EpEui: matrixEndpointHex, RevealKeys: revealNetworkKey})
+		return svc.GetEndPoint(ctx, &pb.GetEndPointRequest{EpEui: matrixEndpointHex})
 	}
 	pass := func(context.Context, interface{}) (interface{}, error) { return nil, nil }
 
 	ep, err := call(inOrg(ownOrg), pb.CoreService_GetEndPoint_FullMethodName, getEndpoint)
 	require.NoError(t, err, "the key reads its own organization's endpoints")
-	assert.Equal(t, matrixNwkSnKey, ep.(*pb.EndPoint).GetNwkSnKey())
+	assert.Empty(t, ep.(*pb.EndPoint).GetNwkSnKey())
+	assert.True(t, ep.(*pb.EndPoint).GetNwkSnKeySet())
 
 	for _, write := range []string{
 		pb.CoreService_CreateEndPoint_FullMethodName, pb.CoreService_UpdateEndPoint_FullMethodName,

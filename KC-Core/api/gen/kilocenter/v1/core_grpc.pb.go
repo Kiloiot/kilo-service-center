@@ -27,6 +27,11 @@ const (
 	CoreService_ListEndPoints_FullMethodName                  = "/kilocenter.api.v1.CoreService/ListEndPoints"
 	CoreService_AttachEndPoint_FullMethodName                 = "/kilocenter.api.v1.CoreService/AttachEndPoint"
 	CoreService_DetachEndPoint_FullMethodName                 = "/kilocenter.api.v1.CoreService/DetachEndPoint"
+	CoreService_AssessEndpointActivation_FullMethodName       = "/kilocenter.api.v1.CoreService/AssessEndpointActivation"
+	CoreService_StartEndpointDraining_FullMethodName          = "/kilocenter.api.v1.CoreService/StartEndpointDraining"
+	CoreService_CancelEndpointDraining_FullMethodName         = "/kilocenter.api.v1.CoreService/CancelEndpointDraining"
+	CoreService_ActivateEndpoint_FullMethodName               = "/kilocenter.api.v1.CoreService/ActivateEndpoint"
+	CoreService_SetCommandSource_FullMethodName               = "/kilocenter.api.v1.CoreService/SetCommandSource"
 	CoreService_CreateBaseStation_FullMethodName              = "/kilocenter.api.v1.CoreService/CreateBaseStation"
 	CoreService_GetBaseStation_FullMethodName                 = "/kilocenter.api.v1.CoreService/GetBaseStation"
 	CoreService_UpdateBaseStation_FullMethodName              = "/kilocenter.api.v1.CoreService/UpdateBaseStation"
@@ -137,6 +142,13 @@ type CoreServiceClient interface {
 	// End Point attach/detach operations
 	AttachEndPoint(ctx context.Context, in *AttachEndPointRequest, opts ...grpc.CallOption) (*AttachEndPointResponse, error)
 	DetachEndPoint(ctx context.Context, in *DetachEndPointRequest, opts ...grpc.CallOption) (*DetachEndPointResponse, error)
+	// Moving an endpoint to the new rules for keys, attachments, receptions and downlinks (server admin only)
+	AssessEndpointActivation(ctx context.Context, in *AssessEndpointActivationRequest, opts ...grpc.CallOption) (*EndpointActivation, error)
+	StartEndpointDraining(ctx context.Context, in *StartEndpointDrainingRequest, opts ...grpc.CallOption) (*EndpointActivation, error)
+	CancelEndpointDraining(ctx context.Context, in *CancelEndpointDrainingRequest, opts ...grpc.CallOption) (*EndpointActivation, error)
+	ActivateEndpoint(ctx context.Context, in *ActivateEndpointRequest, opts ...grpc.CallOption) (*EndpointActivation, error)
+	// Who protects the commands sent to an endpoint's application key: KiloCenter or an application center
+	SetCommandSource(ctx context.Context, in *SetCommandSourceRequest, opts ...grpc.CallOption) (*CommandSource, error)
 	// Base Station management
 	CreateBaseStation(ctx context.Context, in *CreateBaseStationRequest, opts ...grpc.CallOption) (*BaseStation, error)
 	GetBaseStation(ctx context.Context, in *GetBaseStationRequest, opts ...grpc.CallOption) (*BaseStation, error)
@@ -337,6 +349,56 @@ func (c *coreServiceClient) DetachEndPoint(ctx context.Context, in *DetachEndPoi
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DetachEndPointResponse)
 	err := c.cc.Invoke(ctx, CoreService_DetachEndPoint_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *coreServiceClient) AssessEndpointActivation(ctx context.Context, in *AssessEndpointActivationRequest, opts ...grpc.CallOption) (*EndpointActivation, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EndpointActivation)
+	err := c.cc.Invoke(ctx, CoreService_AssessEndpointActivation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *coreServiceClient) StartEndpointDraining(ctx context.Context, in *StartEndpointDrainingRequest, opts ...grpc.CallOption) (*EndpointActivation, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EndpointActivation)
+	err := c.cc.Invoke(ctx, CoreService_StartEndpointDraining_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *coreServiceClient) CancelEndpointDraining(ctx context.Context, in *CancelEndpointDrainingRequest, opts ...grpc.CallOption) (*EndpointActivation, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EndpointActivation)
+	err := c.cc.Invoke(ctx, CoreService_CancelEndpointDraining_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *coreServiceClient) ActivateEndpoint(ctx context.Context, in *ActivateEndpointRequest, opts ...grpc.CallOption) (*EndpointActivation, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EndpointActivation)
+	err := c.cc.Invoke(ctx, CoreService_ActivateEndpoint_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *coreServiceClient) SetCommandSource(ctx context.Context, in *SetCommandSourceRequest, opts ...grpc.CallOption) (*CommandSource, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CommandSource)
+	err := c.cc.Invoke(ctx, CoreService_SetCommandSource_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1306,6 +1368,13 @@ type CoreServiceServer interface {
 	// End Point attach/detach operations
 	AttachEndPoint(context.Context, *AttachEndPointRequest) (*AttachEndPointResponse, error)
 	DetachEndPoint(context.Context, *DetachEndPointRequest) (*DetachEndPointResponse, error)
+	// Moving an endpoint to the new rules for keys, attachments, receptions and downlinks (server admin only)
+	AssessEndpointActivation(context.Context, *AssessEndpointActivationRequest) (*EndpointActivation, error)
+	StartEndpointDraining(context.Context, *StartEndpointDrainingRequest) (*EndpointActivation, error)
+	CancelEndpointDraining(context.Context, *CancelEndpointDrainingRequest) (*EndpointActivation, error)
+	ActivateEndpoint(context.Context, *ActivateEndpointRequest) (*EndpointActivation, error)
+	// Who protects the commands sent to an endpoint's application key: KiloCenter or an application center
+	SetCommandSource(context.Context, *SetCommandSourceRequest) (*CommandSource, error)
 	// Base Station management
 	CreateBaseStation(context.Context, *CreateBaseStationRequest) (*BaseStation, error)
 	GetBaseStation(context.Context, *GetBaseStationRequest) (*BaseStation, error)
@@ -1461,6 +1530,21 @@ func (UnimplementedCoreServiceServer) AttachEndPoint(context.Context, *AttachEnd
 }
 func (UnimplementedCoreServiceServer) DetachEndPoint(context.Context, *DetachEndPointRequest) (*DetachEndPointResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DetachEndPoint not implemented")
+}
+func (UnimplementedCoreServiceServer) AssessEndpointActivation(context.Context, *AssessEndpointActivationRequest) (*EndpointActivation, error) {
+	return nil, status.Error(codes.Unimplemented, "method AssessEndpointActivation not implemented")
+}
+func (UnimplementedCoreServiceServer) StartEndpointDraining(context.Context, *StartEndpointDrainingRequest) (*EndpointActivation, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartEndpointDraining not implemented")
+}
+func (UnimplementedCoreServiceServer) CancelEndpointDraining(context.Context, *CancelEndpointDrainingRequest) (*EndpointActivation, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelEndpointDraining not implemented")
+}
+func (UnimplementedCoreServiceServer) ActivateEndpoint(context.Context, *ActivateEndpointRequest) (*EndpointActivation, error) {
+	return nil, status.Error(codes.Unimplemented, "method ActivateEndpoint not implemented")
+}
+func (UnimplementedCoreServiceServer) SetCommandSource(context.Context, *SetCommandSourceRequest) (*CommandSource, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetCommandSource not implemented")
 }
 func (UnimplementedCoreServiceServer) CreateBaseStation(context.Context, *CreateBaseStationRequest) (*BaseStation, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateBaseStation not implemented")
@@ -1880,6 +1964,96 @@ func _CoreService_DetachEndPoint_Handler(srv interface{}, ctx context.Context, d
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(CoreServiceServer).DetachEndPoint(ctx, req.(*DetachEndPointRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CoreService_AssessEndpointActivation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AssessEndpointActivationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CoreServiceServer).AssessEndpointActivation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CoreService_AssessEndpointActivation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CoreServiceServer).AssessEndpointActivation(ctx, req.(*AssessEndpointActivationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CoreService_StartEndpointDraining_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartEndpointDrainingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CoreServiceServer).StartEndpointDraining(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CoreService_StartEndpointDraining_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CoreServiceServer).StartEndpointDraining(ctx, req.(*StartEndpointDrainingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CoreService_CancelEndpointDraining_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelEndpointDrainingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CoreServiceServer).CancelEndpointDraining(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CoreService_CancelEndpointDraining_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CoreServiceServer).CancelEndpointDraining(ctx, req.(*CancelEndpointDrainingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CoreService_ActivateEndpoint_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ActivateEndpointRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CoreServiceServer).ActivateEndpoint(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CoreService_ActivateEndpoint_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CoreServiceServer).ActivateEndpoint(ctx, req.(*ActivateEndpointRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CoreService_SetCommandSource_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetCommandSourceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CoreServiceServer).SetCommandSource(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CoreService_SetCommandSource_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CoreServiceServer).SetCommandSource(ctx, req.(*SetCommandSourceRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3553,6 +3727,26 @@ var CoreService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DetachEndPoint",
 			Handler:    _CoreService_DetachEndPoint_Handler,
+		},
+		{
+			MethodName: "AssessEndpointActivation",
+			Handler:    _CoreService_AssessEndpointActivation_Handler,
+		},
+		{
+			MethodName: "StartEndpointDraining",
+			Handler:    _CoreService_StartEndpointDraining_Handler,
+		},
+		{
+			MethodName: "CancelEndpointDraining",
+			Handler:    _CoreService_CancelEndpointDraining_Handler,
+		},
+		{
+			MethodName: "ActivateEndpoint",
+			Handler:    _CoreService_ActivateEndpoint_Handler,
+		},
+		{
+			MethodName: "SetCommandSource",
+			Handler:    _CoreService_SetCommandSource_Handler,
 		},
 		{
 			MethodName: "CreateBaseStation",

@@ -16,6 +16,8 @@ const (
 	errMsgServingStationsCannotBeNil           = "DL RX status handlers need the serving station locator"
 	errMsgEndpointSvcCannotBeNil               = "endpointSvc cannot be nil"
 	errMsgEndpointClockCannotBeNil             = "endpoint handlers need a clock"
+	errMsgActivatorCannotBeNil                 = "activation handlers need the activation service"
+	errMsgCommandSourceDeciderCannotBeNil      = "command source handlers need the command source service"
 	errMsgEndpointAttachmentCannotBeNil        = "endpoint handlers need the attachment service"
 	errMsgEndpointStatsWindowCannotBeNil       = "endpoint statistics need the registration window"
 	errMsgSnapshotOnlyModesCannotBeNil         = "endpoint and blueprint handlers need the snapshot-only decoding switch"

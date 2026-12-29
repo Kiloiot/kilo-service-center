@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -95,4 +96,61 @@ func TestExport_CSVAndJSONShareTheFields(t *testing.T) {
 	assert.Equal(t, mioty.FormatEUI64(exportTestEpEUI), byHeader["epEui"])
 	assert.Equal(t, "11.50", byHeader["eqSnr"])
 	assert.Equal(t, "true", byHeader["dlAck"])
+}
+
+// A reading no station of the viewer heard exports without station, station
+// time or signal, empty in CSV and null in JSON; a real zero stays zero.
+func TestExport_AHiddenReadingHasNoStationTimeOrSignalAndARealZeroStays(t *testing.T) {
+	hidden := &mioty.ULDataMessage{ID: "h", EpEui: exportTestEpEUI, ReceptionHidden: true, UserData: []byte{1}}
+	zero := &mioty.ULDataMessage{ID: "z", EpEui: exportTestEpEUI, BsEui: exportTestBsEUI, RxTime: exportTestRxTime, UserData: []byte{2}}
+	msgs := []*mioty.ULDataMessage{hidden, zero}
+
+	jsonOut, err := encodeExport(msgs, ExportFormatJSON)
+	require.NoError(t, err)
+	var rows []map[string]any
+	require.NoError(t, json.Unmarshal(jsonOut, &rows))
+	assert.Nil(t, rows[0]["snr"])
+	assert.Nil(t, rows[0]["rssi"])
+	assert.Equal(t, "", rows[0]["rxTime"])
+	assert.Equal(t, "", rows[0]["bsEui"])
+	assert.Equal(t, 0.0, rows[1]["snr"])
+	assert.Equal(t, 0.0, rows[1]["rssi"])
+
+	csvOut, err := encodeExport(msgs, ExportFormatCSV)
+	require.NoError(t, err)
+	records, err := csv.NewReader(bytes.NewReader(csvOut)).ReadAll()
+	require.NoError(t, err)
+	header := map[string]int{}
+	for i, name := range records[0] {
+		header[name] = i
+	}
+	for _, column := range []string{"snr", "rssi", "rxTime", "bsEui"} {
+		idx, ok := header[column]
+		require.True(t, ok, column)
+		assert.Empty(t, records[1][idx], column)
+	}
+	assert.Equal(t, "0.00", records[2][header["snr"]])
+}
+
+// The export names when KiloCenter first received each reading, right after
+// the station's reception time, also for a reading no station of the viewer heard.
+func TestExport_EveryRowCarriesWhenKiloCenterFirstReceivedIt(t *testing.T) {
+	first := time.Date(2026, 12, 1, 8, 0, 5, 123456789, time.UTC)
+	seen := &mioty.ULDataMessage{ID: "a", EpEui: exportTestEpEUI, BsEui: exportTestBsEUI, RxTime: exportTestRxTime, ReceivedAt: first}
+	hidden := &mioty.ULDataMessage{ID: "b", EpEui: exportTestEpEUI, ReceptionHidden: true, ReceivedAt: first.Add(time.Second)}
+
+	csvOut, err := encodeExport([]*mioty.ULDataMessage{seen, hidden}, ExportFormatCSV)
+	require.NoError(t, err)
+	records, err := csv.NewReader(bytes.NewReader(csvOut)).ReadAll()
+	require.NoError(t, err)
+	column := slices.Index(records[0], "receivedAt")
+	assert.Equal(t, slices.Index(records[0], "rxTime")+1, column)
+	assert.Equal(t, first.Format(time.RFC3339Nano), records[1][column])
+	assert.Equal(t, first.Add(time.Second).Format(time.RFC3339Nano), records[2][column])
+
+	jsonOut, err := encodeExport([]*mioty.ULDataMessage{seen}, ExportFormatJSON)
+	require.NoError(t, err)
+	var rows []map[string]any
+	require.NoError(t, json.Unmarshal(jsonOut, &rows))
+	assert.Equal(t, first.Format(time.RFC3339Nano), rows[0]["receivedAt"])
 }

@@ -17,6 +17,8 @@ import (
 )
 
 const (
+	otherStationMessages         = 6
+	ownStationMessages           = 3
 	analyticsTestTenant   int64  = 7
 	analyticsOwnStation   uint64 = 0x70B3D59CD00009E6
 	analyticsOwnStation2  uint64 = 0x70B3D59CD00009E7
@@ -169,8 +171,8 @@ func sharedRadio() *fakeMessageStore {
 		overview: &Stats{TotalMessages: 9, ActiveEndpoints: 2, BaseStations: []uint64{analyticsOwnStation, analyticsOtherStation}},
 		signal:   &SignalStats{},
 		stations: []BaseStationSignalStats{
-			{BsEui: analyticsOtherStation, AvgRSSI: -70, AvgSNR: 15, MessageCount: 6},
-			{BsEui: analyticsOwnStation, AvgRSSI: -95, AvgSNR: 3, MessageCount: 3},
+			{BsEui: analyticsOtherStation, AvgRSSI: -70, AvgSNR: 15, MessageCount: otherStationMessages},
+			{BsEui: analyticsOwnStation, AvgRSSI: -95, AvgSNR: 3, MessageCount: ownStationMessages},
 		},
 	}
 }

@@ -60,59 +60,54 @@ func (s Sight) Uplinks(msgs []*mioty.ULDataMessage, standIn uint64) []*mioty.ULD
 	return seen
 }
 
-// Uplink is the uplink as the viewer sees it, the stored one untouched. A
-// reception by another tenant's station names standIn instead; when such a
-// station is the primary receiver, the strongest reception by a station the
-// viewer may know takes its place, and without one the uplink keeps its
-// radio values under standIn. What the stored uplink derives from how many
-// stations heard it, its duplicate flag, is counted again over the receptions
-// the viewer sees, and the operation id of a station the viewer may not know
-// is dropped.
+// Uplink is the uplink as the viewer sees it, the stored one untouched. Only
+// the viewer's own receptions are kept: another tenant's station is never
+// named and its signal never shown. When a foreign station is the primary
+// receiver, the strongest own reception takes its place, with its profile and mode; a reading no station
+// of the viewer heard keeps no station, signal or station time and is marked
+// ReceptionHidden, its station reading as standIn. What the stored uplink
+// derives from how many stations heard it, its duplicate flag, is counted
+// again over what the viewer sees (every foreign reception counting as one),
+// and the operation id of a station the viewer may not know is dropped.
 func (s Sight) Uplink(msg *mioty.ULDataMessage, standIn uint64) *mioty.ULDataMessage {
 	if msg == nil || s.everything {
 		return msg
 	}
 	seen := *msg
-	seen.BaseStations = s.receptions(msg.BaseStations, standIn)
-	duplicate := len(seen.BaseStations) > 1
+	own, foreign := s.split(msg.BaseStations)
+	seen.BaseStations = own
+	duplicate := len(own)+min(foreign, 1) > 1
 	seen.Duplicate = &duplicate
 	if s.Shows(msg.BsEui) {
 		return &seen
 	}
 	seen.OpId = 0
-	if own, ok := s.strongestOwn(msg.BaseStations); ok {
-		seen.BsEui, seen.RxTime, seen.RxDuration = own.BsEui, own.RxTime, own.RxDuration
-		seen.SNR, seen.RSSI, seen.EqSnr, seen.Subpackets = own.Snr, own.Rssi, own.EqSnr, own.Subpackets
+	if best, ok := s.strongestOwn(msg.BaseStations); ok {
+		seen.BsEui, seen.RxTime, seen.RxDuration = best.BsEui, best.RxTime, best.RxDuration
+		seen.SNR, seen.RSSI, seen.EqSnr, seen.Subpackets = best.Snr, best.Rssi, best.EqSnr, best.Subpackets
+		seen.Profile, seen.Mode = best.Profile, best.Mode
 		return &seen
 	}
-	seen.BsEui = standIn
+	seen.BsEui, seen.RxTime, seen.RxDuration = standIn, 0, nil
+	seen.SNR, seen.RSSI, seen.EqSnr, seen.Subpackets = 0, 0, nil, nil
+	seen.Profile, seen.Mode = nil, nil
+	seen.ReceptionHidden = true
 	return &seen
 }
 
-// receptions keeps the viewer's own receptions and merges every reception by
-// another tenant's station into one under standIn, the strongest by SNR (the
-// first on a tie), at the place of the first, so the rows never count them.
-func (s Sight) receptions(receptions []mioty.BaseStationReception, standIn uint64) []mioty.BaseStationReception {
+// split is the viewer's own receptions, never nil for a listed reception, and
+// how many receptions by other tenants' stations were left out.
+func (s Sight) split(receptions []mioty.BaseStationReception) ([]mioty.BaseStationReception, int) {
 	if receptions == nil {
-		return nil
+		return nil, 0
 	}
-	seen := make([]mioty.BaseStationReception, 0, len(receptions))
-	foreignAt := -1
+	own := make([]mioty.BaseStationReception, 0, len(receptions))
 	for _, reception := range receptions {
 		if s.Shows(reception.BsEui) {
-			seen = append(seen, reception)
-			continue
-		}
-		reception.BsEui = standIn
-		switch {
-		case foreignAt < 0:
-			foreignAt = len(seen)
-			seen = append(seen, reception)
-		case reception.Snr > seen[foreignAt].Snr:
-			seen[foreignAt] = reception
+			own = append(own, reception)
 		}
 	}
-	return seen
+	return own, len(receptions) - len(own)
 }
 
 // strongestOwn is the viewer's reception with the best SNR, the first on a tie.

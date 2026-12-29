@@ -91,6 +91,13 @@ func (mr *MigrationRunner) Run(ctx context.Context) (uint, error) {
 // the resulting version. It never migrates down: a database already at or
 // past target is left untouched, so a repeated upgrade step is harmless.
 func (mr *MigrationRunner) RunTo(ctx context.Context, target uint) (uint, error) {
+	versions, err := shippedMigrationVersions()
+	if err != nil {
+		return 0, err
+	}
+	if err := newMigrationTargets(versions).Up(target); err != nil {
+		return 0, err
+	}
 	return mr.migrateUp(ctx, target, func(m *migrate.Migrate) error {
 		return migrateTo(m, target)
 	})
@@ -238,29 +245,16 @@ func (mr *MigrationRunner) getMigrate(db *sql.DB) (*migrate.Migrate, error) {
 	return m, nil
 }
 
-// Down rolls back all migrations
-func (mr *MigrationRunner) Down(ctx context.Context) error {
-	return mr.withMigrate(ctx, func(m *migrate.Migrate, _ *sql.DB) error {
-		if err := m.Down(); err != nil {
-			return fmt.Errorf("%s: %w", errWrapRollbackAllMigrations, err)
-		}
-		return nil
-	})
-}
-
-// Steps runs n migration steps (positive = up, negative = down)
-func (mr *MigrationRunner) Steps(ctx context.Context, n int) error {
-	return mr.withMigrate(ctx, func(m *migrate.Migrate, _ *sql.DB) error {
-		if err := m.Steps(n); err != nil {
-			return fmt.Errorf(errFmtRunMigrationSteps, n, err)
-		}
-		return nil
-	})
-}
-
 // Force sets the migration version without running actual migrations.
 // Useful for recovering from a dirty state.
 func (mr *MigrationRunner) Force(ctx context.Context, version int) error {
+	versions, err := shippedMigrationVersions()
+	if err != nil {
+		return err
+	}
+	if err := newMigrationTargets(versions).Force(version); err != nil {
+		return err
+	}
 	return mr.withMigrate(ctx, func(m *migrate.Migrate, _ *sql.DB) error {
 		if err := m.Force(version); err != nil {
 			return fmt.Errorf(errFmtForceVersion, version, err)

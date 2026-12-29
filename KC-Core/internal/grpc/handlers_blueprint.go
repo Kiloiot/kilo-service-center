@@ -126,6 +126,9 @@ func (s *BlueprintHandlers) CreateBlueprint(ctx context.Context, req *pb.CreateB
 		case errors.Is(err, blueprints.ErrBlueprintTooLarge):
 			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintTooLarge),
 				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintTooLarge))
+		case errors.Is(err, blueprints.ErrSpecRefused):
+			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintInvalid),
+				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintInvalid)+": "+err.Error())
 		case errors.Is(err, blueprints.ErrMissingTypeEUI):
 			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintInvalid),
 				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintInvalid))
@@ -229,6 +232,9 @@ func (s *BlueprintHandlers) UpdateBlueprint(ctx context.Context, req *pb.UpdateB
 		case errors.Is(err, blueprints.ErrBlueprintTooLarge):
 			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintTooLarge),
 				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintTooLarge))
+		case errors.Is(err, blueprints.ErrSpecRefused):
+			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintInvalid),
+				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintInvalid)+": "+err.Error())
 		case errors.Is(err, blueprints.ErrMissingTypeEUI):
 			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintInvalid),
 				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintInvalid))

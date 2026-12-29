@@ -185,8 +185,9 @@ func (s *Server) handleULData(session *Session, msg *Message, data map[string]in
 			DlAck:       dlAck,
 		}
 		result, ingestErr := s.uplinkIngestSvc.Ingest(ctx, payload, UplinkIngestOptions{
-			Source:          UplinkSourceBSSCI,
-			ServingTenantID: resolvedTenant(session, s.tenantID),
+			Source:           UplinkSourceBSSCI,
+			ServingTenantID:  resolvedTenant(session, s.tenantID),
+			StationSessionID: session.DbSessionID,
 		})
 		if ingestErr != nil {
 			s.logger.ErrorContext(ctx, LogBSSCIUplinkIngestFailed,
@@ -207,25 +208,11 @@ func (s *Server) handleULData(session *Session, msg *Message, data map[string]in
 			}()
 		}
 		// Every reception offers the telegram's window; the dispatcher's claim fills it once.
-		if dlOpen && s.downlinkDispatcher != nil {
-			ownerCtx := pkgcontext.WithTenantID(ctx, result.OwnerTenantID)
-			if result.OwnerOrgUUID != uuid.Nil {
-				ownerCtx = pkgcontext.WithOrganizationID(ownerCtx, result.OwnerOrgUUID)
-			}
-			dispatched, dispErr := s.downlinkDispatcher.DispatchIfAvailable(
-				ownerCtx, result.OwnerTenantID,
-				session, epEuiVal, result.MessageID, responseExp,
-			)
-			if dispErr != nil {
-				s.logger.WarnContext(ownerCtx, LogBSSCIDownlinkDispatchError,
-					logger.FieldEpEui, epEuiVal, logger.FieldError, dispErr)
-			} else if dispatched {
-				s.logger.InfoContext(ownerCtx, LogBSSCIDownlinkDispatched,
-					logger.FieldEpEui, epEuiVal, logger.FieldSessionID, session.ID, logger.FieldOwnerTenantID, result.OwnerTenantID)
-			} else {
-				s.logger.DebugContext(ownerCtx, LogBSSCIDownlinkWindowOpen,
-					logger.FieldEpEui, epEuiVal, logger.FieldResponseExp, responseExp, logger.FieldDlAck, dlAck)
-			}
+		if dlOpen && !result.IsPending {
+			s.offerWindow(ctx, session, DecidedReading{
+				OwnerTenantID: result.OwnerTenantID, OwnerOrgUUID: result.OwnerOrgUUID, EpEUI: epEuiVal,
+				ReadingID: result.MessageID, ResponseExp: responseExp,
+			}, dlAck)
 		}
 		return s.sendMessage(session, map[string]interface{}{
 			"command": mioty.CmdULDataResponse,
@@ -234,11 +221,74 @@ func (s *Server) handleULData(session *Session, msg *Message, data map[string]in
 	}
 }
 
-// handleULDataComplete handles UL data completion (BSSCI-3.10.3)
+// offerWindow offers the reception window of the telegram to the dispatcher, whose claim fills it once.
+func (s *Server) offerWindow(ctx context.Context, session *Session, reading DecidedReading, dlAck bool) {
+	if s.downlinkDispatcher == nil {
+		return
+	}
+	ownerCtx := pkgcontext.WithTenantID(ctx, reading.OwnerTenantID)
+	if reading.OwnerOrgUUID != uuid.Nil {
+		ownerCtx = pkgcontext.WithOrganizationID(ownerCtx, reading.OwnerOrgUUID)
+	}
+	dispatched, dispErr := s.downlinkDispatcher.DispatchIfAvailable(
+		ownerCtx, reading.OwnerTenantID, session, reading.EpEUI, reading.ReadingID, reading.ResponseExp,
+	)
+	switch {
+	case dispErr != nil:
+		s.logger.WarnContext(ownerCtx, LogBSSCIDownlinkDispatchError,
+			logger.FieldEpEui, reading.EpEUI, logger.FieldError, dispErr)
+	case dispatched:
+		s.logger.InfoContext(ownerCtx, LogBSSCIDownlinkDispatched,
+			logger.FieldEpEui, reading.EpEUI, logger.FieldSessionID, session.ID, logger.FieldOwnerTenantID, reading.OwnerTenantID)
+	default:
+		s.logger.DebugContext(ownerCtx, LogBSSCIDownlinkWindowOpen,
+			logger.FieldEpEui, reading.EpEUI, logger.FieldResponseExp, reading.ResponseExp, logger.FieldDlAck, dlAck)
+	}
+}
+
+// ReadingDecided offers the window of a reading the moment its transmission is decided, on the station that heard it best.
+func (s *Server) ReadingDecided(ctx context.Context, reading DecidedReading) {
+	if !reading.DlOpen && reading.Join == nil {
+		return
+	}
+	for _, session := range s.sessions.snapshot() {
+		if session.DbSessionID != reading.StationSessionID {
+			continue
+		}
+		if reading.Join != nil {
+			s.announceProvedJoin(session, reading)
+		}
+		if reading.DlOpen {
+			s.offerWindow(ctx, session, reading, false)
+		}
+		return
+	}
+	if reading.Join != nil {
+		s.logger.WarnContext(ctx, LogBSSCIProvedJoinNotAnnounced, logger.FieldEpEui, reading.EpEUI, logger.FieldSessionID, reading.StationSessionID)
+	}
+}
+
+// announceProvedJoin announces the join a reading completed the way a completion by the station is announced.
+func (s *Server) announceProvedJoin(session *Session, reading DecidedReading) {
+	s.AnnounceJoin(session, JoinAnnouncement{
+		OwnerTenantID: reading.OwnerTenantID, EndpointID: reading.Join.EndpointID, EpEUI: reading.EpEUI,
+		Attach:    map[string]interface{}{"attachCnt": int64(reading.Join.AttachCnt), "rxTime": reading.Join.RxTime},
+		CarriedBy: reading.Join.CarriedBy,
+	})
+}
+
+// handleULDataComplete handles UL data completion (BSSCI-3.10.3); the answer kept for the operation is no longer needed.
 func (s *Server) handleULDataComplete(session *Session, msg *Message, _ map[string]interface{}) error {
-	s.logger.DebugContext(s.safeCtx(), LogBSSCIReceivedULDataCompletion,
+	ctx := s.safeCtx()
+	s.logger.DebugContext(ctx, LogBSSCIReceivedULDataCompletion,
 		logger.FieldSessionID, session.ID,
 		logger.FieldOpID, msg.OpId)
+	if s.stationAnswers != nil {
+		if err := s.stationAnswers.DeleteAnswer(ctx, session.DbSessionID, msg.OpId); err != nil {
+			s.logger.WarnContext(ctx, LogBSSCIFailedToDeleteStationAnswer,
+				logger.FieldSessionID, session.DbSessionID, logger.FieldOpID, msg.OpId, logger.FieldError, err)
+		}
+	}
 
 	// No response required for completion message (BSSCI spec)
 	return nil

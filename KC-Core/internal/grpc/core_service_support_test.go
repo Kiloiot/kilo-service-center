@@ -19,6 +19,8 @@ import (
 // coreFields is the flat collaborator set tests wire; testCoreService fans it
 // out into the handler groups the facade embeds.
 type coreFields struct {
+	activator              EndpointActivator
+	commandSources         CommandSourceDecider
 	endpointSvc            grpcservices.EndpointService
 	basestationSvc         grpcservices.BaseStationService
 	messageSvc             messageSvcFake
@@ -58,7 +60,6 @@ type coreFields struct {
 	bssciSessionCloser     BSSCISessionCloser
 	bsEventRecorder        basestation.EventRecorder
 	audit                  AuditRecorder
-	keyReveals             RequiredAuditRecorder
 	platformTenantID       int64
 	orgMapper              OrgMapper
 	ceBootstrapSvc         CEBootstrapHandler
@@ -99,6 +100,8 @@ func withRequiredTestDeps(d CoreServiceDeps) CoreServiceDeps {
 	d.Blueprints.Modes = switchOff{}
 	d.Blueprints.Clock = clock.SystemClock{}
 	d.SnapshotOnly = SnapshotOnlyHandlerDeps{Modes: switchOff{}, Pinner: nothingToPin{}}
+	d.Activation = &fakeActivator{}
+	d.CommandSources = &fakeSourceDecider{}
 	return d
 }
 
@@ -116,25 +119,23 @@ func testCoreService(f coreFields) *CoreService {
 	if recorder == nil {
 		recorder = &captureAuditRecorder{}
 	}
-	keyReveals := f.keyReveals
-	if keyReveals == nil {
-		keyReveals = &captureAuditRecorder{}
-	}
 	return &CoreService{
-		EndpointHandlers:     &EndpointHandlers{endpointSvc: f.endpointSvc, blueprintSvc: f.blueprintSvc, endpointAttachmentSvc: f.endpointAttachmentSvc, endpointStatsStore: f.endpointStatsStore, registrationWindow: f.registrationWindow, opStatusAdapter: f.opStatusAdapter, audit: recorder, keyReveals: keyReveals, endpointActivityWindow: f.endpointActivityWindow, clock: clock.SystemClock{}, stationView: f.stationView, modes: f.snapshotModes, log: f.log},
-		BaseStationHandlers:  &BaseStationHandlers{basestationSvc: f.basestationSvc, statsStore: f.statsStore, statusReq: f.statusReq, pingCmd: f.pingCmd, sessionDir: f.sessionDir, bssciSessionCloser: f.bssciSessionCloser, bsEventRecorder: f.bsEventRecorder, audit: recorder, availabilityReader: f.availabilityReader, messageBucketReader: f.messageBucketReader, orgMapper: f.orgMapper, log: f.log},
-		DownlinkHandlers:     testDownlinkHandlers(downlinkFakes{messages: f.messageSvc, queuer: f.scaciQueuer, revoker: f.revoker, endpoints: f.endpointSvc, audit: recorder, stations: f.stationView}),
-		ULTransmitHandlers:   &ULTransmitHandlers{scheduler: f.ulScheduler, log: f.log},
-		DLRXHandlers:         &DLRXHandlers{queries: f.dlrxStorage, statuses: f.messageSvc, stations: f.messageSvc, stationView: f.stationView, command: f.downlinkCmd, sessions: f.sessionDir, log: f.log},
-		MessageHandlers:      &MessageHandlers{msgListingSvc: f.msgListingSvc, activitySvc: f.activitySvc, log: f.log},
-		AnalyticsHandlers:    &AnalyticsHandlers{analyticsSvc: f.analyticsSvc, eventSvc: f.eventSvc, alertSvc: f.alertSvc, log: f.log},
-		CertificateHandlers:  &CertificateHandlers{certSvc: f.certSvc, audit: recorder, platformTenantID: f.platformTenantID, log: f.log},
-		BlueprintHandlers:    &BlueprintHandlers{blueprintSvc: f.blueprintSvc, endpointSvc: f.endpointSvc, modes: f.snapshotModes, snapClock: clock.SystemClock{}, audit: recorder, log: f.log},
-		IntegrationHandlers:  &IntegrationHandlers{integrationSvc: f.integrationSvc, audit: recorder, log: f.log},
-		ScaciHandlers:        &ScaciHandlers{scaciMonitorSvc: f.scaciMonitorSvc, log: f.log},
-		FederationHandlers:   &FederationHandlers{ceBootstrapSvc: f.ceBootstrapSvc, ceRegistrySvc: f.ceRegistrySvc, log: f.log},
-		SystemHandlers:       &SystemHandlers{statisticsSvc: f.statisticsSvc, systemStatusSvc: f.systemStatusSvc, scEui: f.scEui, scVendor: f.scVendor, scModel: f.scModel, scName: f.scName, scSwVersion: f.scSwVersion, edition: f.edition, serviceStart: f.serviceStart, log: f.log},
-		SnapshotOnlyHandlers: &SnapshotOnlyHandlers{modes: f.snapshotModes, pinner: f.pinner, audit: recorder, log: f.log},
+		EndpointHandlers:      &EndpointHandlers{endpointSvc: f.endpointSvc, blueprintSvc: f.blueprintSvc, endpointAttachmentSvc: f.endpointAttachmentSvc, endpointStatsStore: f.endpointStatsStore, registrationWindow: f.registrationWindow, opStatusAdapter: f.opStatusAdapter, audit: recorder, endpointActivityWindow: f.endpointActivityWindow, clock: clock.SystemClock{}, stationView: f.stationView, modes: f.snapshotModes, log: f.log},
+		BaseStationHandlers:   &BaseStationHandlers{basestationSvc: f.basestationSvc, statsStore: f.statsStore, statusReq: f.statusReq, pingCmd: f.pingCmd, sessionDir: f.sessionDir, bssciSessionCloser: f.bssciSessionCloser, bsEventRecorder: f.bsEventRecorder, audit: recorder, availabilityReader: f.availabilityReader, messageBucketReader: f.messageBucketReader, orgMapper: f.orgMapper, log: f.log},
+		DownlinkHandlers:      testDownlinkHandlers(downlinkFakes{messages: f.messageSvc, queuer: f.scaciQueuer, revoker: f.revoker, endpoints: f.endpointSvc, audit: recorder, stations: f.stationView}),
+		ULTransmitHandlers:    &ULTransmitHandlers{scheduler: f.ulScheduler, log: f.log},
+		DLRXHandlers:          &DLRXHandlers{queries: f.dlrxStorage, statuses: f.messageSvc, stations: f.messageSvc, stationView: f.stationView, command: f.downlinkCmd, sessions: f.sessionDir, log: f.log},
+		MessageHandlers:       &MessageHandlers{msgListingSvc: f.msgListingSvc, activitySvc: f.activitySvc, log: f.log},
+		AnalyticsHandlers:     &AnalyticsHandlers{analyticsSvc: f.analyticsSvc, eventSvc: f.eventSvc, alertSvc: f.alertSvc, log: f.log},
+		CertificateHandlers:   &CertificateHandlers{certSvc: f.certSvc, audit: recorder, platformTenantID: f.platformTenantID, log: f.log},
+		BlueprintHandlers:     &BlueprintHandlers{blueprintSvc: f.blueprintSvc, endpointSvc: f.endpointSvc, modes: f.snapshotModes, snapClock: clock.SystemClock{}, audit: recorder, log: f.log},
+		IntegrationHandlers:   &IntegrationHandlers{integrationSvc: f.integrationSvc, audit: recorder, log: f.log},
+		ScaciHandlers:         &ScaciHandlers{scaciMonitorSvc: f.scaciMonitorSvc, log: f.log},
+		FederationHandlers:    &FederationHandlers{ceBootstrapSvc: f.ceBootstrapSvc, ceRegistrySvc: f.ceRegistrySvc, log: f.log},
+		SystemHandlers:        &SystemHandlers{statisticsSvc: f.statisticsSvc, systemStatusSvc: f.systemStatusSvc, scEui: f.scEui, scVendor: f.scVendor, scModel: f.scModel, scName: f.scName, scSwVersion: f.scSwVersion, edition: f.edition, serviceStart: f.serviceStart, log: f.log},
+		ActivationHandlers:    &ActivationHandlers{activator: f.activator, audit: recorder, log: f.log},
+		CommandSourceHandlers: &CommandSourceHandlers{decider: f.commandSources, audit: recorder, log: f.log},
+		SnapshotOnlyHandlers:  &SnapshotOnlyHandlers{modes: f.snapshotModes, pinner: f.pinner, audit: recorder, log: f.log},
 	}
 }
 

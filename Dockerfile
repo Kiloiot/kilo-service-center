@@ -31,6 +31,10 @@ RUN CGO_ENABLED=1 GOOS=linux GOARCH=${TARGETARCH} go build \
     -ldflags="-w -s" \
     -o certgen ./cmd/certgen
 
+RUN CGO_ENABLED=1 GOOS=linux GOARCH=${TARGETARCH} go build \
+    -ldflags="-w -s" \
+    -o mioty-report ./cmd/mioty-report
+
 WORKDIR /build/KC-DB
 
 RUN CGO_ENABLED=1 GOOS=linux GOARCH=${TARGETARCH} go build \
@@ -66,6 +70,7 @@ RUN mkdir -p /app/certificates /app/migrations /app/logs && \
 
 COPY --from=builder /build/KC-Core/kilocenter /usr/local/bin/kilocenter
 COPY --from=builder /build/KC-Core/certgen /usr/local/bin/certgen
+COPY --from=builder /build/KC-Core/mioty-report /usr/local/bin/mioty-report
 COPY --from=builder /build/KC-DB/rekey /usr/local/bin/rekey
 COPY --from=builder /build/KC-DB/migrate /usr/local/bin/migrate
 COPY --from=builder /build/KC-DB/migrations /app/migrations

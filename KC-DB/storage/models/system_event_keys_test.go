@@ -12,7 +12,7 @@ func TestEventDetailKeysAreCamelCase(t *testing.T) {
 	for _, key := range []string{
 		EventDetailKeyOpID, EventDetailKeyQueID, EventDetailKeyEpEui, EventDetailKeyBsEui,
 		EventDetailKeyBaseStationName, EventDetailKeyOperation, EventDetailKeyOperationID, EventDetailKeyOperationType,
-		EventDetailKeyEndpointID, EventDetailKeyRevealedKeys, EventDetailKeyRemovedKeys, EventDetailKeyServiceAccount,
+		EventDetailKeyEndpointID, EventDetailKeyRevealedKeys, EventDetailKeyRemovedKeys, EventDetailKeyChangedKeys, EventDetailKeyServiceAccount, EventDetailKeySetupNumber, EventDetailKeySessionNumber, EventDetailKeyCommandSource, EventDetailKeyLastUsedNumber,
 		EventDetailKeyBaseStationID, EventDetailKeyStatus, EventDetailKeyTimestamp, EventDetailKeyTime, EventDetailKeyRxTime,
 		EventDetailKeyTxTime, EventDetailKeyUserData, EventDetailKeyResult, EventDetailKeyPacketCnt, EventDetailKeyDlRxSnr,
 		EventDetailKeyDlRxRssi, EventDetailKeyRssi, EventDetailKeySnr, EventDetailKeyAttachCnt, EventDetailKeyShAddr,

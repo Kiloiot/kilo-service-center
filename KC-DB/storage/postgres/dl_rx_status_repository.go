@@ -103,6 +103,10 @@ func (r *DLRXStatusRepository) CreateDLRXStatus(ctx context.Context, status *mio
 	return nil
 }
 
+// sqlReportedByOwnStation keeps the reports a station of the tenant relayed:
+// what another company's station measured is signal the tenant may not see.
+const sqlReportedByOwnStation = `EXISTS (SELECT 1 FROM basestations reporter WHERE reporter.tenant_id = $1 AND reporter.bs_eui = dl_rx_status.bs_eui)`
+
 // GetDLRXStatusByEndpoint retrieves DL RX status records for a specific endpoint
 func (r *DLRXStatusRepository) GetDLRXStatusByEndpoint(ctx context.Context, tenantID int64, epEui []byte, limit, offset int, startTime, endTime *time.Time) ([]*mioty.DLRXStatus, int, error) {
 	// Get total count
@@ -110,6 +114,9 @@ func (r *DLRXStatusRepository) GetDLRXStatusByEndpoint(ctx context.Context, tena
 
 	// Build WHERE clause for count query using rx_time (nanoseconds)
 	whereClauses := []string{"tenant_id = $1", "ep_eui = $2"}
+	if !mioty.EveryReception(ctx) {
+		whereClauses = append(whereClauses, sqlReportedByOwnStation)
+	}
 	args := []interface{}{tenantID, epEui}
 	argCount := len(args)
 
@@ -165,6 +172,9 @@ func (r *DLRXStatusRepository) GetAverageDLRXMetrics(ctx context.Context, tenant
 		FROM dl_rx_status
 		WHERE tenant_id = $1
 		  AND ep_eui = $2`
+	if !mioty.EveryReception(ctx) {
+		query += " AND " + sqlReportedByOwnStation
+	}
 
 	args := []interface{}{tenantID, epEui}
 

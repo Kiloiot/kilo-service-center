@@ -55,6 +55,8 @@ const (
 	keyPartEndpointEUI    = "|epeui="
 	keyPartOpID           = "|op="
 	keyPartSearch         = "|q="
+	// keyPartSearchedWholeTypes keeps a search over everything apart from one limited to what its viewer sees.
+	keyPartSearchedWholeTypes = "|qt="
 )
 
 // NewCachedSystemEventStore wraps inner; a shared count is detached from its callers, so timeout bounds it.
@@ -181,6 +183,8 @@ func (c *CachedSystemEventStore) countKey(tenantID int64, f *eventsservice.Event
 	}
 	b.WriteString(keyPartSearch)
 	b.WriteString(f.Search)
+	b.WriteString(keyPartSearchedWholeTypes)
+	b.WriteString(joinSorted(f.SearchedWholeTypes))
 	return b.String()
 }
 

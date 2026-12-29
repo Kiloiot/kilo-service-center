@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -43,6 +44,7 @@ type BaseStationHandlers struct {
 	availabilityReader  BaseStationAvailabilityReader
 	messageBucketReader BaseStationMessageBucketReader
 	orgMapper           OrgMapper
+	stationLimit        int
 	log                 logger.Logger
 }
 
@@ -59,6 +61,8 @@ type BaseStationHandlerDeps struct {
 	Availability   BaseStationAvailabilityReader
 	MessageBuckets BaseStationMessageBucketReader
 	Orgs           OrgMapper
+	// StationLimit is the most base stations a company may register, shown on the list; zero when not limited.
+	StationLimit int
 }
 
 // NewBaseStationHandlers validates the group and builds it.
@@ -87,6 +91,7 @@ func NewBaseStationHandlers(d BaseStationHandlerDeps, recorder AuditRecorder, lo
 		availabilityReader:  d.Availability,
 		messageBucketReader: d.MessageBuckets,
 		orgMapper:           d.Orgs,
+		stationLimit:        d.StationLimit,
 		log:                 log,
 	}, nil
 }
@@ -392,6 +397,11 @@ func (s *BaseStationHandlers) CreateBaseStation(ctx context.Context, req *pb.Cre
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenTenantAccessDenied))
 	}
 
+	if !hasVisibleCharacter(req.Basestation.Name) {
+		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBaseStationNameRequired),
+			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBaseStationNameRequired))
+	}
+
 	eui := models.EUIFromString(req.Basestation.BsEui)
 	if !registrableEUI(eui) {
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidBasestationEUIFormat),
@@ -459,11 +469,15 @@ func (s *BaseStationHandlers) CreateBaseStation(ctx context.Context, req *pb.Cre
 	// Create base station in storage
 	created, err := s.basestationSvc.Create(ctx, baseStation)
 	if err != nil {
+		if errors.Is(err, storage.ErrStationLimitReached) {
+			s.log.WarnContext(ctx, LogBaseStationLimitReached, logger.FieldTenantIDSnake, tenantID, logger.FieldLimit, s.stationLimit)
+			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBaseStationLimitReached),
+				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBaseStationLimitReached))
+		}
 		// Duplicate EUI must surface as AlreadyExists (409), not a generic Internal.
 		if errors.Is(err, kcerrors.ErrDuplicate) {
 			s.log.WarnContext(ctx, grpcerrors.LogBaseStationAlreadyExists, logger.FieldEui, req.Basestation.BsEui, logger.FieldTenantIDSnake, tenantID)
-			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBaseStationEUIExists),
-				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBaseStationEUIExists))
+			return nil, s.takenEUIError(ctx, tenantID, eui)
 		}
 		s.log.ErrorContext(ctx, LogFailedToCreateBaseStation, logger.FieldError, err)
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenCreateBaseStationFailed),
@@ -587,9 +601,11 @@ func (s *BaseStationHandlers) UpdateBaseStation(ctx context.Context, req *pb.Upd
 
 	// Name
 	if fieldInMask(mask, bsFieldMaskName) {
-		if req.Basestation.Name != "" {
-			baseStation.Name = req.Basestation.Name
+		if !hasVisibleCharacter(req.Basestation.Name) {
+			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBaseStationNameRequired),
+				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBaseStationNameRequired))
 		}
+		baseStation.Name = req.Basestation.Name
 	}
 
 	// Description
@@ -715,8 +731,7 @@ func (s *BaseStationHandlers) UpdateBaseStationEui(ctx context.Context, req *pb.
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBaseStationNotFound))
 	}
 	if errors.Is(err, storage.ErrAlreadyExists) {
-		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBaseStationEUIExists),
-			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBaseStationEUIExists))
+		return nil, s.takenEUIError(ctx, tenantID, newEui)
 	}
 	if err != nil {
 		s.log.ErrorContext(ctx, LogFailedToUpdateBaseStationEUI, logger.FieldError, err)
@@ -864,7 +879,7 @@ func (s *BaseStationHandlers) ListBaseStations(ctx context.Context, req *pb.List
 	}
 
 	// List base stations from storage using authenticated tenant ID
-	baseStations, err := s.basestationSvc.List(ctx, tenantID, int(pageSize), offset)
+	baseStations, held, err := s.basestationSvc.List(ctx, tenantID, int(pageSize), offset)
 	if err != nil {
 		s.log.ErrorContext(ctx, LogFailedToListBaseStations, logger.FieldError, err)
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenListBaseStationsFailed),
@@ -890,6 +905,8 @@ func (s *BaseStationHandlers) ListBaseStations(ctx context.Context, req *pb.List
 	return &pb.ListBaseStationsResponse{
 		Basestations:  pbBaseStations,
 		NextPageToken: nextPageToken,
+		TotalCount:    int32(min(held, math.MaxInt32)), //nolint:gosec // G115: capped here
+		StationLimit:  int32(min(max(s.stationLimit, 0), math.MaxInt32)),
 	}, nil
 }
 

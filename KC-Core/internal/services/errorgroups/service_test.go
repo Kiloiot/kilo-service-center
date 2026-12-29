@@ -8,7 +8,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/eventview"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
+	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/testsupport/stationtest"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/authz"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/config"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -24,6 +26,9 @@ const (
 	groupCount   = int64(3)
 	sampleOpID   = "-12"
 	sampleSource = "70B3D59CD0000001"
+
+	ownStation     = uint64(0x70B3D59CD0000001)
+	foreignStation = "70B3D59CD00009E6"
 )
 
 var now = time.Date(2026, 9, 2, 8, 0, 0, 0, time.UTC)
@@ -46,9 +51,41 @@ func (f *fakeReader) ListErrorGroups(_ context.Context, filter models.ErrorGroup
 	return []*models.EventErrorGroup{{EventType: models.EventTypeConnectionError, Code: "", Message: "lost", SourceName: sampleSource, FirstSeen: now.Add(-time.Hour), LastSeen: now, Count: groupCount, LastOpID: sampleOpID}}, 1, nil
 }
 
+func ownStationsView() *eventview.View {
+	return eventview.New(stationtest.Directory(stationtest.Owners{testTenant: {ownStation}}), logger.NewNop())
+}
+
+// rejectedReader answers with the group of handovers another company's station rejected, as an older release stored them.
+type rejectedReader struct{}
+
+func (rejectedReader) ListErrorGroups(context.Context, models.ErrorGroupFilter) ([]*models.EventErrorGroup, int64, error) {
+	return []*models.EventErrorGroup{{
+		EventType: "attach_propagate_failed", Message: "Rejected by base station " + foreignStation, SourceName: foreignStation, SourceType: "basestation", Count: groupCount,
+	}}, 1, nil
+}
+
+func TestList_AGroupNamesNoStationOfAnotherCompany(t *testing.T) {
+	list := func(ctx context.Context) *grpcservices.ErrorGroup {
+		groups, _, err := New(rejectedReader{}, ownStationsView(), fixedClock{}, logger.NewNop()).List(ctx, testTenant, BucketEndpoint, grpcservices.ScaciWindow{}, testLimit, 0)
+		require.NoError(t, err)
+		require.Len(t, groups, 1)
+		return groups[0]
+	}
+	companyCtx := authz.WithRoles(testutil.TestContext(), authz.Roles{EndpointManager: true})
+	company := list(companyCtx)
+	reader := &fakeReader{}
+	_, _, err := New(reader, ownStationsView(), fixedClock{}, logger.NewNop()).List(companyCtx, testTenant, BucketEndpoint, grpcservices.ScaciWindow{}, testLimit, 0)
+	require.NoError(t, err)
+	assert.Contains(t, reader.last.WholeTypes, models.EventTypeBaseStationOnline, "stations of other companies are counted as one")
+	assert.NotContains(t, company.Message, foreignStation)
+	assert.Empty(t, company.SourceName)
+	assert.Equal(t, groupCount, company.Count)
+	assert.Equal(t, foreignStation, list(adminCtx()).SourceName, "an administrator sees every station")
+}
+
 func TestList_MapsBucketsOntoTypedSelections(t *testing.T) {
 	reader := &fakeReader{}
-	svc := New(reader, fixedClock{}, logger.NewNop())
+	svc := New(reader, ownStationsView(), fixedClock{}, logger.NewNop())
 
 	groups, total, err := svc.List(adminCtx(), testTenant, BucketControlPlane, grpcservices.ScaciWindow{}, testLimit, testOffset)
 	require.NoError(t, err)
@@ -65,6 +102,7 @@ func TestList_MapsBucketsOntoTypedSelections(t *testing.T) {
 	assert.Equal(t, testOffset, reader.last.Offset)
 	assert.Equal(t, now.Add(-config.SCACIDashboardDefaultWindow), reader.last.From)
 	assert.Equal(t, now, reader.last.To)
+	assert.Nil(t, reader.last.WholeTypes, "an administrator's groups name every station")
 
 	_, _, err = svc.List(adminCtx(), testTenant, BucketDownlink, grpcservices.ScaciWindow{}, testLimit, 0)
 	require.NoError(t, err)
@@ -82,7 +120,7 @@ func TestList_MapsBucketsOntoTypedSelections(t *testing.T) {
 }
 
 func TestList_RejectsUnknownBucketAndInvertedWindow(t *testing.T) {
-	svc := New(&fakeReader{}, fixedClock{}, logger.NewNop())
+	svc := New(&fakeReader{}, ownStationsView(), fixedClock{}, logger.NewNop())
 	_, _, err := svc.List(adminCtx(), testTenant, "everything", grpcservices.ScaciWindow{}, testLimit, 0)
 	assert.ErrorIs(t, err, ErrInvalidBucket)
 
@@ -114,7 +152,7 @@ func TestList_BucketNeedsEveryCategoryReadable(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			reader := &fakeReader{}
-			_, _, err := New(reader, fixedClock{}, logger.NewNop()).List(tc.ctx, testTenant, tc.bucket, grpcservices.ScaciWindow{}, testLimit, 0)
+			_, _, err := New(reader, ownStationsView(), fixedClock{}, logger.NewNop()).List(tc.ctx, testTenant, tc.bucket, grpcservices.ScaciWindow{}, testLimit, 0)
 			if tc.readable {
 				require.NoError(t, err)
 				return

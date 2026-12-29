@@ -27,9 +27,9 @@ var (
 // binds the width of a day in nanoseconds, which counts the UTC days they
 // were received on, and %[2]s is the uplink predicate.
 const sqlEndpointUplinkStatsFmt = `
-	SELECT COUNT(*), COALESCE(array_agg(DISTINCT bs_eui), '{}'), COALESCE(AVG(rssi), 0), COALESCE(AVG(snr), 0),
+	SELECT COUNT(*), COALESCE(array_agg(DISTINCT bs_eui), '{}'), COALESCE(AVG(%[3]s), 0), COALESCE(AVG(%[4]s), 0),
 		MIN(rx_time), MAX(rx_time), COUNT(DISTINCT rx_time / %[1]s)
-	FROM messages
+	FROM messages%[5]s
 	WHERE %[2]s`
 
 // nanosPerDay is the width of a UTC day in rx_time units.
@@ -77,7 +77,8 @@ func (r *MessageAnalyticsRepository) GetMessageStatsByEndpointSince(ctx context.
 // selects, so every figure agrees with it.
 func (r *MessageAnalyticsRepository) endpointUplinkStats(ctx context.Context, filter mioty.ULDataMessageFilter) (*mioty.MessageStats, error) {
 	scope := ulDataWhere(filter)
-	query := fmt.Sprintf(sqlEndpointUplinkStatsFmt, scope.bind(nanosPerDay), scope.where())
+	signal := signalOf(ctx, scope.bind(filter.TenantID))
+	query := fmt.Sprintf(sqlEndpointUplinkStatsFmt, scope.bind(nanosPerDay), scope.where(), signal.rssi, signal.snr, signal.join)
 	var stats mioty.MessageStats
 	var first, last sql.NullInt64
 	var activeDays int
@@ -104,9 +105,7 @@ func (r *MessageAnalyticsRepository) GetOverallStats(ctx context.Context, tenant
 	query := `
 		SELECT
 			COUNT(*) as total_count,
-			COUNT(DISTINCT ep_eui) as unique_endpoints,
-			COALESCE(AVG(rssi), 0) as avg_rssi,
-			COALESCE(AVG(snr), 0) as avg_snr
+			COUNT(DISTINCT ep_eui) as unique_endpoints
 		FROM messages
 		WHERE ` + sqlTenantEndpointFrames
 
@@ -114,8 +113,6 @@ func (r *MessageAnalyticsRepository) GetOverallStats(ctx context.Context, tenant
 	err := r.db.QueryRowContext(ctx, query, tenantID, endpointFrameCommands()).Scan(
 		&stats.TotalCount,
 		&stats.UniqueEndpoints,
-		&stats.AvgRSSI,
-		&stats.AvgSNR,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errWrapGetOverallStats, err)
@@ -124,19 +121,23 @@ func (r *MessageAnalyticsRepository) GetOverallStats(ctx context.Context, tenant
 	return &stats, nil
 }
 
-// GetAnalyticsOverview returns overview analytics within a time range
-func (r *MessageAnalyticsRepository) GetAnalyticsOverview(ctx context.Context, tenantID int64, startTime, endTime time.Time) (*mioty.AnalyticsOverviewStats, error) {
-	query := `
+// sqlAnalyticsOverviewFmt reads the signal from the columns %[1]s (RSSI) and %[2]s (SNR) through the join %[3]s.
+const sqlAnalyticsOverviewFmt = `
 		SELECT
 			COUNT(*) as total_messages,
 			COUNT(DISTINCT ep_eui) as active_endpoints,
 			COALESCE(array_agg(DISTINCT bs_eui), '{}') as basestations,
-			AVG(rssi) as avg_rssi,
-			AVG(snr) as avg_snr,
+			AVG(%[1]s) as avg_rssi,
+			AVG(%[2]s) as avg_snr,
 			MIN(received_at) as first_message,
 			MAX(received_at) as last_message
-		FROM messages
+		FROM messages%[3]s
 		WHERE ` + sqlFramesInWindow
+
+// GetAnalyticsOverview returns overview analytics within a time range
+func (r *MessageAnalyticsRepository) GetAnalyticsOverview(ctx context.Context, tenantID int64, startTime, endTime time.Time) (*mioty.AnalyticsOverviewStats, error) {
+	signal := signalOf(ctx, "$1")
+	query := fmt.Sprintf(sqlAnalyticsOverviewFmt, signal.rssi, signal.snr, signal.join)
 
 	var stats mioty.AnalyticsOverviewStats
 	var stations pq.ByteaArray
@@ -236,21 +237,25 @@ func (r *MessageAnalyticsRepository) GetTopEndpointsByActivity(ctx context.Conte
 	return endpoints, nil
 }
 
+// sqlSignalQualityStatsFmt reads the signal from the columns %[1]s (RSSI) and %[2]s (SNR) through the join %[3]s.
+const sqlSignalQualityStatsFmt = `
+		SELECT
+			COALESCE(AVG(%[1]s), 0) as avg_rssi,
+			COALESCE(MIN(%[1]s), 0) as min_rssi,
+			COALESCE(MAX(%[1]s), 0) as max_rssi,
+			COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY %[1]s), 0) as median_rssi,
+			COALESCE(AVG(%[2]s), 0) as avg_snr,
+			COALESCE(MIN(%[2]s), 0) as min_snr,
+			COALESCE(MAX(%[2]s), 0) as max_snr,
+			COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY %[2]s), 0) as median_snr,
+			COUNT(*) as total_messages
+		FROM messages%[3]s
+		WHERE ` + sqlFramesInWindow
+
 // GetSignalQualityStats returns signal quality statistics within a time range
 func (r *MessageAnalyticsRepository) GetSignalQualityStats(ctx context.Context, tenantID int64, startTime, endTime time.Time) (*mioty.SignalQualityStats, error) {
-	query := `
-		SELECT
-			COALESCE(AVG(rssi), 0) as avg_rssi,
-			COALESCE(MIN(rssi), 0) as min_rssi,
-			COALESCE(MAX(rssi), 0) as max_rssi,
-			COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY rssi), 0) as median_rssi,
-			COALESCE(AVG(snr), 0) as avg_snr,
-			COALESCE(MIN(snr), 0) as min_snr,
-			COALESCE(MAX(snr), 0) as max_snr,
-			COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY snr), 0) as median_snr,
-			COUNT(*) as total_messages
-		FROM messages
-		WHERE ` + sqlFramesInWindow
+	signal := signalOf(ctx, "$1")
+	query := fmt.Sprintf(sqlSignalQualityStatsFmt, signal.rssi, signal.snr, signal.join)
 
 	var stats mioty.SignalQualityStats
 	err := r.db.QueryRowContext(ctx, query, tenantID, endpointFrameCommands(), startTime, endTime).Scan(
@@ -271,19 +276,40 @@ func (r *MessageAnalyticsRepository) GetSignalQualityStats(ctx context.Context, 
 	return &stats, nil
 }
 
-// GetSignalQualityByBaseStation returns the signal quality of the tenant's
-// uplinks per receiving base station, busiest station first.
-func (r *MessageAnalyticsRepository) GetSignalQualityByBaseStation(ctx context.Context, tenantID int64, startTime, endTime time.Time) (stations []mioty.BaseStationSignalQuality, err error) {
-	query := `
-		SELECT
-			bs_eui,
-			AVG(rssi) as avg_rssi,
-			AVG(snr) as avg_snr,
-			COUNT(*) as message_count
+// sqlSignalQualityByPrimaryStation groups by the station that received the
+// uplink first, which only an administrator may see.
+const sqlSignalQualityByPrimaryStation = `
+		SELECT bs_eui, AVG(rssi) as avg_rssi, AVG(snr) as avg_snr, COUNT(*) as message_count
 		FROM messages
 		WHERE ` + sqlFramesInWindow + `
 		GROUP BY bs_eui
 		ORDER BY message_count DESC, bs_eui`
+
+// sqlSignalQualityByOwnStationFmt groups each reception of a station of the
+// tenant under that station, with the signal that station measured; an
+// uplink without a list of receptions counts for its primary station.
+const sqlSignalQualityByOwnStationFmt = `
+		SELECT station.st_eui AS bs_eui, AVG(rx.rssi) as avg_rssi, AVG(rx.snr) as avg_snr, COUNT(*) as message_count
+		FROM messages
+		CROSS JOIN LATERAL (
+			SELECT (reception->>'bsEui')::numeric AS eui_n, (reception->>'rssi')::double precision AS rssi, (reception->>'snr')::double precision AS snr
+			FROM jsonb_array_elements(COALESCE(messages.base_stations, '[]'::jsonb)) AS r(reception)
+			UNION ALL
+			SELECT %[1]s, messages.rssi, messages.snr
+			WHERE jsonb_array_length(COALESCE(messages.base_stations, '[]'::jsonb)) = 0
+		) rx
+		JOIN LATERAL (SELECT st.bs_eui AS st_eui FROM basestations st WHERE st.tenant_id = $1 AND %[2]s = rx.eui_n LIMIT 1) station ON true
+		WHERE ` + sqlFramesInWindow + `
+		GROUP BY station.st_eui
+		ORDER BY message_count DESC, station.st_eui`
+
+// GetSignalQualityByBaseStation returns the signal quality of the tenant's
+// uplinks per receiving base station, busiest station first.
+func (r *MessageAnalyticsRepository) GetSignalQualityByBaseStation(ctx context.Context, tenantID int64, startTime, endTime time.Time) (stations []mioty.BaseStationSignalQuality, err error) {
+	query := sqlSignalQualityByPrimaryStation
+	if !mioty.EveryReception(ctx) {
+		query = fmt.Sprintf(sqlSignalQualityByOwnStationFmt, fmt.Sprintf(unsignedStationFmt, colMessageStation), fmt.Sprintf(unsignedStationFmt, colOwnStation))
+	}
 
 	rows, err := r.db.QueryContext(ctx, query, tenantID, endpointFrameCommands(), startTime, endTime)
 	if err != nil {

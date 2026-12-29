@@ -52,6 +52,9 @@ func newDecisionRoute(t *testing.T) decisionRoute {
 		NwkSnKey: make([]byte, 16), EPClass: mioty.EndpointClassBidirectional}
 	binary.BigEndian.PutUint64(endpoint.EUI[:], decisionEUI)
 	require.NoError(t, repos.Endpoints.Create(ctx, endpoint))
+	_, err := db.Exec(ctx, `INSERT INTO endpoint_sessions (endpoint_id, tenant_id, session_id, attach_cnt, status)
+		VALUES ($1, $2, gen_random_uuid(), 1, 'active')`, endpoint.ID, decisionOwnerTenant)
+	require.NoError(t, err)
 
 	sessionSvc, downlinkSvc, statusSvc, connectionSvc, broadcaster, queueSerializer, auditLogger, tenantResolver, _ := bssci.CreateTestServices(logger.NewNop(), nil)
 	server := bssci.NewTestServer(logger.NewNop(), bssci.RepositoryTestStore(db), nil, decisionOtherTenant,
@@ -119,7 +122,7 @@ func TestDetachPropagateOfAnOvertakenDetachmentIsNotSent(t *testing.T) {
 	readDetached := r.decide(t, decisionOwnerTenant, r.endpoint.ID, endpointstate.EndpointStatusDetached)
 
 	r.decide(t, decisionOwnerTenant, r.endpoint.ID, endpointstate.EndpointStatusAttached)
-	require.NoError(t, r.server.SendDetachPropagate(r.session.ID, bssci.PropagatedEndpointOf(readDetached)))
+	require.ErrorIs(t, r.server.SendDetachPropagate(r.session.ID, bssci.PropagatedEndpointOf(readDetached)), bssci.ErrDetachSuperseded)
 	assert.Zero(t, r.sent(mioty.CmdDetachPropagate), "the reattachment overtook the detachment that was read")
 
 	_, err := r.repos.Endpoints.DeleteByTenant(ctx, decisionOwnerTenant, r.endpoint.EUI[:])
@@ -130,7 +133,7 @@ func TestDetachPropagateOfAnOvertakenDetachmentIsNotSent(t *testing.T) {
 	r.decide(t, decisionOtherTenant, again.ID, endpointstate.EndpointStatusAttached)
 
 	deleted := bssci.PropagatedEndpoint{EUI: decisionEUI, TenantID: decisionOwnerTenant, ID: r.endpoint.ID}
-	require.NoError(t, r.server.SendDetachPropagate(r.session.ID, deleted))
+	require.ErrorIs(t, r.server.SendDetachPropagate(r.session.ID, deleted), bssci.ErrDetachSuperseded)
 	assert.Zero(t, r.sent(mioty.CmdDetachPropagate), "the EUI is attached again under another tenant")
 
 	r.decide(t, decisionOtherTenant, again.ID, endpointstate.EndpointStatusDetached)

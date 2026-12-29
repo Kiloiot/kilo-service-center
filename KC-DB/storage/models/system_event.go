@@ -95,13 +95,21 @@ const (
 	EventTypeEndpointDeleted = "endpoint.deleted"
 )
 
-// EventTypeEndpointKeysRevealed records an operator reading an endpoint's
-// keys in clear (category: audit); the keys themselves never enter the event.
+// EventTypeEndpointKeysRevealed names past records of an operator reading an
+// endpoint's keys in clear (category: audit); no key can be read any more.
 const EventTypeEndpointKeysRevealed = "endpoint.keys_revealed"
 
 // EventTypeEndpointKeysRemoved records an operator clearing a stored endpoint
 // key (category: audit); the key itself never enters the event.
 const EventTypeEndpointKeysRemoved = "endpoint.keys_removed"
+
+// Event types of an endpoint's way to the new rules (category: audit).
+const (
+	EventTypeEndpointActivationApproved  = "endpoint.activation_approved"
+	EventTypeEndpointActivationWithdrawn = "endpoint.activation_withdrawn"
+	EventTypeEndpointActivated           = "endpoint.activated"
+	EventTypeEndpointCommandSourceSet    = "endpoint.command_source_set"
+)
 
 // Base station CRUD event types (category: basestation)
 const (
@@ -257,10 +265,15 @@ const (
 	EventTitleEndpointUpdated = "Endpoint updated"
 	// EventTitleEndpointDeleted is the title for endpoint deletion events.
 	EventTitleEndpointDeleted = "Endpoint deleted"
-	// EventTitleEndpointKeysRevealed is the title for endpoint key reveal events.
-	EventTitleEndpointKeysRevealed = "Endpoint keys revealed"
 	// EventTitleEndpointKeysRemoved is the title for endpoint key removal events.
 	EventTitleEndpointKeysRemoved = "Endpoint keys removed"
+	// EventTitleEndpointActivationApproved, EventTitleEndpointActivationWithdrawn and EventTitleEndpointActivated
+	// title an endpoint's way to the new rules.
+	EventTitleEndpointActivationApproved  = "Endpoint switch approved"
+	EventTitleEndpointActivationWithdrawn = "Endpoint switch withdrawn"
+	EventTitleEndpointActivated           = "Endpoint switched to the new rules"
+	// EventTitleEndpointCommandSourceSet titles the decision of who protects an endpoint's commands.
+	EventTitleEndpointCommandSourceSet = "Endpoint command source set"
 	// EventTitleBSRegistered is the title for base station registration events.
 	EventTitleBSRegistered = "Base station registered"
 	// EventTitleBSUpdated is the title for base station update events.
@@ -392,10 +405,15 @@ const (
 	EventDescriptionEndpointUpdated = "Endpoint %s updated"
 	// EventDescriptionEndpointDeleted is the description format for endpoint deletion events.
 	EventDescriptionEndpointDeleted = "Endpoint %s deleted"
-	// EventDescriptionEndpointKeysRevealed is the description format for endpoint key reveal events (EUI, key names).
-	EventDescriptionEndpointKeysRevealed = "Keys of endpoint %s revealed: %s"
 	// EventDescriptionEndpointKeysRemoved is the description format for endpoint key removal events (EUI, key names).
 	EventDescriptionEndpointKeysRemoved = "Keys of endpoint %s removed: %s"
+	// EventDescriptionEndpointActivationApproved, EventDescriptionEndpointActivationWithdrawn and
+	// EventDescriptionEndpointActivated describe an endpoint's way to the new rules (EUI).
+	EventDescriptionEndpointActivationApproved  = "Endpoint %s was approved for the new rules and sends no new downlink until the switch"
+	EventDescriptionEndpointActivationWithdrawn = "Endpoint %s stays on the previous rules"
+	EventDescriptionEndpointActivated           = "Endpoint %s follows the new rules"
+	// EventDescriptionEndpointCommandSourceSet describes the decision of who protects an endpoint's commands (EUI, source).
+	EventDescriptionEndpointCommandSourceSet = "Commands of endpoint %s are protected by %s"
 	// EventDescriptionBSRegistered is the description format for base station registration events.
 	EventDescriptionBSRegistered = "Base station %s registered"
 	// EventDescriptionBSUpdated is the description format for base station update events.
@@ -471,6 +489,11 @@ const (
 	EventDetailKeyEndpointID      = "endpointId"
 	EventDetailKeyRevealedKeys    = "revealedKeys"
 	EventDetailKeyRemovedKeys     = "removedKeys"
+	EventDetailKeyChangedKeys     = "changedKeys"
+	EventDetailKeySetupNumber     = "setupNumber"
+	EventDetailKeySessionNumber   = "sessionNumber"
+	EventDetailKeyCommandSource   = "commandSource"
+	EventDetailKeyLastUsedNumber  = "lastUsedNumber"
 	EventDetailKeyServiceAccount  = "serviceAccountId"
 	EventDetailKeyBaseStationID   = "baseStationId"
 	EventDetailKeyStatus          = "status"
@@ -603,10 +626,12 @@ type ErrorGroupFilter struct {
 	Severities           []string
 	EventTypePrefixes    []string
 	IncludeSCACIFailures bool
-	From                 time.Time
-	To                   time.Time
-	Limit                int
-	Offset               int
+	// WholeTypes, when not nil, counts failures at stations of other tenants as one source, except for these event types.
+	WholeTypes []string
+	From       time.Time
+	To         time.Time
+	Limit      int
+	Offset     int
 }
 
 // EventErrorGroup is one grouped failure of a bucket.
@@ -619,6 +644,9 @@ type EventErrorGroup struct {
 	LastSeen   time.Time
 	Count      int64
 	LastOpID   string
+	// SourceType and Details are the newest occurrence's; they tell which station it names.
+	SourceType string
+	Details    json.RawMessage
 }
 
 // EventOrderByStored sorts a listing by when the database stored each event.
@@ -640,12 +668,16 @@ type SystemEventFilter struct {
 	Since          *time.Time
 	Until          *time.Time
 	SearchText     string
-	OpID           *int64     // Matches the opId carried in the event data
-	StoredSince    *time.Time // Keeps the events the database stored at or after it
-	Limit          int
-	Offset         int
-	OrderBy        string // "occurred_at", "severity", etc.
-	OrderDirection string // "asc" or "desc"
+	// SearchedWholeTypes, when set, are the event types SearchText reads whole; an
+	// event of another type that names a station of another tenant is found only
+	// by what its own tenant may see of it.
+	SearchedWholeTypes []string
+	OpID               *int64     // Matches the opId carried in the event data
+	StoredSince        *time.Time // Keeps the events the database stored at or after it
+	Limit              int
+	Offset             int
+	OrderBy            string // "occurred_at", "severity", etc.
+	OrderDirection     string // "asc" or "desc"
 }
 
 // AlertFilter defines filters specifically for alerts. Without Statuses the

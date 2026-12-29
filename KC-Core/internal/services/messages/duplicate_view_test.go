@@ -52,31 +52,31 @@ func (r *filterRecorder) ListStored(_ context.Context, _ int64, _ []byte, filter
 	return nil, nil
 }
 
-func duplicateAsked(t *testing.T, ctx context.Context, read func(*Service, context.Context, *grpcservices.MessageFilters) error) *grpcservices.MessageFilters {
+func duplicateAsked(ctx context.Context, t *testing.T, read func(context.Context, *Service, *grpcservices.MessageFilters) error) *grpcservices.MessageFilters {
 	t.Helper()
 	store := &filterRecorder{}
 	owners := stationtest.Owners{testTenant: {mioty.EUI64FromBytes(testStationEUI)}}
 	svc := New(store, nil, stationtest.Directory(owners), testPollInterval, testOverlap, streamwake.NewSignal(), testBatchSize, logger.NewNop())
 	yes := true
-	require.NoError(t, read(svc, ctx, &grpcservices.MessageFilters{Duplicate: &yes}))
+	require.NoError(t, read(ctx, svc, &grpcservices.MessageFilters{Duplicate: &yes}))
 	require.Eventually(t, func() bool { return store.filter() != nil }, time.Second, time.Millisecond)
 	return store.filter()
 }
 
-var duplicateReads = map[string]func(*Service, context.Context, *grpcservices.MessageFilters) error{
-	"tenant listing": func(s *Service, ctx context.Context, f *grpcservices.MessageFilters) error {
+var duplicateReads = map[string]func(context.Context, *Service, *grpcservices.MessageFilters) error{
+	"tenant listing": func(ctx context.Context, s *Service, f *grpcservices.MessageFilters) error {
 		_, _, err := s.ListMessages(ctx, testTenant, f, 10, 0)
 		return err
 	},
-	"station listing": func(s *Service, ctx context.Context, f *grpcservices.MessageFilters) error {
+	"station listing": func(ctx context.Context, s *Service, f *grpcservices.MessageFilters) error {
 		_, _, err := s.ListBaseStationMessages(ctx, testTenant, testStationEUI, f, 10, 0)
 		return err
 	},
-	"station export": func(s *Service, ctx context.Context, f *grpcservices.MessageFilters) error {
+	"station export": func(ctx context.Context, s *Service, f *grpcservices.MessageFilters) error {
 		_, err := s.ExportBaseStationMessages(ctx, testTenant, testStationEUI, f, "json")
 		return err
 	},
-	"tenant stream": func(s *Service, ctx context.Context, f *grpcservices.MessageFilters) error {
+	"tenant stream": func(ctx context.Context, s *Service, f *grpcservices.MessageFilters) error {
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		_, err := s.StreamMessages(ctx, testTenant, f)
@@ -87,7 +87,7 @@ var duplicateReads = map[string]func(*Service, context.Context, *grpcservices.Me
 func TestDuplicateFilter_ATenantAsksAboutWhatItSees(t *testing.T) {
 	for name, read := range duplicateReads {
 		t.Run(name, func(t *testing.T) {
-			filter := duplicateAsked(t, testutil.TestContext(), read)
+			filter := duplicateAsked(testutil.TestContext(), t, read)
 
 			require.NotNil(t, filter.DuplicateSeenBy)
 			assert.Equal(t, int64(testTenant), *filter.DuplicateSeenBy)
@@ -99,7 +99,7 @@ func TestDuplicateFilter_AnAdministratorAsksTheStoredFlag(t *testing.T) {
 	ctx := authz.WithRoles(testutil.TestContext(), authz.AllRoles)
 	for name, read := range duplicateReads {
 		t.Run(name, func(t *testing.T) {
-			filter := duplicateAsked(t, ctx, read)
+			filter := duplicateAsked(ctx, t, read)
 
 			assert.Nil(t, filter.DuplicateSeenBy)
 		})

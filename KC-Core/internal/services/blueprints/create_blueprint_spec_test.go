@@ -14,8 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// TC-CM-105: CreateBlueprint keeps its JSON-only check; the decoder's check is not applied here.
-func TestCreateBlueprint_AcceptsASpecTheDecoderRefuses(t *testing.T) {
+func TestCreateBlueprint_RefusesASpecTheDecoderRefuses(t *testing.T) {
 	modelID := uuid.New()
 	spec := json.RawMessage(`{"version":"1.0","typeEui":"70B3D59CD0000095"}`)
 	dmRepo := &mockDeviceModelRepository{
@@ -32,13 +31,14 @@ func TestCreateBlueprint_AcceptsASpecTheDecoderRefuses(t *testing.T) {
 	}
 	svc := New(&mockManufacturerRepository{}, dmRepo, bpRepo, 1, nil, &testLogger{}, &mockTxRunner{}, nil)
 
-	if _, err := svc.CreateBlueprint(testutil.TestContext(), &grpcservices.BlueprintCreateRequest{
+	_, err := svc.CreateBlueprint(testutil.TestContext(), &grpcservices.BlueprintCreateRequest{
 		DeviceModelID: modelID, Version: "1.0", SpecJSON: spec,
-	}); err != nil {
-		t.Fatalf("CreateBlueprint refused a specification without uplink and downlink: %v", err)
+	})
+	if !errors.Is(err, ErrSpecRefused) {
+		t.Fatalf("CreateBlueprint error = %v, want a refused specification", err)
 	}
-	if stored == nil || string(stored.SpecJSON) != string(spec) {
-		t.Fatalf("the specification was not stored as sent: %+v", stored)
+	if stored != nil {
+		t.Fatalf("a refused specification was stored: %+v", stored)
 	}
 }
 
@@ -85,5 +85,83 @@ func TestEverySaveRefusesABlueprintTooLargeToStore(t *testing.T) {
 				t.Errorf("%s, %s: error = %v, want %v", route, size, err, ErrBlueprintTooLarge)
 			}
 		}
+	}
+}
+
+func TestEverySaveRefusesASpecTheDecoderRefusesAndKeepsTheOldOne(t *testing.T) {
+	id := uuid.New()
+	var written int
+	svc := New(
+		&mockManufacturerRepository{getByIDFn: func(context.Context, int64, uuid.UUID) (*models.Manufacturer, error) {
+			return &models.Manufacturer{ID: id}, nil
+		}},
+		&mockDeviceModelRepository{getByIDFn: func(context.Context, int64, uuid.UUID) (*models.DeviceModel, error) {
+			return &models.DeviceModel{ID: id}, nil
+		}},
+		&mockBlueprintRepository{
+			getByIDFn: func(context.Context, int64, uuid.UUID) (*models.Blueprint, error) {
+				return &models.Blueprint{ID: id}, nil
+			},
+			createFn: func(context.Context, *models.BlueprintCreateParams) (*models.Blueprint, error) {
+				written++
+				return &models.Blueprint{ID: id}, nil
+			},
+		},
+		1, nil, &testLogger{}, &mockTxRunner{}, nil)
+	refused := json.RawMessage(`{"version":"1.0","typeEui":"70B3D59CD0000095"}`)
+
+	_, create := svc.CreateBlueprint(testutil.TestContext(), &grpcservices.BlueprintCreateRequest{DeviceModelID: id, Version: "1.0", SpecJSON: refused})
+	_, update := svc.UpdateBlueprint(testutil.TestContext(), id, &grpcservices.BlueprintUpdateRequest{SpecJSON: refused})
+	_, _, withModel := svc.CreateDeviceModelWithBlueprint(testutil.TestContext(), &grpcservices.DeviceModelWithBlueprintRequest{
+		ManufacturerID: id, Name: "model", Version: "1.0", DecoderScript: refused})
+
+	for route, err := range map[string]error{"create": create, "update": update, "with a new model": withModel} {
+		if !errors.Is(err, ErrSpecRefused) {
+			t.Errorf("%s: error = %v, want a refused specification", route, err)
+		}
+	}
+	if written != 0 {
+		t.Errorf("%d writes reached the store, want none", written)
+	}
+}
+
+// A formula that can never be calculated would fail every reading, so no
+// route that stores a definition keeps one.
+func TestEverySaveRefusesAFormulaThatCanNeverBeCalculated(t *testing.T) {
+	id := uuid.New()
+	var written int
+	svc := New(
+		&mockManufacturerRepository{getByIDFn: func(context.Context, int64, uuid.UUID) (*models.Manufacturer, error) {
+			return &models.Manufacturer{ID: id}, nil
+		}},
+		&mockDeviceModelRepository{getByIDFn: func(context.Context, int64, uuid.UUID) (*models.DeviceModel, error) {
+			return &models.DeviceModel{ID: id}, nil
+		}},
+		&mockBlueprintRepository{
+			getByIDFn: func(context.Context, int64, uuid.UUID) (*models.Blueprint, error) {
+				return &models.Blueprint{ID: id}, nil
+			},
+			createFn: func(context.Context, *models.BlueprintCreateParams) (*models.Blueprint, error) {
+				written++
+				return &models.Blueprint{ID: id}, nil
+			},
+		},
+		1, nil, &testLogger{}, &mockTxRunner{}, nil)
+	never := json.RawMessage(`{"version":"1.0","typeEui":"70B3D59CD0000095","uplink":[{"id":2,"payload":[{"name":"t","size":8,"type":"uint","func":"$+"}]}]}`)
+
+	_, create := svc.CreateBlueprint(testutil.TestContext(), &grpcservices.BlueprintCreateRequest{DeviceModelID: id, Version: "1.0", SpecJSON: never})
+	_, update := svc.UpdateBlueprint(testutil.TestContext(), id, &grpcservices.BlueprintUpdateRequest{SpecJSON: never})
+	_, _, withModel := svc.CreateDeviceModelWithBlueprint(testutil.TestContext(), &grpcservices.DeviceModelWithBlueprintRequest{
+		ManufacturerID: id, Name: "model", Version: "1.0", DecoderScript: never})
+
+	for route, err := range map[string]error{"create": create, "new version": update, "with a new model": withModel} {
+		if !errors.Is(err, ErrSpecRefused) {
+			t.Errorf("%s: error = %v, want a refused specification", route, err)
+		} else if !strings.Contains(err.Error(), "format 2") || !strings.Contains(err.Error(), "t") {
+			t.Errorf("%s: %v does not name the format and the field", route, err)
+		}
+	}
+	if written != 0 {
+		t.Errorf("%d writes reached the store, want none", written)
 	}
 }

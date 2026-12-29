@@ -121,6 +121,7 @@ const (
 	errFmtTokenForOpID                            = "%s for opId %d" //nolint:gosec // G101: catalog-token format string, not a credential
 	errFmtBaseStationBelongsToDifferentTenant     = "base station %s belongs to different tenant (session: %d, caller: %d)"
 	errFmtInvalidSessionTypeForEUI                = "invalid session type for EUI %s"
+	errFmtCheckStoredOperation                    = "check whether stored operation %d still stands: %w"
 	errFmtReissuePendingOperationAfterResume      = "reissue pending operation %d after resume: %w"
 	errFmtConnectionRegistrationFailedAfterConCmp = "connection registration failed after conCmp: %w"
 	errFmtSessionPersistenceFailedAfterConCmp     = "session persistence failed after conCmp: %w"

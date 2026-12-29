@@ -51,5 +51,5 @@ type EndpointStatsStore interface {
 type OperationStatusAdapter interface {
 	// GetEndpointOperations retrieves recent operations for an endpoint
 	// Uses default categories and lookback window from bssci constants
-	GetEndpointOperations(ctx context.Context, endpointID, tenantID int64, limit, offset int) ([]models.SystemEvent, error)
+	GetEndpointOperations(ctx context.Context, endpointID, tenantID int64, limit, offset int) ([]*models.SystemEvent, error)
 }

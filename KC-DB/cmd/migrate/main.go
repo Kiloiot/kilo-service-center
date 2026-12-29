@@ -15,10 +15,12 @@ import (
 
 // Migration subcommands.
 const (
-	commandUp      = "up"
-	commandDown    = "down"
-	commandVersion = "version"
-	commandForce   = "force"
+	commandUp   = "up"
+	commandDown = "down"
+	// commandDownCheck runs every check of commandDown and changes nothing; an older program does not know it and stops.
+	commandDownCheck = "down-check"
+	commandVersion   = "version"
+	commandForce     = "force"
 	// commandDecodeHistory reads only: it never builds the migration runner.
 	commandDecodeHistory = "decode-history"
 )
@@ -37,10 +39,10 @@ const errFmtInvalidDBPort = "invalid DB_PORT: %w"
 
 func main() {
 	var (
-		command = flag.String("command", "up", "Migration command: up, down, version, force VERSION, decode-history")
+		command = flag.String("command", "up", "Migration command: up, down, down-check, version, force VERSION, decode-history")
 		force   = flag.Int("force", -1, "Force migration to specific version")
-		steps   = flag.Int("steps", 0, "Number of migrations to run (for down command)")
-		to      = flag.Uint("to", 0, "Highest version to apply (for up command); never migrates down")
+		steps   = flag.Int("steps", 0, "Number of shipped versions to step back (for down command; or use -to, never both)")
+		to      = flag.Uint("to", 0, "Highest version to apply (for up command), or the version to stop at (for down command)")
 		tenant  = flag.Int64("tenant", 0, "Owner tenant whose stored uplinks to count (for decode-history command)")
 	)
 	flag.Parse()
@@ -70,17 +72,18 @@ func main() {
 		fmt.Printf("Migrations applied successfully (version %d)\n", version)
 
 	case commandDown:
-		if *steps > 0 {
-			if err := runner.Steps(ctx, -*steps); err != nil {
-				log.Fatalf("Failed to rollback %d migrations: %v", *steps, err)
-			}
-			fmt.Printf("Rolled back %d migrations\n", *steps)
-		} else {
-			if err := runner.Down(ctx); err != nil {
-				log.Fatalf("Failed to rollback all migrations: %v", err)
-			}
-			fmt.Println("All migrations rolled back")
+		version, err := runner.DownTo(ctx, postgres.DownRequest{To: *to, Steps: *steps})
+		if err != nil {
+			log.Fatalf("Refused or failed to step back: %v", err)
 		}
+		fmt.Printf("Stepped back to version %d\n", version)
+
+	case commandDownCheck:
+		version, err := runner.CheckDownTo(ctx, postgres.DownRequest{To: *to, Steps: *steps})
+		if err != nil {
+			log.Fatalf("Would be refused: %v", err)
+		}
+		fmt.Printf("Can step back to version %d\n", version)
 
 	case commandVersion:
 		version, dirty, err := runner.Version(ctx)

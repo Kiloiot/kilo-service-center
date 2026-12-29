@@ -483,27 +483,30 @@ func (s *Server) recordDLRxStatus(ownerCtx context.Context, session *Session, te
 	station := IdentifyStation(ownerCtx, s.stationSight, tenantID, session.BaseStationEUI)
 	eventData := map[string]interface{}{
 		models.EventDetailKeyEpEui:     mioty.FormatEUI64(status.EpEui),
-		models.EventDetailKeyRxTime:    status.RxTime,
 		models.EventDetailKeyPacketCnt: status.PacketCnt,
-		models.EventDetailKeyDlRxSnr:   status.DlRxSnr,
-		models.EventDetailKeyDlRxRssi:  status.DlRxRssi,
 		models.EventDetailKeyOpID:      opID,
 		models.EventDetailKeyTimestamp: s.clock.Now().Format(time.RFC3339),
 	}
 	station.AddDetails(eventData)
+	description := fmt.Sprintf(eventDescFmtDLReceptionReportedForeign, mioty.FormatEUI64(status.EpEui))
+	if !station.Foreign() {
+		eventData[models.EventDetailKeyRxTime] = status.RxTime
+		eventData[models.EventDetailKeyDlRxSnr] = status.DlRxSnr
+		eventData[models.EventDetailKeyDlRxRssi] = status.DlRxRssi
+		description = fmt.Sprintf(eventDescFmtDLReceptionReported, mioty.FormatEUI64(status.EpEui), station.Label(), status.DlRxSnr, status.DlRxRssi)
+	}
 	details, err := json.Marshal(eventData)
 	if err != nil {
 		s.logger.ErrorContext(ownerCtx, LogBSSCIFailedToRecordDLRxStatusEvent, logger.FieldError, err)
 		return
 	}
 	if err := s.eventStore.CreateEvent(ownerCtx, &models.SystemEvent{
-		TenantID:  strconv.FormatInt(tenantID, 10),
-		EventType: EventTypeDLRxStatusReceived,
-		Category:  models.EventCategoryMessage,
-		Severity:  models.EventSeverityInfo,
-		Title:     models.EventTitleDLRxStatus,
-		Description: fmt.Sprintf(eventDescFmtDLReceptionReported,
-			mioty.FormatEUI64(status.EpEui), station.Label(), status.DlRxSnr, status.DlRxRssi),
+		TenantID:      strconv.FormatInt(tenantID, 10),
+		EventType:     EventTypeDLRxStatusReceived,
+		Category:      models.EventCategoryMessage,
+		Severity:      models.EventSeverityInfo,
+		Title:         models.EventTitleDLRxStatus,
+		Description:   description,
 		SourceType:    mioty.SourceTypeEndpoint,
 		SourceName:    mioty.FormatEUI64(status.EpEui),
 		BasestationID: station.ID,

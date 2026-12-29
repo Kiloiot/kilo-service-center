@@ -49,10 +49,20 @@ func newRecordedDLService(t *testing.T, sched scheduler.DownlinkScheduler, store
 	t.Helper()
 	allocator, err := downlinkid.New(ids, downlinkid.DefaultAttempts)
 	require.NoError(t, err)
-	svc, err := NewDLService(sched, store, allocator, dlServiceTestLifetime, events, &mockDLLogger{})
+	svc, err := NewDLService(sched, store, allocator, dlServiceTestLifetime, events, passingIntake{}, &mockDLLogger{})
 	require.NoError(t, err)
 	return svc
 }
+
+// passingIntake admits every command as it is.
+type passingIntake struct{}
+
+func (passingIntake) Admit(context.Context, *storage.DownlinkMessage) error { return nil }
+
+// refusingIntake refuses every command with err.
+type refusingIntake struct{ err error }
+
+func (r refusingIntake) Admit(context.Context, *storage.DownlinkMessage) error { return r.err }
 
 // enqueueEvents records the downlinks announced as queued.
 type enqueueEvents struct {
@@ -104,11 +114,16 @@ func TestNewDLService_RejectsMissingCollaborators(t *testing.T) {
 		"nil store":     {sched: sched, allocator: allocator, events: events, log: log, want: ErrNilDownlinkStore},
 		"nil allocator": {sched: sched, store: store, events: events, log: log, want: ErrNilQueueIDAllocator},
 		"nil recorder":  {sched: sched, store: store, allocator: allocator, log: log, want: ErrNilEnqueueRecorder},
+		"nil intake":    {sched: sched, store: store, allocator: allocator, events: events, log: log, want: ErrNilCommandIntake},
 		"nil logger":    {sched: sched, store: store, allocator: allocator, events: events, want: ErrNilDLServiceLogger},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			svc, err := NewDLService(tc.sched, tc.store, tc.allocator, dlServiceTestLifetime, tc.events, tc.log)
+			var intake CommandIntake = passingIntake{}
+			if name == "nil intake" {
+				intake = nil
+			}
+			svc, err := NewDLService(tc.sched, tc.store, tc.allocator, dlServiceTestLifetime, tc.events, intake, tc.log)
 			require.ErrorIs(t, err, tc.want)
 			assert.Nil(t, svc)
 		})
@@ -118,7 +133,7 @@ func TestNewDLService_RejectsMissingCollaborators(t *testing.T) {
 func TestNewDLService_RejectsANonPositiveLifetime(t *testing.T) {
 	allocator, err := downlinkid.New(&sequenceQueueIDs{ids: []int64{1}}, downlinkid.DefaultAttempts)
 	require.NoError(t, err)
-	svc, err := NewDLService(new(mockDownlinkScheduler), &enqueueRecordingStore{}, allocator, 0, &enqueueEvents{}, &mockDLLogger{})
+	svc, err := NewDLService(new(mockDownlinkScheduler), &enqueueRecordingStore{}, allocator, 0, &enqueueEvents{}, passingIntake{}, &mockDLLogger{})
 	require.ErrorIs(t, err, ErrNonPositiveDownlinkLifetime)
 	assert.Nil(t, svc)
 }
@@ -207,4 +222,18 @@ func TestDLService_EnqueueDownlink_ApplicationQueueIDDuplicateIsNotRetried(t *te
 	_, err := svc.EnqueueDownlink(testutil.TestContext(), &storage.DownlinkMessage{ACQueID: &acID})
 	require.ErrorIs(t, err, storage.ErrDuplicateKey)
 	assert.Len(t, store.attempts, 1)
+}
+
+func TestEnqueueDownlink_ACommandTheIntakeRefusesIsNotQueued(t *testing.T) {
+	store := &enqueueRecordingStore{}
+	allocator, err := downlinkid.New(&sequenceQueueIDs{ids: []int64{1}}, downlinkid.DefaultAttempts)
+	require.NoError(t, err)
+	svc, err := NewDLService(new(mockDownlinkScheduler), store, allocator, dlServiceTestLifetime, &enqueueEvents{},
+		refusingIntake{err: storage.ErrPayloadExceedsLimit}, &mockDLLogger{})
+	require.NoError(t, err)
+
+	_, err = svc.EnqueueDownlink(testutil.TestContext(), &storage.DownlinkMessage{})
+
+	require.ErrorIs(t, err, storage.ErrPayloadExceedsLimit)
+	assert.Empty(t, store.attempts, "a refused command reaches no queue")
 }

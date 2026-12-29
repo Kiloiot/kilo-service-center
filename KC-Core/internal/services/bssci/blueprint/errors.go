@@ -26,6 +26,7 @@ const (
 	errFmtPayloadBitsShort       = "need %d bits at bit %d, payload has %d bits"
 	errFmtPayloadBitsUnused      = "blueprint describes %d of %d payload bits"
 	errFmtPayloadBitsRead        = "components read more than %d bits"
+	errFmtTextNotUTF8            = "text field is not valid UTF-8"
 	errFmtPayloadBitsPartial     = "%d remaining bits are not whole bytes"
 	errFmtComponentDetail        = "component %q: %s"
 	errFmtAtPosition             = "%w at position %d"
@@ -52,8 +53,8 @@ const (
 // errApplicationLayerUnavailable marks a failure to read or record application layer state.
 var errApplicationLayerUnavailable = errors.New("application layer state is unavailable")
 
-// errNilApplicationLayer rejects a decoder built without application session keys or packet counters.
-var errNilApplicationLayer = errors.New("blueprint decoder: application session keys and packet counters are required")
+// errNilApplicationLayer rejects a decoder built without application session keys, packet counters or the numbers heard.
+var errNilApplicationLayer = errors.New("blueprint decoder: application session keys, packet counters and the numbers heard are required")
 
 // errWrapListUnpinned prefixes a failed read of a tenant's endpoints without a snapshot.
 const errWrapListUnpinned = "list endpoints without a snapshot"

@@ -97,6 +97,8 @@ type Server struct {
 	// mu guards the lifecycle flags (runtimeConfigured, started, stopped).
 	mu sync.RWMutex
 
+	traffic FrameLimiter
+
 	// Injected services
 	sessionSvc         SessionService
 	versionNegotiator  VersionNegotiator
@@ -132,6 +134,7 @@ type Server struct {
 	downlinkQueueStore DownlinkQueueStore
 	downlinkRevoke     DownlinkRevocationStore
 	pendingDownlinks   PendingDownlinkLister
+	resumedDownlinks   ResumedDownlinkStore
 	servingStations    ServingStationLocator
 	stationSight       StationSight
 
@@ -146,9 +149,11 @@ type Server struct {
 
 	// Shared uplink ingest pipeline (dedup, tenant resolution, persistence, SCACI, MQTT)
 	uplinkIngestSvc UplinkIngestService
+	stationAnswers  StationAnswers
 
 	// Transactional attach / attach-propagate endpoint-session persistence
 	attachPersistence EndpointAttachmentPersistence
+	joins             JoinReservations
 
 	// sessionKeys yields the network session key an attach propagate carries
 	sessionKeys NetworkSessionKeySource
@@ -246,6 +251,7 @@ type StorageContracts struct {
 	Endpoints         EndpointDirectory
 	EndpointOwners    EndpointOwnerResolver
 	AttachPersistence EndpointAttachmentPersistence
+	Joins             JoinReservations
 	SessionKeys       NetworkSessionKeySource
 	Attachments       PropagatedAttachmentStore
 	ProtocolMessages  ProtocolMessageStore
@@ -254,6 +260,8 @@ type StorageContracts struct {
 	DownlinkQueue     DownlinkQueueStore
 	DownlinkRevoke    DownlinkRevocationStore
 	PendingDownlinks  PendingDownlinkLister
+	// ResumedDownlinks is optional: without it a stored dlDataQue is always written again after a resume.
+	ResumedDownlinks ResumedDownlinkStore
 }
 
 func (c StorageContracts) missing() string {
@@ -263,6 +271,7 @@ func (c StorageContracts) missing() string {
 		required{depNameEndpointDirectory, c.Endpoints == nil},
 		required{depNameEndpointOwnerResolver, c.EndpointOwners == nil},
 		required{depNameAttachPersistence, c.AttachPersistence == nil},
+		required{depNameJoinReservations, c.Joins == nil},
 		required{depNameSessionKeySource, c.SessionKeys == nil},
 		required{depNamePropagatedAttachmentStore, c.Attachments == nil},
 		required{depNameProtocolMessageStore, c.ProtocolMessages == nil},
@@ -298,6 +307,8 @@ type IngestPipeline struct {
 	Disposition       IngressDispositionResolver
 	BlueprintDecoder  BlueprintDecoder
 	BlueprintResolver BlueprintResolver
+	// StationAnswers is optional: only the new rules keep answers.
+	StationAnswers StationAnswers
 }
 
 func (p IngestPipeline) missing() string {
@@ -312,6 +323,8 @@ func (p IngestPipeline) missing() string {
 // FeatureCollaborators are optional: a nil entry disables the feature.
 // DetachValidator is the retained BSSCI-R1-5.7-02 signature seam.
 type FeatureCollaborators struct {
+	// Traffic budgets the frames each station opens; without it none is held back.
+	Traffic         FrameLimiter
 	Roaming         RoamingService
 	RelayOutbox     RelayOutboxWriter
 	DetachValidator DetachSignatureValidator
@@ -415,9 +428,11 @@ func NewServer(cfg *Config, log logger.Logger, deps Dependencies) (*Server, erro
 		downlinkQueueStore: deps.Storage.DownlinkQueue,
 		downlinkRevoke:     deps.Storage.DownlinkRevoke,
 		pendingDownlinks:   deps.Storage.PendingDownlinks,
+		resumedDownlinks:   resumedDownlinksOf(deps.Storage.ResumedDownlinks),
 		servingStations:    deps.Protocol.ServingStations,
 		stationSight:       deps.Protocol.StationSight,
 		attachPersistence:  deps.Storage.AttachPersistence,
+		joins:              deps.Storage.Joins,
 		sessionKeys:        deps.Storage.SessionKeys,
 
 		propagatedAttachments: deps.Storage.Attachments,
@@ -433,6 +448,7 @@ func NewServer(cfg *Config, log logger.Logger, deps Dependencies) (*Server, erro
 		sessionReconciler:  deps.Protocol.SessionReconciler,
 		attachmentDecider:  deps.Protocol.AttachmentDecider,
 		stationEvents:      deps.Protocol.StationEvents,
+		traffic:            deps.Features.Traffic,
 
 		orgResolver:     deps.Identity.OrgDirectory,
 		defaultTenantID: deps.DefaultTenantID,
@@ -440,6 +456,7 @@ func NewServer(cfg *Config, log logger.Logger, deps Dependencies) (*Server, erro
 		certIdentityResolver: deps.Identity.CertIdentity,
 		stationCertificates:  deps.Identity.StationCertificates,
 		uplinkIngestSvc:      deps.Ingest.Uplink,
+		stationAnswers:       deps.Ingest.StationAnswers,
 		roamingSvc:           deps.Features.Roaming,
 		dispositionResolver:  deps.Ingest.Disposition,
 		relayOutbox:          deps.Features.RelayOutbox,
@@ -958,6 +975,10 @@ func (s *Server) handleConnection(conn net.Conn, established func()) {
 				logger.FieldOpID, opId)
 			s.sendCatalogError(session, opId, NewCatalogError(errTooManyOpenOperations, POSIX_EPROTO))
 			return
+		}
+
+		if !s.admitFrame(session, msg) {
+			continue
 		}
 
 		session.LastSeen = s.clock.Now()

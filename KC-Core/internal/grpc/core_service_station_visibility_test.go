@@ -235,9 +235,9 @@ func TestUplinks_NeverNameAnotherTenantsStation(t *testing.T) {
 	assertNamesNoOtherStation(t, got)
 	assert.Equal(t, own, got.BsEui, "the tenant's own reception stands as the primary one")
 	assert.Equal(t, sharedOwnRssi, got.Rssi)
-	require.Len(t, got.BaseStations, 2, "two foreign stations heard it, yet only one unnamed reception shows")
-	assert.Empty(t, got.BaseStations[0].BsEui)
-	assert.Equal(t, sharedOtherRssi, got.BaseStations[0].Rssi, "the signal of another tenant's reception stays")
+	require.Len(t, got.BaseStations, 1, "only the tenant's own reception is listed; foreign receptions show neither station nor signal")
+	assert.Equal(t, own, got.BaseStations[0].BsEui)
+	assert.Equal(t, sharedOwnRssi, got.BaseStations[0].Rssi)
 
 	listed, err := svc.ListMessages(ctx, &pb.ListMessagesRequest{PageSize: sharedPageSize})
 	require.NoError(t, err)
@@ -431,4 +431,28 @@ func TestUplinks_DuplicateFlagCountsOnlyWhatTheTenantSees(t *testing.T) {
 	admin, err := svc.GetMessage(sharedAdminCtx(), &pb.GetMessageRequest{Id: sharedForeignOnlyID})
 	require.NoError(t, err)
 	assert.True(t, admin.Duplicate, "an administrator sees the stored flag")
+}
+
+// A reading only another tenant's stations heard shows no station, signal or
+// station time on any answer; the page is told so by the hidden mark.
+func TestUplinks_AReadingNoOwnStationHeardIsMarkedHidden(t *testing.T) {
+	network := newSharedNetwork()
+	network.uplinks[0].BaseStations = network.uplinks[0].BaseStations[:2]
+	network.uplinks[0].ReceivedAt = time.Now()
+	svc := serviceOver(network)
+
+	got, err := svc.GetMessage(sharedTenantCtx(), &pb.GetMessageRequest{Id: sharedUplinkID})
+
+	require.NoError(t, err)
+	assertNamesNoOtherStation(t, got)
+	assert.True(t, got.ReceptionHidden)
+	assert.Zero(t, got.Rssi)
+	assert.Zero(t, got.Snr)
+	assert.Empty(t, got.BaseStations)
+	assert.NotNil(t, got.ReceivedAt, "the arrival time stays: it is the time of the reading, not of a reception")
+
+	admin, err := svc.GetMessage(sharedAdminCtx(), &pb.GetMessageRequest{Id: sharedUplinkID})
+	require.NoError(t, err)
+	assert.False(t, admin.ReceptionHidden)
+	assert.Equal(t, sharedOtherRssi, admin.Rssi)
 }

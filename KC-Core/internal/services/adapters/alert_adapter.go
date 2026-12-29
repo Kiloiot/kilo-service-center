@@ -20,18 +20,25 @@ type alertEventStore interface {
 	CountAlertsBySeverity(ctx context.Context, filter models.AlertFilter) (map[string]int64, error)
 }
 
+// EventView shows stored events the way the caller may see them.
+type EventView interface {
+	Events(ctx context.Context, tenantID int64, rows []*models.SystemEvent) ([]*models.SystemEvent, error)
+}
+
 // AlertStoreAdapter adapts the system event store to alertsservice.AlertStore.
 // Alerts are system events with severity warning, error, or critical.
 type AlertStoreAdapter struct {
 	store       alertEventStore
+	view        EventView
 	recentLimit int
 }
 
 // NewAlertStoreAdapter creates a new adapter for alerts; the summary lists
 // at most recentLimit recent alerts.
-func NewAlertStoreAdapter(store alertEventStore, recentLimit int) *AlertStoreAdapter {
+func NewAlertStoreAdapter(store alertEventStore, view EventView, recentLimit int) *AlertStoreAdapter {
 	return &AlertStoreAdapter{
 		store:       store,
+		view:        view,
 		recentLimit: recentLimit,
 	}
 }
@@ -58,7 +65,7 @@ func (a *AlertStoreAdapter) List(ctx context.Context, tenantID int64, filter *al
 		dbFilter.Statuses = filter.Status
 	}
 
-	events, err := a.store.GetActiveAlerts(ctx, dbFilter)
+	events, err := a.seenAlerts(ctx, tenantID, dbFilter)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -86,7 +93,7 @@ func (a *AlertStoreAdapter) GetSummary(ctx context.Context, tenantID int64) (*al
 
 	recent := open
 	recent.Limit = a.recentLimit
-	recentEvents, err := a.store.GetActiveAlerts(ctx, recent)
+	recentEvents, err := a.seenAlerts(ctx, tenantID, recent)
 	if err != nil {
 		return nil, err
 	}
@@ -97,6 +104,14 @@ func (a *AlertStoreAdapter) GetSummary(ctx context.Context, tenantID int64) (*al
 		Warning:  safeInt32(counts[models.EventSeverityWarning]),
 		Recent:   toAlerts(tenantID, recentEvents),
 	}, nil
+}
+
+func (a *AlertStoreAdapter) seenAlerts(ctx context.Context, tenantID int64, filter models.AlertFilter) ([]*models.SystemEvent, error) {
+	stored, err := a.store.GetActiveAlerts(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	return a.view.Events(ctx, tenantID, stored)
 }
 
 func toAlerts(tenantID int64, events []*models.SystemEvent) []*alertsservice.Alert {

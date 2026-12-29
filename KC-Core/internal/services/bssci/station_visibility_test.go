@@ -117,20 +117,32 @@ func TestMQTTAttachmentEvent_NamesNoStationWhenTheStationsCannotBeFound(t *testi
 	assert.Nil(t, events.calls[0].heardBy)
 }
 
-func TestMQTTUplinkEvent_LeavesAnUnnamedStationOut(t *testing.T) {
-	msg := &mioty.ULDataMessage{EpEui: deciderTestEpEUI, BsEui: stationview.NoStation, SNR: 9.5, RSSI: -80,
-		BaseStations: []mioty.BaseStationReception{{BsEui: stationview.NoStation, Snr: 9.5, Rssi: -80}, {BsEui: deciderTestStation, Snr: 3, Rssi: -101}}}
+func TestMQTTUplinkEvent_AReadingNoOwnStationHeardCarriesNoStationSignalOrStationTime(t *testing.T) {
+	msg := &mioty.ULDataMessage{EpEui: deciderTestEpEUI, BsEui: stationview.NoStation, ReceptionHidden: true, UserData: []byte{1},
+		BaseStations: []mioty.BaseStationReception{}}
 
 	body, err := json.Marshal(newMQTTUplinkEvent(msg))
 	require.NoError(t, err)
 
 	var event map[string]any
 	require.NoError(t, json.Unmarshal(body, &event))
-	assert.NotContains(t, event, "bsEui")
-	assert.Equal(t, 9.5, event["snr"], "the signal of the reception is kept")
-	receptions, ok := event["baseStations"].([]any)
-	require.True(t, ok)
-	require.Len(t, receptions, 2)
-	assert.NotContains(t, receptions[0], "bsEui")
-	assert.Equal(t, strings.ToLower(mioty.FormatEUI64(deciderTestStation)), receptions[1].(map[string]any)["bsEui"])
+	for _, key := range []string{"bsEui", "rssi", "snr", "eqSnr", "rxTime", "rxDuration", "baseStations", "subpackets"} {
+		assert.NotContains(t, event, key)
+	}
+	assert.Contains(t, event, "data")
+}
+
+func TestMQTTUplinkEvent_ARealZeroSignalIsKept(t *testing.T) {
+	msg := &mioty.ULDataMessage{EpEui: deciderTestEpEUI, BsEui: deciderTestStation, SNR: 0, RSSI: 0, RxTime: 0,
+		BaseStations: []mioty.BaseStationReception{{BsEui: deciderTestStation}}}
+
+	body, err := json.Marshal(newMQTTUplinkEvent(msg))
+	require.NoError(t, err)
+
+	var event map[string]any
+	require.NoError(t, json.Unmarshal(body, &event))
+	assert.Equal(t, 0.0, event["snr"])
+	assert.Equal(t, 0.0, event["rssi"])
+	assert.Equal(t, 0.0, event["rxTime"])
+	assert.Equal(t, strings.ToLower(mioty.FormatEUI64(deciderTestStation)), event["bsEui"])
 }

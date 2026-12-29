@@ -291,14 +291,6 @@ export type TrafficView = (typeof TRAFFIC_VIEW)[keyof typeof TRAFFIC_VIEW];
 export const TRAFFIC_VIEWS: readonly TrafficView[] =
   Object.values(TRAFFIC_VIEW);
 
-/** The endpoint keys an endpoint manager can reveal (GetEndPoint reveal_keys). */
-export const ENDPOINT_KEY = {
-  NETWORK: "nwkSnKey",
-  APPLICATION: "appKey",
-} as const;
-
-export type EndpointKeyName = (typeof ENDPOINT_KEY)[keyof typeof ENDPOINT_KEY];
-
 /**
  * Where the uplink view reads: the tenant listing (ListMessages, endpoint
  * managers) or one base station's listing (ListBaseStationMessages, base
@@ -360,6 +352,15 @@ export type ErrorBucket = (typeof ERROR_BUCKET)[keyof typeof ERROR_BUCKET];
 
 export const ERROR_BUCKETS: readonly ErrorBucket[] =
   Object.values(ERROR_BUCKET);
+
+/** What a save did with one endpoint key (core.proto EndpointKeyOutcome). */
+export const KEY_OUTCOME = {
+  SAVED: "saved",
+  UNCHANGED: "unchanged",
+  CLEARED: "cleared",
+} as const;
+
+export type KeyOutcome = (typeof KEY_OUTCOME)[keyof typeof KEY_OUTCOME];
 
 /** ListEvents outcome values (KC-Core internal/services/grpcservices EventOutcome*). */
 export const EVENT_OUTCOME = {

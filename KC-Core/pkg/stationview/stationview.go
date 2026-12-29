@@ -33,6 +33,16 @@ func Caller(ctx context.Context, tenantID int64) Viewer {
 	return Viewer{TenantID: tenantID, Admin: authz.FromContext(ctx).Admin}
 }
 
+// SignalScope marks a read of signal figures (averages, medians, ranges) as
+// the viewer's: they count the receptions of the viewer's own stations, and
+// an administrator's count every station's.
+func SignalScope(ctx context.Context, tenantID int64) context.Context {
+	if Caller(ctx, tenantID).Admin {
+		return mioty.WithEveryReception(ctx)
+	}
+	return ctx
+}
+
 // Tenant is the viewer of what is sent to tenantID's own channels, which no
 // administrator reads.
 func Tenant(tenantID int64) Viewer {
@@ -48,6 +58,9 @@ type Ownership interface {
 type Directory struct {
 	owners Ownership
 }
+
+// errWrapSight names the lookup of a viewer's stations in an error.
+const errWrapSight = "station view"
 
 // NewDirectory builds the directory over the registered stations.
 func NewDirectory(owners Ownership) *Directory {
@@ -67,7 +80,7 @@ func (d *Directory) Sight(ctx context.Context, viewer Viewer, euis ...uint64) (S
 	}
 	owned, err := d.owners.OwnedStations(ctx, viewer.TenantID, asked)
 	if err != nil {
-		return Sight{}, fmt.Errorf("station view: %w", err)
+		return Sight{}, fmt.Errorf("%s: %w", errWrapSight, err)
 	}
 	for _, station := range owned {
 		sight.own[station.EUI.ToUint64()] = station

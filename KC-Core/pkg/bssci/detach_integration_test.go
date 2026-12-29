@@ -460,6 +460,22 @@ func (f *fakeEndpointRepo) DetachmentStands(context.Context, uint64, *time.Time)
 	return true, nil
 }
 
+func (f *fakeEndpointRepo) ConfirmStationAttachment(context.Context, models.StationConfirmation) (bool, error) {
+	return true, nil
+}
+
+func (f *fakeEndpointRepo) ForgetRemovedEndpoint(context.Context, int64, models.EUI) error {
+	return nil
+}
+
+func (f *fakeEndpointRepo) RecordStationMayHold(context.Context, models.StationMayHold) error {
+	return nil
+}
+
+func (f *fakeEndpointRepo) StationStateKnown(context.Context, int64) (bool, error) {
+	return true, nil
+}
+
 func (f *fakeEndpointRepo) MarkAttachmentPropagated(_ context.Context, tenantID, endpointID int64, asOf *time.Time, station *uint64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -204,8 +204,12 @@ func (s *Server) reissueResumedOperation(ctx context.Context, session *Session, 
 		return nil
 	}
 
+	superseded, err := s.supersededOnResume(ctx, session, op)
+	if err != nil || superseded {
+		return err
+	}
 	// Normalize message types to fix JSON float64 conversion before reissuing
-	err := s.sendMessage(session, s.commands.normalize(op.Message, op.OperationType))
+	err = s.sendMessage(session, s.commands.normalize(op.Message, op.OperationType))
 	if err == nil {
 		return nil
 	}

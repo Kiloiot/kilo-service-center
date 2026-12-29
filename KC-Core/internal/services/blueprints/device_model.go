@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	bssciblueprint "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci/blueprint"
+
 	"github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/grpcservices"
 	blueprintconstants "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
 	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/logger"
@@ -244,6 +246,9 @@ func (s *Service) CreateDeviceModelWithBlueprint(ctx context.Context, req *grpcs
 	}
 
 	// Extract typeEui from spec before transaction so it's available for model creation
+	if _, err := bssciblueprint.CheckForSave(req.DecoderScript); err != nil {
+		return nil, nil, err
+	}
 	specTypeEUI, err := blueprintconstants.TypeEUIFromSpec(req.DecoderScript)
 	if err != nil {
 		return nil, nil, err

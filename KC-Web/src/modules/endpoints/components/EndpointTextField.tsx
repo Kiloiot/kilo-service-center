@@ -31,8 +31,6 @@ export interface EndpointTextFieldProps {
   type?: string;
   placeholder?: string;
   disabled?: boolean;
-  /** Shown instead of the form value, e.g. a revealed stored key. */
-  value?: string;
 }
 
 export const EndpointTextField: React.FC<EndpointTextFieldProps> = ({
@@ -41,6 +39,7 @@ export const EndpointTextField: React.FC<EndpointTextFieldProps> = ({
   label,
   helper,
   size = HALF_WIDTH,
+  placeholder,
   ...textFieldProps
 }) => (
   <Grid size={size}>
@@ -55,6 +54,9 @@ export const EndpointTextField: React.FC<EndpointTextFieldProps> = ({
       required={
         ENDPOINT_REQUIRED_FIELDS.has(field) && !form.storedKeys.has(field)
       }
+      placeholder={placeholder}
+      // MUI hides a placeholder under a resting label.
+      slotProps={placeholder ? { inputLabel: { shrink: true } } : undefined}
       {...textFieldProps}
     />
   </Grid>

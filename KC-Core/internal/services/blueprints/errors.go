@@ -19,6 +19,7 @@ var (
 	ErrInvalidTypeEUIFormat = blueprintconstants.ErrSpecInvalidTypeEUI
 	ErrMissingTypeEUI       = blueprintconstants.ErrSpecMissingTypeEUI
 	ErrBlueprintTooLarge    = blueprintconstants.ErrSpecTooLarge
+	ErrSpecRefused          = blueprintconstants.ErrSpecRefused
 	ErrSlugGenerationFailed = errors.New("slug generation exhausted all suffix attempts")
 	// ErrTxRunnerNotConfigured reports a combined create attempted without a transaction runner.
 	ErrTxRunnerNotConfigured = errors.New("transaction starter not configured")

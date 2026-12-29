@@ -346,6 +346,8 @@ const (
 	// metadataKeyEndpointID carries the database ID of the endpoint an attach
 	// or detach names.
 	metadataKeyEndpointID = "endpointID"
+	// metadataKeyJoinRules carries the rules the endpoint followed when the attach was answered.
+	metadataKeyJoinRules = "joinRules"
 	// metadataKeyEndpointTenantID carries an attach's endpoint owner tenant.
 	metadataKeyEndpointTenantID = "endpointTenantID"
 	// metadataKeyOperatorRequested marks a status request an operator sent,
@@ -354,6 +356,10 @@ const (
 	// metadataKeyAttachmentDecidedAt carries the decision time (Unix ns) of the
 	// attachment a propagate distributes.
 	metadataKeyAttachmentDecidedAt = "attachmentDecidedAt"
+	// metadataKeySetupNumber and metadataKeySessionNumber carry the setup and
+	// session of the endpoint a propagate was sent for.
+	metadataKeySetupNumber   = "setupNumber"
+	metadataKeySessionNumber = "sessionNumber"
 	// metadataKeyEncryptedKey carries the text envelope of the network session
 	// key a recovery record's frame sent.
 	metadataKeyEncryptedKey = "encryptedKey"
@@ -442,13 +448,14 @@ const (
 	eventTitleFmtVMStatus            = "VM Status - %d Active MAC Types"
 	eventDescFmtVMStatus             = "Endpoint %s has %d active VM MAC types on base station %s"
 
-	eventDescFmtRevokingQueuedDownlink = "Revoking downlink %d for endpoint %s at base station %s"
-	eventDescFmtDLReceptionReported    = "Endpoint %s reported the reception of a downlink through base station %s: SNR=%.1f dB, RSSI=%.1f dBm"
+	eventDescFmtRevokingQueuedDownlink     = "Revoking downlink %d for endpoint %s at base station %s"
+	eventDescFmtDLReceptionReportedForeign = "Endpoint %s reported the reception of a downlink through the base station of another company"
+	eventDescFmtDLReceptionReported        = "Endpoint %s reported the reception of a downlink through base station %s: SNR=%.1f dB, RSSI=%.1f dBm"
 	// stationLabelFmt renders a named base station as "name (EUI)".
 	stationLabelFmt = "%s (%s)"
-	// foreignStationLabel stands for a base station of another tenant than the
+	// ForeignStationLabel stands for a base station of another tenant than the
 	// one an event is filed under, in descriptions that read "base station %s".
-	foreignStationLabel = "of another tenant"
+	ForeignStationLabel = "of another tenant"
 )
 
 // Event title formats for propagate failures.
@@ -464,6 +471,7 @@ const listenerName = "BSSCI"
 // collaborator is absent.
 const (
 	depNameAttachPersistence           = "attach persistence"
+	depNameJoinReservations            = "join reservations"
 	depNameAuditLogger                 = "audit logger"
 	depNameStationCertificateBinder    = "station certificate binder"
 	depNameBaseStationStatusStore      = "base station status store"

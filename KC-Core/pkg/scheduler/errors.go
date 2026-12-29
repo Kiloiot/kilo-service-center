@@ -44,3 +44,10 @@ var (
 	// Retry semantics: Permanent, queue already processed or never existed
 	ErrSchedulerQueueNotFound = errors.New("queue entry not found")
 )
+
+// Sentinel errors of the downlink window time.
+var (
+	// ErrWindowNotProvable reports a window whose time cannot be shown: the radio mode is not a known
+	// one, or the station's clock was not sampled recently enough.
+	ErrWindowNotProvable = errors.New("downlink window time is not provable")
+)

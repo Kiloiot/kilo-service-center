@@ -30,6 +30,7 @@ const (
 	sharedDlRxSnr    = 9.5
 	sharedDlRxRssi   = -101.0
 	sharedEndpointEp = "70B3D56770116161"
+	heardMessages    = 4
 )
 
 var sharedOrg = uuid.MustParse("1d6b0d52-6a0e-4a3c-9a43-2f3c6c0e6161")
@@ -118,7 +119,7 @@ func (registeredSince) Start(context.Context, int64, []byte, *time.Time) (*time.
 type heardByBothStations struct{}
 
 func (heardByBothStations) GetMessageStatsByEndpointSince(context.Context, uint64, int64, time.Time) (*mioty.MessageStats, error) {
-	return &mioty.MessageStats{TotalCount: 4, BaseStations: []uint64{sharedOwnBS, sharedOtherBS}}, nil
+	return &mioty.MessageStats{TotalCount: heardMessages, BaseStations: []uint64{sharedOwnBS, sharedOtherBS}}, nil
 }
 
 func sharedDownlinkService(downlinks *sharedDownlinks) *CoreService {
@@ -262,7 +263,7 @@ func TestEndpointStats_FailWhenTheStationsCannotBeFound(t *testing.T) {
 
 func TestConstructors_RequireTheStationView(t *testing.T) {
 	_, err := NewEndpointHandlers(EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{},
-		Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}, Modes: switchOff{}}, &captureAuditRecorder{}, &mockLogger{})
+		Clock: clock.SystemClock{}, Modes: switchOff{}}, &captureAuditRecorder{}, &mockLogger{})
 	require.EqualError(t, err, errMsgStationViewCannotBeNil)
 
 	deps := downlinkHandlerDeps(t, downlinkFakes{})

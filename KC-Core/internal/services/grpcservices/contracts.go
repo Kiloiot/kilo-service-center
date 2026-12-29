@@ -44,7 +44,7 @@ type EndpointStore interface {
 // BaseStationStore is the base station persistence surface used by
 // basestationService.
 type BaseStationStore interface {
-	Create(ctx context.Context, baseStation *models.BaseStation) error
+	CreateWithinLimit(ctx context.Context, baseStation *models.BaseStation, limit int) error
 	GetByEUI(ctx context.Context, tenantID int64, eui []byte) (*models.BaseStation, error)
 	UpdateProfile(ctx context.Context, baseStation *models.BaseStation) error
 	UpdateEUI(ctx context.Context, tenantID int64, oldEui, newEui []byte) (*models.BaseStation, error)
@@ -102,7 +102,8 @@ type BaseStationService interface {
 	Update(ctx context.Context, baseStation *models.BaseStation) (*models.BaseStation, error)
 	UpdateEUI(ctx context.Context, tenantID int64, oldEui, newEui []byte) (*models.BaseStation, error)
 	Delete(ctx context.Context, eui []byte, tenantID int64) (*models.BaseStation, error)
-	List(ctx context.Context, tenantID int64, limit, offset int) ([]*models.BaseStation, error)
+	// List returns a page of the tenant's base stations and how many it holds in all.
+	List(ctx context.Context, tenantID int64, limit, offset int) ([]*models.BaseStation, int64, error)
 	ListAllLocations(ctx context.Context) ([]*models.BaseStation, error)
 }
 

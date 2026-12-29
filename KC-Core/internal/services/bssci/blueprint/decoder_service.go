@@ -27,7 +27,7 @@ const componentBlueprintDecoder = "blueprint-decoder"
 
 // NewDecoderService creates a decoder that opens protected payloads with layer.
 func NewDecoderService(log logger.Logger, layer ApplicationLayer) (*DecoderService, error) {
-	if layer.Keys == nil || layer.Counters == nil {
+	if layer.Keys == nil || layer.Counters == nil || layer.Heard == nil {
 		return nil, errNilApplicationLayer
 	}
 	return &DecoderService{
@@ -88,6 +88,9 @@ func (s *DecoderService) decodeFormat(
 	mode, err := format.CryptoMode()
 	if err != nil {
 		return nil, err
+	}
+	if probe := probeOf(ctx); probe != nil {
+		probe.setAuthenticated(mode.Describe().Authenticated)
 	}
 	opener, ok := s.openers[mode]
 	if !ok {

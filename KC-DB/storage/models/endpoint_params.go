@@ -83,3 +83,7 @@ type EndpointDetachStateParams struct {
 	Propagated          *bool
 	PropagatedAt        OptionalNullTime
 }
+
+// EndpointStatusDetached is the ep_status of an endpoint the service center
+// holds detached.
+const EndpointStatusDetached = "detached"

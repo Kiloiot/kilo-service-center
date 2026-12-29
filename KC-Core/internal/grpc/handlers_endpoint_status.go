@@ -108,6 +108,9 @@ func (s *EndpointHandlers) storeNewEndpoint(ctx context.Context, endpoint *model
 	if err == nil {
 		return created, nil
 	}
+	if errors.Is(err, grpcservices.ErrRollingAndFixedKey) {
+		return nil, mapEndpointPersistError(err)
+	}
 	if errors.Is(err, kcerrors.ErrDuplicate) {
 		s.log.WarnContext(ctx, grpcerrors.LogEndpointAlreadyExists, logger.FieldEui, endpoint.EUI.String(), logger.FieldTenantIDSnake, endpoint.TenantID)
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenEndpointExists),

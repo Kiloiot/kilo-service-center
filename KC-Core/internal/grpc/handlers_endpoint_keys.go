@@ -15,8 +15,8 @@ import (
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 )
 
-// revealedKeyNamesSeparator joins the revealed or removed key names in the event description.
-const revealedKeyNamesSeparator = ", "
+// keyNamesSeparator joins key names in an event description.
+const keyNamesSeparator = ", "
 
 // endpointKeyFields names each endpoint key by its update mask path.
 var endpointKeyFields = []struct {
@@ -25,6 +25,62 @@ var endpointKeyFields = []struct {
 }{
 	{fieldMaskNwkSnKey, func(ep *models.EndPoint) []byte { return ep.NwkSnKey }},
 	{fieldMaskAppKey, func(ep *models.EndPoint) []byte { return ep.AppKey }},
+}
+
+// applyClearedKeys marks the application key for removal; a network key can only be replaced.
+func applyClearedKeys(endpoint *models.EndPoint, cleared []pb.EndpointKey) error {
+	for _, key := range cleared {
+		switch {
+		case key == pb.EndpointKey_ENDPOINT_KEY_NWK_SN_KEY:
+			return networkKeyError(nil)
+		case key != pb.EndpointKey_ENDPOINT_KEY_APP_KEY || endpoint.AppKeyEdit == models.KeyReplaced:
+			return status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidEndpointKey),
+				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidEndpointKey))
+		}
+		endpoint.AppKey, endpoint.AppKeyEdit = nil, models.KeyCleared
+	}
+	return nil
+}
+
+// keyOutcomeProto maps what a save did with a key; a key the save did not name is absent.
+var keyOutcomeProto = map[models.KeyOutcome]pb.KeyOutcome{
+	models.KeySaved:     pb.KeyOutcome_KEY_OUTCOME_SAVED,
+	models.KeyUnchanged: pb.KeyOutcome_KEY_OUTCOME_UNCHANGED,
+	models.KeyRemoved:   pb.KeyOutcome_KEY_OUTCOME_CLEARED,
+}
+
+// keyOutcomes reports what the last save did with each key it named.
+func keyOutcomes(endpoint *models.EndPoint) []*pb.EndpointKeyOutcome {
+	var outcomes []*pb.EndpointKeyOutcome
+	for _, saved := range []struct {
+		key     pb.EndpointKey
+		outcome models.KeyOutcome
+	}{
+		{pb.EndpointKey_ENDPOINT_KEY_NWK_SN_KEY, endpoint.NwkSnKeyOutcome},
+		{pb.EndpointKey_ENDPOINT_KEY_APP_KEY, endpoint.AppKeyOutcome},
+	} {
+		if outcome, named := keyOutcomeProto[saved.outcome]; named {
+			outcomes = append(outcomes, &pb.EndpointKeyOutcome{Key: saved.key, Outcome: outcome})
+		}
+	}
+	return outcomes
+}
+
+// changedEndpointKeys names the keys the last save replaced; an identical key is no change.
+func changedEndpointKeys(endpoint *models.EndPoint) []string {
+	var changed []string
+	for _, saved := range []struct {
+		name    string
+		outcome models.KeyOutcome
+	}{
+		{fieldMaskNwkSnKey, endpoint.NwkSnKeyOutcome},
+		{fieldMaskAppKey, endpoint.AppKeyOutcome},
+	} {
+		if saved.outcome == models.KeySaved {
+			changed = append(changed, saved.name)
+		}
+	}
+	return changed
 }
 
 // storedEndpointKeys names the keys ep has stored.
@@ -50,46 +106,6 @@ func removedEndpointKeys(prior []string, ep *models.EndPoint) []string {
 	return removed
 }
 
-// revealEndpointKeys puts the requested stored keys of ep into the masked
-// result and returns their names; a key that is not stored is not revealed.
-func revealEndpointKeys(result *pb.EndPoint, ep *models.EndPoint, requested []pb.EndpointKey) ([]string, error) {
-	var revealed []string
-	for _, key := range requested {
-		switch key {
-		case pb.EndpointKey_ENDPOINT_KEY_NWK_SN_KEY:
-			if len(ep.NwkSnKey) > 0 && result.NwkSnKey == nil {
-				result.NwkSnKey = ep.NwkSnKey
-				revealed = append(revealed, fieldMaskNwkSnKey)
-			}
-		case pb.EndpointKey_ENDPOINT_KEY_APP_KEY:
-			if len(ep.AppKey) > 0 && result.AppKey == nil {
-				result.AppKey = ep.AppKey
-				revealed = append(revealed, fieldMaskAppKey)
-			}
-		default:
-			return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenInvalidEndpointKeyReveal),
-				grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenInvalidEndpointKeyReveal))
-		}
-	}
-	return revealed, nil
-}
-
-// emitKeysRevealedEvent records who read which keys of the endpoint in clear,
-// never the keys, and reports a record it could not write.
-func (s *EndpointHandlers) emitKeysRevealedEvent(ctx context.Context, tenantID int64, endpoint *models.EndPoint, revealed []string) error {
-	epEui := endpoint.EUI.String()
-	return s.keyReveals.RecordRequired(ctx, audit.Event{
-		TenantID:    tenantID,
-		EventType:   models.EventTypeEndpointKeysRevealed,
-		Title:       models.EventTitleEndpointKeysRevealed,
-		Description: fmt.Sprintf(models.EventDescriptionEndpointKeysRevealed, epEui, strings.Join(revealed, revealedKeyNamesSeparator)),
-		SourceType:  models.SourceTypeEndpoint,
-		SourceName:  epEui,
-		EndpointID:  &endpoint.ID,
-		Details:     map[string]any{bssci.EventKeyEpEui: epEui, models.EventDetailKeyRevealedKeys: revealed},
-	})
-}
-
 // emitKeysRemovedEvent records who cleared which stored keys of the endpoint; never the keys.
 func (s *EndpointHandlers) emitKeysRemovedEvent(ctx context.Context, tenantID int64, endpoint *models.EndPoint, removed []string) {
 	epEui := endpoint.EUI.String()
@@ -98,7 +114,7 @@ func (s *EndpointHandlers) emitKeysRemovedEvent(ctx context.Context, tenantID in
 		Category:    models.EventCategoryAudit,
 		EventType:   models.EventTypeEndpointKeysRemoved,
 		Title:       models.EventTitleEndpointKeysRemoved,
-		Description: fmt.Sprintf(models.EventDescriptionEndpointKeysRemoved, epEui, strings.Join(removed, revealedKeyNamesSeparator)),
+		Description: fmt.Sprintf(models.EventDescriptionEndpointKeysRemoved, epEui, strings.Join(removed, keyNamesSeparator)),
 		SourceType:  models.SourceTypeEndpoint,
 		SourceName:  epEui,
 		EndpointID:  &endpoint.ID,

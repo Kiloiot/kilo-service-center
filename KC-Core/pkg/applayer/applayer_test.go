@@ -68,9 +68,9 @@ func TestAnnex64_ApplicationLayerEncryption(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, annexCiphertext, hex.EncodeToString(ciphertext), "confidentiality mode payload")
 
-	signature, err := UplinkSignature(key, annexEUI, annexPacketCnt, ciphertext)
+	signed, err := signature(uplinkFlags, key, annexEUI, annexPacketCnt, ciphertext)
 	require.NoError(t, err)
-	assert.Equal(t, annexSignature, hex.EncodeToString(signature))
+	assert.Equal(t, annexSignature, hex.EncodeToString(signed))
 
 	body, sig, err := SplitSigned(unhex(t, annexSignedPayload))
 	require.NoError(t, err)

@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
+
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -292,6 +294,7 @@ func (h *scaciHarness) start(t *testing.T) {
 		Recorder:     recorder,
 		Persistence:  rows,
 		OrgDirectory: h.directory,
+		Stations:     stationview.NewDirectory(everyStationOwned{}),
 		Snapshots:    noSnapshots{},
 		Propagation:  noPropagation{},
 		Errors:       scaci.NewErrorRecorder(repos.SCACIOperations, repos.SCACIEvents, log),
@@ -735,4 +738,15 @@ func TestSCACIServer_ServesJSONFrames(t *testing.T) {
 	pong, err := client.receive()
 	require.NoError(t, err)
 	assert.Equal(t, scaci.CmdPingResponse, pong["command"], "a JSON ping is answered, got %v", pong)
+}
+
+// everyStationOwned registers every station asked about to the tenant.
+type everyStationOwned struct{}
+
+func (everyStationOwned) OwnedStations(_ context.Context, _ int64, euis []uint64) ([]models.OwnedStation, error) {
+	owned := make([]models.OwnedStation, len(euis))
+	for i, eui := range euis {
+		owned[i] = models.OwnedStation{EUI: models.EUI(mioty.EUI64Bytes(eui)[0:8:8]), ID: int64(i + 1)}
+	}
+	return owned, nil
 }

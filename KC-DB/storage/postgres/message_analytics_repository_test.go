@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"encoding/binary"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/mioty"
+	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
 	"github.com/Kiloiot/kilo-service-center/pkg/testutil"
 )
 
@@ -37,6 +39,11 @@ func newAnalyticsFixture(t *testing.T) *analyticsFixture {
 	t.Cleanup(cleanup)
 	createTestTenant(t, db, analyticsTenant, "Analytics Tenant")
 	createTestTenant(t, db, analyticsForeignTenant, "Analytics Foreign Tenant")
+	for eui, tenant := range map[uint64]int64{analyticsNearStation: analyticsTenant, analyticsFarStation: analyticsTenant, analyticsForeignBS: analyticsForeignTenant} {
+		var station models.EUI
+		binary.BigEndian.PutUint64(station[:], eui)
+		insertTestBaseStation(t, db, station, tenant, mioty.FormatEUI64(eui))
+	}
 	return &analyticsFixture{t: t, db: db, repo: NewMessageAnalyticsRepository(db)}
 }
 

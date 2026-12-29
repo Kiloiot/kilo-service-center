@@ -83,7 +83,19 @@ kcCore:
     health:
       port: 8086
     messageRetentionDays: 90
+    # Most base stations one company may register; 0 counts them and refuses none.
+    stationLimitPerCompany: 0
     protocol:
+      # Rules a newly registered endpoint starts on: previous, or active once every endpoint here moved.
+      newEndpointRules: "previous"
+      # Stations given the permanent network key of an endpoint: all_stations, or only those of the endpoint owner's company (owner_stations).
+      permanentNetworkKeyScope: "all_stations"
+      # Budget per base station and class; 0 per second sets no threshold, and nothing is refused until enforce is true.
+      trafficLimit:
+        enforce: false
+        uplink: {perSecond: 0, burst: 0}
+        attach: {perSecond: 0, burst: 0}
+        report: {perSecond: 0, burst: 0}
       ackTimeout: 5000
       duplicateWindow: 300
       delivery:

@@ -569,7 +569,7 @@ func TestBulkAssignBlueprint_ModeReadFailureWritesNothing(t *testing.T) {
 
 func TestConstructors_RequireTheSnapshotOnlyDependencies(t *testing.T) {
 	_, err := NewEndpointHandlers(EndpointHandlerDeps{Endpoints: &fakeEndpointSvc{}, Attachment: &mockEndpointAttachmentSvc{},
-		Clock: clock.SystemClock{}, KeyReveals: &captureAuditRecorder{}}, &captureAuditRecorder{}, &mockLogger{})
+		Clock: clock.SystemClock{}}, &captureAuditRecorder{}, &mockLogger{})
 	require.EqualError(t, err, errMsgSnapshotOnlyModesCannotBeNil)
 
 	_, err = NewBlueprintHandlers(BlueprintHandlerDeps{Clock: clock.SystemClock{}}, &captureAuditRecorder{}, &mockLogger{})

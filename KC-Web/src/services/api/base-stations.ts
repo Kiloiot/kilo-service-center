@@ -80,6 +80,10 @@ export const baseStationsApi = {
     return filterAndSortBaseStations(items, filters);
   },
 
+  async getStationAllowance(): Promise<baseStationsRpc.StationAllowance> {
+    return baseStationsRpc.getStationAllowance();
+  },
+
   async getBaseStationDetails(eui: string): Promise<BaseStationUI | null> {
     try {
       const bs = await baseStationsRpc.getBaseStation(eui);

@@ -58,6 +58,7 @@ func NewBSSCIServices(
 	stations StationSight,
 	work BackgroundRunner,
 	revokeNotHeldCodes []int,
+	keptAcknowledgments KeptAcknowledgments,
 ) (*BSSCIServiceBundle, error) {
 	// Create services in dependency order
 	versionNegotiator, err := NewVersionNegotiator(supportedProtocolVersions, log)
@@ -110,8 +111,12 @@ func NewBSSCIServices(
 	if err != nil {
 		return nil, err
 	}
+	lateAcknowledging, err := NewLateAcknowledging(downlinkRepo, keptAcknowledgments, log)
+	if err != nil {
+		return nil, err
+	}
 	downlinkSvc, err := NewDownlinkService(DownlinkServiceDeps{
-		Logger: log, Tenants: tenantResolver, Outcomes: downlinkRepo, Holders: downlinkRepo,
+		Logger: log, Tenants: tenantResolver, Outcomes: lateAcknowledging, Holders: downlinkRepo,
 		Results: resultReporter, Serializer: queueSerializer, Clock: clk,
 	}, revokeAnswers)
 	if err != nil {

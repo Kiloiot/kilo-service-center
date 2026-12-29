@@ -18,6 +18,9 @@ import (
 const (
 	applicationLayerTenant      = int64(910)
 	applicationLayerOtherTenant = int64(911)
+	// counterBeforeTheLast is one below the largest 32-bit counter.
+	counterBeforeTheLast = 0xFFFFFFFE
+	firstCounter         = 1
 )
 
 func setupApplicationLayerEndpoint(t *testing.T) (*sqlx.DB, int64) {
@@ -119,7 +122,7 @@ func TestApplicationPacketCounterRepository_AdvancesOnlyForward(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, models.ApplicationPacketCounter{
 		EndpointID: endpointID, TenantID: applicationLayerTenant, Kind: models.PacketCounterApplication, KeyCheck: checkValue(0x01),
-		Counter: 0xFFFFFFFE, PacketCnt: 0xFFFFFFFF, RxTime: 1_000,
+		Counter: counterBeforeTheLast, PacketCnt: 0xFFFFFFFF, RxTime: 1_000,
 	}, *got)
 
 	assert.True(t, advance(0x01, 0xFFFFFFFF, 5, 4_000))
@@ -168,7 +171,7 @@ func TestApplicationLayerState_GoesWithTheEndpoint(t *testing.T) {
 			AppKeyCheck: checkValue(0x01), AttachCnt: 1, SessionKey: make([]byte, 16)}))
 	_, err := NewApplicationPacketCounterRepository(db).Advance(ctx, &models.ApplicationPacketCounter{
 		EndpointID: endpointID, TenantID: applicationLayerTenant, Kind: models.PacketCounterNetwork,
-		KeyCheck: checkValue(0x01), Counter: 1,
+		KeyCheck: checkValue(0x01), Counter: firstCounter,
 	})
 	require.NoError(t, err)
 

@@ -232,9 +232,15 @@ func (s *Server) handleAttach(session *Session, msg *Message, data map[string]in
 	endpoint, ownerTenantID := owner.Endpoint, owner.TenantID
 	ownerCtx, _ := s.endpointOwnerContext(ownerTenantID)
 
+	if !endpointJoinsOverTheAir(endpoint, servingTenantID == ownerTenantID) {
+		s.logger.WarnContext(s.safeCtx(), LogBSSCIJoinNotAllowed, logger.FieldEpEui, epEUI)
+		return s.sendError(session, msg.OpId, POSIX_EPERM, ResolveErrorMessage(errJoinNotAllowed))
+	}
+
 	// The recovery record names the owner so a completion after a resume is recorded for it.
 	pendingData[metadataKeyEndpointID] = endpoint.ID
 	pendingData[metadataKeyEndpointTenantID] = ownerTenantID
+	pendingData[metadataKeyJoinRules] = string(endpoint.RulesStatus)
 	pendingOp := &PendingOperation{
 		OperationID:   int64(msg.OpId),
 		OperationType: mioty.CmdAttach,
@@ -393,7 +399,14 @@ func (s *Server) handleAttach(session *Session, msg *Message, data map[string]in
 		ShAddr:         responseShAddr,
 		BaseStationEUI: session.BaseStationEUIBytes(),
 	}
-	if err := s.attachPersistence.PersistAttachSession(ownerCtx, rec); err != nil {
+	if err := s.answerJoin(ownerCtx, endpoint.RulesStatus, rec, session.DbSessionID, int64(msg.OpId)); err != nil {
+		if errors.Is(err, ErrJoinInProgress) {
+			s.logger.WarnContext(s.safeCtx(), LogBSSCIJoinHeldByAnotherStation, logger.FieldEpEui, epEUI)
+			if rmErr := s.pendingOps.remove(s.sessionContext(session), session, msg.OpId); rmErr != nil {
+				s.logger.ErrorContext(s.safeCtx(), LogBSSCIFailedToRemovePendingOperation, logger.FieldError, rmErr)
+			}
+			return s.sendError(session, msg.OpId, POSIX_EAGAIN, ResolveErrorMessage(errJoinInProgress))
+		}
 		if errors.Is(err, ErrAttachCounterStale) {
 			return s.refuseStaleAttachCounter(session, msg,
 				logger.FieldTenantIDCamel, ownerTenantID,
@@ -496,8 +509,16 @@ func (s *Server) handleAttachComplete(session *Session, msg *Message, _ map[stri
 	}
 	ownerCtx, _ := s.endpointOwnerContext(ownerTenantID)
 
-	if ownerKnown {
-		s.recordAttachEvent(ownerCtx, session, ownerTenantID, epEUI, pendingOp.Metadata)
+	endpointID, endpointKnown := getNumericField(pendingOp.Metadata, metadataKeyEndpointID)
+	standing, carriedBy := true, noCarrier
+	if ownerKnown && endpointKnown {
+		var joinErr error
+		if standing, carriedBy, joinErr = s.completeJoin(ownerCtx, pendingOp.Metadata, JoinCompletion{
+			TenantID: ownerTenantID, EndpointID: endpointID, BaseStationSessionID: session.DbSessionID, OperationID: int64(msg.OpId),
+		}); joinErr != nil {
+			s.logger.ErrorContext(s.safeCtx(), LogBSSCIJoinCompletionFailed, logger.FieldError, joinErr, logger.FieldOpID, msg.OpId)
+			return fmt.Errorf("%s: %w", LogBSSCIJoinCompletionFailed, joinErr)
+		}
 	}
 
 	// Clear the pending operation
@@ -508,17 +529,40 @@ func (s *Server) handleAttachComplete(session *Session, msg *Message, _ map[stri
 			logger.FieldOpID, msg.OpId)
 	}
 
-	if endpointID, ok := getNumericField(pendingOp.Metadata, metadataKeyEndpointID); ownerKnown && ok && endpointID > 0 && epEUI != 0 {
-		s.decideOverTheAirAttach(ownerCtx, session, AttachmentDecision{
-			TenantID:   ownerTenantID,
-			EndpointID: endpointID,
-			EpEUI:      epEUI,
-			Status:     EndpointStatusAttached,
-		}, pendingOp.Metadata)
+	if ownerKnown && standing {
+		s.AnnounceJoin(session, JoinAnnouncement{
+			OwnerTenantID: ownerTenantID, EndpointID: endpointID, EpEUI: epEUI, Attach: pendingOp.Metadata, CarriedBy: carriedBy,
+		})
 	}
 
 	// No response needed for complete messages per BSSCI spec
 	return nil
+}
+
+// JoinAnnouncement names a join that has been written, for the announcements that follow its commit.
+type JoinAnnouncement struct {
+	OwnerTenantID int64
+	EndpointID    int64
+	EpEUI         uint64
+	// Attach carries the radio facts of the attach: attachCnt (int64), rxTime (int64), rssi and snr (float64).
+	Attach map[string]interface{}
+	// CarriedBy is the station session whose confirmation the join recorded; zero when it recorded none.
+	CarriedBy int64
+}
+
+// AnnounceJoin records the attach event and has the attachment decided and sent to the other stations;
+// it runs once a join is committed, whether the station's confirmation or a reading completed it.
+func (s *Server) AnnounceJoin(heardBy *Session, join JoinAnnouncement) {
+	ownerCtx, _ := s.endpointOwnerContext(join.OwnerTenantID)
+	s.recordAttachEvent(ownerCtx, heardBy, join.OwnerTenantID, join.EpEUI, join.Attach)
+	if join.EndpointID > 0 && join.EpEUI != 0 {
+		s.decideOverTheAirAttach(ownerCtx, heardBy, AttachmentDecision{
+			TenantID:   join.OwnerTenantID,
+			EndpointID: join.EndpointID,
+			EpEUI:      join.EpEUI,
+			Status:     EndpointStatusAttached,
+		}, join.Attach, join.CarriedBy)
+	}
 }
 
 // ownerOfRecord resolves the owner of an endpoint a recovery record names
@@ -549,12 +593,14 @@ func (s *Server) recordAttachEvent(ownerCtx context.Context, heardBy *Session, o
 	details := map[string]interface{}{
 		models.EventDetailKeyEpEui:     mioty.FormatEUI64(epEUI),
 		models.EventDetailKeyAttachCnt: attachCnt,
-		models.EventDetailKeyRxTime:    rxTime,
-		models.EventDetailKeyRssi:      rssi,
-		models.EventDetailKeySnr:       snr,
 		models.EventDetailKeyOperation: "attach_complete",
 	}
 	station.AddDetails(details)
+	if !station.Foreign() {
+		details[models.EventDetailKeyRxTime] = rxTime
+		details[models.EventDetailKeyRssi] = rssi
+		details[models.EventDetailKeySnr] = snr
+	}
 	detailsJSON, err := json.Marshal(details)
 	if err != nil {
 		s.logger.WarnContext(s.safeCtx(), LogBSSCIFailedToCreateAttachEvent, logger.FieldError, err)
@@ -579,12 +625,20 @@ func (s *Server) recordAttachEvent(ownerCtx context.Context, heardBy *Session, o
 // decideOverTheAirAttach has the attachment decider attach the endpoint a
 // completed attach names (BSSCI §5.6.3), which tells its owner's application
 // centers and MQTT subscribers (SCACI §3.13), and sends the attachment to the
-// other propagation targets (BSSCI §5.8, §5.8.2).
-func (s *Server) decideOverTheAirAttach(ownerCtx context.Context, heardBy *Session, decision AttachmentDecision, metadata map[string]interface{}) {
+// other propagation targets (BSSCI §5.8, §5.8.2). A join on the new rules decided the attachment in its own
+// transaction, together with the confirmation of the station that carried it; that station is not sent the
+// propagate, every other one is, the station that heard a proving reading included.
+func (s *Server) decideOverTheAirAttach(
+	ownerCtx context.Context, heardBy *Session, decision AttachmentDecision, metadata map[string]interface{}, carriedBy int64,
+) {
 	status := &EPStatusData{EpEui: decision.EpEUI, EpStatus: pkgmioty.EPStatusAttached}
 	applyOverTheAirAttachFields(status, metadata)
 	decision.OverTheAir = &OverTheAirReport{BaseStationEUI: heardBy.BaseStationEUI, Status: status}
-	if _, err := s.attachmentDecider.Decide(ownerCtx, decision); err != nil {
+	excluded := heardBy.ID
+	if carriedBy != noCarrier {
+		s.attachmentDecider.Announce(ownerCtx, decision)
+		excluded = s.sessions.idOfDatabaseSession(carriedBy)
+	} else if _, err := s.attachmentDecider.Decide(ownerCtx, decision); err != nil {
 		s.logger.ErrorContext(ownerCtx, LogBSSCIFailedToDecideOverTheAirAttach,
 			logger.FieldEpEui, decision.EpEUI, logger.FieldError, err)
 	}
@@ -592,7 +646,7 @@ func (s *Server) decideOverTheAirAttach(ownerCtx context.Context, heardBy *Sessi
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		if err := s.propagationSvc.TriggerEndpointPropagate(ownerCtx, decision.EndpointID, s.propagationSnapshot(heardBy.ID)); err != nil {
+		if err := s.propagationSvc.TriggerEndpointPropagate(ownerCtx, decision.EndpointID, s.propagationSnapshot(excluded)); err != nil {
 			s.logger.ErrorContext(ownerCtx, LogBSSCIAutomaticPropagationFailedAfterOTAAttach,
 				logger.FieldEndpointID, decision.EndpointID, logger.FieldError, err)
 		}

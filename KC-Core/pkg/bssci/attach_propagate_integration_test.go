@@ -216,6 +216,18 @@ func (r *attPrpTestEndpointRepo) DetachmentStands(context.Context, uint64, *time
 	return true, nil
 }
 
+func (r *attPrpTestEndpointRepo) ConfirmStationAttachment(context.Context, models.StationConfirmation) (bool, error) {
+	return true, nil
+}
+
+func (r *attPrpTestEndpointRepo) ForgetRemovedEndpoint(context.Context, int64, models.EUI) error {
+	return nil
+}
+
+func (r *attPrpTestEndpointRepo) RecordStationMayHold(context.Context, models.StationMayHold) error {
+	return nil
+}
+
 func (r *attPrpTestEndpointRepo) MarkAttachmentPropagated(_ context.Context, tenantID, endpointID int64, asOf *time.Time, station *uint64) error {
 	r.propagatedMarks = append(r.propagatedMarks, attPrpMark{tenantID: tenantID, endpointID: endpointID, asOf: valueOf(asOf), station: valueOf(station)})
 	return nil
@@ -277,12 +289,24 @@ func (r *attPrpTestEndpointRepo) LockAttachCounter(context.Context, int64, int64
 	return nil, nil
 }
 
-func (*attPrpTestEndpointRepo) ListByStatus(context.Context, string, int64, int) (models.EndpointPage, error) {
+func (*attPrpTestEndpointRepo) ListStationCandidates(context.Context, int64, bool, int64, int) (models.EndpointPage, error) {
 	return models.EndpointPage{}, nil
 }
 
-func (*attPrpTestEndpointRepo) ListAttachmentChangedSince(context.Context, string, *time.Time, int64, int) (models.EndpointPage, error) {
-	return models.EndpointPage{}, nil
+func (*attPrpTestEndpointRepo) StationAttachmentsOf(context.Context, int64, []int64) ([]models.StationAttachment, error) {
+	return nil, nil
+}
+
+func (*attPrpTestEndpointRepo) StationStateKnown(context.Context, int64) (bool, error) {
+	return false, nil
+}
+
+func (*attPrpTestEndpointRepo) StationRemovedEndpoints(context.Context, int64) ([]models.RemovedStationEndpoint, error) {
+	return nil, nil
+}
+
+func (*attPrpTestEndpointRepo) MarkStationSynchronized(context.Context, int64) error {
+	return nil
 }
 
 func (r *attPrpTestEndpointRepo) CreateWithStatus(ctx context.Context, ep *models.EndPoint, status string) error {
@@ -757,3 +781,17 @@ const (
 	wireMsgAttachPropagateFailed            = "Attach propagate failed"
 	errFmtEpEuiExceedsFloat64PrecisionLimit = "epEui exceeds float64 precision limit"
 )
+
+func (*attPrpTestEndpointRepo) MarkApplicationKeyNeedsNew(context.Context, int64, int64) error {
+	return nil
+}
+
+func (*attPrpTestEndpointRepo) EraseApplicationKey(context.Context, int64, int64) error { return nil }
+
+func (*attPrpTestEndpointRepo) AdvanceSession(context.Context, int64, int64) (int64, error) {
+	return 0, nil
+}
+
+func (*attPrpTestEndpointRepo) MarkFirstReading(context.Context, int64, int64, int64, time.Time) (bool, error) {
+	return false, nil
+}

@@ -26,10 +26,16 @@ type ApplicationPacketCounters interface {
 	Advance(ctx context.Context, counter *models.ApplicationPacketCounter) (bool, error)
 }
 
+// HeardPacketNumbers tells when a packet number was first heard from an endpoint in its present session.
+type HeardPacketNumbers interface {
+	FirstHeard(ctx context.Context, ownerTenantID, endpointID int64, packetCnt uint32) (*models.HeardPacketNumber, error)
+}
+
 // ApplicationLayer is what the decoder opens protected payloads with.
 type ApplicationLayer struct {
 	Keys     ApplicationSessionKeys
 	Counters ApplicationPacketCounters
+	Heard    HeardPacketNumbers
 	// DuplicateWindow is how far apart the receptions of one telegram can be.
 	DuplicateWindow time.Duration
 }
@@ -39,28 +45,37 @@ type payloadOpener interface {
 	open(ctx context.Context, uplink *blueprint.Uplink, payload []byte) ([]byte, error)
 }
 
-// newPayloadOpeners registers the opener of every cryptography mode of AL 1.1.0 Table 19.
+// newPayloadOpeners builds the opener of every registered cryptography mode from its description.
 func newPayloadOpeners(layer ApplicationLayer) map[blueprint.CryptoMode]payloadOpener {
 	static := sessionKeys{keys: layer.Keys}
 	forward := sessionKeys{keys: layer.Keys, forwardSecret: true}
 	ledger := func(kind models.PacketCounterKind, boundTo func(*blueprint.ApplicationSession) []byte) counterLedger {
 		return counterLedger{counters: layer.Counters, window: layer.DuplicateWindow, kind: kind, boundTo: boundTo}
 	}
-	networkCounted := func(keys sessionKeys, inner sessionOpener) networkCountedPayload {
-		return networkCountedPayload{keys: keys, inner: inner, ledger: ledger(models.PacketCounterNetwork, sessionKeyCheck)}
+	networkCounted := func(keys sessionKeys) networkCountedPayload {
+		return networkCountedPayload{keys: keys, ledger: ledger(models.PacketCounterNetwork, sessionKeyCheck)}
 	}
 	counted := func(keys sessionKeys) countedPayload {
 		return countedPayload{keys: keys, ledger: ledger(models.PacketCounterApplication, applicationKeyCheck)}
 	}
-	return map[blueprint.CryptoMode]payloadOpener{
-		blueprint.CryptoModeNone:               plaintextPayload{},
-		blueprint.CryptoModeConfidentiality:    networkCounted(static, confidentialPayload{}),
-		blueprint.CryptoModeAuthenticity:       networkCounted(static, signedPayload{}),
-		blueprint.CryptoModeConfidentialityPFS: networkCounted(forward, confidentialPayload{}),
-		blueprint.CryptoModeAuthenticityPFS:    networkCounted(forward, signedPayload{}),
-		blueprint.CryptoModeAgnosticity:        counted(static),
-		blueprint.CryptoModeAgnosticityPFS:     counted(forward),
+	openers := make(map[blueprint.CryptoMode]payloadOpener)
+	for _, mode := range blueprint.CryptoModes() {
+		keys := static
+		if mode.ForwardSecret {
+			keys = forward
+		}
+		switch {
+		case mode.Counter == blueprint.CounterApplication:
+			openers[mode.Mode] = counted(keys)
+		case mode.Authenticated:
+			openers[mode.Mode] = networkCounted(keys)
+		case mode.Encrypted:
+			openers[mode.Mode] = confidentialPayload{keys: keys, heard: layer.Heard, window: layer.DuplicateWindow}
+		default:
+			openers[mode.Mode] = plaintextPayload{}
+		}
 	}
+	return openers
 }
 
 // sessionKeys resolves the session key of one key derivation: the static one of §3.1 or the forward secret one of §3.2.
@@ -87,18 +102,48 @@ func (plaintextPayload) open(_ context.Context, _ *blueprint.Uplink, payload []b
 	return payload, nil
 }
 
-// sessionOpener opens a payload with an application session key already resolved.
-type sessionOpener interface {
-	openWith(session *blueprint.ApplicationSession, uplink *blueprint.Uplink, payload []byte) ([]byte, error)
+// confidentialPayload is the application data ciphertext (Figure 11). Nothing
+// signs its packet counter, so only a number heard before is refused (AL 1.1.0
+// §3.3): a wrong number must not shut out the lower ones that follow.
+type confidentialPayload struct {
+	keys  sessionKeys
+	heard HeardPacketNumbers
+	// window is how far apart the receptions of one telegram can be.
+	window time.Duration
 }
 
-// networkCountedPayload opens the payload of a mode that rides on the network
-// packet counter and accepts that counter once (AL 1.1.0 §3.3), apart from
-// the receptions of its telegram at other base stations. The payload is
-// opened, and its signature verified, before the counter is recorded.
+func (o confidentialPayload) open(ctx context.Context, uplink *blueprint.Uplink, payload []byte) ([]byte, error) {
+	session, err := o.keys.session(ctx, uplink)
+	if err != nil {
+		return nil, err
+	}
+	if err := o.refuseRepeat(ctx, uplink); err != nil {
+		return nil, err
+	}
+	return applayer.CryptUplink(session.Key, uplink.EpEUI, uplink.PacketCnt, payload)
+}
+
+func (o confidentialPayload) refuseRepeat(ctx context.Context, uplink *blueprint.Uplink) error {
+	first, err := o.heard.FirstHeard(ctx, uplink.TenantID, uplink.EndpointID, uplink.PacketCnt)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return unavailable(err)
+	}
+	if !first.Repeat && spread(first.RxTime, uplink.RxTime) <= spread(o.window.Nanoseconds(), 0) {
+		return nil
+	}
+	return &blueprint.DecodeError{Token: blueprint.ErrNetworkCounterReused, Detail: fmt.Sprintf(errFmtCounterRecorded, uplink.PacketCnt)}
+}
+
+// networkCountedPayload opens the payload of a mode whose signature covers
+// the network packet counter and accepts that counter once (AL 1.1.0 §3.3),
+// apart from the receptions of its telegram at other base stations. The
+// signature is verified before the counter is recorded.
 type networkCountedPayload struct {
 	keys   sessionKeys
-	inner  sessionOpener
+	signed signedPayload
 	ledger counterLedger
 }
 
@@ -107,7 +152,7 @@ func (o networkCountedPayload) open(ctx context.Context, uplink *blueprint.Uplin
 	if err != nil {
 		return nil, err
 	}
-	data, err := o.inner.openWith(session, uplink, payload)
+	data, err := o.signed.openWith(session, uplink, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -115,13 +160,6 @@ func (o networkCountedPayload) open(ctx context.Context, uplink *blueprint.Uplin
 		return nil, err
 	}
 	return data, nil
-}
-
-// confidentialPayload is the application data ciphertext (Figure 11).
-type confidentialPayload struct{}
-
-func (confidentialPayload) openWith(session *blueprint.ApplicationSession, uplink *blueprint.Uplink, payload []byte) ([]byte, error) {
-	return applayer.CryptUplink(session.Key, uplink.EpEUI, uplink.PacketCnt, payload)
 }
 
 // signedPayload is the application data ciphertext and its application signature (Figure 12).
@@ -271,12 +309,13 @@ func (l counterLedger) sameTelegram(stored *models.ApplicationPacketCounter, cou
 	if l.window <= 0 {
 		return false
 	}
-	// The difference of two int64 times always fits a uint64; a station reports the time, so it may be any value.
-	spread := uint64(stored.RxTime) - uint64(uplink.RxTime)
-	if uplink.RxTime > stored.RxTime {
-		spread = uint64(uplink.RxTime) - uint64(stored.RxTime)
-	}
-	return stored.Counter == counter && stored.PacketCnt == uplink.PacketCnt && spread <= uint64(l.window.Nanoseconds())
+	return stored.Counter == counter && stored.PacketCnt == uplink.PacketCnt &&
+		spread(stored.RxTime, uplink.RxTime) <= spread(l.window.Nanoseconds(), 0)
+}
+
+// spread is the distance of two times; a station reports the time, so it may be any value.
+func spread(a, b int64) uint64 {
+	return uint64(max(a, b)) - uint64(min(a, b)) //nolint:gosec // G115: the difference of two int64 always fits a uint64
 }
 
 func verifyCounted(session *blueprint.ApplicationSession, uplink *blueprint.Uplink, counter uint32, fields applayer.CountedPayload) error {

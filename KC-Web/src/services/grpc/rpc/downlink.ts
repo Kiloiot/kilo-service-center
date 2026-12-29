@@ -199,5 +199,7 @@ export function mapDownlinkMessage(
     transmissionPacketCnt: m.getTransmissionPacketCnt(),
     endpointAckedAt: m.getEndpointAckedAt()?.toDate().toISOString(),
     acceptedAt: m.getAcceptedAt()?.toDate().toISOString(),
+    holdReason: m.getHoldReason() || undefined,
+    sourceType: m.getSourceType() || undefined,
   };
 }

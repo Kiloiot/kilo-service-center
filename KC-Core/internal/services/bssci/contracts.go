@@ -14,6 +14,8 @@ type StationPropagator interface {
 	SendAttachPropagateBySessionID(ctx context.Context, sessionID string, endpoint *models.EndPoint) error
 	SendAttachPropagateToSessions(ctx context.Context, sessionIDs []string, endpoint *models.EndPoint) []error
 	SendDetachPropagate(sessionID string, endpoint pkgbssci.PropagatedEndpoint) error
+	// OpenPropagations lists the propagates in flight on the session.
+	OpenPropagations(ctx context.Context, sessionID string) ([]pkgbssci.OpenPropagation, error)
 }
 
 // SystemEventRecorder persists system events emitted by BSSCI services.
@@ -53,13 +55,21 @@ type EndpointAttachmentStore interface {
 }
 
 // EndpointDirectory reads the endpoints propagation sends a base station: one
-// endpoint of its owner, and the attachments of every tenant, since all base
-// stations of the service center form one radio network. The lists are pages
-// in ascending id after afterID, carrying no application key.
+// endpoint of its owner, and the candidates of a station session across every
+// tenant, since all base stations of the service center form one radio
+// network. The candidates are a page in ascending id after afterID, carrying
+// no application key.
 type EndpointDirectory interface {
 	GetByID(ctx context.Context, id int64, tenantID int64) (*models.EndPoint, error)
-	ListByStatus(ctx context.Context, status string, afterID int64, limit int) (models.EndpointPage, error)
-	ListAttachmentChangedSince(ctx context.Context, status string, since *time.Time, afterID int64, limit int) (models.EndpointPage, error)
+	ListStationCandidates(ctx context.Context, sessionID int64, stateUnknown bool, afterID int64, limit int) (models.EndpointPage, error)
+}
+
+// StationHoldingsReader reads what a base station session confirmed it holds.
+type StationHoldingsReader interface {
+	StationAttachmentsOf(ctx context.Context, sessionID int64, endpointIDs []int64) ([]models.StationAttachment, error)
+	StationStateKnown(ctx context.Context, sessionID int64) (bool, error)
+	StationRemovedEndpoints(ctx context.Context, sessionID int64) ([]models.RemovedStationEndpoint, error)
+	MarkStationSynchronized(ctx context.Context, sessionID int64) error
 }
 
 // PendingOperationPurger discards the pending operations of a retired session.

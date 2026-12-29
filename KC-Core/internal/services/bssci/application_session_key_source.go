@@ -27,6 +27,17 @@ type ForwardSessionKeyStore interface {
 	Save(ctx context.Context, key *models.ApplicationSessionKey) error
 }
 
+// forwardKeyReader opens the forward secret key of an endpoint's current attachment.
+type forwardKeyReader interface {
+	read(ctx context.Context, endpoint *models.EndPoint, attachCnt uint32, appKeyCheck []byte) ([]byte, error)
+}
+
+// keepingForwardKeys is the previous rules: a read walks the chain and keeps the key it reached.
+type keepingForwardKeys struct{ chain ForwardSessionKeyStore }
+
+// derivingForwardKeys is the new rules: the chain moves at a completed join, a read only looks.
+type derivingForwardKeys struct{ chain ForwardSessionKeyStore }
+
 // ApplicationSessionKeySource resolves the application session key of an
 // endpoint from its application key, its over-the-air attachment in force and,
 // for forward secrecy, the key chain it has reached.
@@ -34,6 +45,7 @@ type ApplicationSessionKeySource struct {
 	endpoints EndpointProvisioningReader
 	sessions  ActiveEndpointSessionReader
 	chain     ForwardSessionKeyStore
+	forward   models.ByRules[forwardKeyReader]
 }
 
 // NewApplicationSessionKeySource creates the source the blueprint decoder opens protected payloads with.
@@ -49,13 +61,16 @@ func NewApplicationSessionKeySource(
 	if chain == nil {
 		return nil, errNilForwardSessionKeyStore
 	}
-	return &ApplicationSessionKeySource{endpoints: endpoints, sessions: sessions, chain: chain}, nil
+	return &ApplicationSessionKeySource{
+		endpoints: endpoints, sessions: sessions, chain: chain,
+		forward: models.ByRules[forwardKeyReader]{Previous: keepingForwardKeys{chain}, Active: derivingForwardKeys{chain}},
+	}, nil
 }
 
 // ApplicationSession returns the application session key of the endpoint's
-// current session: its application key while pre-attached (§3.1.1), the key
-// its over-the-air attachment derives (§3.1.2), or the forward secret key of
-// that attachment (§3.2).
+// current session: its application key while pre-attached (AL 1.1.0 §3.1.1), the key
+// its over-the-air attachment derives (AL 1.1.0 §3.1.2), or the forward secret key of
+// that attachment (AL 1.1.0 §3.2).
 func (s *ApplicationSessionKeySource) ApplicationSession(
 	ctx context.Context, uplink *pkgblueprint.Uplink, forwardSecret bool,
 ) (*pkgblueprint.ApplicationSession, error) {
@@ -66,10 +81,10 @@ func (s *ApplicationSessionKeySource) ApplicationSession(
 	if endpoint == nil {
 		return nil, fmt.Errorf("%w: %w", errLoadEndpointProvisioning, storage.ErrNotFound)
 	}
-	if len(endpoint.AppKey) != miotycrypto.KeySize {
-		return nil, &pkgblueprint.DecodeError{Token: pkgblueprint.ErrApplicationKeyMissing, Detail: detailNoApplicationKey}
+	appKeyCheck, err := s.applicationKeyCheck(ctx, endpoint, forwardSecret)
+	if err != nil {
+		return nil, err
 	}
-	appKeyCheck := applayer.KeyCheckValue(endpoint.AppKey)
 	attachCnt, overTheAir, err := s.overTheAirAttachment(ctx, endpoint)
 	if err != nil {
 		return nil, err
@@ -81,7 +96,7 @@ func (s *ApplicationSessionKeySource) ApplicationSession(
 	case !overTheAir:
 		key = endpoint.AppKey
 	case forwardSecret:
-		key, err = s.forwardSessionKey(ctx, endpoint, attachCnt, appKeyCheck)
+		key, err = s.forward.For(endpoint.RulesStatus).read(ctx, endpoint, attachCnt, appKeyCheck)
 	default:
 		key, err = applayer.OverTheAirSessionKey(endpoint.AppKey, endpoint.EUI.ToUint64(), attachCnt, endpoint.Nonce, endpoint.Sign)
 	}
@@ -109,38 +124,78 @@ func (s *ApplicationSessionKeySource) overTheAirAttachment(ctx context.Context, 
 	return *attachCnt, true, nil
 }
 
-// forwardSessionKey walks the endpoint's key chain to attachCnt; the chain
-// starts from the application key at the first attachment seen, and only the
-// key reached is kept.
-func (s *ApplicationSessionKeySource) forwardSessionKey(
-	ctx context.Context, endpoint *models.EndPoint, attachCnt uint32, appKeyCheck []byte,
-) ([]byte, error) {
+// applicationKeyCheck identifies the application key an endpoint's keys follow. On the new rules a key
+// the chain replaced is still the one the chain follows; one the chain cannot continue opens nothing.
+func (s *ApplicationSessionKeySource) applicationKeyCheck(ctx context.Context, endpoint *models.EndPoint, forwardSecret bool) ([]byte, error) {
+	if len(endpoint.AppKey) == miotycrypto.KeySize {
+		if endpoint.RulesStatus.New() && forwardSecret && endpoint.ApplicationKeyStatus == models.ApplicationKeyNeedsNewKey {
+			return nil, &pkgblueprint.DecodeError{Token: pkgblueprint.ErrSessionKeyUnreachable, Detail: detailNeedsNewKey}
+		}
+		return applayer.KeyCheckValue(endpoint.AppKey), nil
+	}
+	if !endpoint.RulesStatus.New() || !forwardSecret {
+		return nil, &pkgblueprint.DecodeError{Token: pkgblueprint.ErrApplicationKeyMissing, Detail: detailNoApplicationKey}
+	}
 	reached, err := s.chain.Get(ctx, endpoint.TenantID, endpoint.ID)
+	if errors.Is(err, storage.ErrNotFound) || (err == nil && endpoint.ApplicationKeyStatus != models.ApplicationKeyReady) {
+		return nil, &pkgblueprint.DecodeError{Token: pkgblueprint.ErrApplicationKeyMissing, Detail: detailNoApplicationKey}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errLoadForwardSessionKey, err)
+	}
+	return reached.AppKeyCheck, nil
+}
+
+// read walks the endpoint's key chain to attachCnt; the chain starts from the application key at the
+// first attachment seen, and only the key reached is kept.
+func (r keepingForwardKeys) read(ctx context.Context, endpoint *models.EndPoint, attachCnt uint32, appKeyCheck []byte) ([]byte, error) {
+	reached, err := r.chain.Get(ctx, endpoint.TenantID, endpoint.ID)
 	if err != nil && !errors.Is(err, storage.ErrNotFound) {
 		return nil, fmt.Errorf("%w: %w", errLoadForwardSessionKey, err)
 	}
-	epEUI := endpoint.EUI.ToUint64()
-	var key []byte
-	switch {
-	case reached == nil || !bytes.Equal(reached.AppKeyCheck, appKeyCheck):
-		key, err = applayer.OverTheAirSessionKey(endpoint.AppKey, epEUI, attachCnt, endpoint.Nonce, endpoint.Sign)
-	case reached.AttachCnt == attachCnt:
-		return reached.SessionKey, nil
-	default:
-		key, err = applayer.ForwardSessionKey(reached.SessionKey, epEUI, reached.AttachCnt, attachCnt,
-			endpoint.Nonce, endpoint.Sign, func(step uint32) ([]byte, error) {
-				return bssci.AttachSignature(epEUI, step, endpoint.NwkSnKey)
-			})
-	}
+	key, err := nextForwardKey(endpoint, reached, attachCnt, appKeyCheck)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.chain.Save(ctx, &models.ApplicationSessionKey{
+	if reached != nil && bytes.Equal(reached.AppKeyCheck, appKeyCheck) && reached.AttachCnt == attachCnt {
+		return key, nil
+	}
+	if err := r.chain.Save(ctx, &models.ApplicationSessionKey{
 		EndpointID: endpoint.ID, TenantID: endpoint.TenantID, AppKeyCheck: appKeyCheck, AttachCnt: attachCnt, SessionKey: key,
 	}); err != nil {
 		return nil, fmt.Errorf("%w: %w", errSaveForwardSessionKey, err)
 	}
 	return key, nil
+}
+
+// read returns the key of the current join: the chain's key when it has reached it, otherwise the key
+// the chain derives; nothing is stored by a read, and a missing original key is never replaced by a restart.
+func (r derivingForwardKeys) read(ctx context.Context, endpoint *models.EndPoint, attachCnt uint32, appKeyCheck []byte) ([]byte, error) {
+	reached, err := r.chain.Get(ctx, endpoint.TenantID, endpoint.ID)
+	if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		return nil, fmt.Errorf("%w: %w", errLoadForwardSessionKey, err)
+	}
+	if len(endpoint.AppKey) != miotycrypto.KeySize && (reached == nil || reached.AttachCnt > attachCnt) {
+		return nil, &pkgblueprint.DecodeError{Token: pkgblueprint.ErrSessionKeyUnreachable, Detail: detailNeedsNewKey}
+	}
+	return nextForwardKey(endpoint, reached, attachCnt, appKeyCheck)
+}
+
+// nextForwardKey is the key an endpoint's chain holds at attachCnt: the chain starts from the
+// application key at the first attachment seen, and only the key reached is kept.
+func nextForwardKey(endpoint *models.EndPoint, reached *models.ApplicationSessionKey, attachCnt uint32, appKeyCheck []byte) ([]byte, error) {
+	epEUI := endpoint.EUI.ToUint64()
+	switch {
+	case reached == nil || !bytes.Equal(reached.AppKeyCheck, appKeyCheck):
+		return applayer.OverTheAirSessionKey(endpoint.AppKey, epEUI, attachCnt, endpoint.Nonce, endpoint.Sign)
+	case reached.AttachCnt == attachCnt:
+		return reached.SessionKey, nil
+	default:
+		return applayer.ForwardSessionKey(reached.SessionKey, epEUI, reached.AttachCnt, attachCnt,
+			endpoint.Nonce, endpoint.Sign, func(step uint32) ([]byte, error) {
+				return bssci.AttachSignature(epEUI, step, endpoint.NwkSnKey)
+			})
+	}
 }
 
 // sessionKeyRefusal names the session keys the endpoint's attachment cannot give with their tokens.

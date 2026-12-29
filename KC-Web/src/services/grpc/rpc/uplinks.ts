@@ -19,6 +19,9 @@ interface UplinkProto {
   getPacketCounter(): number;
   getSnr(): number;
   getRssi(): number;
+  /** Only an endpoint Message carries it; a station's own listing never hides a reading. */
+  getReceptionHidden?(): boolean;
+  getReceivedAt?(): { getSeconds(): number; getNanos(): number } | undefined;
   getDlOpen(): boolean;
   getResExp(): boolean;
   getDlAck(): boolean;
@@ -39,17 +42,32 @@ function decodedPayloadOf(m: UplinkProto): Record<string, unknown> | undefined {
   return decodeExactJsonObject(m.getDecodedPayload_asU8());
 }
 
+const NANOS_PER_SECOND = BigInt(1_000_000_000);
+
+function arrivalNanos(m: UplinkProto): string | undefined {
+  const at = m.getReceivedAt?.();
+  if (!at) return undefined;
+  return (
+    BigInt(at.getSeconds()) * NANOS_PER_SECOND +
+    BigInt(at.getNanos())
+  ).toString();
+}
+
 function mapUplink(
   m: UplinkProto,
   euis: { epEui: string; bsEui: string },
 ): UplinkAPI {
+  const receptionHidden = m.getReceptionHidden?.() ?? false;
   return {
     id: m.getId(),
     opId: optionalInt64String(m.getOpId()),
-    ...euis,
+    epEui: euis.epEui,
+    bsEui: receptionHidden ? "" : euis.bsEui,
     packetCnt: m.getPacketCounter(),
-    snr: m.getSnr(),
-    rssi: m.getRssi(),
+    receptionHidden,
+    arrivedAt: receptionHidden ? arrivalNanos(m) : undefined,
+    snr: receptionHidden ? undefined : m.getSnr(),
+    rssi: receptionHidden ? undefined : m.getRssi(),
     dlOpen: m.getDlOpen(),
     responseExp: m.getResExp(),
     dlAck: m.getDlAck(),

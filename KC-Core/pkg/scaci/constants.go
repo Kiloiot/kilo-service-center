@@ -268,6 +268,9 @@ const (
 // server construction.
 const depMsgErrorRecorderRequired = "errorRecorder is required (§3.14)"
 
+// depMsgStationSightRequired reports a missing station view dependency at construction.
+const depMsgStationSightRequired = "station view is required"
+
 // depMsgClockRequired reports a missing clock dependency at construction.
 const depMsgClockRequired = "clock is required"
 

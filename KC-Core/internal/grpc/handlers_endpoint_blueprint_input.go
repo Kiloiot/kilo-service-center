@@ -2,11 +2,13 @@ package grpc
 
 import (
 	"encoding/json"
+	"errors"
 	"time"
 
 	"google.golang.org/grpc/status"
 
 	pb "github.com/Kiloiot/kilo-service-center/KC-Core/api/gen/kilocenter/v1"
+	bssciblueprint "github.com/Kiloiot/kilo-service-center/KC-Core/internal/services/bssci/blueprint"
 	pkgblueprint "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/blueprint"
 	grpcerrors "github.com/Kiloiot/kilo-service-center/KC-Core/pkg/grpc"
 	"github.com/Kiloiot/kilo-service-center/KC-DB/storage/models"
@@ -22,13 +24,10 @@ func inputSnapshot(ep *pb.EndPoint, adoptedAt time.Time) (json.RawMessage, error
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintInputConflict),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintInputConflict))
 	}
-	if err := pkgblueprint.CheckSpecSize(spec); err != nil {
+	parsed, err := bssciblueprint.CheckForSave(spec)
+	if errors.Is(err, pkgblueprint.ErrSpecTooLarge) {
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintTooLarge),
 			grpcerrors.ResolveErrorMessage(grpcerrors.ErrTokenBlueprintTooLarge))
-	}
-	parsed, err := pkgblueprint.ParseAndValidate(spec)
-	if err == nil {
-		err = parsed.CheckDefinition()
 	}
 	if err != nil {
 		return nil, status.Error(grpcerrors.GetGRPCCode(grpcerrors.ErrTokenBlueprintInputSpecInvalid),

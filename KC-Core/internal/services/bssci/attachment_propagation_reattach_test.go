@@ -50,7 +50,7 @@ func propagateDetachOf(t *testing.T, readBack models.EndPoint) []bssci.Propagate
 	t.Helper()
 	stations := &detachRecorder{}
 	work := NewBackgroundWork()
-	propagation, err := NewAttachmentPropagation(stations, readBackEndpoint{endpoint: readBack}, fixedSessionKeys{}, discardedEvents{}, work,
+	propagation, err := NewAttachmentPropagation(stations, readBackEndpoint{endpoint: readBack}, fixedSessionKeys{}, NewStationReach(models.NetworkKeyAllStations), discardedEvents{}, work,
 		clock.SystemClock{}, logger.NewNop())
 	require.NoError(t, err)
 	detached := readBack

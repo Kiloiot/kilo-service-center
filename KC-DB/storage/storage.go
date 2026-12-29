@@ -21,12 +21,24 @@ var (
 	ErrRecordNotFound = errors.New("record not found")
 
 	ErrAlreadyExists = errors.New("already exists")
-	ErrInvalidInput  = errors.New("invalid input")
+
+	// ErrStationLimitReached is returned when a company already holds as many
+	// base stations as its limit allows.
+	ErrStationLimitReached = errors.New("base station limit reached")
+	ErrInvalidInput        = errors.New("invalid input")
 	// ErrPacketCounterCollision reports another base station's uplink inside
 	// the duplicate window with the same packet counter but different content.
 	ErrPacketCounterCollision = errors.New("packet counter collision")
 	ErrDownlinkNotFound       = errors.New("downlink message not found")
-	ErrDownlinkNotPending     = errors.New("downlink is no longer pending")
+	// ErrCounterExhausted reports an application key whose last packet counter number was used.
+	ErrCounterExhausted = errors.New("application packet counter is exhausted")
+	// ErrNoKeyFingerprint reports an endpoint switch that needs the name of an application key's counter and was given none.
+	ErrNoKeyFingerprint = errors.New("no way to name the counter of an application key is set")
+	// ErrCounterUnproven reports an application key whose last used number is not known.
+	ErrCounterUnproven = errors.New("application packet counter is not proven")
+	// ErrCounterBelowLast reports a proof that would lower a counter.
+	ErrCounterBelowLast   = errors.New("proven counter is below the last used number")
+	ErrDownlinkNotPending = errors.New("downlink is no longer pending")
 	// ErrDownlinkFinished reports a downlink that already reached its final
 	// state, so a later answer about it changes nothing.
 	ErrDownlinkFinished = errors.New("downlink already finished")
@@ -40,6 +52,8 @@ var (
 	// ErrDownlinkRefTaken reports that the organization already queued a
 	// downlink for the endpoint under the MQTT command's ref.
 	ErrDownlinkRefTaken = errors.New("downlink command ref already queued")
+	// ErrPayloadExceedsLimit reports a command whose data is longer than its protection leaves room for.
+	ErrPayloadExceedsLimit = errors.New("command data exceeds the limit of its protection")
 	// ErrDownlinkDeadlineElapsed reports an MQTT command whose deadline passed
 	// before its downlink could be queued.
 	ErrDownlinkDeadlineElapsed = errors.New("downlink command deadline elapsed")
@@ -75,6 +89,22 @@ var (
 	ErrNwkKeyLength   = errors.New("nwk_key length violation")
 	ErrAppKeyLength   = errors.New("app_key length violation")
 	ErrCheckViolation = errors.New("check constraint violation")
+
+	// ErrJoinInProgress refuses a join while another station holds the endpoint's reservation.
+	ErrJoinInProgress = errors.New("another join is in progress")
+	// ErrJoinNotCurrent reports a join that is no longer the one reserved for the endpoint.
+	ErrJoinNotCurrent = errors.New("join is not the reserved one")
+
+	// ErrSendOnlyNeedsPermanentKey refuses a send-only endpoint on the new rules that has no permanent network key.
+	ErrSendOnlyNeedsPermanentKey = errors.New("send-only endpoint needs a permanent network key")
+	// ErrEndpointDraining refuses a setup change while the endpoint is moving to the new rules.
+	ErrEndpointDraining = errors.New("endpoint is draining")
+	// ErrEndpointNotDraining refuses the switch of an endpoint nobody approved.
+	ErrEndpointNotDraining = errors.New("endpoint is not draining")
+	// ErrEndpointActive refuses to take an endpoint back from the new rules.
+	ErrEndpointActive = errors.New("endpoint follows the new rules")
+	// ErrActivationStale reports a setup or session other than the approved one.
+	ErrActivationStale = errors.New("endpoint changed since its activation was approved")
 )
 
 // Use canonical models.EndPoint and models.BaseStation from KC-DB/storage/models/ instead.
@@ -137,6 +167,11 @@ type DownlinkMessage struct {
 	UserData              [][]byte // Canonical MIOTY DLDataQueue.UserData field for counter-dependent messages
 	// EndpointAckedAt is when an uplink with dlAck acknowledged the transmitted downlink (BSSCI §5.10.1).
 	EndpointAckedAt *time.Time
+	// SourceType and SourceRevision name who protects the command and the revision of the endpoint's command source it was queued under.
+	SourceType     string
+	SourceRevision *int64
+	// HoldReason is why the command waits; empty while nothing holds it.
+	HoldReason string
 	// AcceptedAt is when BsEui accepted the downlink with dlDataQueRsp (BSSCI §5.12); nil until then.
 	AcceptedAt *time.Time
 }

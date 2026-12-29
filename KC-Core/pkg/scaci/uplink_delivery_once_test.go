@@ -5,6 +5,8 @@ import (
 	"net"
 	"testing"
 
+	"github.com/Kiloiot/kilo-service-center/KC-Core/pkg/stationview"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -41,6 +43,7 @@ func (c *closingConn) Close() error {
 func twoApplicationCenters(connA, connB net.Conn) (*Server, *operationLedger) {
 	ledger := newOperationLedger()
 	server := &Server{
+		stationSight: stationview.NewDirectory(ownsAllAsked{}),
 		registry: newTestRegistry(map[net.Conn]*Session{
 			connA: onceSession(onceSessionA, onceAcEuiA),
 			connB: onceSession(onceSessionB, onceAcEuiB),
